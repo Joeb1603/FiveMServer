@@ -107,6 +107,12 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
 
 ## Conventions
 
+- **Everything must work in multiplayer.** The gameplay *feels* single-player (one character, solo sandbox), but there can be several players on the server at once, and every change must behave correctly with them:
+  - **Entity ownership:** natives that change an entity (`SetPedCombatAttributes`, tasks, health, vehicle mods…) only stick on the client that has network control of it, and control migrates between players. Run such logic on **every** client, for the entities that client owns (`NetworkHasControlOfEntity`), and keep re-applying it so the new owner applies it after a migration.
+  - **Local vs shared:** HUD, audio, camera, fades and the local player's own ped are per-player and fine to do client-side. Anything other players should see, or that touches shared world state (other peds, vehicles, doors, weather), needs syncing (server events, state bags, or the ownership rule above).
+  - **Per-player state:** never use one global for "the player". Key server state by source/citizenid. Events like death, respawn and wanted level must only affect the player they belong to.
+  - **Server authority:** anything that grants items or money, or writes to the DB, goes through the server, and the server must validate it.
+  - If something can only be done single-player, say so and note it in "Known issues" below.
 - Put gameplay changes in `pd_core` where possible. Only edit Qbox files when there's no other way, and then:
   1. Back up the original to `backups/pre-pd-changes/` first.
   2. Add a `pd_core:` comment explaining the edit.
