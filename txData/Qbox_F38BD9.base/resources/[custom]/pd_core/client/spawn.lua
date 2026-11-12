@@ -1,0 +1,60 @@
+-- Shared spawn helpers used by the join, creator and death flows.
+
+local function waitFor(check, timeout)
+    local start = GetGameTimer()
+    while not check() and GetGameTimer() - start < timeout do
+        Wait(0)
+    end
+end
+
+function PD.fadeOut(ms)
+    if IsScreenFadedOut() then return end
+    DoScreenFadeOut(ms or 500)
+    waitFor(IsScreenFadedOut, (ms or 500) + 2000)
+end
+
+function PD.fadeIn(ms)
+    DoScreenFadeIn(ms or 500)
+end
+
+function PD.shutdownLoadingScreen()
+    ShutdownLoadingScreen()
+    ShutdownLoadingScreenNui()
+end
+
+--- Teleport the local ped to a vec4 and wait for collision. Does not touch fades.
+function PD.teleport(coords)
+    local ped = PlayerPedId()
+    RequestCollisionAtCoord(coords.x, coords.y, coords.z)
+    SetEntityCoordsNoOffset(ped, coords.x, coords.y, coords.z, false, false, false)
+    SetEntityHeading(ped, coords.w)
+    waitFor(function() return HasCollisionLoadedAroundEntity(PlayerPedId()) end, 5000)
+end
+
+--- Tells Qbox (and everything listening, e.g. illenium-appearance) that the character is in the world.
+function PD.firePlayerLoaded()
+    TriggerServerEvent('QBCore:Server:OnPlayerLoaded')
+    TriggerEvent('QBCore:Client:OnPlayerLoaded')
+    TriggerServerEvent('qb-houses:server:SetInsideMeta', 0, false)
+    TriggerServerEvent('qb-apartments:server:SetInsideMeta', 0, 0, false)
+end
+
+--- Put the logged-in character at the PD and finish the login.
+function PD.spawnAtPd()
+    PD.fadeOut(500)
+
+    local ped = PlayerPedId()
+    FreezeEntityPosition(ped, true)
+    PD.teleport(PD.config.pdSpawn)
+    ClearPedTasksImmediately(ped)
+    ClearPlayerWantedLevel(PlayerId())
+    SetEntityVisible(ped, true, false)
+    SetEntityCollision(ped, true, true)
+    FreezeEntityPosition(ped, false)
+    TriggerEvent('playerSpawned', { x = PD.config.pdSpawn.x, y = PD.config.pdSpawn.y, z = PD.config.pdSpawn.z })
+
+    PD.firePlayerLoaded()
+    PD.shutdownLoadingScreen()
+    DisplayRadar(true)
+    PD.fadeIn(750)
+end

@@ -1,0 +1,38 @@
+# FXServer binaries (download from Cfx / txAdmin)
+/UltimateQBX/
+
+# Inspiration / reference material only
+/stuff-for-claude/
+
+# Database dumps contain player data
+/backups/db/
+
+# Old standalone git history of the CharacterCreator (uni GitLab), kept locally only
+/backups/charactercreator-old-git/
+
+# Secrets: licence key + DB connection string. See server.cfg.example
+/txData/Qbox_F38BD9.base/server.cfg
+/txData/Qbox_F38BD9.base/server.cfg.bkp
+/backups/pre-pd-changes/server.cfg
+
+# txAdmin profile: admin accounts (password hashes), logs, runtime data
+/txData/default/
+/txData/admins.json
+
+# Server runtime data
+/txData/Qbox_F38BD9.base/cache/
+/txData/Qbox_F38BD9.base/db/
+/txData/Qbox_F38BD9.base/.replxx_history
+
+# C# build output and IDE files
+/src/**/bin/
+/src/**/obj/
+/src/**/.vs/
+/src/**/packages/
+*.user
+*.suo
+
+# OS / editor junk
+Thumbs.db
+Desktop.ini
+.DS_Store
