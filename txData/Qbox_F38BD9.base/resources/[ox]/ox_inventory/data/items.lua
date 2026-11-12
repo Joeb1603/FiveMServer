@@ -643,4 +643,55 @@ return {
         label = 'Handcuffs',
         weight = 200,
     },
+
+    -- pd_core: items referenced by Qbox resources (store/house robbery rewards, pawnshop,
+    -- police car items, Medicine shop) that were missing from this list.
+    ['markedbills'] = {
+        label = 'Marked Money',
+        weight = 1000,
+        stack = false,
+        description = 'Bills with a dye pack mark',
+    },
+
+    ['microwave'] = {
+        label = 'Microwave',
+        weight = 10000,
+    },
+
+    ['tablet'] = {
+        label = 'Tablet',
+        weight = 2000,
+    },
+
+    ['iphone'] = {
+        label = 'iPhone',
+        weight = 1000,
+    },
+
+    ['samsungphone'] = {
+        label = 'Samsung S10',
+        weight = 1000,
+    },
+
+    ['laptop'] = {
+        label = 'Laptop',
+        weight = 4000,
+    },
+
+    ['heavyarmor'] = {
+        label = 'Heavy Armor',
+        weight = 5000,
+        stack = false,
+        client = { image = 'armor.png' },
+    },
+
+    ['police_stormram'] = {
+        label = 'Stormram',
+        weight = 18000,
+    },
+
+    ['medikit'] = {
+        label = 'Medikit',
+        weight = 2500,
+    },
 }

@@ -2,13 +2,14 @@ local config = require 'config.server'
 local sharedConfig = require 'config.shared'
 local logger = require '@qbx_core.modules.logger'
 
-RegisterNetEvent('qbx_properties:server:apartmentSelect', function(apartmentIndex)
-    local playerSource = source --[[@as number]]
+-- pd_core: handler body moved into selectApartment() so the pd_core test menu can grant an
+-- apartment through the PdGrantApartment export without opening the first-character creator.
+local function selectApartment(playerSource, apartmentIndex, skipFirstCharacter)
     local player = exports.qbx_core:GetPlayer(playerSource)
-    if not sharedConfig.apartmentOptions[apartmentIndex] then return end
+    if not player or not sharedConfig.apartmentOptions[apartmentIndex] then return false end
 
     local hasApartment = MySQL.single.await('SELECT * FROM properties WHERE owner = ?', {player.PlayerData.citizenid})
-    if hasApartment then return end
+    if hasApartment then return false end
 
     local interior = sharedConfig.apartmentOptions[apartmentIndex].interior
     local interactData = {
@@ -71,8 +72,19 @@ RegisterNetEvent('qbx_properties:server:apartmentSelect', function(apartmentInde
         if spawnCoord.w then SetEntityHeading(ped, spawnCoord.w) end
     end
 
+    if skipFirstCharacter then return true end
+
     Wait(200)
     TriggerClientEvent('qb-clothes:client:CreateFirstCharacter', playerSource)
+    return true
+end
+
+RegisterNetEvent('qbx_properties:server:apartmentSelect', function(apartmentIndex)
+    selectApartment(source --[[@as number]], apartmentIndex, false)
+end)
+
+exports('PdGrantApartment', function(playerSource, apartmentIndex)
+    return selectApartment(playerSource, apartmentIndex, true)
 end)
 
 local startingApartment = require '@qbx_core.config.client'.characters.startingApartment

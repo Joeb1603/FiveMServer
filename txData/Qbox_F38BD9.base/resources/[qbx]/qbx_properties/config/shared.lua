@@ -41,6 +41,9 @@ return {
     },
 
     interiors = {
+        -- pd_core: furnitured_midapart shell removed; no resource streams that model, so a realtor
+        -- picking it created a property with no interior.
+        --[[
         [`furnitured_midapart`] = {
 			firstspawn = vec3(1.46, -10.33, 0.0),
             exit = vec3(1.46, -10.33, 0.0),
@@ -48,6 +51,7 @@ return {
             stash = vec3(6.91, 3.94, 0.0),
             logout = vec3(4.07, 7.89, 0.0)
         },
+        ]]
         ['4IntegrityWayApt28'] = {
 			firstspawn = vec4(-26.66, -596.81, 79.03, 67.54), -- Defines the location of the first player ped spawn inside an apartment (character clothing/body customisation)
             exit = vec4(-30.58, -595.4, 80.03, 246.95), -- Defines player apartment exit/apartment menu location

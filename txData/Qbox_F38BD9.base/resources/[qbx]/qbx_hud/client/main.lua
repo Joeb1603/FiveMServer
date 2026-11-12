@@ -97,7 +97,7 @@ local function settingsMenu()
 end
 
 lib.addKeybind({
-    name = 'hud_menu',
+    name = 'pd_hud_menu', -- pd_core: renamed from 'hud_menu' so the new F10 default applies to players who had the old I key saved
     description = locale('info.open_menu'),
     defaultKey = config.menuKey,
     defaultMapper = 'keyboard',

@@ -54,7 +54,9 @@ return {
 			{ loc = vec3(-1486.67, -378.46, 40.26), length = 0.6, width = 0.5, heading = 133.77, minZ = 40.1, maxZ = 40.5, distance = 1.5 },
 			{ loc = vec3(-2967.0, 390.9, 15.14), length = 0.7, width = 0.5, heading = 85.23, minZ = 15.0, maxZ = 15.4, distance = 1.5 },
 			{ loc = vec3(1165.95, 2710.20, 38.26), length = 0.6, width = 0.5, heading = 178.84, minZ = 38.1, maxZ = 38.5, distance = 1.5 },
-			{ loc = vec3(1393.0, 3605.95, 35.11), length = 0.6, width = 0.6, heading = 200.0, minZ = 35.0, maxZ = 35.4, distance = 1.5 }
+			{ loc = vec3(1393.0, 3605.95, 35.11), length = 0.6, width = 0.6, heading = 200.0, minZ = 35.0, maxZ = 35.4, distance = 1.5 },
+			-- pd_core: 7th location had no target, so it was unreachable with inventory:target
+			{ loc = vec3(-1393.409, -606.624, 30.319), length = 1.0, width = 1.0, heading = 0.0, minZ = 29.8, maxZ = 31.2, distance = 2.0 }
 		}
 	},
 
@@ -68,7 +70,9 @@ return {
 			vec3(2748.0, 3473.0, 55.67),
 			vec3(342.99, -1298.26, 32.51)
 		}, targets = {
-			{ loc = vec3(2746.8, 3473.13, 55.67), length = 0.6, width = 3.0, heading = 65.0, minZ = 55.0, maxZ = 56.8, distance = 3.0 }
+			{ loc = vec3(2746.8, 3473.13, 55.67), length = 0.6, width = 3.0, heading = 65.0, minZ = 55.0, maxZ = 56.8, distance = 3.0 },
+			-- pd_core: 2nd location had no target, so it was unreachable with inventory:target
+			{ loc = vec3(342.99, -1298.26, 32.51), length = 1.0, width = 1.0, heading = 0.0, minZ = 32.0, maxZ = 33.4, distance = 2.0 }
 		}
 	},
 
@@ -137,7 +141,8 @@ return {
 		}, locations = {
 			vec3(306.3687, -601.5139, 43.28406)
 		}, targets = {
-
+			-- pd_core: had no target, so it was unreachable with inventory:target
+			{ loc = vec3(306.3687, -601.5139, 43.28406), length = 1.0, width = 1.0, heading = 0.0, minZ = 42.8, maxZ = 44.2, distance = 2.0 }
 		}
 	},
 
@@ -152,7 +157,8 @@ return {
 		}, locations = {
 			vec3(309.09, -913.75, 56.46)
 		}, targets = {
-
+			-- pd_core: had no target, so it was unreachable with inventory:target
+			{ loc = vec3(309.09, -913.75, 56.46), length = 1.0, width = 1.0, heading = 0.0, minZ = 56.0, maxZ = 57.4, distance = 2.0 }
 		}
 	},
 

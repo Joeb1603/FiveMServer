@@ -11,11 +11,18 @@ dependencies {
     'qbx_core',
     'illenium-appearance',
     'CharacterCreator',
+    'ox_inventory',
 }
 
 shared_scripts {
     '@ox_lib/init.lua',
     'config.lua',
+    'shared/testfeatures.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'server/testmode.lua',
 }
 
 client_scripts {
@@ -26,4 +33,5 @@ client_scripts {
     'client/death.lua',
     'client/gta.lua',
     'client/police.lua',
+    'client/testmenu.lua',
 }

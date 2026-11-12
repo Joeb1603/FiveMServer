@@ -1,0 +1,275 @@
+-- Test menu (admin only): /testmenu or F6. A vMenu-style ox_lib menu with every Qbox feature on
+-- the server. Each feature has Set me up (server grants job/items/money/licences), Teleport, Steps
+-- and a Tested tick. Ticks live in this client's KVP (per player, personal checklist).
+--
+-- Backspace goes back a level, Escape closes.
+
+local MENU_MAIN, MENU_CAT, MENU_FEAT, MENU_TOOLS = 'pd_test_main', 'pd_test_cat', 'pd_test_feat', 'pd_test_tools'
+
+local APARTMENTS = {
+    'Del Perro Heights Apt 4', 'Del Perro Heights Apt 7', '4 Integrity Way Apt 28',
+    '4 Integrity Way Apt 30', 'Richard Majestic Apt 2', 'Tinsel Towers Apt 42',
+}
+
+local scrapList = {}
+RegisterNetEvent('qbx_scrapyard:client:setNewVehicles', function(list)
+    scrapList = type(list) == 'table' and list or {}
+end)
+
+local function notify(msg, kind)
+    exports.qbx_core:Notify(msg, kind or 'inform')
+end
+
+---------------------------------------------------------------- progress
+
+local function isTested(id) return GetResourceKvpInt('pd_test_' .. id) == 1 end
+local function setTested(id, on) SetResourceKvpInt('pd_test_' .. id, on and 1 or 0) end
+
+local function countTested(cat)
+    local done, total = 0, 0
+    for _, f in ipairs(PD.testFeatures) do
+        if not cat or f.cat == cat then
+            total += 1
+            if isTested(f.id) then done += 1 end
+        end
+    end
+    return done, total
+end
+
+---------------------------------------------------------------- actions
+
+local function teleportTo(coords)
+    local ped = cache.ped
+    local entity = (cache.vehicle and GetPedInVehicleSeat(cache.vehicle, -1) == ped) and cache.vehicle or ped
+    PD.fadeOut(300)
+    RequestCollisionAtCoord(coords.x, coords.y, coords.z)
+    SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z, false, false, false)
+    SetEntityHeading(entity, coords.w or 0.0)
+    local start = GetGameTimer()
+    while not HasCollisionLoadedAroundEntity(entity) and GetGameTimer() - start < 5000 do Wait(0) end
+    -- Snap to the ground if the stored z is a little off (outdoor spots); interiors are left alone.
+    local found, groundZ = GetGroundZFor_3dCoord(coords.x, coords.y, coords.z + 2.0, false)
+    if found and math.abs(groundZ - coords.z) < 3.0 then
+        SetEntityCoordsNoOffset(entity, coords.x, coords.y, groundZ + (entity == ped and 0.0 or 0.5), false, false, false)
+    end
+    PD.fadeIn(300)
+end
+
+local function spawnScrapCar()
+    if #scrapList == 0 then
+        return notify('No scrapyard list yet: rejoin, or wait for the hourly list', 'error')
+    end
+    local model = scrapList[math.random(#scrapList)]
+    local hash = joaat(model)
+    if not IsModelInCdimage(hash) then return notify(('Model %s not found'):format(model), 'error') end
+    lib.requestModel(hash, 10000)
+    local pos = GetOffsetFromEntityInWorldCoords(cache.ped, 0.0, 5.0, 0.0)
+    local veh = CreateVehicle(hash, pos.x, pos.y, pos.z, GetEntityHeading(cache.ped), true, false)
+    SetModelAsNoLongerNeeded(hash)
+    SetVehicleNumberPlateText(veh, 'PDTEST')
+    SetVehicleOnGroundProperly(veh)
+    TaskWarpPedIntoVehicle(cache.ped, veh, -1)
+    notify(('Spawned %s (on the wanted list)'):format(model), 'success')
+end
+
+local function runSetup(feature)
+    local opt
+    if feature.setup and feature.setup.special == 'apartment' then
+        local options = {}
+        for i, label in ipairs(APARTMENTS) do options[i] = { value = i, label = label } end
+        local input = lib.inputDialog('Pick an apartment', {
+            { type = 'select', label = 'Building', options = options, required = true, default = 1 },
+        })
+        if not input then return end
+        opt = input[1]
+    elseif feature.setup and feature.setup.special == 'jail' then
+        local ok = lib.alertDialog({
+            header = 'Jail yourself?',
+            content = 'Your inventory is confiscated and your job set to unemployed. Checkout returns the items; breaking out loses them.',
+            centered = true, cancel = true,
+        })
+        if ok ~= 'confirm' then return end
+    end
+
+    local ok, msg, extra = lib.callback.await('pd_core:test:setup', false, feature.id, opt)
+    if not ok then return notify(msg or 'Setup failed', 'error') end
+
+    for _, weapon in ipairs(feature.setup and feature.setup.pedWeapons or {}) do
+        GiveWeaponToPed(cache.ped, joaat(weapon), 250, false, true)
+    end
+    extra = extra or {}
+    if extra.teleport then
+        local c = extra.teleport
+        teleportTo(vec4(c.x, c.y, c.z, GetEntityHeading(cache.ped)))
+    end
+    if extra.scrapcar then spawnScrapCar() end
+    notify(('Set up: %s'):format(feature.label), 'success')
+    if extra.bossmenu then
+        exports.qbx_management:OpenBossMenu('job')
+        return false -- the boss menu takes over; don't reopen ours
+    end
+end
+
+local function showSteps(feature)
+    local lines = {}
+    for i, step in ipairs(feature.steps or {}) do lines[i] = ('%d. %s'):format(i, step) end
+    lib.alertDialog({
+        header = feature.label,
+        content = table.concat(lines, '  \n'),
+        centered = true,
+        size = 'lg',
+    })
+end
+
+local function tool(name, arg)
+    local ok, msg = lib.callback.await('pd_core:test:tool', false, name, arg)
+    if msg then notify(msg, ok and 'success' or 'error') end
+    return ok
+end
+
+---------------------------------------------------------------- menus
+
+local openMain, openCategory, openFeature, openTools
+
+local function backOnBackspace(parent)
+    return function(keyPressed)
+        if keyPressed == 'Backspace' and parent then parent() end
+    end
+end
+
+openFeature = function(feature, fromCat)
+    local options = {}
+    local actions = {}
+    local function add(option, action)
+        options[#options + 1] = option
+        actions[#options] = action
+    end
+
+    if feature.setup then
+        add({ label = 'Set me up', icon = 'wand-magic-sparkles', description = 'Job, items, money, licences, time as needed' }, function() return runSetup(feature) end)
+    end
+    if feature.tp then
+        add({ label = 'Teleport there', icon = 'location-dot' }, function() teleportTo(feature.tp) end)
+    end
+    for _, spot in ipairs(feature.extraTp or {}) do
+        add({ label = 'Teleport: ' .. spot.label, icon = 'location-arrow' }, function() teleportTo(spot.coords) end)
+    end
+    add({ label = 'Steps', icon = 'list-ol', description = 'How to test it' }, function() showSteps(feature) end)
+    add({ label = 'Tested', icon = 'check', checked = isTested(feature.id), close = false }, 'tick')
+
+    lib.registerMenu({
+        id = MENU_FEAT,
+        title = feature.label .. (feature.needs2p and ' (2P)' or ''),
+        position = 'top-left',
+        options = options,
+        onCheck = function(selected, checked)
+            if actions[selected] == 'tick' then setTested(feature.id, checked) end
+        end,
+        onClose = backOnBackspace(function() openCategory(fromCat) end),
+    }, function(selected)
+        local action = actions[selected]
+        if type(action) ~= 'function' then return end
+        -- Reopen afterwards (vMenu-style), unless the action handed over to another UI.
+        if action() ~= false then openFeature(feature, fromCat) end
+    end)
+    lib.showMenu(MENU_FEAT)
+end
+
+openCategory = function(cat)
+    local options, features = {}, {}
+    for _, f in ipairs(PD.testFeatures) do
+        if f.cat == cat then
+            features[#features + 1] = f
+            options[#options + 1] = {
+                label = (isTested(f.id) and '✓ ' or '') .. f.label .. (f.needs2p and ' (2P)' or ''),
+                description = f.needs2p and 'Part of this needs a second player' or nil,
+            }
+        end
+    end
+    local done, total = countTested(cat)
+    lib.registerMenu({
+        id = MENU_CAT,
+        title = ('%s (%d/%d)'):format(cat, done, total),
+        position = 'top-left',
+        options = options,
+        onClose = backOnBackspace(function() openMain() end),
+    }, function(selected)
+        openFeature(features[selected], cat)
+    end)
+    lib.showMenu(MENU_CAT)
+end
+
+openTools = function()
+    local downed = LocalPlayer.state.pdAllowDowned == true
+    local options = {
+        { label = 'Heal / revive me', icon = 'heart-pulse' },
+        { label = 'Set time', icon = 'clock', values = { '08:00', '12:00', '18:00', '23:00', '03:00' }, defaultIndex = 2 },
+        { label = 'Make me unemployed', icon = 'user-slash' },
+        { label = 'Release me from jail', icon = 'door-open' },
+        { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts the bank, jewellery, house, store and truck robbery resources' },
+        { label = 'Fast-grow my plants', icon = 'seedling', description = 'Weed plants within 15m go to the final stage' },
+        { label = 'Allow downed state (EMS testing)', icon = 'bed-pulse', checked = downed, close = false, description = 'Off = instant PD respawn (normal)' },
+        { label = 'Clear all Tested ticks', icon = 'eraser' },
+    }
+    local hours = { 8, 12, 18, 23, 3 }
+    lib.registerMenu({
+        id = MENU_TOOLS,
+        title = 'Test tools',
+        position = 'top-left',
+        options = options,
+        onCheck = function(selected, checked)
+            if selected == 7 then tool('downed', checked) end
+        end,
+        onClose = backOnBackspace(function() openMain() end),
+    }, function(selected, scrollIndex)
+        if selected == 1 then tool('heal')
+        elseif selected == 2 then tool('time', hours[scrollIndex or 2])
+        elseif selected == 3 then tool('unemployed')
+        elseif selected == 4 then tool('release')
+        elseif selected == 5 then tool('restart')
+        elseif selected == 6 then tool('fastgrow')
+        elseif selected == 8 then
+            for _, f in ipairs(PD.testFeatures) do setTested(f.id, false) end
+            notify('All ticks cleared', 'success')
+        end
+        openTools()
+    end)
+    lib.showMenu(MENU_TOOLS)
+end
+
+openMain = function()
+    local options = { { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, EMS downed toggle' } }
+    for _, cat in ipairs(PD.testCategories) do
+        local done, total = countTested(cat)
+        options[#options + 1] = { label = ('%s  (%d/%d)'):format(cat, done, total), icon = 'folder' }
+    end
+    local done, total = countTested()
+    lib.registerMenu({
+        id = MENU_MAIN,
+        title = ('Qbox test menu (%d/%d tested)'):format(done, total),
+        position = 'top-left',
+        options = options,
+    }, function(selected)
+        if selected == 1 then openTools() else openCategory(PD.testCategories[selected - 1]) end
+    end)
+    lib.showMenu(MENU_MAIN)
+end
+
+local function tryOpen()
+    local ok, reason = lib.callback.await('pd_core:test:canUse', false)
+    if not ok then return notify(reason or 'Admins only', 'error') end
+    openMain()
+end
+
+RegisterCommand('testmenu', tryOpen, false)
+TriggerEvent('chat:addSuggestion', '/testmenu', 'Admin: Qbox feature test menu')
+
+lib.addKeybind({
+    name = 'pd_testmenu',
+    description = 'Open the Qbox test menu (admin)',
+    defaultKey = 'F6',
+    onPressed = function()
+        if lib.getOpenMenu() then return end
+        tryOpen()
+    end,
+})

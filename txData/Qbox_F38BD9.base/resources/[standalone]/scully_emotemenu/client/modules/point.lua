@@ -53,7 +53,7 @@ local function pointLoop()
 end
 
 lib.addKeybind({
-    name = 'pointKey',
+    name = 'pd_point', -- pd_core: renamed from 'pointKey' so the new default (scully_emotemenu:pointKey convar) replaces saved B/Y keys
     description = locale('point'),
     defaultKey = Config.pointKey,
     onPressed = function()

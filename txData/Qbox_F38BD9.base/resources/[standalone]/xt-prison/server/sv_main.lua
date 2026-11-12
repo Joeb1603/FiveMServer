@@ -157,6 +157,12 @@ lib.callback.register('xt-prison:server:setJailStatus', function(source, setTime
         return true
     end
 
+    -- pd_core: only accept the time the server authorised (was: any client value, so a
+    -- client could release itself). See pdJailAuth in bridge/compat/server.lua.
+    if type(setTime) ~= 'number' or not pdConsumeJailAuth(src, setTime) then
+        return false
+    end
+
     setJailTime(src, ((setTime < 0) and 0 or setTime))
 
     return true
@@ -217,7 +223,7 @@ AddEventHandler('onResourceStart', function(resource)
             src = src and tonumber(src) or false
             local player = src and getPlayer(src) or false
             if player then
-                if charHasJob(src, config.policeJobs) then
+                if utils.isCop(src) then -- pd_core: was charHasJob(src, config.policeJobs); the key is PoliceJobs (a table), so cops were never counted
                     count += 1
                 end
             end

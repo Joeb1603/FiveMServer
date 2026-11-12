@@ -35,9 +35,21 @@ local function alertAmbulance(src, text)
 end
 
 local function registerArmory()
-	for _, armory in pairs(sharedConfig.locations.armory) do
-		exports.ox_inventory:RegisterShop(armory.shopType, armory)
-	end
+	-- pd_core: ox_inventory registers its RegisterShop export only after it finishes loading,
+	-- which can be after this resource starts ("No such export RegisterShop"). Retry until
+	-- the export exists instead of erroring once and leaving the EMS armory unregistered.
+	CreateThread(function()
+		for _ = 1, 60 do
+			local ok = pcall(function()
+				for _, armory in pairs(sharedConfig.locations.armory) do
+					exports.ox_inventory:RegisterShop(armory.shopType, armory)
+				end
+			end)
+			if ok then return end
+			Wait(1000)
+		end
+		lib.print.error('ox_inventory RegisterShop export never became available; EMS armory not registered')
+	end)
 end
 
 local function registerStashes()

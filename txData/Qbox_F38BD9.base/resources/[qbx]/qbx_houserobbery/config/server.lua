@@ -1,5 +1,5 @@
 return {
-    minimumPolice = 2,
+    minimumPolice = 0, -- pd_core: was 2; solo sandbox has no on-duty cops
     notEnoughCopsNotify = true,
     requiredItems = {'advancedlockpick', 'screwdriverset'},
     -- Each key is it's own 'pool'. You can create as many as you want and add them to Config.Interiors per loot spot you add.

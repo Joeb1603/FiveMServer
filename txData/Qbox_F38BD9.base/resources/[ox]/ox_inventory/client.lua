@@ -773,7 +773,7 @@ local function registerCommands()
 	end
 
 	local primary = lib.addKeybind({
-		name = 'inv',
+		name = 'pd_inv', -- pd_core: renamed from 'inv' so the I default replaces a saved F2 (stock Qbox key, clashes with vMenu noclip)
 		description = locale('open_player_inventory'),
 		defaultKey = client.keys[1],
 		onPressed = function()
@@ -866,11 +866,12 @@ local function registerCommands()
 	})
 
 	lib.addKeybind({
-		name = 'hotbar',
+		name = 'pd_hotbar', -- pd_core: renamed from 'hotbar' so the F1 default replaces a saved TAB (the GTA weapon wheel)
 		description = locale('disable_hotbar'),
 		defaultKey = client.keys[3],
 		onPressed = function()
-			if EnableWeaponWheel or not invHotkeys or IsNuiFocused() or lib.progressActive() then return end
+			-- pd_core: hotbar works with the GTA weapon wheel on (was: if EnableWeaponWheel or ...)
+			if not invHotkeys or IsNuiFocused() or lib.progressActive() then return end
 			SendNUIMessage({ action = 'toggleHotbar' })
 		end
 	})
@@ -881,7 +882,9 @@ local function registerCommands()
 			description = locale('use_hotbar', i),
 			defaultKey = tostring(i),
 			onPressed = function()
-				if invOpen or EnableWeaponWheel or not invHotkeys or IsNuiFocused() then return end
+				-- pd_core: hotbar keys 1-5 work with the GTA weapon wheel on (was: if invOpen or EnableWeaponWheel or ...).
+				-- pd_core/client/gta.lua disables GTA's number-key weapon select so 1-5 only use the hotbar.
+				if invOpen or not invHotkeys or IsNuiFocused() then return end
 				useSlot(i)
 			end
 		})

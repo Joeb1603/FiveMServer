@@ -21,6 +21,380 @@
         "IsZero": false
       },
       "heading": 13.130209
+    },
+    {
+      "name": "[Test] Police (LSPD)",
+      "coordinates": {
+        "X": 440.09,
+        "Y": -974.92,
+        "Z": 30.69,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 90.0
+    },
+    {
+      "name": "[Test] EMS (ambulance)",
+      "coordinates": {
+        "X": 311.18,
+        "Y": -599.25,
+        "Z": 43.29,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 70.0
+    },
+    {
+      "name": "[Test] Mechanic",
+      "coordinates": {
+        "X": -323.3,
+        "Y": -128.79,
+        "Z": 39.02,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 70.0
+    },
+    {
+      "name": "[Test] Bus driver",
+      "coordinates": {
+        "X": 462.22,
+        "Y": -641.15,
+        "Z": 28.45,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 175.0
+    },
+    {
+      "name": "[Test] Garbage collector",
+      "coordinates": {
+        "X": -322.24,
+        "Y": -1546.02,
+        "Z": 30.02,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 0.0
+    },
+    {
+      "name": "[Test] Taxi",
+      "coordinates": {
+        "X": 895.3,
+        "Y": -179.35,
+        "Z": 75.0,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 240.0
+    },
+    {
+      "name": "[Test] Tow truck",
+      "coordinates": {
+        "X": 471.39,
+        "Y": -1311.03,
+        "Z": 29.21,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 115.0
+    },
+    {
+      "name": "[Test] Trucker",
+      "coordinates": {
+        "X": 153.0,
+        "Y": -3211.68,
+        "Z": 5.91,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 270.0
+    },
+    {
+      "name": "[Test] News reporter",
+      "coordinates": {
+        "X": -598.4,
+        "Y": -929.85,
+        "Z": 24.0,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 90.0
+    },
+    {
+      "name": "[Test] Recycling centre",
+      "coordinates": {
+        "X": 56.0,
+        "Y": 6471.9,
+        "Z": 31.0,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 45.0
+    },
+    {
+      "name": "[Test] Vineyard",
+      "coordinates": {
+        "X": -1877.0,
+        "Y": 2132.0,
+        "Z": 128.0,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 0.0
+    },
+    {
+      "name": "[Test] Diving (coral)",
+      "coordinates": {
+        "X": -1684.13,
+        "Y": -1068.91,
+        "Z": 13.15,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 0.0
+    },
+    {
+      "name": "[Test] City hall (job centre + ID)",
+      "coordinates": {
+        "X": -262.79,
+        "Y": -964.18,
+        "Z": 30.22,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 200.0
+    },
+    {
+      "name": "[Test] Store robbery: register",
+      "coordinates": {
+        "X": 24.47,
+        "Y": -1344.99,
+        "Z": 29.49,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 270.0
+    },
+    {
+      "name": "[Test] Store robbery: keypad safe",
+      "coordinates": {
+        "X": 31.19,
+        "Y": -1339.27,
+        "Z": 29.5,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 270.0
+    },
+    {
+      "name": "[Test] Store robbery: padlock safe",
+      "coordinates": {
+        "X": -1220.85,
+        "Y": -916.05,
+        "Z": 11.33,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 120.0
+    },
+    {
+      "name": "[Test] Fleeca bank",
+      "coordinates": {
+        "X": 146.92,
+        "Y": -1046.11,
+        "Z": 29.36,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 250.0
+    },
+    {
+      "name": "[Test] Paleto bank",
+      "coordinates": {
+        "X": -105.61,
+        "Y": 6472.03,
+        "Z": 31.62,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 45.0
+    },
+    {
+      "name": "[Test] Pacific Standard",
+      "coordinates": {
+        "X": 261.95,
+        "Y": 223.11,
+        "Z": 106.28,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 250.0
+    },
+    {
+      "name": "[Test] Power stations (blackout)",
+      "coordinates": {
+        "X": 708.92,
+        "Y": 117.49,
+        "Z": 80.95,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 0.0
+    },
+    {
+      "name": "[Test] Vangelico jewellery store",
+      "coordinates": {
+        "X": -624.3,
+        "Y": -215.22,
+        "Z": 52.54,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 118.0
+    },
+    {
+      "name": "[Test] House robbery",
+      "coordinates": {
+        "X": 495.25,
+        "Y": -1823.31,
+        "Z": 28.87,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 50.0
+    },
+    {
+      "name": "[Test] Armoured truck",
+      "coordinates": {
+        "X": 960.78,
+        "Y": -216.25,
+        "Z": 75.25,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 1.8
+    },
+    {
+      "name": "[Test] Vehicle shop (PDM)",
+      "coordinates": {
+        "X": -45.67,
+        "Y": -1098.34,
+        "Z": 26.42,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 70.0
+    },
+    {
+      "name": "[Test] Used car sales (Larry's)",
+      "coordinates": {
+        "X": 1235.61,
+        "Y": 2733.44,
+        "Z": 37.4,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 0.0
+    },
+    {
+      "name": "[Test] Garages + impound",
+      "coordinates": {
+        "X": 218.66,
+        "Y": -804.08,
+        "Z": 30.7,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 70.0
+    },
+    {
+      "name": "[Test] Los Santos Customs",
+      "coordinates": {
+        "X": -344.0,
+        "Y": -121.0,
+        "Z": 39.0,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 160.0
+    },
+    {
+      "name": "[Test] Car wash",
+      "coordinates": {
+        "X": 25.29,
+        "Y": -1391.96,
+        "Z": 29.33,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 270.0
+    },
+    {
+      "name": "[Test] Scrapyard",
+      "coordinates": {
+        "X": 2403.51,
+        "Y": 3127.95,
+        "Z": 48.15,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 250.0
+    },
+    {
+      "name": "[Test] Banks + ATMs",
+      "coordinates": {
+        "X": 149.46,
+        "Y": -1042.09,
+        "Z": 29.37,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 340.0
+    },
+    {
+      "name": "[Test] Pawn shop",
+      "coordinates": {
+        "X": 412.34,
+        "Y": 314.81,
+        "Z": 103.13,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 210.0
+    },
+    {
+      "name": "[Test] 24/7, liquor, YouTool",
+      "coordinates": {
+        "X": 25.7,
+        "Y": -1347.3,
+        "Z": 29.5,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 270.0
+    },
+    {
+      "name": "[Test] Ammu-Nation",
+      "coordinates": {
+        "X": 22.56,
+        "Y": -1109.89,
+        "Z": 29.8,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 160.0
+    },
+    {
+      "name": "[Test] Black market (arms)",
+      "coordinates": {
+        "X": 309.09,
+        "Y": -913.75,
+        "Z": 56.46,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 0.0
     }
   ],
   "blips": [

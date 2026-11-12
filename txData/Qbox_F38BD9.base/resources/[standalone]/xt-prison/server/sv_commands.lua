@@ -93,6 +93,7 @@ if config.EnableJailCommand then
                 })
                 notifyTitle = (locale('notify.updated_players_times')):format(getCharName(targetSource), setTime)
             else
+                pdAuthorizeJail(targetSource, setTime) -- pd_core: see pdJailAuth in bridge/compat/server.lua
                 lib.callback.await('xt-prison:client:enterJail', targetSource, setTime)
             end
 

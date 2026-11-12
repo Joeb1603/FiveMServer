@@ -466,8 +466,8 @@ RegisterNetEvent('qbx_properties:server:rentProperty', function(propertyId)
     end
 
     exports.qbx_core:Notify(playerSource, string.format('Successfully started renting %s', property.property_name), 'success')
-    MySQL.update('UPDATE properties SET owner = ? WHERE id = ?', {player.PlayerData.citizenid, propertyId})
-    startRentThread()
+    MySQL.update.await('UPDATE properties SET owner = ? WHERE id = ?', {player.PlayerData.citizenid, propertyId})
+    startRentThread(propertyId) -- pd_core: was startRentThread() with no id, so rent was never charged (and owner was not awaited)
 
     logger.log({
         source = playerSource,

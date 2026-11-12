@@ -1,5 +1,5 @@
 return {
-    menuKey = 'I', -- Key to open the HUD menu
+    menuKey = 'F10', -- pd_core: was 'I' (ox_inventory key), then F9 (vehicle radio toggle). Key to open the HUD menu
     useMPH = true, -- If true, speed math will be done as MPH, if false KPH will be used (YOU HAVE TO CHANGE CONTENT IN STYLES.CSS TO DISPLAY THE CORRECT TEXT)
 
     stress = {

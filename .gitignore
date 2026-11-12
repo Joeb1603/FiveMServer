@@ -22,6 +22,14 @@
 /txData/Qbox_F38BD9.base/db/
 /txData/Qbox_F38BD9.base/.replxx_history
 
+# Dev tooling: downloaded binaries (luacheck.exe), devexec result files
+/tools/bin/
+/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.json
+/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.jpg
+/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.png
+/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/inbox.txt
+__pycache__/
+
 # C# build output and IDE files
 /src/**/bin/
 /src/**/obj/

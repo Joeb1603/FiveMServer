@@ -11,8 +11,8 @@
     },
     "general": {
       "useResourceIntegration": true,
-      "toggleKey": "m",
-      "toggleCommand": "phone",
+      "toggleKey": "F3",
+      "toggleCommand": "openphone",
       "defaultLanguage": "en",
       "showId": false,
       "phoneNumberFormat": "/(\\d{3})(\\d{3})(\\d{4})/"

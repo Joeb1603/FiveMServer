@@ -14,9 +14,9 @@ AddStateBagChangeHandler('crouch', ('player:%s'):format(cache.serverId), functio
 end)
 
 lib.addKeybind({
-  name = 'crouch',
+  name = 'pd_crouch', -- pd_core: renamed from 'crouch' so J replaces a saved K
   description = 'Crouch',
-  defaultKey = 'K',
+  defaultKey = 'J', -- pd_core: was 'K', which is also ox_inventory's secondary-inventory key
   onReleased = function(self)
     if cache.vehicle then return end
       LocalPlayer.state:set("crouch", not LocalPlayer.state.crouch, false)

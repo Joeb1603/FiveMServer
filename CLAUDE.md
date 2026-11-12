@@ -14,7 +14,8 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `UltimateQBX/` | FXServer binaries (`FXServer.exe` starts txAdmin) |
 | `txData/default/` | txAdmin profile; logs in `txData/default/logs/` (`fxserver.log` = server console) |
 | `txData/Qbox_F38BD9.base/` | **The live server data**: `server.cfg`, `ox.cfg`, `resources/` |
-| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `vMenu` |
+| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `vMenu`, `pd_devbridge` (dev only) |
+| `tools/fivem/` | Dev tooling: RCON, devexec, log readers, lint (see "Live testing") |
 | `src/CharacterCreator/` | C# source for the creator (built DLL is copied into `[custom]/CharacterCreator`) |
 | `backups/pre-pd-changes/` | Untouched originals of every Qbox/ox/vMenu file we edited (same relative paths) |
 | `backups/db/` | `mariadb-dump` snapshots taken before each DB wipe |
@@ -31,12 +32,21 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 
 ## Running and testing
 
-- **Start:** run `UltimateQBX\FXServer.exe`. txAdmin then auto-starts the server. Game: `localhost:30120`. Panel: http://localhost:40120.
+- **Start:** run `UltimateQBX\FXServer.exe` (from a shell: `Start-Process` it with that folder as the working dir; killing every `FXServer` process and relaunching is a full restart). txAdmin then auto-starts the server. Game: `localhost:30120`. Panel: http://localhost:40120.
 - Make sure no other `FXServer` process is running first, or the ports clash.
 - **Reload after changes:** run `restart <resource>` / `ensure <resource>` in the txAdmin console, or restart the whole server. Restart the whole server after editing `server.cfg`, `ox.cfg` or Qbox configs. For the creator, run `restart CharacterCreator` then `ensure pd_core`, then reconnect: the join flow only runs on connect.
 - **Server errors** appear in `txData/default/logs/fxserver.log`.
-- **Client errors** only appear in the in-game F8 console. Almost all our logic is client-side, so it can only be verified in-game.
-- No Lua interpreter is installed locally, so Lua can't be syntax-checked here.
+- **Client errors** appear in the in-game F8 console, which is also written to `%LOCALAPPDATA%\FiveM\FiveM.app\logs\CitizenFX_log_*.log` (one file per game launch). Almost all our logic is client-side, so it can only be verified with a client connected.
+- **Lint:** `python tools/fivem/lint.py` (luacheck + `.luacheckrc`, handles CfxLua `+=`). Run it after every Lua edit. There's no Lua interpreter, so this is the only offline check.
+
+### Live testing from the terminal (`tools/fivem/`, see its README)
+- `python tools/fivem/rcon.py "restart pd_core"`: runs console commands and prints the log lines they produced, so there's no need to ask Joe to type into txAdmin. Real RCON is refused under txAdmin (`txAdminServerMode`), so it goes through `pd_devbridge/inbox.txt`, which the resource runs with `ExecuteCommand` (`add_ace resource.pd_devbridge command allow` in `permissions.cfg`).
+- `python tools/fivem/devexec.py "<lua>"` or `--file tools/fivem/snippets/<x>.lua`: runs Lua in the connected client (or `--target server`) via the `[custom]/pd_devbridge` resource and returns JSON. Use it to check state after a change (coords, wanted, state bags, entity ownership) and to trigger things (kill, teleport, set wanted).
+- `python tools/fivem/logs.py client|server [--errors] [--grep re]`: read both logs yourself instead of asking for F8 output.
+- `python tools/fivem/screenshot.py` prints a path to open with Read. It captures the game frame (no NUI: HUD icons, ox_lib menus, inventory and phone are missing) via the existing `[standalone]/screencapture` (which `provide`s screenshot-basic; npwd depends on it, so never add a second screenshot-basic). `--window` captures the desktop instead and needs the game window visible.
+- Hot-restarting shared resources (`screencapture`, anything others depend on) crashed FXServer once. Restart only our own resources live; for anything else, do a full restart (kill every `FXServer` process, then relaunch `FXServer.exe`).
+- Needs `set pd_devbridge true` in `server.cfg` (the `rcon_password` there is unused under txAdmin). **Local dev only:** it's off in `server.cfg.example` and must be off on a public server. `devexec` is console-only; the bridge does nothing while the convar is false.
+- A real client still has to be connected (Joe in-game). There's no headless client, and GTA ignores synthetic keypresses, so drive things through natives in `devexec`, not input.
 - **Database:** MariaDB 13 (`C:\Program Files\MariaDB 13.0\bin\mariadb.exe`, `mariadb-dump.exe`). The connection string is in `server.cfg` (`mysql_connection_string`). The DB is `Qbox_F38BD9`.
 
 ### Resetting player data (to test the new-player creator)
@@ -56,7 +66,10 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `client/wanted.lua` | Every frame: hides wanted stars (HUD 1) and police radar blips, recolours the minimap wanted flash, disables wanted music, the police scanner and police reports |
 | `client/death.lua` | `pd_core:client:localPlayerDied` (from patched `qbx_medical`) does an instant black fade, resurrects at the PD, full health, clears the wanted level. Also catches `qbx_medical` laststand/died events and has a dead-ped fallback loop |
 | `client/police.lua` | Cops (ped types 6/27/29) in a vehicle can't drive-by (combat attribute 2) unless the player they're in combat with is at `copDrivebyMinWanted`+. Every client handles the cops it has network control of. Each client shares its wanted level as the player state bag `pdWanted` |
-| `client/gta.lua` | Re-enables random cops and distant sirens and sets max wanted 5 (re-applied every 10s, because `qbx_ignore` hard-codes them off). Calls `exports.ox_inventory:weaponWheel(true)` so the GTA weapon wheel works |
+| `client/gta.lua` | Re-enables random cops and distant sirens and sets max wanted 5 (re-applied every 10s, because `qbx_ignore` hard-codes them off). Calls `exports.ox_inventory:weaponWheel(true)` so the GTA weapon wheel works, and disables GTA's number-key weapon select on 1-5 (controls 157/158/160/164/165) so those keys only use the ox_inventory hotbar |
+| `shared/testfeatures.lua` | **Test menu catalogue** (data only): every Qbox feature with its setup (job/items/money/licences/time/ped weapons/special), teleports, steps and a 2-player flag. Add new features here |
+| `server/testmode.lua` | Test menu server side. Every callback checks the `admin` ace + `exports.qbx_core:IsOptin`. The client sends only a feature id or tool name; the server grants from its own copy of the catalogue (items/money are topped up, not stacked). Specials: `jail` (xt-prison `PdJailPlayer`), `apartment` (qbx_properties `PdGrantApartment`), `dealer` (qbx_drugs `PdEnsureDealer`, dealer `PDTest`). Tools: heal, time, unemployed, jail release, restart robbery resources (needs `add_ace resource.pd_core` for `command.restart`, `command.stop` and `command.start`: restart runs stop + start internally), downed toggle, weed fast-grow |
+| `client/testmenu.lua` | `/testmenu` or F6 (admin, after `/optin`). vMenu-style ox_lib menu: Tools + categories > feature > Set me up / Teleport / Steps / Tested tick. Ticks are client KVP `pd_test_<id>`. Backspace = back. "Allow downed state" sets the `pdAllowDowned` player state bag (server-set), which makes `death.lua` and the patched `qbx_medical/client/dead.lua` let stock last stand/death run for that player only |
 
 ## CharacterCreator (C# / NativeUI, `src/CharacterCreator`)
 
@@ -76,7 +89,8 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 
 Every edit is marked with a `pd_core:` comment, and the original is in `backups/pre-pd-changes/`.
 
-- **`server.cfg`:** empty join/quit chat messages, `qbx:acknowledge true`, empty `qbx:motd`, `stop qbx_spawn`, `exec resources/[custom]/vMenu/config/permissions.cfg`, `ensure [custom]`.
+- **`server.cfg`:** empty join/quit chat messages, `qbx:acknowledge true`, empty `qbx:motd`, `stop qbx_spawn`, `exec resources/[custom]/vMenu/config/permissions.cfg`, `ensure [custom]`, `setr scully_emotemenu:pointKey "SEMICOLON"` (B is seatbelt, Y is cruise control), `rcon_password` + `set pd_devbridge true` (dev tooling, off in the example).
+- **`permissions.cfg`:** `add_ace resource.pd_core command.restart/stop/start allow` (test menu cooldown reset; `restart` alone is denied at its inner stop/start), `add_ace resource.pd_devbridge command allow` (dev bridge inbox).
 - **`ox.cfg`:**
   - `inventory:weaponmismatch false`, so ped weapons aren't stripped.
   - `inventory:keys ["I","K","F1"]`, so TAB is free for the weapon wheel.
@@ -95,8 +109,22 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
 - **`qbx_medical`:**
   - `fxmanifest.lua`: `client/damage/*.lua` and `client/wounding.lua` unloaded, so there's no bleeding, limping, injuries or injury alerts.
   - `client/pd_stubs.lua` (new): no-op versions of `EnableDamageEffects`, `DisableDamageEffects`, `EnableBleeding`, `DisableBleeding`, `MakePlayerBlackout`, `MakePlayerFadeOut` and `RemoveBleed`, because `qbx_ambulancejob` calls them.
-  - `client/dead.lua`: the `gameEventTriggered` death handler hands off to `pd_core:client:localPlayerDied` while pd_core is running, so there's no last stand.
+  - `client/dead.lua`: the `gameEventTriggered` death handler hands off to `pd_core:client:localPlayerDied` while pd_core is running, so there's no last stand, unless the player's `pdAllowDowned` state bag is on (test menu EMS toggle).
 - **`qbx_ambulancejob/config/server.lua`:** `wipeInvOnRespawn = false`.
+- **`qbx_ambulancejob/server/main.lua`:** `registerArmory` retries until ox_inventory's `RegisterShop` export exists (it used to fail with "No such export RegisterShop" at startup, so the EMS armory never registered).
+- **Test-menu fixes (features that were blocked or broken):**
+  - `ox_inventory/client.lua`: the hotbar keys 1-5 and the F1 hotbar toggle no longer bail out when `EnableWeaponWheel` is on. `weaponWheel(true)` used to kill the whole hotbar; weapon and ammo items stay blocked, as intended.
+  - `ox_inventory/data/items.lua`: added `markedbills`, `microwave`, `tablet`, `iphone`, `samsungphone`, `laptop`, `heavyarmor`, `police_stormram`, `medikit` (used by robbery rewards, pawnshop, police car items, Medicine shop).
+  - `ox_inventory/data/shops.lua`: targets added for Medicine, BlackMarketArms, YouTool #2 and Liquor #7 (unreachable with `inventory:target true`).
+  - `qbx_houserobbery/config/server.lua` `minimumPolice = 0`; `qbx_truckrobbery/config/server.lua` `numRequiredPolice = 0`.
+  - `qbx_storerobbery/config/shared.lua`: registers 29-33 pointed one safe too far (33 pointed at a missing safe and errored); safe 3 was a duplicate of safe 2 and is now the Grove St safe (from the qb original).
+  - `xt-prison`: `bridge/compat/server.lua` adds jail-time authorisation (`pdAuthorizeJail`/`pdConsumeJailAuth`) and the `PdJailPlayer` export; `server/sv_main.lua` `setJailStatus` only accepts the authorised time (clients could release themselves) and the cop count uses `utils.isCop` (was `config.policeJobs`, always 0); `server/sv_prisonbreak.lua` alarm and item-removal chances were inverted; `server/sv_commands.lua` authorises `/jail`.
+  - `qbx_drugs`: `client/deliveries.lua` dealer zones ported from qb-target/PolyZone to ox_target/ox_lib zones, dealer shop is an ox_lib menu (was a qb-inventory event); `server/deliveries.lua` adds `qb-drugs:server:buyDealerItem` (validated purchase) and the `PdEnsureDealer` export.
+  - `qbx_lapraces`: `server/main.lua` creators = the `admin` ace (was a `"PUTCID"` placeholder + qb permissions); new `client/pd_menu.lua` (`/races`) replaces the missing qb-phone racing app; `fxmanifest.lua` loads it.
+  - `qbx_properties`: `server/apartmentselect.lua` body moved into `selectApartment()` + `PdGrantApartment` export (no first-character creator); `server/property.lua` rent thread gets the property id (rent was never charged); `config/shared.lua` `furnitured_midapart` commented out (model not streamed).
+  - `qbx_weed/client/main.lua`: `invBusy` cleared after planting/feeding (it locked the inventory).
+  - Key clashes: `qbx_hud` menu `I` → F10 (F9 is the vehicle radio toggle), NPWD phone `m` → F3 (`npwd/config.json`), `qbx_crouch` `K` → J (K is ox_inventory's second key), scully point B → `;` (`SEMICOLON`; B is seatbelt, Y is cruise control). FiveM saves a player's key per command name, so a changed default never reaches anyone who already joined. Every moved key therefore also gets a **renamed keybind**, so the new default applies to everyone and the old saved key goes dead: `qbx_hud/client/main.lua` `hud_menu` → `pd_hud_menu`, scully `client/modules/point.lua` `pointKey` → `pd_point`, `qbx_crouch` `crouch` → `pd_crouch`, npwd `toggleCommand` `phone` → `openphone` (so the chat command is `/openphone`). ox_inventory `client.lua` `inv` → `pd_inv` (stock Qbox saved F2, which is vMenu noclip) and `hotbar` → `pd_hotbar` (stock saved TAB, the weapon wheel). Do the same for any future key change; never ask players to rebind.
+  - `[custom]/vMenu/config/locations.json`: `[Test] ...` teleports for each test-menu feature (generated from the catalogue).
 - **`qbx_vehiclekeys/config`:**
   - `shared.lua`: default `noLock = true`, `shared = true`, so no keys, locks or hotwiring.
   - `client.lua`: `carjackEnable = false`.
@@ -124,7 +152,10 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
 
 ## Known issues and things tried
 
-- **`qbx_ambulancejob` startup error:** `No such export RegisterShop in resource ox_inventory`. It was there before our changes and only affects the EMS armoury shop.
+- **Test menu, needs 2 players:** cuffing/escort/jail of another player, EMS revive/treat of another player, boss menu hire. Single-player you can only test your own side.
+- **Pawnshop ban trap:** `qbx_pawnshop` server events permanently ban a player who fires them more than 5m from the shop. Never trigger them remotely (the test menu only teleports you there).
+- **xt-prison is still client-authoritative for the countdown:** the client ticks its own `jailTime` state bag down and sets it on checkout. The callback route is fixed, but a modified client could still edit its state bag.
+- **Drug corner selling / deliveries** use `animations:client:EmoteCommandStart` and `InteractSound_SV:PlayOnSource`, which aren't installed: no knock sound or delivery emote, otherwise works.
 - **Not persisted:** ped weapons and vMenu appearance changes don't survive a disconnect. Car damage is partly saved by Qbox garages (health, windows, doors, tyres) but not dents.
 - **Cop-car shotgun reward:** ox_inventory still blocks it with `DisablePlayerVehicleRewards` every frame inside its own code.
 - **First-person FOV (all scrapped):**

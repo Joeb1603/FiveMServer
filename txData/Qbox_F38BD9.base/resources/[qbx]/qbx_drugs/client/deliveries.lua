@@ -6,7 +6,7 @@ local waitingDelivery = nil
 local activeDelivery = nil
 local deliveryTimeout = 0
 local waitingKeyPress = false
-local dealerCombo = false
+local clearDealerZones -- pd_core: forward declaration, defined above InitZones
 local drugDeliveryZone
 
 ---@diagnostic disable-next-line: param-type-mismatch
@@ -15,7 +15,7 @@ AddStateBagChangeHandler('isLoggedIn', nil, function(_, _, value)
         sharedConfig.dealers = lib.callback.await('qb-drugs:server:RequestConfig', false)
         InitZones()
     else
-        if not config.useTarget and dealerCombo then dealerCombo:destroy() end
+        clearDealerZones() -- pd_core: was dealerCombo:destroy() (PolyZone)
     end
 end)
 
@@ -31,19 +31,38 @@ local function getClosestDealer()
     end
 end
 
----@todo Move to ox_inventory Shop
+-- pd_core: was TriggerServerEvent('inventory:server:OpenInventory', 'shop', ...), a qb-inventory
+-- event that ox_inventory doesn't handle, so the shop never opened. Now an ox_lib menu; the
+-- server (qb-drugs:server:buyDealerItem) checks distance, rep, stock and cash.
 local function openDealerShop()
     getClosestDealer()
-    local repItems = {}
-    repItems.label = sharedConfig.dealers[currentDealer].name
-    repItems.items = {}
-    repItems.slots = 30
-    for k, _ in pairs(sharedConfig.dealers[currentDealer].products) do
-        if QBX.PlayerData.metadata.dealerrep >= sharedConfig.dealers[currentDealer].products[k].minrep then
-            repItems.items[k] = sharedConfig.dealers[currentDealer].products[k]
+    if not currentDealer then return end
+    local dealerKey = currentDealer
+    local dealer = sharedConfig.dealers[dealerKey]
+    local itemList = exports.ox_inventory:Items()
+    local options = {}
+    for slot, product in pairs(dealer.products) do
+        if QBX.PlayerData.metadata.dealerrep >= product.minrep then
+            local label = itemList[product.name] and itemList[product.name].label or product.name
+            options[#options + 1] = {
+                title = label,
+                description = ('$%d each, %d in stock'):format(product.price, product.amount),
+                disabled = product.amount < 1,
+                onSelect = function()
+                    local input = lib.inputDialog(label, {
+                        { type = 'number', label = 'Amount', default = 1, min = 1, max = math.min(100, product.amount), required = true },
+                    })
+                    if not input or not input[1] then return end
+                    TriggerServerEvent('qb-drugs:server:buyDealerItem', dealerKey, slot, math.floor(input[1]))
+                end,
+            }
         end
     end
-    TriggerServerEvent('inventory:server:OpenInventory', 'shop', 'Dealer_'..sharedConfig.dealers[currentDealer].name, repItems)
+    if #options == 0 then
+        return exports.qbx_core:Notify(locale('error.item_unavailable'), 'error')
+    end
+    lib.registerContext({ id = 'qbx_drugs_dealer_shop', title = locale('info.dealer_name', dealer.name), options = options })
+    lib.showContext('qbx_drugs_dealer_shop')
 end
 
 local function knockDoorAnim(home)
@@ -176,6 +195,7 @@ end
 -- PolyZone specific functions
 
 function AwaitingInput()
+    if waitingKeyPress then return end -- pd_core: avoid two key loops (knockDoorAnim re-calls this)
     CreateThread(function()
         waitingKeyPress = true
         while waitingKeyPress do
@@ -202,117 +222,86 @@ function AwaitingInput()
     end)
 end
 
-function InitZones()
-    if config.useTarget then
-        for k, v in pairs(sharedConfig.dealers) do
-            ---@todo Move to ox_target
+-- pd_core: InitZones rewritten. The target branch called exports['qb-target'] (not installed)
+-- and the non-target branch was commented-out PolyZone code, so no dealer was ever usable.
+-- Now: ox_target box zones when UseTarget is true, ox_lib box zones + text UI otherwise.
+local dealerZones = {}
 
-            exports['qb-target']:AddBoxZone('dealer_'..k, vector3(v.coords.x, v.coords.y, v.coords.z), 1.5, 1.5, {
-                name = 'dealer_'..k,
-                heading = v.heading,
-                minZ = v.coords.z - 1,
-                maxZ = v.coords.z + 1,
-                debugPoly = false,
-            }, {
+local function isDealerOpen(dealer)
+    local hours = GetClockHours()
+    local min, max = dealer.time.min, dealer.time.max
+    if max < min then
+        return hours <= max or hours >= min
+    end
+    return hours >= min and hours <= max
+end
+
+clearDealerZones = function()
+    for i = 1, #dealerZones do
+        local zone = dealerZones[i]
+        if type(zone) == 'table' then
+            zone:remove()
+        else
+            exports.ox_target:removeZone(zone)
+        end
+    end
+    dealerZones = {}
+    waitingKeyPress = false
+    lib.hideTextUI()
+end
+
+function InitZones()
+    clearDealerZones()
+    for k, v in pairs(sharedConfig.dealers) do
+        local coords = vec3(v.coords.x, v.coords.y, v.coords.z)
+        if config.useTarget then
+            dealerZones[#dealerZones + 1] = exports.ox_target:addBoxZone({
+                coords = coords,
+                size = vec3(1.5, 1.5, 2.0),
+                rotation = v.heading or 0.0,
+                debug = false,
                 options = {
                     {
+                        name = 'qbx_drugs_request_' .. k,
                         icon = 'fas fa-user-secret',
                         label = locale('info.target_request'),
-                        action = function()
-                            requestDelivery()
-                        end,
-                        canInteract = function()
-                            getClosestDealer()
-                            local hours = GetClockHours()
-                            local min = sharedConfig.dealers[currentDealer].time.min
-                            local max = sharedConfig.dealers[currentDealer].time.max
-                            if max < min then
-                                if hours <= max then
-                                    if not waitingDelivery then
-                                        return true
-                                    end
-                                elseif hours >= min then
-                                    if not waitingDelivery then
-                                        return true
-                                    end
-                                end
-                            else
-                                if hours >= min and hours <= max then
-                                    if not waitingDelivery then
-                                        return true
-                                    end
-                                end
-                            end
-                        end
+                        distance = 1.5,
+                        onSelect = function() requestDelivery() end,
+                        canInteract = function() return not waitingDelivery and isDealerOpen(v) end,
                     },
                     {
+                        name = 'qbx_drugs_shop_' .. k,
                         icon = 'fas fa-user-secret',
                         label = locale('info.target_openshop'),
-                        action = function()
-                            openDealerShop()
-                        end,
-                        canInteract = function()
-                            getClosestDealer()
-                            local hours = GetClockHours()
-                            local min = sharedConfig.dealers[currentDealer].time.min
-                            local max = sharedConfig.dealers[currentDealer].time.max
-                            if max < min then
-                                if hours <= max then
-                                    return true
-                                elseif hours >= min then
-                                    return true
-                                end
-                            else
-                                if hours >= min and hours <= max then
-                                    return true
-                                end
-                            end
-                        end
-                    }
+                        distance = 1.5,
+                        onSelect = function() openDealerShop() end,
+                        canInteract = function() return isDealerOpen(v) end,
+                    },
                 },
-                distance = 1.5
+            })
+        else
+            dealerZones[#dealerZones + 1] = lib.zones.box({
+                coords = coords,
+                size = vec3(1.5, 1.5, 2.0),
+                rotation = v.heading or 0.0,
+                debug = false,
+                onEnter = function()
+                    lib.showTextUI(locale(dealerIsHome and 'info.other_dealers_button' or 'info.knock_button'), { position = 'left-center' })
+                    AwaitingInput()
+                end,
+                onExit = function()
+                    waitingKeyPress = false
+                    dealerIsHome = false
+                    lib.hideTextUI()
+                end,
             })
         end
-    else
-        ---@TODO Move to ox_lib Zoning
-
-        --[[ local dealerPoly = {}
-        for k, v in pairs(sharedConfig.dealers) do
-            dealerPoly[#dealerPoly+1] = BoxZone:Create(vector3(v.coords.x, v.coords.y, v.coords.z), 1.5, 1.5, {
-                heading = -20,
-                name='dealer_'..k,
-                debugPoly = false,
-                minZ = v.coords.z - 1,
-                maxZ = v.coords.z + 1,
-            })
-        end
-
-        if table.type(dealerPoly) == 'empty' then return end
-
-        dealerCombo = ComboZone:Create(dealerPoly, {name = 'dealerPoly'})
-        dealerCombo:onPlayerInOut(function(isPointInside)
-            if isPointInside then
-                if not dealerIsHome then
-                    lib.showTextUI(locale('info.knock_button'), { position = 'left-center' })
-                    AwaitingInput()
-                elseif dealerIsHome then
-                    lib.showTextUI(locale('info.other_dealers_button'), { position = 'left-center' })
-                    AwaitingInput()
-                end
-            else
-                waitingKeyPress = false
-                lib.hideTextUI()
-            end
-        end) ]]--
-
-        return
     end
 end
 
 -- Events
 
 RegisterNetEvent('qb-drugs:client:RefreshDealers', function(DealerData)
-    if not config.useTarget and dealerCombo then dealerCombo:destroy() end
     sharedConfig.dealers = DealerData
     Wait(1000)
     InitZones()

@@ -63,6 +63,35 @@ RegisterNetEvent('qb-drugs:server:updateDealerItems', function(itemData, amount,
     TriggerClientEvent('qb-drugs:client:setDealerItems', -1, {name = product.name, slot = itemData.slot}, amount, dealer)
 end)
 
+-- pd_core: purchase handler for the ox_lib dealer shop (client openDealerShop). The original
+-- shop went through qb-inventory, which handled payment; ox_inventory has no equivalent.
+RegisterNetEvent('qb-drugs:server:buyDealerItem', function(dealer, slot, amount)
+    local src = source
+    local player = exports.qbx_core:GetPlayer(src)
+    if not player or type(slot) ~= 'number' or slot % 1 ~= 0 or type(amount) ~= 'number'
+        or amount % 1 ~= 0 or amount < 1 or amount > 100 or not isNearDealer(src, dealer) then return end
+
+    local product = sharedConfig.dealers[dealer].products[slot]
+    if not product or player.PlayerData.metadata.dealerrep < product.minrep or product.amount < amount then
+        return exports.qbx_core:Notify(src, locale('error.item_unavailable'), 'error')
+    end
+    if not exports.ox_inventory:CanCarryItem(src, product.name, amount) then
+        return exports.qbx_core:Notify(src, 'You can\'t carry that much', 'error')
+    end
+
+    local cost = product.price * amount
+    if not player.Functions.RemoveMoney('cash', cost, 'drug-dealer-purchase') then
+        return exports.qbx_core:Notify(src, 'Not enough cash', 'error')
+    end
+    if not exports.ox_inventory:AddItem(src, product.name, amount) then
+        player.Functions.AddMoney('cash', cost, 'drug-dealer-refund')
+        return exports.qbx_core:Notify(src, locale('error.item_unavailable'), 'error')
+    end
+
+    product.amount = product.amount - amount
+    TriggerClientEvent('qb-drugs:client:setDealerItems', -1, {name = product.name, slot = slot}, amount, dealer)
+end)
+
 lib.callback.register('qb-drugs:server:requestDelivery', function(source, dealer)
     local player = exports.qbx_core:GetPlayer(source)
     if not player or not isNearDealer(source, dealer) then return false end
@@ -243,6 +272,23 @@ lib.addCommand('newdealer', {
         }
         TriggerClientEvent('qb-drugs:client:RefreshDealers', -1, sharedConfig.dealers)
     end)
+end)
+
+-- pd_core: lets the pd_core test menu create a dealer (same as /newdealer, without the chat
+-- command). Returns the dealer's coords; an existing dealer with that name is left as it is.
+exports('PdEnsureDealer', function(dealerName, coords, minTime, maxTime, citizenid)
+    if sharedConfig.dealers[dealerName] then return sharedConfig.dealers[dealerName].coords end
+    MySQL.insert.await('INSERT INTO dealers (name, coords, time, createdby) VALUES (?, ?, ?, ?)', {
+        dealerName, json.encode({x = coords.x, y = coords.y, z = coords.z}), json.encode({min = minTime, max = maxTime}), citizenid or 'pd_core',
+    })
+    sharedConfig.dealers[dealerName] = {
+        name = dealerName,
+        coords = vec3(coords.x, coords.y, coords.z),
+        time = { min = minTime, max = maxTime },
+        products = config.products
+    }
+    TriggerClientEvent('qb-drugs:client:RefreshDealers', -1, sharedConfig.dealers)
+    return sharedConfig.dealers[dealerName].coords
 end)
 
 lib.addCommand('deletedealer', {

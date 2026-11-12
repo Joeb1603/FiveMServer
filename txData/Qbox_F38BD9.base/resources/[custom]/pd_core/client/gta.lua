@@ -25,6 +25,19 @@ RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
     enableWeaponWheel()
 end)
 
+-- Keys 1-5 belong to the ox_inventory hotbar (patched to work with the wheel on), so GTA's own
+-- number-key weapon select on those keys is turned off. Weapons: TAB wheel or mouse scroll.
+-- 1 unarmed, 2 melee, 3 shotgun, 4 heavy, 5 special (6-9 are left alone).
+local NUMBER_WEAPON_SELECT = { 157, 158, 160, 164, 165 }
+CreateThread(function()
+    while true do
+        for i = 1, #NUMBER_WEAPON_SELECT do
+            DisableControlAction(0, NUMBER_WEAPON_SELECT[i], true)
+        end
+        Wait(0)
+    end
+end)
+
 AddEventHandler('onClientResourceStart', function(resource)
     if resource == 'ox_inventory' or resource == GetCurrentResourceName() then
         SetTimeout(1000, enableWeaponWheel)

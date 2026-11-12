@@ -11,7 +11,10 @@ shared_scripts {
     'config.lua',
 }
 
-client_script 'client/main.lua'
+client_scripts {
+    'client/main.lua',
+    'client/pd_menu.lua', -- pd_core: ox_lib front end (/races) replacing the missing qb-phone racing app
+}
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',

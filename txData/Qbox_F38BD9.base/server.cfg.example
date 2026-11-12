@@ -15,6 +15,12 @@ endpoint_add_tcp "0.0.0.0:30120"
 endpoint_add_udp "0.0.0.0:30120"
 
 sv_enforceGameBuild 3258
+
+# pd_core: dev tooling (tools/fivem). Local dev only, never on a public server.
+# rcon_password lets tools/fivem/rcon.py run console commands; pd_devbridge lets
+# devexec run Lua in a connected client. Both are off unless set here.
+#rcon_password "LONG_RANDOM_PASSWORD"
+set pd_devbridge false
 set steam_webApiKey "none"
 
 # Chat Config
@@ -48,6 +54,9 @@ setr qbx:motd ""
 
 # illenium-appearance locale config
 setr illenium-appearance:locale "en"
+
+# pd_core: scully point key moved off B (B is the qbx_seatbelt key)
+setr scully_emotemenu:pointKey "SEMICOLON" # pd_core: B is seatbelt, Y is cruise control
 
 # Renewed-Weathersync config
 setr weather_disablecd true

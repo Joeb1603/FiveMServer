@@ -1,0 +1,34 @@
+# Dev tooling: driving the live server from the terminal
+
+Python 3.9+, stdlib only. Run from the repo root.
+
+| Script | What it does |
+|---|---|
+| `rcon.py "<cmd>"` | Runs a server console command (`restart pd_core`, `ensure x`, ...) and prints the server log lines it produced. Under txAdmin, RCON refuses everything (`txAdminServerMode`), so it writes the command to `pd_devbridge/inbox.txt` and the resource runs it with `ExecuteCommand`. Real RCON is tried first if `rcon_password` is set. |
+| `devexec.py "<lua>"` / `--file x.lua` | Runs Lua in a connected client (`--target first`, the default, or a player id) or on the server (`--target server`) through the `pd_devbridge` resource, and prints the JSON result. Exit 1 if it errored. |
+| `logs.py client\|server [--lines N] [--grep re] [--errors]` | Tails the newest client log (= F8 console, `%LOCALAPPDATA%\FiveM\FiveM.app\logs\CitizenFX_log_*.log`) or `txData/default/logs/fxserver.log`. |
+| `lint.py [paths]` | luacheck over `[custom]` + snippets (or the given files). Handles CfxLua `+=`. Needs `tools/bin/luacheck.exe` (lunarmodules/luacheck v1.2.0 release, gitignored). |
+| `screenshot.py [--target id] [--window]` | Prints the path of a screenshot to open with Read. Default: the game's own frame from the server's `[standalone]/screencapture` (via `devshot` in pd_devbridge), which works with the game fullscreen, minimised or covered, but contains no NUI (HUD icons, ox_lib menus, inventory, phone). `--window` captures the FiveM window from the desktop (it must be visible). Keeps the last 20 in `pd_devbridge/results/`. |
+| `snippets/*.lua` | Ready-made checks: `whereami`, `wanted`, `kill` (death → PD respawn), `copattrs`, `resources`. |
+
+## Enabling (local dev only)
+In `txData/Qbox_F38BD9.base/server.cfg` (see `server.cfg.example`), then restart the server:
+
+```
+set pd_devbridge true
+```
+
+and `permissions.cfg` needs `add_ace resource.pd_devbridge command allow` (already there; it does nothing while the convar is false).
+
+`devexec` code is tried as `return <code>` first, so expressions work directly. Snippets can `Wait()`.
+Vectors come back as `{x,y,z}`; `nil` returns as the string `"nil"`.
+
+## Security
+`pd_devbridge` runs any console command written to its inbox and arbitrary Lua on clients.
+Before running a public server set `pd_devbridge false` (and remove `rcon_password` if you set one).
+`devexec` only accepts the console (source 0); clients can only answer requests the server sent them.
+
+## Gotchas
+- `screencapture` provides `screenshot-basic` and `npwd` depends on it. Never add a separate screenshot-basic: it wins the name, stops screencapture, and the phone stops with it.
+- `ensure <provided name>` restarts the provider (and stops its dependents). After adding a resource folder, run `refresh` first.
+- Hot-restarting resources other resources depend on crashed FXServer once (Mono SIGSEGV). For anything beyond our own resources, prefer a full restart.

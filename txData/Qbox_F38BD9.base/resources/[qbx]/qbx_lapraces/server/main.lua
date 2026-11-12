@@ -88,8 +88,10 @@ local function IsWhitelisted(citizenId)
     local player = exports.qbx_core:GetPlayerByCitizenId(citizenId)
     if not player then return false end
 
-    local perms = exports.qbx_core:GetPermission(player.PlayerData.source)
-    return perms == "admin" or perms == "god"
+    -- pd_core: was exports.qbx_core:GetPermission(...) == "admin"/"god" (qb-core style permissions),
+    -- which never matched on Qbox, and the only whitelisted citizenid was the placeholder "PUTCID".
+    -- Admins (the 'admin' ace, same as qbx_adminmenu) can now create and manage tracks.
+    return IsPlayerAceAllowed(player.PlayerData.source, 'admin')
 end
 
 local function IsNameAvailable(raceName)

@@ -1,5 +1,5 @@
 return {
-    numRequiredPolice = 2, -- Minimum required police to activate mission
+    numRequiredPolice = 0, -- pd_core: was 2; solo sandbox has no on-duty cops -- Minimum required police to activate mission
     activationCost = 500, -- How much is the activation of the mission (clean from the bank)
     missionCooldown = 2700 * 1000, -- Timer every how many missions you can do, default is 600 seconds
 

@@ -211,6 +211,7 @@ local function placePlant(type, item)
         exports.qbx_core:Notify(locale('error.process_canceled'), 'error')
     end
 
+    LocalPlayer.state:set('invBusy', false, true) -- pd_core: invBusy was set above but never cleared, locking the inventory
     ClearPedTasks(cache.ped)
 end
 
@@ -256,6 +257,7 @@ local function foodPlant()
         exports.qbx_core:Notify(locale('error.process_canceled'), 'error')
     end
 
+    LocalPlayer.state:set('invBusy', false, true) -- pd_core: invBusy was set above but never cleared, locking the inventory
     ClearPedTasks(cache.ped)
 end
 
