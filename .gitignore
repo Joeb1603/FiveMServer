@@ -28,7 +28,7 @@
 /src/**/bin/
 /src/**/obj/
 /src/**/.vs/
-/src/**/packages/
+# (NuGet packages/ IS committed so a fresh clone builds without a restore)
 *.user
 *.suo
 

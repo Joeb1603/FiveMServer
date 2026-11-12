@@ -59,7 +59,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 
 ## CharacterCreator (C# / NativeUI, `src/CharacterCreator`)
 
-- **Build:** `dotnet msbuild CharacterCreator.csproj -p:Configuration=Release` (in `src/CharacterCreator/CharacterCreator`).
+- **Build:** `dotnet msbuild CharacterCreator.csproj -p:Configuration=Release` (in `src/CharacterCreator/CharacterCreator`). The NuGet `packages/` folder (CitizenFX.Core.Client) is committed, so no restore is needed. All the code is in `Main.cs`.
 - **Deploy:** copy `bin/Release/CharacterCreator.net.dll` to `[custom]/CharacterCreator/`. `NativeUI.dll` and `stream/NativeUI.ytd` are already there.
 - **Menus:** Sex, Name (ox_lib popup via pd_core), Heritage (mom/dad list + resemblance/skin sliders), Features (grid and line panels with style presets), Appearance (hair + colour/highlight pickers, overlays with opacity + colour panels, eye colour), Apparel (three preset outfits per sex, starting points to tune), Save & Continue.
 - **Applying changes:** each part (heritage, features, hair, overlays, eyes, apparel) is applied only when its own state changes, so the head doesn't flicker.
