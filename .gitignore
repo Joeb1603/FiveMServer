@@ -7,8 +7,6 @@
 # Database dumps contain player data
 /backups/db/
 
-# Old standalone git history of the CharacterCreator (uni GitLab), kept locally only
-/backups/charactercreator-old-git/
 
 # Secrets: licence key + DB connection string. See server.cfg.example
 /txData/Qbox_F38BD9.base/server.cfg

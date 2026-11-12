@@ -27,7 +27,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
   - `txData/Qbox_F38BD9.base/server.cfg` (licence key + DB string), `server.cfg.bkp` and `backups/pre-pd-changes/server.cfg`. `server.cfg.example` is the redacted copy: when you change `server.cfg`, mirror the change there.
   - `txData/admins.json` and `txData/default/` (txAdmin accounts and logs).
   - `backups/db/`, `UltimateQBX/`, `stuff-for-claude/`, server `cache/`/`db/`, and C# `bin/obj/.vs/packages`.
-- `src/CharacterCreator` used to be its own repo (uni GitLab). Its old `.git` was moved to `backups/charactercreator-old-git/` (ignored). It's now plain files in this repo.
+- `src/CharacterCreator` used to be its own repo (uni GitLab "menu-project"). That history was dropped, and it's now plain files in this repo.
 
 ## Running and testing
 
