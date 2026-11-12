@@ -46,7 +46,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 
 ## `pd_core` (Lua, `[custom]/pd_core`)
 
-`config.lua` sets the PD spawn `vec4(441.79, -982.07, 30.69, 178.6)`, the creator room `vec4(402.9, -996.86, -99.0, 181.01)`, default nationality and birthdate, and `respawnDelay`.
+`config.lua` sets the PD spawn `vec4(441.79, -982.07, 30.69, 178.6)`, the creator room `vec4(402.9, -996.86, -99.0, 181.01)`, default nationality and birthdate, `respawnDelay`, and `copDrivebyMinWanted` (5).
 
 | File | Job |
 |---|---|
@@ -55,6 +55,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `client/creator_bridge.lua` | `mugshotIntro`/`holdSign` anims. `pd_core:requestName` opens an ox_lib name dialog and answers `CharacterCreator:setName`. `CharacterCreator:finished(first, last, gender)` calls `qbx_core:server:createCharacter`, saves the look with `illenium-appearance:getPedAppearance` + `saveAppearance`, then spawns at the PD |
 | `client/wanted.lua` | Every frame: hides wanted stars (HUD 1) and police radar blips, recolours the minimap wanted flash, disables wanted music, the police scanner and police reports |
 | `client/death.lua` | `pd_core:client:localPlayerDied` (from patched `qbx_medical`) does an instant black fade, resurrects at the PD, full health, clears the wanted level. Also catches `qbx_medical` laststand/died events and has a dead-ped fallback loop |
+| `client/police.lua` | Cops (ped types 6/27/29) in a vehicle can't drive-by (combat attribute 2) unless the player they're in combat with is at `copDrivebyMinWanted`+. Every client handles the cops it has network control of. Each client shares its wanted level as the player state bag `pdWanted` |
 | `client/gta.lua` | Re-enables random cops and distant sirens and sets max wanted 5 (re-applied every 10s, because `qbx_ignore` hard-codes them off). Calls `exports.ox_inventory:weaponWheel(true)` so the GTA weapon wheel works |
 
 ## CharacterCreator (C# / NativeUI, `src/CharacterCreator`)

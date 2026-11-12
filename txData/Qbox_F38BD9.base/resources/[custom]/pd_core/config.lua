@@ -13,4 +13,8 @@ PD.config = {
 
     -- Wait this long after death before respawning (ms). 0 = instant.
     respawnDelay = 0,
+
+    -- Police may only shoot from vehicles (cars, bikes, helicopters) at this wanted
+    -- level or higher, judged per cop by the player it's fighting. 6 = never.
+    copDrivebyMinWanted = 5,
 }

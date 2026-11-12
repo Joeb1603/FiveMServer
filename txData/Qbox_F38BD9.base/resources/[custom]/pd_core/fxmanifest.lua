@@ -25,4 +25,5 @@ client_scripts {
     'client/wanted.lua',
     'client/death.lua',
     'client/gta.lua',
+    'client/police.lua',
 }
