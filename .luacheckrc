@@ -20,7 +20,8 @@ read_globals = {
 }
 
 -- pd_core shares its namespace + config as globals across its own files.
-globals = { "PD", "Config", "TestFeatures", "GlobalState", "LocalPlayer" } -- state bags are written through these
+-- pd_clothing does the same with Clothing.
+globals = { "PD", "Config", "TestFeatures", "GlobalState", "LocalPlayer", "Clothing" } -- state bags are written through these
 
 exclude_files = {
     "**/vMenu/**",            -- C# resource, Lua there is vendor

@@ -16,6 +16,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `txData/Qbox_F38BD9.base/` | **The live server data**: `server.cfg`, `ox.cfg`, `resources/` |
 | `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `vMenu`, `pd_devbridge` (dev only) |
 | `tools/fivem/` | Dev tooling: RCON, devexec, log readers, lint (see "Live testing") |
+| `tools/clothing/` | Clothing-shop data tooling: raw game dump, catalogue builder, report, and the approved plan (`PLAN.md`) |
 | `src/CharacterCreator/` | C# source for the creator (built DLL is copied into `[custom]/CharacterCreator`) |
 | `backups/pre-pd-changes/` | Untouched originals of every Qbox/ox/vMenu file we edited (same relative paths) |
 | `backups/db/` | `mariadb-dump` snapshots taken before each DB wipe |
@@ -73,6 +74,24 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `shared/testfeatures.lua` | **Test menu catalogue** (data only): every Qbox feature with its setup (job/items/money/licences/time/ped weapons/special), teleports, steps and a 2-player flag. Add new features here |
 | `server/testmode.lua` | Test menu server side. Every callback checks the `admin` ace + `exports.qbx_core:IsOptin`. The client sends only a feature id or tool name; the server grants from its own copy of the catalogue (items/money are topped up, not stacked). Specials: `jail` (xt-prison `PdJailPlayer`), `apartment` (qbx_properties `PdGrantApartment`), `dealer` (qbx_drugs `PdEnsureDealer`, dealer `PDTest`). Tools: heal, time, unemployed, jail release, restart robbery resources (needs `add_ace resource.pd_core` for `command.restart`, `command.stop` and `command.start`: restart runs stop + start internally), downed toggle, weed fast-grow |
 | `client/testmenu.lua` | `/testmenu` or F6 (admin, after `/optin`). vMenu-style ox_lib menu: Tools + categories > feature > Set me up / Teleport / Steps / Tested tick. Ticks are client KVP `pd_test_<id>`. Backspace = back. "Allow downed state" sets the `pdAllowDowned` player state bag (server-set), which makes `death.lua` and the patched `qbx_medical/client/dead.lua` let stock last stand/death run for that player only |
+
+## `pd_clothing` (in progress: GTA Online-style clothing shops)
+
+The approved plan is `tools/clothing/PLAN.md` (milestones M0-M5). Done so far: M0 probe and the data half of M1. The resource `[custom]/pd_clothing` only holds dev tooling and the generated `data/catalog_<sex>.tsv` for now; the shop itself (Lua shell, C# menu in a new `src/ClothingShop`) is not built yet, and the old illenium clothing stores are still in place.
+
+- **Dev jobs:** `python tools/fivem/rcon.py "pd_clothing_dev <probe|dump> [playerId] [m|f]"` runs a job on a connected client and writes `pd_clothing/dev_out/*.json` (gitignored). Console only, and inert unless `set pd_devbridge true`. Wait for `[pd_clothing dev] <job> complete` in the server log.
+- **Pipeline:** `pd_clothing_dev dump` (about 2 minutes, both sexes, uses hidden local peds) → `python tools/clothing/collect.py` (gzips it into `tools/clothing/raw/`, committed) → `python tools/clothing/build_catalog.py` (writes the catalogue and `tools/clothing/report.md`). `python tools/clothing/census.py` explores the dump. The rules live in `tools/clothing/rules.py`.
+- **What the game data holds (build 3258):**
+  - `GetShopPedComponent` / `GetShopPedProp` fill a struct readable from Lua by passing `string.rep('\0', 256)`: lock hash @0, name hash @8, locate (Rockstar's menu group) @16, drawable @24, texture @32, cost @40, slot @48, character @64, text label @72. Every colour has its own hash, label and name (`GetLabelText`).
+  - Real prices exist for only about 13% of items (the rest are 0 or the 9999 placeholder), and there is no cheap/mid/expensive shop field at all. Prices and tiers are therefore mostly our own.
+  - Base-game items (the first ~16 drawables per slot) have no shop data. Their names come from labels `<prefix>_FMM|FMF_<drawable>_<colour>` (U tops, L legs, F feet, T neck, SP under-layer, M masks, HT hats, G glasses, W watches, D decals), which are loaded in the game text.
+  - Forced / variant links are `{hash, value, slot}`. When the hash is `joaat("0")` the value is an index into that slot's base-game items counted drawable by drawable, colour by colour (so male under-layer 240 = drawable 15 = none). Most tops force their arms (slot 3) and many force their under-layer (slot 8).
+  - The restriction-tag native ignores its third argument. The 475 tag names are in `pd_clothing/dev/tags.lua`.
+  - 757 ready-made outfits per sex (`SETUP_SHOP_PED_OUTFIT_QUERY`) give known-good combinations.
+- **Gotchas found the hard way:**
+  - `GetGameTimer()` does not advance inside a frame. A long loop that paces itself with it never yields, freezes the game and gets the client dropped. Yield by counting items.
+  - Queueing a large payload with `TriggerLatentServerEvent` gets the client kicked ("latent event packet overflow"). Send one chunk and wait for the server's ack before the next (`dev/dev_client.lua`).
+  - A dropped client sits at an error screen and ignores `fivem://connect/...`; kill the `FiveM*` processes and launch the link again.
 
 ## CharacterCreator (C# / NativeUI, `src/CharacterCreator`)
 

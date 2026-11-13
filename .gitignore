@@ -28,6 +28,8 @@
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.jpg
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.png
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/inbox.txt
+/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_clothing/dev_out/*
+!/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_clothing/dev_out/.gitkeep
 __pycache__/
 
 # C# build output and IDE files
