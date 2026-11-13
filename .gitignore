@@ -44,3 +44,6 @@ __pycache__/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Clothing audit contact sheets (tools/clothing/audit.py)
+/tools/clothing/audit/

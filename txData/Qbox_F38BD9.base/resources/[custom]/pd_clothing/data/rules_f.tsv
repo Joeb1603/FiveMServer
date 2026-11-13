@@ -1,0 +1,564 @@
+#v1 kind	drawable	[texture]	class (written by tools/clothing/build_catalog.py)
+none	neck	0
+arms	0	bare
+arms	1	bare
+arms	2	bare
+arms	3	covered
+arms	4	bare
+arms	5	bare
+arms	6	covered
+arms	7	covered
+arms	8	unchecked
+arms	9	bare
+arms	10	unchecked
+arms	11	bare
+arms	12	bare
+arms	13	unchecked
+arms	14	bare
+arms	15	bare
+arms	16	glove
+arms	17	unchecked
+arms	18	glove
+arms	19	glove
+arms	20	glove
+arms	21	glove
+arms	22	glove
+arms	23	glove
+arms	24	glove
+arms	25	glove
+arms	26	glove
+arms	27	glove
+arms	28	glove
+arms	29	glove
+arms	30	glove
+arms	31	glove
+arms	32	glove
+arms	33	glove
+arms	34	glove
+arms	35	glove
+arms	36	glove
+arms	37	glove
+arms	38	glove
+arms	39	glove
+arms	40	glove
+arms	41	glove
+arms	42	glove
+arms	43	glove
+arms	44	glove
+arms	45	glove
+arms	46	glove
+arms	47	glove
+arms	48	glove
+arms	49	glove
+arms	50	glove
+arms	51	glove
+arms	52	glove
+arms	53	glove
+arms	54	glove
+arms	55	glove
+arms	56	glove
+arms	57	glove
+arms	58	glove
+arms	59	glove
+arms	60	glove
+arms	61	glove
+arms	62	glove
+arms	63	glove
+arms	64	glove
+arms	65	glove
+arms	66	glove
+arms	67	glove
+arms	68	glove
+arms	69	glove
+arms	70	glove
+arms	71	glove
+arms	72	glove
+arms	73	glove
+arms	74	glove
+arms	75	glove
+arms	76	glove
+arms	77	glove
+arms	78	glove
+arms	79	glove
+arms	80	glove
+arms	81	glove
+arms	82	glove
+arms	83	glove
+arms	84	glove
+arms	85	glove
+arms	86	glove
+arms	87	glove
+arms	88	glove
+arms	89	glove
+arms	90	glove
+arms	91	glove
+arms	92	glove
+arms	93	glove
+arms	94	glove
+arms	95	glove
+arms	96	glove
+arms	97	glove
+arms	98	glove
+arms	99	glove
+arms	100	glove
+arms	101	glove
+arms	102	glove
+arms	103	glove
+arms	104	glove
+arms	105	glove
+arms	106	glove
+arms	107	glove
+arms	108	glove
+arms	109	glove
+arms	110	glove
+arms	111	glove
+arms	112	unchecked
+arms	113	unchecked
+arms	114	unchecked
+arms	115	unchecked
+arms	116	unchecked
+arms	117	unchecked
+arms	118	unchecked
+arms	119	unchecked
+arms	120	unchecked
+arms	121	unchecked
+arms	122	unchecked
+arms	123	unchecked
+arms	124	unchecked
+arms	125	unchecked
+arms	126	unchecked
+arms	127	glove
+arms	128	glove
+arms	129	unchecked
+arms	130	unchecked
+arms	131	bare
+arms	132	glove
+arms	133	glove
+arms	134	glove
+arms	135	glove
+arms	136	glove
+arms	137	glove
+arms	138	glove
+arms	139	glove
+arms	140	glove
+arms	141	glove
+arms	142	glove
+arms	143	glove
+arms	144	glove
+arms	145	glove
+arms	146	glove
+arms	147	glove
+arms	148	glove
+arms	149	glove
+arms	150	glove
+arms	151	glove
+arms	152	glove
+arms	153	bare
+arms	154	glove
+arms	155	glove
+arms	156	glove
+arms	157	glove
+arms	158	glove
+arms	159	glove
+arms	160	glove
+arms	161	bare
+arms	162	glove
+arms	163	glove
+arms	164	glove
+arms	165	glove
+arms	166	glove
+arms	167	glove
+arms	168	glove
+arms	169	glove
+arms	170	glove
+arms	171	glove
+arms	172	glove
+arms	173	glove
+arms	174	glove
+arms	175	glove
+arms	176	glove
+arms	177	glove
+arms	178	glove
+arms	179	glove
+arms	180	glove
+arms	181	glove
+arms	182	glove
+arms	183	glove
+arms	184	glove
+arms	185	glove
+arms	186	glove
+arms	187	glove
+arms	188	glove
+arms	189	glove
+arms	190	glove
+arms	191	glove
+arms	192	glove
+arms	193	glove
+arms	194	glove
+arms	195	glove
+arms	196	glove
+arms	197	glove
+arms	198	glove
+arms	199	glove
+arms	200	glove
+arms	201	glove
+arms	202	glove
+arms	203	glove
+arms	204	glove
+arms	205	unchecked
+arms	206	unchecked
+arms	207	unchecked
+arms	208	unchecked
+arms	209	unchecked
+arms	210	unchecked
+arms	211	glove
+arms	212	glove
+arms	213	glove
+arms	214	glove
+arms	215	glove
+arms	216	glove
+arms	217	glove
+arms	218	glove
+arms	219	glove
+arms	220	glove
+arms	221	glove
+arms	222	glove
+arms	223	glove
+arms	224	glove
+arms	225	glove
+arms	226	glove
+arms	227	glove
+arms	228	glove
+arms	229	unchecked
+arms	230	glove
+arms	231	glove
+arms	232	glove
+arms	233	glove
+arms	234	glove
+arms	235	glove
+arms	236	glove
+arms	237	glove
+arms	238	glove
+arms	239	glove
+arms	240	unchecked
+arms	241	unchecked
+arms	242	unchecked
+arms	243	unchecked
+arms	244	unchecked
+arms	245	unchecked
+arms	246	unchecked
+arms	247	unchecked
+neck	6	0	chain
+neck	6	1	chain
+neck	6	2	chain
+neck	6	3	chain
+neck	6	4	chain
+neck	6	5	chain
+neck	7	0	chain
+neck	7	1	chain
+neck	9	0	scarf
+neck	11	0	chain
+neck	11	1	chain
+neck	11	2	chain
+neck	11	3	chain
+neck	12	0	chain
+neck	12	1	chain
+neck	12	2	chain
+neck	13	0	scarf
+neck	13	1	scarf
+neck	13	2	scarf
+neck	13	3	scarf
+neck	13	4	scarf
+neck	13	5	scarf
+neck	15	0	scarf
+neck	15	1	scarf
+neck	15	2	scarf
+neck	15	3	scarf
+neck	15	4	scarf
+neck	17	0	scarf
+neck	17	1	scarf
+neck	17	2	scarf
+neck	17	3	scarf
+neck	18	0	scarf
+neck	18	1	scarf
+neck	18	2	scarf
+neck	18	3	scarf
+neck	29	0	chain
+neck	29	1	chain
+neck	30	0	chain
+neck	30	1	chain
+neck	31	0	chain
+neck	32	0	chain
+neck	32	1	chain
+neck	33	0	chain
+neck	33	1	chain
+neck	34	0	chain
+neck	34	1	chain
+neck	35	0	chain
+neck	35	1	chain
+neck	36	0	chain
+neck	36	1	chain
+neck	37	0	chain
+neck	37	1	chain
+neck	38	0	chain
+neck	39	0	chain
+neck	39	1	chain
+neck	40	0	chain
+neck	40	1	chain
+neck	41	0	chain
+neck	41	1	chain
+neck	42	0	chain
+neck	42	1	chain
+neck	53	0	chain
+neck	53	1	chain
+neck	54	0	chain
+neck	54	1	chain
+neck	55	0	chain
+neck	55	1	chain
+neck	56	0	chain
+neck	56	1	chain
+neck	57	0	chain
+neck	57	1	chain
+neck	58	0	chain
+neck	58	1	chain
+neck	59	0	chain
+neck	59	1	chain
+neck	60	0	chain
+neck	60	1	chain
+neck	61	0	chain
+neck	61	1	chain
+neck	62	0	chain
+neck	62	1	chain
+neck	63	0	scarf
+neck	63	1	scarf
+neck	63	2	scarf
+neck	63	3	scarf
+neck	63	4	scarf
+neck	63	5	scarf
+neck	64	0	chain
+neck	64	1	chain
+neck	65	0	chain
+neck	65	1	chain
+neck	66	0	chain
+neck	66	1	chain
+neck	67	0	chain
+neck	67	1	chain
+neck	68	0	chain
+neck	68	1	chain
+neck	69	0	chain
+neck	69	1	chain
+neck	70	0	chain
+neck	70	1	chain
+neck	71	0	chain
+neck	71	1	chain
+neck	72	0	chain
+neck	72	1	chain
+neck	73	0	chain
+neck	73	1	chain
+neck	81	0	chain
+neck	81	1	chain
+neck	82	0	chain
+neck	82	1	chain
+neck	83	0	scarf
+neck	83	1	scarf
+neck	83	2	scarf
+neck	84	0	chain
+neck	89	0	chain
+neck	89	1	chain
+neck	90	0	chain
+neck	90	1	chain
+neck	91	0	chain
+neck	91	1	chain
+neck	92	0	chain
+neck	92	1	chain
+neck	93	0	chain
+neck	93	1	chain
+neck	99	0	chain
+neck	100	0	chain
+neck	101	0	chain
+neck	103	0	chain
+neck	104	0	chain
+neck	105	0	chain
+neck	105	1	chain
+neck	105	2	chain
+neck	106	0	chain
+neck	106	1	chain
+neck	106	2	chain
+neck	107	0	chain
+neck	107	1	chain
+neck	107	2	chain
+neck	108	0	chain
+neck	108	1	chain
+neck	108	2	chain
+neck	109	0	chain
+neck	109	1	chain
+neck	109	2	chain
+neck	110	0	chain
+neck	110	1	chain
+neck	110	2	chain
+neck	111	0	chain
+neck	111	1	chain
+neck	111	2	chain
+neck	112	0	chain
+neck	112	1	chain
+neck	112	2	chain
+neck	113	0	chain
+neck	113	1	chain
+neck	113	2	chain
+neck	114	0	chain
+neck	114	1	chain
+neck	114	2	chain
+neck	118	0	chain
+neck	118	1	chain
+neck	118	2	chain
+neck	118	3	chain
+neck	118	4	chain
+neck	118	5	chain
+neck	118	6	chain
+neck	118	7	chain
+neck	118	8	chain
+neck	118	9	chain
+neck	118	10	chain
+neck	118	11	chain
+neck	118	12	chain
+neck	118	13	chain
+neck	118	14	chain
+neck	118	15	chain
+neck	119	0	chain
+neck	119	1	chain
+neck	119	2	chain
+neck	119	3	chain
+neck	119	4	chain
+neck	119	5	chain
+neck	119	6	chain
+neck	119	7	chain
+neck	119	8	chain
+neck	119	9	chain
+neck	119	10	chain
+neck	119	11	chain
+neck	119	12	chain
+neck	119	13	chain
+neck	119	14	chain
+neck	119	15	chain
+neck	123	0	chain
+neck	124	0	chain
+neck	125	0	chain
+neck	125	1	chain
+neck	125	2	chain
+neck	125	3	chain
+neck	125	4	chain
+neck	125	5	chain
+neck	125	6	chain
+neck	125	7	chain
+neck	125	8	chain
+neck	125	9	chain
+neck	126	0	chain
+neck	126	1	chain
+neck	126	2	chain
+neck	126	3	chain
+neck	126	4	chain
+neck	126	5	chain
+neck	126	6	chain
+neck	126	7	chain
+neck	126	8	chain
+neck	126	9	chain
+neck	127	0	chain
+neck	128	0	chain
+neck	129	0	chain
+neck	129	1	chain
+neck	129	2	chain
+neck	129	3	chain
+neck	129	4	chain
+neck	130	0	chain
+neck	130	1	chain
+neck	130	2	chain
+neck	130	3	chain
+neck	130	4	chain
+neck	131	0	chain
+neck	131	1	chain
+neck	131	2	chain
+neck	131	3	chain
+neck	131	4	chain
+neck	132	0	chain
+neck	132	1	chain
+neck	132	2	chain
+neck	132	3	chain
+neck	132	4	chain
+neck	133	0	chain
+neck	133	1	chain
+neck	133	2	chain
+neck	133	3	chain
+neck	133	4	chain
+neck	134	0	chain
+neck	134	1	chain
+neck	134	2	chain
+neck	134	3	chain
+neck	134	4	chain
+neck	136	0	chain
+neck	137	0	chain
+neck	141	0	chain
+neck	141	1	chain
+neck	141	2	chain
+neck	141	3	chain
+neck	141	4	chain
+neck	142	0	chain
+neck	142	1	chain
+neck	142	2	chain
+neck	142	3	chain
+neck	142	4	chain
+neck	143	0	chain
+neck	144	0	chain
+neck	148	0	chain
+neck	148	1	chain
+neck	148	2	chain
+neck	148	3	chain
+neck	148	4	chain
+neck	149	0	chain
+neck	149	1	chain
+neck	149	2	chain
+neck	149	3	chain
+neck	149	4	chain
+neck	150	0	chain
+neck	150	1	chain
+neck	150	2	chain
+neck	150	3	chain
+neck	150	4	chain
+neck	151	0	chain
+neck	151	1	chain
+neck	151	2	chain
+neck	151	3	chain
+neck	151	4	chain
+neck	152	0	chain
+neck	152	1	chain
+neck	152	2	chain
+neck	152	3	chain
+neck	152	4	chain
+neck	153	0	chain
+neck	153	1	chain
+neck	153	2	chain
+neck	153	3	chain
+neck	153	4	chain
+neck	154	0	chain
+neck	154	1	chain
+neck	155	0	chain
+neck	155	1	chain
+neck	156	0	chain
+neck	156	1	chain
+neck	156	2	chain
+neck	156	3	chain
+neck	156	4	chain
+neck	157	0	chain
+neck	157	1	chain
+neck	157	2	chain
+neck	157	3	chain
+neck	157	4	chain
+neck	158	0	chain
+neck	158	1	chain
+neck	158	2	chain
+neck	158	3	chain
+neck	158	4	chain
+neck	159	0	chain
+neck	159	1	chain
+neck	159	2	chain
+neck	159	3	chain
+neck	159	4	chain

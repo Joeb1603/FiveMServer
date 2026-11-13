@@ -29,10 +29,36 @@ namespace ClothingShop
 
     public class Catalog
     {
+        // Item.Flags bits (tools/clothing/build_catalog.py)
+        public const int FlagStarter = 1, FlagBlocksChains = 2, FlagBlocksScarves = 4, FlagCoversWrists = 8;
+
         public string Sex, Version;
         public int Build;
         public readonly Dictionary<string, Item> ByKey = new Dictionary<string, Item>();
         public readonly List<Garment> Garments = new List<Garment>();
+        private readonly Dictionary<long, Item> byPart = new Dictionary<long, Item>();
+
+        // data/rules_<sex>.tsv: wrist class of each arms drawable, and which neck items are chains/scarves.
+        public readonly Dictionary<int, string> ArmClass = new Dictionary<int, string>();
+        private readonly Dictionary<long, string> neckKind = new Dictionary<long, string>();
+        public int NeckNone;
+
+        private static long PartKey(bool prop, int slot, int drawable, int texture) =>
+            ((prop ? 100L : 0L) + slot) * 100000000L + drawable * 10000L + texture;
+
+        /// <summary>The catalogue item for something the ped wears, or null (not sold, e.g. from vMenu).</summary>
+        public Item Find(bool prop, int slot, int drawable, int texture)
+        {
+            Item item;
+            return byPart.TryGetValue(PartKey(prop, slot, drawable, texture), out item) ? item : null;
+        }
+
+        /// <summary>"chain", "scarf" or "" for a neck item (component 7).</summary>
+        public string NeckKind(int drawable, int texture)
+        {
+            string kind;
+            return neckKind.TryGetValue(PartKey(false, 7, drawable, texture), out kind) ? kind : "";
+        }
 
         private static readonly Dictionary<string, Catalog> cache = new Dictionary<string, Catalog>();
 
@@ -46,6 +72,7 @@ namespace ClothingShop
             var text = LoadResourceFile(GetCurrentResourceName(), "data/catalog_" + sex + ".tsv");
             if (string.IsNullOrEmpty(text)) return null;
             catalog = Parse(sex, text);
+            catalog.LoadRules(LoadResourceFile(GetCurrentResourceName(), "data/rules_" + sex + ".tsv") ?? "");
             cache[sex] = catalog;
             return catalog;
         }
@@ -96,6 +123,7 @@ namespace ClothingShop
                     Under = Pair(f[14]),
                 };
                 catalog.ByKey[item.Key] = item;
+                catalog.byPart[PartKey(item.IsProp, item.Slot, item.Drawable, item.Texture)] = item;
 
                 var gkey = f[1] + f[2] + "." + f[3];
                 Garment garment;
@@ -120,6 +148,20 @@ namespace ClothingShop
                 return c != 0 ? c : a.Drawable.CompareTo(b.Drawable);
             });
             return catalog;
+        }
+
+        private void LoadRules(string text)
+        {
+            foreach (var raw in text.Split('\n'))
+            {
+                var line = raw.TrimEnd('\r');
+                if (line.Length == 0 || line[0] == '#') continue;
+                var f = line.Split('\t');
+                if (f[0] == "none" && f[1] == "neck") NeckNone = int.Parse(f[2], CultureInfo.InvariantCulture);
+                else if (f[0] == "arms") ArmClass[int.Parse(f[1], CultureInfo.InvariantCulture)] = f[2];
+                else if (f[0] == "neck")
+                    neckKind[PartKey(false, 7, int.Parse(f[1], CultureInfo.InvariantCulture), int.Parse(f[2], CultureInfo.InvariantCulture))] = f[3];
+            }
         }
 
         /// <summary>Groups of a menu in the order they first appear in the catalogue file's sorted rows.</summary>

@@ -111,6 +111,10 @@ namespace ClothingShop
                 while (!HasStreamedTextureDictLoaded(banner) && GetGameTimer() < deadline) await Delay(0);
 
                 committed = Look.Capture(Ped);
+                // Fix clashes the player walked in with (worn before the rules, or from vMenu); the
+                // session saves the look when they leave, so it stays fixed.
+                var clashes = committed.RemoveClashes(Ped, catalog);
+                if (clashes.Count > 0) committed = Look.Capture(Ped);
                 BuildMenus(banner);
                 camera.Start(Ped, ShopCamera.Shot.Full);
                 main.Visible = true;
@@ -119,6 +123,12 @@ namespace ClothingShop
                 open = true;
                 Tick += OnTick;
                 Opened(true, "");
+                if (clashes.Count > 0)
+                {
+                    TriggerEvent("pd_clothing:lua:dirty");
+                    TriggerEvent("pd_clothing:lua:notify", "Took off your " + Look.Join(clashes) +
+                        (clashes.Count == 1 ? ": it clashes" : ": they clash") + " with your top.");
+                }
             }
             catch (Exception e)
             {
@@ -294,10 +304,22 @@ namespace ClothingShop
             var item = row.Items[index];
             row.List.Text = item.Name;
             bool wearing = committed.Wears(item);
-            row.List.SetLeftBadge(wearing ? UIMenuItem.BadgeStyle.Clothes : UIMenuItem.BadgeStyle.None);
+            bool locked = Locked(item);
+            row.List.SetLeftBadge(wearing ? UIMenuItem.BadgeStyle.Clothes : locked ? UIMenuItem.BadgeStyle.Lock : UIMenuItem.BadgeStyle.None);
             string colours = row.Items.Count > 1 ? "Colour " + (index + 1) + " of " + row.Items.Count + ". " : "";
-            row.List.Description = colours + (wearing ? "You are wearing this." : owned.Contains(item.Key) ? "Owned. Select to wear." : "Select to buy for " + Money(item.Price) + ".");
+            if (locked)
+            {
+                row.List.Description = "Your sleeves cover your wrists. Wear a top with shorter sleeves first.";
+                return;
+            }
+            string action = wearing ? "You are wearing this." : owned.Contains(item.Key) ? "Owned. Select to wear." : "Select to buy for " + Money(item.Price) + ".";
+            var off = wearing ? new List<string>() : committed.TakenOffBy(item, catalog);
+            string takes = off.Count > 0 ? " Takes off your " + Look.Join(off) + "." : "";
+            row.List.Description = colours + action + takes;
         }
+
+        /// <summary>Watches and bracelets can't go on while the sleeves cover the wrists (they'd clip).</summary>
+        private bool Locked(Item item) => item.IsProp && (item.Slot == 6 || item.Slot == 7) && committed.WristsCovered(catalog);
 
         /// <summary>
         /// Opening a list: highlight what you're wearing (row and colour). If that isn't sold here, the
@@ -419,7 +441,7 @@ namespace ClothingShop
         {
             committed.Apply(Ped);
             if (row.NoneSlot >= 0) ClearPedProp(Ped, row.NoneSlot);
-            else if (row.List != null) Look.Wear(Ped, row.Items[row.List.Index]);
+            else if (row.List != null && !Locked(row.Items[row.List.Index])) Look.Wear(Ped, row.Items[row.List.Index], catalog);
         }
 
         // =================================================================================================
@@ -443,11 +465,10 @@ namespace ClothingShop
 
             var item = row.Items[row.List.Index];
             if (committed.Wears(item)) return;
+            if (Locked(item)) { PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", false); return; }
             if (owned.Contains(item.Key))
             {
-                committed.Apply(Ped);
-                Look.Wear(Ped, item);
-                Commit(list);
+                PutOn(item, list);
                 return;
             }
             pendingItem = item;
@@ -472,11 +493,19 @@ namespace ClothingShop
             }
             PlaySoundFrontend(-1, "PURCHASE", "HUD_LIQUOR_STORE_SOUNDSET", false);
             owned.Add(item.Key);
-            committed.Apply(Ped);
-            Look.Wear(Ped, item);
             ListMenu list;
             lists.TryGetValue(VisibleMenu() ?? main, out list);
+            PutOn(item, list);
+        }
+
+        /// <summary>Wears an item for real, and says what it took off with it (chain, watch...).</summary>
+        private void PutOn(Item item, ListMenu list)
+        {
+            var off = committed.TakenOffBy(item, catalog);
+            committed.Apply(Ped);
+            Look.Wear(Ped, item, catalog);
             Commit(list);
+            if (off.Count > 0) TriggerEvent("pd_clothing:lua:notify", "Took off your " + Look.Join(off) + " to go with this top.");
         }
 
         /// <summary>The ped's current clothes become "what you're wearing"; Lua saves them when you leave.</summary>

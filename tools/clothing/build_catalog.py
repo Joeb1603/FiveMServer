@@ -12,6 +12,7 @@ with it; prices are the game's where it has one and estimated from similar items
 garment is placed in one shop tier by price rank within its menu group.
 """
 import hashlib
+import json
 import statistics
 import zlib
 from collections import Counter, defaultdict
@@ -19,16 +20,21 @@ from dataclasses import dataclass, field
 
 from dumpdata import HASH_OF_ZERO, ROOT, SEXES, load_all, load_meta, load_outfits
 from rules import (BASE_TOP_OVERRIDES, BENIGN_TAG_PREFIXES, BENIGN_TAGS, BLOCKING_TAGS, FORMAL_WORDS,
-                   GROUP_PRICE_FACTOR, GROUPS, HANDLED_TAGS, MENUS, PENDING_TAGS, SOLD_SLOTS, STARTER_ITEMS,
-                   TIER_BANDS, TIER_NAMES, TIER_SPLIT)
+                   GROUP_PRICE_FACTOR, GROUPS, HANDLED_TAGS, MENUS, NECK_CHAIN_TAGS, NECK_CHAIN_WORDS,
+                   NECK_NONE, NECK_SCARF_TAGS, NECK_SCARF_WORDS, PENDING_TAGS, SOLD_SLOTS, STARTER_ITEMS,
+                   TIER_BANDS, TIER_NAMES, TIER_SPLIT, WRISTS_BARE_ARMS, WRISTS_COVERED_ARMS)
 
 DATA_DIR = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_clothing" / "data"
 REPORT = ROOT / "tools" / "clothing" / "report.md"
+WEARABLE = ROOT / "tools" / "clothing" / "wearable.json"  # what the game refuses to put on (wearable.py)
 
 PLACEHOLDER_COSTS = {0, 9999}   # the game holds no real price for these
 NOT_IN_SHOPS = {-99, -1}        # Rockstar's menu group for items no shop sells (heist gear, outfit parts)
 PRICE_MULTIPLIER = 1.0
 FLAG_STARTER = 1
+FLAG_BLOCKS_CHAINS = 2   # a top (or its under-layer) that a chain would clip through
+FLAG_BLOCKS_SCARVES = 4
+FLAG_COVERS_WRISTS = 8   # sleeves cover the wrists: no watch or bracelet
 COLUMNS = ("key", "kind", "slot", "drawable", "texture", "gxt", "name", "menu", "group", "tier", "price",
            "flags", "torso", "decal", "under", "collection", "localIndex")
 
@@ -184,6 +190,56 @@ def resolve_top(sex: Sex, item, none_under, evidence, stats) -> tuple:
     return ((torso_d, 0), none_under, decal), None
 
 
+def top_rules(sex: Sex, entry, under_tags: dict, unaudited: Counter) -> int:
+    """Accessory flags for a top, from its tags, its under-layer's tags and its arm type."""
+    tags = set(entry.item.tags) | set(under_tags.get(entry.under, ()))
+    flags = 0
+    if "BLOCK_CHAINS" in tags:
+        flags |= FLAG_BLOCKS_CHAINS
+    if "BLOCK_SCARFS" in tags or "BLOCK_SCARVES" in tags:
+        flags |= FLAG_BLOCKS_SCARVES
+    arm = entry.torso[0]
+    if arm not in WRISTS_BARE_ARMS[sex.sex] and arm not in WRISTS_COVERED_ARMS[sex.sex]:
+        unaudited[arm] += 1
+    if arm not in WRISTS_BARE_ARMS[sex.sex] or "LONG_SLEEVE" in entry.item.tags:
+        flags |= FLAG_COVERS_WRISTS
+    return flags
+
+
+def neck_kind(item) -> str:
+    """'chain', 'scarf' or '' for a neck item (component 7)."""
+    if item.tags & NECK_CHAIN_TAGS:
+        return "chain"
+    if item.tags & NECK_SCARF_TAGS:
+        return "scarf"
+    name = display_name(item)[0].lower()
+    if any(w in name for w in NECK_CHAIN_WORDS):
+        return "chain"
+    if any(w in name for w in NECK_SCARF_WORDS):
+        return "scarf"
+    return ""
+
+
+def write_rules(sex: Sex) -> Counter:
+    """data/rules_<sex>.tsv for the menu: each arms drawable's wrist class (bare / covered / glove /
+    unchecked) and every neck item that is a chain or scarf. Returns neck counts for the report."""
+    rows = [f"none\tneck\t{NECK_NONE[sex.sex]}"]
+    for d in sorted({i.drawable for i in sex.slots["c3"]}):
+        kind = ("glove" if d in sex.gloves else "bare" if d in WRISTS_BARE_ARMS[sex.sex]
+                else "covered" if d in WRISTS_COVERED_ARMS[sex.sex] else "unchecked")
+        rows.append(f"arms\t{d}\t{kind}")
+    counts = Counter()
+    for item in sex.slots["c7"]:
+        kind = neck_kind(item)
+        if kind:
+            rows.append(f"neck\t{item.drawable}\t{item.texture}\t{kind}")
+            counts[kind] += 1
+    with open(DATA_DIR / f"rules_{sex.sex}.tsv", "w", encoding="utf-8", newline="\n") as f:
+        f.write("#v1 kind\tdrawable\t[texture]\tclass (written by tools/clothing/build_catalog.py)\n")
+        f.write("\n".join(rows) + "\n")
+    return counts
+
+
 def estimate_prices(entries: list) -> None:
     """Fill in a price for every entry: the game's own, or the median of similar priced items."""
     by_locate, by_group, by_slot = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -255,8 +311,17 @@ def nice_price(value: float) -> int:
     return int(round(value / step)) * step - (0 if value < 100 else 1 if step == 10 else 0)
 
 
+def refused_items(sex_name: str) -> dict:
+    """{slot: {(drawable, texture)}} the game won't let a ped wear (tools/clothing/wearable.py)."""
+    if not WEARABLE.exists():
+        raise SystemExit(f"{WEARABLE} is missing: run tools/clothing/wearable.py with a client connected")
+    data = json.loads(WEARABLE.read_text(encoding="utf-8"))[sex_name]
+    return {slot: {tuple(int(x) for x in pair.split(":")) for pair in pairs} for slot, pairs in data.items()}
+
+
 def build_sex(sex_name: str) -> tuple:
     sex = Sex(sex_name)
+    refused = refused_items(sex_name)
     stats = Counter()
     excluded = Counter()
     unknown_tags = Counter()
@@ -271,6 +336,8 @@ def build_sex(sex_name: str) -> tuple:
                 under_votes[decoded[1:]] += 1
     none_under = under_votes.most_common(1)[0][0]
     starters = STARTER_ITEMS[sex_name]
+    under_tags = {(i.drawable, i.texture): i.tags for i in sex.slots["c8"]}
+    unaudited = Counter()
 
     entries = []
     for slot in SOLD_SLOTS:
@@ -280,6 +347,11 @@ def build_sex(sex_name: str) -> tuple:
             starter = (slot, item.drawable, item.texture) in starters
             if not name or name in ("NULL", "None", "No Tie"):
                 excluded["no official name"] += 1
+                continue
+            if (item.drawable, item.texture) in refused.get(slot, ()):
+                # Valid and named, but SetPedComponentVariation leaves the old item on (probably
+                # next-gen-console-only): the arms would change and the top wouldn't.
+                excluded["the game refuses to put it on"] += 1
                 continue
             if item.hash and item.locate in NOT_IN_SHOPS and not starter:
                 excluded["not sold in any GTA Online shop"] += 1
@@ -306,15 +378,20 @@ def build_sex(sex_name: str) -> tuple:
                     excluded[reason] += 1
                     continue
                 entry.torso, entry.under, entry.decal = resolved
+                if entry.torso in refused.get("c3", ()) or (entry.under and entry.under in refused.get("c8", ())):
+                    excluded["its arms or under-layer can't be put on"] += 1
+                    continue
                 if "HOOD_UP" in item.tags:
                     excluded["hood-up version (layering step)"] += 1
                     continue
+                entry.flags |= top_rules(sex, entry, under_tags, unaudited)
             entries.append(entry)
 
     estimate_prices(entries)
     assign_tiers(entries)
     stats["sellable"] = len(entries)
     stats["real_price"] = sum(1 for e in entries if e.price_is_real)
+    stats["unaudited_arms"] = unaudited
     return sex, entries, stats, excluded, unknown_tags, none_under
 
 
@@ -348,7 +425,17 @@ def report_sex(lines: list, sex_name: str, entries, stats, excluded, unknown_tag
     if stats["outfit_checked"]:
         lines.append(f"- Arms check against Rockstar's outfits: {stats['outfit_agrees']} of {stats['outfit_checked']} "
                      f"tops agree.")
-    lines.append(f"- \"No under-layer\" for this sex is under-layer {none_under[0]}.\n")
+    lines.append(f"- \"No under-layer\" for this sex is under-layer {none_under[0]}.")
+    tops = [e for e in entries if e.item.slot == "c11"]
+    garments = lambda flag: len({e.item.drawable for e in tops if e.flags & flag})
+    lines.append(f"- Accessory rules, by top garment: {garments(FLAG_BLOCKS_CHAINS)} take off a chain, "
+                 f"{garments(FLAG_BLOCKS_SCARVES)} take off a scarf, {garments(FLAG_COVERS_WRISTS)} cover the "
+                 f"wrists (no watch or bracelet), of {len({e.item.drawable for e in tops})}.")
+    if stats["unaudited_arms"]:
+        lines.append("- **Arm types not checked in-game yet** (treated as covering the wrists): " +
+                     ", ".join(f"{a} ({n} items)" for a, n in stats["unaudited_arms"].most_common()) +
+                     ". Run `tools/clothing/audit.py armtypes` and add them to `rules.py`.")
+    lines.append("")
 
     lines.append("### Stock by shop tier\n")
     lines.append("| Menu | Group | Cheap | Mid | Expensive | Price range |")
@@ -391,9 +478,10 @@ def main() -> None:
     for sex_name in SEXES:
         sex, entries, stats, excluded, unknown_tags, none_under = build_sex(sex_name)
         version = write_catalog(sex_name, entries, build)
+        neck = write_rules(sex)
         report_sex(lines, sex_name, entries, stats, excluded, unknown_tags, none_under)
         print(f"{sex_name}: {stats['sellable']} sellable of {stats['seen']} (version {version}); "
-              f"excluded {sum(excluded.values())}")
+              f"excluded {sum(excluded.values())}; neck {dict(neck)}; unchecked arms {dict(stats['unaudited_arms'])}")
     with open(REPORT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     print(f"report: {REPORT}")

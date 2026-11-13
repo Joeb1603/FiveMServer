@@ -42,6 +42,27 @@ BASE_TOP_OVERRIDES = {
     "f": {9: (0, (14, 0)), 6: (5, (14, 0)), 0: (0, (14, 0))},
 }
 
+# ---- Accessories against tops ---------------------------------------------------------------------
+# Arm types (arms drawables, component 3) whose sleeves cover the wrists, checked in-game with
+# `tools/clothing/audit.py armtypes`: a watch vanishes into the cuff or a bracelet pokes out over it.
+# The other audited arm types leave the wrists bare. A top also covers the wrists when it is tagged
+# LONG_SLEEVE (some arm types carry both short- and long-sleeved tops). An arm type in neither set
+# hasn't been checked: the build treats it as covered and lists it in the report.
+WRISTS_COVERED_ARMS = {"m": {1, 4, 6, 12, 14}, "f": {3, 6, 7}}
+WRISTS_BARE_ARMS = {
+    "m": {0, 2, 5, 8, 11, 114, 198},
+    "f": {0, 1, 2, 4, 5, 9, 11, 12, 14, 15, 131, 153, 161},
+}
+# Neck items (component 7) by kind, from their restriction tags, or their name for base-game items.
+# Tops (and the under-layer they bring) tagged BLOCK_CHAINS / BLOCK_SCARFS take these off: Rockstar's
+# own outfits never pair a chain with a BLOCK_CHAINS top.
+NECK_CHAIN_TAGS = {"CHAIN", "ALT_CHAIN", "BIG_CHAIN", "HOOP_NECKLACE", "LONG_NECKLACE", "BEAD_NECKLACE",
+                   "EPSILON_CHAIN", "EPSILON_CHAIN_ALT"}
+NECK_SCARF_TAGS = {"SCARF", "JACKET_SCARF", "LUXE_SCARF", "DESERT_SCARF"}
+NECK_CHAIN_WORDS = ("chain", "necklace", "pendant")
+NECK_SCARF_WORDS = ("scarf",)
+NECK_NONE = {"m": 0, "f": 0}  # the empty neck drawable
+
 # ---- Restriction tags -------------------------------------------------------------------------------
 # An item is only sold when every tag it carries is in one of these sets (or matches a benign pattern:
 # CREW_*, PARA_ALT*, *_DRAW_n, *_CLOTH, DRAW_n). Anything else is "unknown" and keeps the item out.

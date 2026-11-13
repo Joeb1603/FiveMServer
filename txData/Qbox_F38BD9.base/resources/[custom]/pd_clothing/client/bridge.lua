@@ -1,7 +1,7 @@
 -- Glue between the shop session (client/session.lua) and the C# menu (ClothingShop.net.dll, source in
 -- src/ClothingShop). The menu never talks to the server itself: purchases come through here.
 --   Lua -> C#: pd_clothing:cs:open / buyResult / close / dev
---   C# -> Lua: pd_clothing:lua:opened / buy / dirty / closed
+--   C# -> Lua: pd_clothing:lua:opened / buy / dirty / notify / closed
 
 local OPEN_TIMEOUT_MS = 5000
 local waiting -- promise while the menu is opening
@@ -50,6 +50,9 @@ AddEventHandler('pd_clothing:lua:buy', function(request, key, price, name)
 end)
 
 AddEventHandler('pd_clothing:lua:dirty', function() Clothing.markDirty() end)
+AddEventHandler('pd_clothing:lua:notify', function(text)
+    if Clothing.inSession() and type(text) == 'string' then notify(text) end
+end)
 AddEventHandler('pd_clothing:lua:closed', function() CreateThread(Clothing.leave) end)
 
 -- Dev/testing: drive the menu (GTA ignores synthetic key presses). `cmd` = down/up/left/right/row/
