@@ -114,6 +114,7 @@ lib.callback.register('pd_clothing:enter', function(src, shopId)
 
     return true, {
         spot = spot,
+        sex = sex,
         owned = table.concat(keys, '\n'),
         version = catalog.version,
         cash = exports.qbx_core:GetMoney(src, 'cash') or 0,

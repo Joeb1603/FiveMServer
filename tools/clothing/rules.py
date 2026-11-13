@@ -38,7 +38,7 @@ STARTER_ITEMS = {
 # Arms and under-layer for base-game tops when Rockstar's outfits don't settle it:
 # {sex: {top drawable: (arms drawable, (under-layer drawable, texture))}}. From the creator's presets.
 BASE_TOP_OVERRIDES = {
-    "m": {0: (0, (15, 0)), 1: (0, (15, 0)), 4: (4, (15, 0))},
+    "m": {0: (0, (15, 0)), 1: (0, (15, 0)), 4: (4, (15, 0)), 13: (11, (15, 0))},  # 13: checked in-game
     "f": {9: (0, (14, 0)), 6: (5, (14, 0)), 0: (0, (14, 0))},
 }
 

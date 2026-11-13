@@ -23,8 +23,8 @@ Clothing.layouts = {
 }
 
 Clothing.brands = {
-    discount = { label = 'Discount Store', tier = 0, layout = 'low', banner = 'shopui_title_lowendfashion2' },
-    binco = { label = 'Binco', tier = 0, layout = 'low', banner = 'shopui_title_lowendfashion' },
+    discount = { label = 'Discount Store', tier = 0, layout = 'low', banner = 'shopui_title_lowendfashion' },
+    binco = { label = 'Binco', tier = 0, layout = 'low', banner = 'shopui_title_lowendfashion2' },
     suburban = { label = 'Suburban', tier = 1, layout = 'mid', banner = 'shopui_title_midfashion' },
     ponsonbys = { label = 'Ponsonbys', tier = 2, layout = 'high', banner = 'shopui_title_highendfashion' },
 }

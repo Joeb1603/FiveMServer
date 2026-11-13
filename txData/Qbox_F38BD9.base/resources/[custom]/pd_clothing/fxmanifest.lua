@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'pd_clothing'
 description 'GTA Online-style clothing shops: named items, per-brand stock, owned wardrobe'
-version '0.2.0'
+version '0.3.0'
 
 dependencies {
     'ox_lib',
@@ -27,7 +27,9 @@ server_scripts {
 
 client_scripts {
     'client/session.lua',
+    'client/bridge.lua',
     'client/shops.lua',
+    'ClothingShop.net.dll', -- the menu (C#, source in src/ClothingShop)
     'dev/dev_client.lua',
     'dev/tags.lua',
     'dev/probe.lua',
@@ -35,5 +37,6 @@ client_scripts {
 }
 
 files {
+    'NativeUI.dll',
     'data/*.tsv',
 }

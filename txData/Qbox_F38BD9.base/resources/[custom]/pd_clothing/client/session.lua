@@ -1,10 +1,11 @@
--- Entering and leaving a shop: fade, move to the changing spot, freeze, camera, and a clean exit on
--- leave, death, logout or resource stop. The menu itself (C#) plugs in through Clothing.menu*.
+-- Entering and leaving a shop: fade, move to the changing spot, freeze, and a clean exit on leave,
+-- death, logout or resource stop. The menu and its camera are C# (client/bridge.lua opens them).
 
-local session -- { shop, spot (vec4), ped, cam, returnTo (vec4), dirty, busy }
+local session -- { shop, spot (vec4), ped, data, returnTo (vec4), menu, dirty, busy }
 
 local FADE_MS = 400
-local HIDE_OTHERS_RANGE = 6.0
+local HIDE_OTHERS_RANGE = 6.0 -- players and passers-by this close to the changing spot are hidden (locally)
+local HIDE_SCAN_MS = 500
 
 function Clothing.inSession() return session ~= nil end
 
@@ -24,23 +25,6 @@ local function placePed(ped, pos)
     while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < deadline do Wait(0) end
 end
 
--- Placeholder full-body camera until the C# menu takes over the camera (milestone M3).
-local function startCamera(ped)
-    local pos = GetOffsetFromEntityInWorldCoords(ped, 0.0, 2.8, 0.3)
-    local look = GetOffsetFromEntityInWorldCoords(ped, 0.0, 0.0, 0.0)
-    local cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', pos.x, pos.y, pos.z, 0.0, 0.0, 0.0, 45.0, false, 0)
-    PointCamAtCoord(cam, look.x, look.y, look.z)
-    SetCamActive(cam, true)
-    RenderScriptCams(true, false, 0, true, false)
-    return cam
-end
-
-local function stopCamera(cam)
-    if not cam then return end
-    RenderScriptCams(false, false, 0, true, false)
-    DestroyCam(cam, false)
-end
-
 local function setFrozen(ped, frozen)
     FreezeEntityPosition(ped, frozen)
     SetEntityInvincible(ped, frozen)
@@ -50,13 +34,18 @@ end
 
 --- Ends the session. `how` = 'leave' (normal: back to the till, look saved), 'abort' (death/logout:
 --- no teleport, the other system owns the ped), 'stop' (resource stopping: nothing may Wait).
+local function saveLook(ped)
+    local appearance = exports['illenium-appearance']:getPedAppearance(ped)
+    TriggerServerEvent('illenium-appearance:server:saveAppearance', appearance)
+end
+
 local function finish(how)
     local s = session
     if not s then return end
     session = nil
 
-    if Clothing.menuClose then Clothing.menuClose(how) end
-    stopCamera(s.cam)
+    if s.menu then Clothing.menuClose(how) end -- synchronous: the menu drops any preview right here
+    RenderScriptCams(false, false, 0, true, false)
     setFrozen(s.ped, false)
     TriggerServerEvent('pd_clothing:server:exit')
 
@@ -65,13 +54,9 @@ local function finish(how)
         DoScreenFadeIn(0)
         return
     end
-    if how == 'leave' then
-        if s.dirty then
-            local appearance = exports['illenium-appearance']:getPedAppearance(s.ped)
-            TriggerServerEvent('illenium-appearance:server:saveAppearance', appearance)
-        end
-        placePed(s.ped, s.returnTo)
-    end
+    -- Bought or changed something: save it, also when the session was cut short (it is paid for).
+    if s.dirty and DoesEntityExist(s.ped) then saveLook(s.ped) end
+    if how == 'leave' then placePed(s.ped, s.returnTo) end
     DoScreenFadeIn(FADE_MS)
 end
 
@@ -102,8 +87,18 @@ function Clothing.enter(shop)
     setFrozen(ped, true)
     ClearPedTasksImmediately(ped)
     placePed(ped, session.spot)
-    session.cam = startCamera(ped)
-    if Clothing.menuOpen then Clothing.menuOpen(session) end
+    local s = session
+    local opened, why = Clothing.menuOpen(s)
+    if session ~= s then -- ended while the menu was opening (death, logout)
+        if opened then Clothing.menuClose('abort') end
+        return
+    end
+    if not opened then
+        notify(why, 'error')
+        session.busy = true
+        return finish('leave')
+    end
+    s.menu = true
     DoScreenFadeIn(FADE_MS)
 end
 
@@ -119,9 +114,25 @@ function Clothing.markDirty()
     if session then session.dirty = true end
 end
 
--- While shopping: hide and walk through other players near the changing spot (local only), keep
--- the HUD and controls out of the way, and end the session if the ped dies or is replaced.
+--- The catalogue version the server gave this session (purchases must match it).
+function Clothing.sessionVersion()
+    return session and session.data.version
+end
+
+-- Peds (players and NPCs) standing near the changing spot, rescanned twice a second.
+local function pedsNear(s)
+    local list = {}
+    for _, ped in ipairs(GetGamePool('CPed')) do
+        if ped ~= s.ped and #(GetEntityCoords(ped) - s.spot.xyz) < HIDE_OTHERS_RANGE then list[#list + 1] = ped end
+    end
+    return list
+end
+
+-- While shopping: hide and walk through other peds near the changing spot (local only, so nobody can
+-- use it to turn invisible), keep the HUD out of the way, and end the session if the ped dies or is
+-- replaced.
 CreateThread(function()
+    local hidden, nextScan = {}, 0
     while true do
         local s = session
         if not s then
@@ -131,20 +142,17 @@ CreateThread(function()
                 finish('abort')
             else
                 HideHudAndRadarThisFrame()
-                DisableAllControlActions(0)
-                EnableControlAction(0, 249, true) -- push to talk
-                if not Clothing.menuOpen then
-                    BeginTextCommandDisplayHelp('STRING')
-                    AddTextComponentSubstringPlayerName('Press ~INPUT_FRONTEND_CANCEL~ to leave.')
-                    EndTextCommandDisplayHelp(0, false, false, -1)
-                    if IsDisabledControlJustReleased(0, 202) or IsDisabledControlJustReleased(0, 177) then
-                        CreateThread(Clothing.leave)
-                    end
+                if not s.menu then
+                    DisableAllControlActions(0) -- fading in/out; once open, the menu handles controls
                 end
-                local spot = s.spot.xyz
-                for _, player in ipairs(GetActivePlayers()) do
-                    local other = GetPlayerPed(player)
-                    if other ~= s.ped and #(GetEntityCoords(other) - spot) < HIDE_OTHERS_RANGE then
+                DisableControlAction(0, 199, true) -- pause menu (P)
+                DisableControlAction(0, 200, true) -- pause menu (Esc): Esc/Backspace go back in the menu
+                EnableControlAction(0, 249, true) -- push to talk
+                if GetGameTimer() >= nextScan then
+                    hidden, nextScan = pedsNear(s), GetGameTimer() + HIDE_SCAN_MS
+                end
+                for _, other in ipairs(hidden) do
+                    if DoesEntityExist(other) then
                         SetEntityLocallyInvisible(other)
                         SetEntityNoCollisionEntity(s.ped, other, true)
                     end

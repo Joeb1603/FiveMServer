@@ -64,6 +64,8 @@ class Sex:
         for slot, items in self.slots.items():
             self.base_index[slot] = [(i.drawable, i.texture) for i in items if i.is_base]
         self.outfits = load_outfits(sex)
+        # Gloves live in the arms slot: these arms drawables are gloved versions of the bare arm shapes.
+        self.gloves = {i.drawable for i in self.slots.get("c3", []) if "GLOVES" in i.tags}
 
     def decode(self, link):
         """(hash, value, component) -> ("c8", drawable, texture), or None if it can't be resolved."""
@@ -152,6 +154,8 @@ def resolve_top(sex: Sex, item, none_under, evidence, stats) -> tuple:
         if len(forced.get("c3", [])) != 1:
             return None, "the game does not say which arms go with it"
         torso = forced["c3"][0]
+        if torso[0] in sex.gloves:
+            return None, "comes with gloves (gloves aren't sold yet)"
         if forced.get("c8"):
             under = forced["c8"][0]
         elif "JACKET" in item.tags:
@@ -167,9 +171,10 @@ def resolve_top(sex: Sex, item, none_under, evidence, stats) -> tuple:
 
     # Base-game top: its arms and under-layer are only known from Rockstar's outfits (or an override).
     seen = evidence.get(item.drawable)
-    bare = [(combo, n) for combo, n in (seen or {}).items() if combo[1] == none_under]
+    # Rockstar's outfits often add gloves, which would put gloves on with the top: bare arms only.
+    bare = [(combo, n) for combo, n in (seen or {}).items() if combo[1] == none_under and combo[0] not in sex.gloves]
     override = BASE_TOP_OVERRIDES[sex.sex].get(item.drawable)
-    if not bare and override:
+    if override and not bare:
         return ((override[0], 0), override[1], decal), None
     if not seen:
         return None, "base-game top that no Rockstar outfit uses (arms unknown)"
