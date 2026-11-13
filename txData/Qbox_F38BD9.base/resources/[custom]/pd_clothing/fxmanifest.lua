@@ -4,14 +4,36 @@ lua54 'yes'
 
 name 'pd_clothing'
 description 'GTA Online-style clothing shops: named items, per-brand stock, owned wardrobe'
-version '0.1.0'
+version '0.2.0'
 
--- Dev tooling (probe + data dump). Inert unless `set pd_devbridge true` is in server.cfg.
-server_script 'dev/dev_server.lua'
+dependencies {
+    'ox_lib',
+    'oxmysql',
+    'qbx_core',
+    'illenium-appearance',
+}
+
+shared_scripts {
+    '@ox_lib/init.lua',
+    'shared/shops.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'server/catalog.lua',
+    'server/main.lua',
+    'dev/dev_server.lua', -- dev tooling (probe + data dump); inert unless `set pd_devbridge true`
+}
 
 client_scripts {
+    'client/session.lua',
+    'client/shops.lua',
     'dev/dev_client.lua',
     'dev/tags.lua',
     'dev/probe.lua',
     'dev/dump.lua',
+}
+
+files {
+    'data/*.tsv',
 }

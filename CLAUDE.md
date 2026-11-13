@@ -55,7 +55,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 
 ### Resetting player data (to test the new-player creator)
 1. Dump the DB to `backups/db/` first.
-2. Clear the player tables: `TRUNCATE` `players`, `playerskins`, `users`, `player_*`, `ox_inventory`, `xt_prison*` and the `npwd_*` tables, plus `DELETE FROM properties WHERE owner IS NOT NULL` (use `SET FOREIGN_KEY_CHECKS=0` around it).
+2. Clear the player tables: `TRUNCATE` `players`, `playerskins`, `users`, `player_*`, `pd_clothing_owned`, `ox_inventory`, `xt_prison*` and the `npwd_*` tables, plus `DELETE FROM properties WHERE owner IS NOT NULL` (use `SET FOREIGN_KEY_CHECKS=0` around it).
 3. **Keep** `bank_accounts_new` (job and gang society accounts) and `ox_doorlock`.
 
 ## `pd_core` (Lua, `[custom]/pd_core`)
@@ -77,7 +77,19 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 
 ## `pd_clothing` (in progress: GTA Online-style clothing shops)
 
-The approved plan is `tools/clothing/PLAN.md` (milestones M0-M5). Done so far: M0 probe and the data half of M1. The resource `[custom]/pd_clothing` only holds dev tooling and the generated `data/catalog_<sex>.tsv` for now; the shop itself (Lua shell, C# menu in a new `src/ClothingShop`) is not built yet, and the old illenium clothing stores are still in place.
+The approved plan is `tools/clothing/PLAN.md` (milestones M0-M5). Done: M0 probe, M1 catalogue, M2 shop shell. Next: M3, the C# NativeUI menu in a new `src/ClothingShop` (browse, preview, buy, wardrobe). Until then entering a shop shows the changing spot with a placeholder Lua camera and "Press Esc to leave".
+
+| File | Job |
+|---|---|
+| `shared/shops.lua` | The 14 shops (brand, tier, banner) and the 3 interior layouts. Till circle and changing spots are stored once per layout in the interior's own frame (interior origin + yaw) and turned into world coords here, so client and server use the same numbers |
+| `server/catalog.lua` | Loads `data/catalog_<sex>.tsv`: tier, price, starter flag per item key |
+| `server/main.lua` | Creates `pd_clothing_owned` (FK to `players`, cascades on character delete). Callbacks `pd_clothing:enter` (near the circle, on foot, alive, not wanted/cuffed, freemode model, claims a free changing spot) and `pd_clothing:buy` (session, catalogue version, item in this shop's tier, price matches, not owned, cash then bank checked explicitly, `INSERT IGNORE`, refund on DB failure). Sessions end on exit, drop and unload |
+| `client/shops.lua` | Brand blips (sprite 73), floor circle (`lib.points`), GTA help prompt, E |
+| `client/session.lua` | Enter/leave: fade, move to the changing spot, freeze + invincible + `invBusy`, hide and un-collide other players near the spot (locally), save the look via illenium on leave if the menu marked it dirty. Ends cleanly on death (`pd_core:client:localPlayerDied` + watchdog), logout and resource stop. Dev hooks: `pd_clothing:client:devEnter/devLeave` events, `devState`/`devShop` exports |
+
+- **Layouts:** low (Discount Store, Binco) changing spot is by the bench and mirror; high (Ponsonbys) is the fitting-room corridor behind the counter; mid (Suburban) has no reachable fitting room (its back door leads into the void), so the spot is on the shop floor facing the tills. Each shop has one changing spot; a second shopper is refused ("someone is already using the changing room").
+- **Checking shops in-game:** `python tools/clothing/shopcheck.py <ids>` teleports onto each till circle, enters through the dev hook and prints screenshot paths. `tools/fivem/snippets/clothing_edge.lua` (set `EDGE_CASE`) tests death mid-shop, entering from too far and while wanted. The interior/till finders used to measure the layouts are `snippets/clothing_interiors.lua`, `near_objects.lua`, `topdown.lua`, `open_spots.lua`, `free_dirs.lua`.
+- Teleporting with `SetEntityCoords` before collision loads can drop the player through the floor and kill them (pd_core then respawns them at the PD). Dev scripts should wait or use `PD.teleport`-style collision waits.
 
 - **Dev jobs:** `python tools/fivem/rcon.py "pd_clothing_dev <probe|dump> [playerId] [m|f]"` runs a job on a connected client and writes `pd_clothing/dev_out/*.json` (gitignored). Console only, and inert unless `set pd_devbridge true`. Wait for `[pd_clothing dev] <job> complete` in the server log.
 - **Pipeline:** `pd_clothing_dev dump` (about 2 minutes, both sexes, uses hidden local peds) → `python tools/clothing/collect.py` (gzips it into `tools/clothing/raw/`, committed) → `python tools/clothing/build_catalog.py` (writes the catalogue and `tools/clothing/report.md`). `python tools/clothing/census.py` explores the dump. The rules live in `tools/clothing/rules.py`.
@@ -132,6 +144,7 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
   - `fxmanifest.lua`: `client/damage/*.lua` and `client/wounding.lua` unloaded, so there's no bleeding, limping, injuries or injury alerts.
   - `client/pd_stubs.lua` (new): no-op versions of `EnableDamageEffects`, `DisableDamageEffects`, `EnableBleeding`, `DisableBleeding`, `MakePlayerBlackout`, `MakePlayerFadeOut` and `RemoveBleed`, because `qbx_ambulancejob` calls them.
   - `client/dead.lua`: the `gameEventTriggered` death handler hands off to `pd_core:client:localPlayerDied` while pd_core is running, so there's no last stand, unless the player's `pdAllowDowned` state bag is on (test menu EMS toggle).
+- **`illenium-appearance/shared/config.lua`:** the 15 `type = "clothing"` stores removed from `Config.Stores` (pd_clothing runs clothing shops). Barbers, tattoo shops, the surgeon, the police locker room and all exports are unchanged.
 - **`qbx_ambulancejob/config/server.lua`:** `wipeInvOnRespawn = false`.
 - **`qbx_ambulancejob/server/main.lua`:** `registerArmory` retries until ox_inventory's `RegisterShop` export exists (it used to fail with "No such export RegisterShop" at startup, so the EMS armory never registered).
 - **Test-menu fixes (features that were blocked or broken):**
@@ -175,6 +188,7 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
 ## Known issues and things tried
 
 - **Test menu, needs 2 players:** cuffing/escort/jail of another player, EMS revive/treat of another player, boss menu hire. Single-player you can only test your own side.
+- **pd_clothing, not verified live:** the "shop full" refusal and hiding other players need a second client. The wanted-level refusal couldn't be tested: `SetPlayerWantedLevel` / `ReportCrime` from devexec left the wanted level at 0 in this session (cause not found).
 - **Pawnshop ban trap:** `qbx_pawnshop` server events permanently ban a player who fires them more than 5m from the shop. Never trigger them remotely (the test menu only teleports you there).
 - **xt-prison is still client-authoritative for the countdown:** the client ticks its own `jailTime` state bag down and sets it on checkout. The callback route is fixed, but a modified client could still edit its state bag.
 - **Drug corner selling / deliveries** use `animations:client:EmoteCommandStart` and `InteractSound_SV:PlayOnSource`, which aren't installed: no knock sound or delivery emote, otherwise works.
