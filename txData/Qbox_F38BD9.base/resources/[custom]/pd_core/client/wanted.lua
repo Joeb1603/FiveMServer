@@ -32,20 +32,55 @@ local function restoreColours()
     end
 end
 
+-- Test menu debug switches (this client only, off again after a resource restart or reconnect).
+-- showWanted: stars, police radar blips and the minimap flash come back (audio stays off).
+-- showMinimap: the minimap stays up on foot too (qbx_hud only shows it in vehicles).
+PD.debugHud = { showWanted = false, showMinimap = false }
+
+function PD.setShowWanted(on)
+    PD.debugHud.showWanted = on
+    if on then
+        -- qbx_hudcomponents shrinks component 1 to nothing once at start.
+        ResetHudComponentValues(1)
+    else
+        SetHudComponentSize(1, 0.0, 0.0)
+    end
+end
+
+function PD.setShowMinimap(on)
+    PD.debugHud.showMinimap = on
+end
+
+-- Dev hook (devexec): exports.pd_core:debugHud('wanted'|'minimap', true|false)
+exports('debugHud', function(kind, on)
+    if kind == 'wanted' then PD.setShowWanted(on) elseif kind == 'minimap' then PD.setShowMinimap(on) end
+    return PD.debugHud
+end)
+
 CreateThread(function()
     SetAudioFlag('WantedMusicDisabled', true)
     SetAudioFlag('PoliceScannerDisabled', true)
     DisablePoliceReports()
 
     while true do
-        -- Every frame, wanted or not, so the first frame of a new wanted level can't leak.
-        HideHudComponentThisFrame(1) -- WANTED_STARS
-        SetPoliceRadarBlips(false)
-
-        if GetPlayerWantedLevel(PlayerId()) > 0 then
-            hideFlash()
-        else
+        if PD.debugHud.showWanted then
+            SetPoliceRadarBlips(true)
             restoreColours()
+        else
+            -- Every frame, wanted or not, so the first frame of a new wanted level can't leak.
+            HideHudComponentThisFrame(1) -- WANTED_STARS
+            SetPoliceRadarBlips(false)
+
+            if GetPlayerWantedLevel(PlayerId()) > 0 then
+                hideFlash()
+            else
+                restoreColours()
+            end
+        end
+
+        -- qbx_hud turns the radar off on foot every 50 ms; it ticks before us in the frame.
+        if PD.debugHud.showMinimap and IsRadarHidden() then
+            DisplayRadar(true)
         end
 
         Wait(0)
@@ -55,5 +90,6 @@ end)
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then
         restoreColours()
+        if PD.debugHud.showWanted then SetHudComponentSize(1, 0.0, 0.0) end
     end
 end)

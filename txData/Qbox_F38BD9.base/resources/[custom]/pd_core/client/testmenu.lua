@@ -210,6 +210,8 @@ openTools = function()
         { label = 'Fast-grow my plants', icon = 'seedling', description = 'Weed plants within 15m go to the final stage' },
         { label = 'Allow downed state (EMS testing)', icon = 'bed-pulse', checked = downed, close = false, description = 'Off = instant PD respawn (normal)' },
         { label = 'Clear all Tested ticks', icon = 'eraser' },
+        { label = 'Show wanted stars and police blips', icon = 'star', checked = PD.debugHud.showWanted, close = false, description = 'Only for you, until you reconnect' },
+        { label = 'Always show the minimap', icon = 'map', checked = PD.debugHud.showMinimap, close = false, description = 'Also on foot. Only for you, until you reconnect' },
     }
     local hours = { 8, 12, 18, 23, 3 }
     lib.registerMenu({
@@ -218,7 +220,9 @@ openTools = function()
         position = 'top-left',
         options = options,
         onCheck = function(selected, checked)
-            if selected == 7 then tool('downed', checked) end
+            if selected == 7 then tool('downed', checked)
+            elseif selected == 9 then PD.setShowWanted(checked)
+            elseif selected == 10 then PD.setShowMinimap(checked) end
         end,
         onClose = backOnBackspace(function() openMain() end),
     }, function(selected, scrollIndex)
@@ -238,7 +242,7 @@ openTools = function()
 end
 
 openMain = function()
-    local options = { { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, EMS downed toggle' } }
+    local options = { { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, EMS downed toggle, wanted and minimap display' } }
     for _, cat in ipairs(PD.testCategories) do
         local done, total = countTested(cat)
         options[#options + 1] = { label = ('%s  (%d/%d)'):format(cat, done, total), icon = 'folder' }
