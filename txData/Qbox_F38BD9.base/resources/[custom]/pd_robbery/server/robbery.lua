@@ -60,9 +60,10 @@ end
 
 --- The robbery's own record of a post, made the first time something happens there.
 local function begin(post, src)
+    local factor = R[post.def.kind .. 'Cash'] or 1.0    -- clothes shops hold less than a store, gun shops more
     local rob = {
-        startedAt = GetGameTimer(), by = src,
-        cash = math.random(R.cashMin, R.cashMax),   -- what the till holds
+        startedAt = GetGameTimer(), by = src, factor = factor,
+        cash = math.floor(math.random(R.cashMin, R.cashMax) * factor),   -- what the till holds
         phase = 0.0, shout = 0.0, fill = 0.0,
         aim = {},       -- src -> time of their last "aiming at him" report
         wanted = {},    -- src -> true once they got their stars for this robbery
@@ -86,6 +87,7 @@ local function wanted(src, post)
     streak.count, streak.last = streak.count + 1, now
     succession[cid] = streak
     local stars = streak.count <= 2 and R.wantedFirst or streak.count >= 5 and R.wantedFifth or R.wantedThird
+    if post.def.kind == 'guns' then stars = math.max(stars, R.gunsWanted) end
     TriggerClientEvent('pd_robbery:client:wanted', src, math.floor(stars))
 end
 
@@ -123,7 +125,12 @@ Rob.stopEmptying = stopEmptying
 local function startHoldUp(post, src)
     local rob = post.rob or begin(post, src)
     rob.by, rob.aim[src] = src, GetGameTimer()
-    post.robber, post.rate = src, R.rateMin
+    post.robber = src
+    if Rob.onHoldUp and Rob.onHoldUp(post, src) then    -- he fights instead of giving in
+        wanted(src, post)
+        return
+    end
+    post.rate = R.rateMin
     cue(post, 'begin')
     Clerks.setState(post, 'emptying')
     wanted(src, post)
@@ -324,7 +331,7 @@ local function tickPost(post, now, dt)
         local rate = math.max(R.rateMin, rob.shout + R.rateBase)
         if aimedAt(rob, now) then rate = rate + R.rateAimed end
         rate = math.min(R.rateMax, rate)
-        rob.phase = rob.phase + dt / R.sceneMs * rate
+        rob.phase = rob.phase + dt / (Rob.hasScene(post.def) and R.sceneMs or R.simpleEmptyMs) * rate
         local shown = math.floor(rate * 20 + 0.5) / 20
         if shown ~= post.rate then
             post.rate = shown
@@ -370,7 +377,7 @@ lib.callback.register('pd_robbery:takeBag', function(src, id)
     deleteProp(post, 'bag')
     Clerks.publish(post)
     wanted(src, post)
-    return pay(src, math.min(R.cashCap, rob.cash * rob.fill), 'store robbery: cash bag')
+    return pay(src, math.min(R.cashCap * rob.factor, rob.cash * rob.fill), 'store robbery: cash bag')
 end)
 
 --- Emptying the till by hand, when the clerk can't (dead or gone) and the bag never got anything in it.
@@ -397,9 +404,9 @@ lib.callback.register('pd_robbery:tillGrab', function(src, id)
     local player, ped = robber(src, post)
     if not player or #(GetEntityCoords(ped) - post.def.till.xyz) > R.tillRange then return false end
     rob.grabs, rob.lastGrab = rob.grabs + 1, now
-    local low = math.floor(R.cashMin * R.tillShare / R.tillGrabs + 0.5)
-    local high = math.floor(R.cashMax * R.tillShare / R.tillGrabs + 0.5)
-    local amount = math.min(math.random(low, high), math.floor(R.cashCap / R.tillGrabs))
+    local low = math.floor(R.cashMin * rob.factor * R.tillShare / R.tillGrabs + 0.5)
+    local high = math.floor(R.cashMax * rob.factor * R.tillShare / R.tillGrabs + 0.5)
+    local amount = math.min(math.random(low, high), math.floor(R.cashCap * rob.factor / R.tillGrabs))
     if rob.grabs >= R.tillGrabs then
         post.till, rob.tillBy = 'empty', nil
         Clerks.publish(post)

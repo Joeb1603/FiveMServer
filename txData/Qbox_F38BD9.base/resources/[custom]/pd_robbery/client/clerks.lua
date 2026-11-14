@@ -54,8 +54,10 @@ end
 --- What the client simulating the clerk sets up on him. Safe to repeat.
 local function setUp(ped, post, lookName)
     local look = post.looks[lookName] or post.looks.day
-    for i, component in ipairs(LOOK_COMPONENTS) do
-        SetPedComponentVariation(ped, component, look.parts[i][1], look.parts[i][2], 0)
+    if look then    -- the stores' clerks have a look for the time of day; other shops' staff come as the game makes them
+        for i, component in ipairs(LOOK_COMPONENTS) do
+            SetPedComponentVariation(ped, component, look.parts[i][1], look.parts[i][2], 0)
+        end
     end
     SetPedKeepTask(ped, true)
     SetBlockingOfNonTemporaryEvents(ped, true)
@@ -67,19 +69,32 @@ local function setUp(ped, post, lookName)
     dressed[ped] = lookName
 end
 
-local function voice(post)
+-- Lines the stores' clerks have that other shops' staff may not, and what they say instead.
+local FALLBACK = {
+    SHOP_SCARED = 'GENERIC_FRIGHTENED_HIGH', APOLOGY_NO_TROUBLE = 'GENERIC_FRIGHTENED_HIGH', SHOP_HURRYING = 'GENERIC_FRIGHTENED_HIGH',
+    SHOP_REACT_TO_SHOUT = 'GENERIC_FRIGHTENED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_SHOCKED_HIGH',
+    SHOP_BRAVE = 'GENERIC_INSULT_HIGH', SHOP_NO_COPS = 'GENERIC_SHOCKED_MED', SHOP_GREET = 'GENERIC_HI',
+}
+
+local function speak(ped, post, context, everyone)
     local look = post.looks[Rob.state(post).look or 'day'] or post.looks.day
-    return look.voice
+    if look then
+        PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, everyone)
+        return
+    end
+    -- No voice of Rockstar's choosing: the ped's own, with a plainer line where it lacks this one.
+    if not DoesContextExistForThisPed(ped, context, false) then context = FALLBACK[context] or context end
+    PlayPedAmbientSpeechNative(ped, context, SPEECH)
 end
 
 --- A line of his, heard only by this player (greetings and the like).
 function Rob.sayLocal(ped, post, context)
-    PlayPedAmbientSpeechWithVoiceNative(ped, context, voice(post), SPEECH, false)
+    speak(ped, post, context, false)
 end
 
 --- A line of his that everybody near hears. Only the client simulating him can send it.
 function Rob.say(ped, post, context)
-    PlayPedAmbientSpeechWithVoiceNative(ped, context, voice(post), SPEECH, true)
+    speak(ped, post, context, true)
 end
 
 --- Is a ped in the store's main room (where the counter is)?

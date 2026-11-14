@@ -48,5 +48,26 @@ OURS = {
     "spawnRange": 80.0, "despawnRange": 120.0,
 }
 
+# ---- shops without Rockstar's till scene (clothes shops, gun shops) -----------------------------------------------
+OURS.update({
+    "simpleEmptyMs": 10000,     # how long their clerk takes to empty the till (at speed 1.0)
+    "clothesCash": 0.5,         # a clothes shop's till against a store's
+    "gunsCash": 3.0,            # a gun shop's
+    "gunsWanted": 3,            # stars for holding up a gun shop, at least
+    "gunsFight": 50,            # out of 100 gun shop clerks, how many go for their gun the moment they are aimed at
+    "gunsArmed": 80,            # of the rest, how many draw once nobody is aiming at them
+    "gunsAccuracy": 40,
+})
+
+# Where the till and the cash bag are in each kind of clothes shop, measured in the game from Rockstar's
+# spot for the assistant: metres to her right, in front of her, above her floor
+# (tools/fivem/snippets/robbery_clothes_look.lua and robbery_clothes_probe.lua). The high-end shop has a
+# terminal on a lower part of the desk instead of a till.
+CLOTHES_LAYOUT = {
+    "low": {"till": (-1.03, 0.85, 1.07), "bag": (-0.4, 1.0, 0.97)},
+    "mid": {"till": (-0.07, 0.91, 1.07), "bag": (0.5, 1.0, 0.97)},
+    "high": {"till": (0.8, 0.9, 0.85), "bag": (-0.4, 0.9, 0.94)},
+}
+
 # Stores Rockstar calls by number, by the name on the sign.
 KIND_LABELS = {"247": "24/7", "liquor": "Rob's Liquor", "gas": "LTD Gasoline"}

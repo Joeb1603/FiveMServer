@@ -50,6 +50,7 @@ local function load()
                 door = vec3(n(f[31]), n(f[32]), n(f[33])),
                 dayFrom = n(f[34]), dayTo = n(f[35]),
                 safe = n(f[36]) > 0 and n(f[36]) or nil, safeKind = f[37] ~= '-' and f[37] or nil,
+                sign = f[38] and f[38] ~= '-' and f[38] or nil,           -- the shop's own name, where it has one
                 looks = {}, boxes = {}, hides = {},
             }
         elseif kind == 'look' then
@@ -71,7 +72,7 @@ load()
 
 --- The name a store goes by: "24/7, Strawberry".
 function Rob.name(post)
-    return ('%s, %s'):format(Rob.labels[post.kind] or post.kind, post.area)
+    return ('%s, %s'):format(post.sign or Rob.labels[post.kind] or post.kind, post.area)
 end
 
 --- Is it daytime for this post's clerk (Rockstar gives each kind of store its own shift hours)?
@@ -98,6 +99,18 @@ end
 --- Is a point inside the store (their store box, its extra area, or the back room)?
 function Rob.inStore(post, pos)
     return Rob.inBox(post.boxes.store, pos) or Rob.inBox(post.boxes.extra, pos) or Rob.inBox(post.boxes.back, pos)
+end
+
+--- Does this post have Rockstar's till scene (the stores)? Clothes and gun shops don't: their clerk empties
+--- the till with plain animations.
+function Rob.hasScene(post)
+    return post.kind == '247' or post.kind == 'liquor' or post.kind == 'gas'
+end
+
+--- Where somebody stands to empty a post's till: half a metre behind it, on the clerk's side (their offset).
+function Rob.tillSpot(post)
+    local h = math.rad(post.till.w)
+    return vec3(post.till.x + 0.5 * math.sin(h), post.till.y - 0.5 * math.cos(h), post.till.z)
 end
 
 --- The key of a post's public state in GlobalState.

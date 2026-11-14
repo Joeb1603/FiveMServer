@@ -23,6 +23,7 @@ RESOURCES = ROOT / "txData" / "Qbox_F38BD9.base" / "resources"
 OUT = RESOURCES / "[custom]" / "pd_robbery" / "data" / "stores.tsv"
 SAFES = RESOURCES / "[qbx]" / "qbx_storerobbery" / "config" / "shared.lua"
 SAFE_RANGE = 16.0        # a store's safe is in its back room, within this many metres of the till
+CLOTHING_SHOPS = RESOURCES / "[custom]" / "pd_clothing" / "shared" / "shops.lua"
 
 
 def num(value) -> str:
@@ -39,6 +40,21 @@ def qbx_safes() -> list:
     body = text[text.index("safes ="):]
     found = re.findall(r"\[(\d+)\]\s*=\s*\{coords\s*=\s*vec3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\),\s*type\s*=\s*\"(\w+)\"", body)
     return [(int(i), kind, (float(x), float(y), float(z))) for i, x, y, z, kind in found]
+
+
+def clothing_names() -> list:
+    """pd_clothing's shops: [((x, y, z), brand label, area)], to name the clothes posts as the shops are named."""
+    text = CLOTHING_SHOPS.read_text(encoding="utf-8")
+    brands = dict(re.findall(r"(\w+) = \{ label = '([^']+)'", text))
+    found = re.findall(r"\{ '(\w+)', vec3\(([-\d.]+), ([-\d.]+), ([-\d.]+)\), [-\d.]+, '([^']+)' \}", text)
+    return [((float(x), float(y), float(z)), brands[brand], area) for brand, x, y, z, area in found]
+
+
+def in_frame(pos, heading, offset):
+    """A point given as metres to the right of, in front of and above a spot facing `heading`."""
+    right, forward, up = offset
+    h = math.radians(heading)
+    return [pos[0] + right * math.cos(h) - forward * math.sin(h), pos[1] + right * math.sin(h) + forward * math.cos(h), pos[2] + up]
 
 
 def main():
@@ -82,7 +98,7 @@ def main():
             *map(num, store["cower"][:3]), num(heading(store["cower"][3])),
             str(store["attackChance"]), *(str(r) for r in rooms), *map(num, store["door"]),
             str(store["hours"][0]), str(store["hours"][1]),
-            str(safe[1]) if safe else "0", safe[2] if safe else "-",
+            str(safe[1]) if safe else "0", safe[2] if safe else "-", "-",
         ])
         for when in ("day", "night"):
             look = store[when]
@@ -97,6 +113,30 @@ def main():
         report.append(f"| {post} | `{store['key']}` | {rules.KIND_LABELS[store['kind']]} | {scene['zone']} | "
                       f"{store['attackChance']} | {f'{safe[1]} ({safe[2]})' if safe else 'none'} | "
                       f"{store['day']['voice'].split('_')[4].title()} | {store['night']['voice'].split('_')[4].title()} |")
+    # Clothes shops: Rockstar's spot for the assistant, our measured till and bag (no till scene, no safe).
+    clothes = json.loads((HERE / "rs_clothes.json").read_text(encoding="utf-8"))["shops"]
+    names = clothing_names()
+    report += ["", "## Clothes shops", "", "| id | key | shop | assistant |", "|---|---|---|---|"]
+    post = len(data["stores"])
+    for shop in clothes:
+        post += 1
+        layout = rules.CLOTHES_LAYOUT[shop["kind"]]
+        pos, facing = shop["pos"], shop["heading"]
+        till, bag = in_frame(pos, facing, layout["till"]), in_frame(pos, facing, layout["bag"])
+        _, sign, area = min(names, key=lambda n: math.dist(n[0], pos))
+        clerk = [pos[0], pos[1], pos[2] + 1.0]
+        rows.append([
+            "post", str(post), "clothes", shop["key"], area, shop["model"].lower(),
+            *map(num, bag), "0",
+            *map(num, clerk), num(facing),
+            *map(num, bag), "0",
+            *map(num, till), num(facing),
+            *map(num, clerk), num(facing),
+            "0", str(shop["room"]), "0", "0", *map(num, shop["coords"]),
+            "0", "24", "0", "-", sign,
+        ])
+        report.append(f"| {post} | `{shop['key']}` | {sign}, {area} | {shop['model']} |")
+    rules.KIND_LABELS.setdefault("clothes", "Clothes shop")
     for kind, label in rules.KIND_LABELS.items():
         rows.append(["label", kind, label])
 

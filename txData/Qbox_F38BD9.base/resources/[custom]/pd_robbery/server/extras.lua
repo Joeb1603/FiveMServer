@@ -23,6 +23,11 @@ local function roll(post)
     -- Their attack roll: out of 10, the store's own chance plus one for every store robbed just before (up to 4).
     local chance = post.def.attack + math.min(R.successionAttackMax, rob.by and Rob.streakBefore(rob.by) or 0)
     rob.armed = math.random(0, 9) < chance
+    if post.def.kind == 'clothes' then
+        rob.armed = false                               -- a clothes shop assistant never has a gun
+    elseif post.def.kind == 'guns' then
+        rob.armed = math.random(100) <= R.gunsArmed     -- the man who sells them nearly always does
+    end
     if fix.armed ~= nil then rob.armed = fix.armed end
 
     if post.def.safe then
@@ -40,6 +45,10 @@ end
 --- What he fights with: one of their twelve rolls, with its accuracy range.
 local function arm(post)
     if post.arms then return end
+    if post.def.kind == 'guns' then     -- their gun shop clerk fights with an assault shotgun
+        post.arms = { weapon = 'WEAPON_ASSAULTSHOTGUN', accuracy = math.floor(R.gunsAccuracy) }
+        return
+    end
     local pick = Rob.weapons[math.random(#Rob.weapons)]
     post.arms = { weapon = pick.weapon, accuracy = math.random(pick.accuracyMin, pick.accuracyMax) }
 end
@@ -54,6 +63,19 @@ local function attack(post)
     arm(post)
     U.cue(post, 'brave')
     Clerks.setState(post, 'attack')
+end
+
+--- A gun pointed at a gun shop clerk: about half the time he goes for his own at once.
+function Rob.onHoldUp(post)
+    if post.def.kind ~= 'guns' then return false end
+    local fix = forced[post.id] or {}
+    local fights = math.random(100) <= R.gunsFight
+    if fix.fights ~= nil then fights = fix.fights end
+    if not fights then return false end
+    roll(post)
+    post.rob.armed, post.rob.disarmed = true, false
+    attack(post)
+    return true
 end
 
 function Rob.onRegisterDone(post)
@@ -226,7 +248,8 @@ AddEventHandler('playerDropped', function()
 end)
 
 -- Console, dev only (inert unless the dev bridge is on): fix a post's next rolls, to see every branch.
---   pd_robbery_roll <post> honest | liar | falsenote | clueless | armed | unarmed | clear
+--   pd_robbery_roll <post> honest | liar | falsenote | clueless | armed | unarmed | fights | gives | clear
+--   (fights / gives: a gun shop clerk goes for his gun the moment he is aimed at, or doesn't)
 RegisterCommand('pd_robbery_roll', function(source, args)
     if source ~= 0 or GetConvar('pd_devbridge', 'false') ~= 'true' then return end
     local post = Clerks.posts[tonumber(args[1] or '')]
@@ -241,6 +264,8 @@ RegisterCommand('pd_robbery_roll', function(source, args)
         elseif what == 'clueless' then fix.knows, fix.liar, fix.falseNote = false, false, false
         elseif what == 'armed' then fix.armed = true
         elseif what == 'unarmed' then fix.armed = false
+        elseif what == 'fights' then fix.fights = true
+        elseif what == 'gives' then fix.fights = false
         end
     end
     forced[post.id] = fix

@@ -143,6 +143,60 @@ function Rob.sceneRunning(state)
     return runningScene(state) ~= nil
 end
 
+-- ---- shops without the till scene (clothes and gun shops) -----------------------------------------------------
+
+local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
+local bagMadeAt = {}    -- post id -> when this client put the bag on the counter
+
+--- Emptying the till the plain way: to the till, then the same hands-in-the-drawer loop a player uses.
+local function simpleEmptying(ped, post)
+    if not loadDict(TILL_DICT) then return end
+    local spot = Rob.tillSpot(post)
+    local pos = GetEntityCoords(ped)
+    local away = math.sqrt((pos.x - spot.x) ^ 2 + (pos.y - spot.y) ^ 2)
+    if away > 0.35 and not IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then
+        if not taskActive(ped, 'SCRIPT_TASK_GO_STRAIGHT_TO_COORD') then
+            StopAnimTask(ped, DICT, 'wary_loop', -4.0)
+            ClearPedSecondaryTask(ped)
+            SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
+            TaskGoStraightToCoord(ped, spot.x, spot.y, pos.z, 1.0, 5000, post.till.w, 0.1)
+        end
+        return
+    end
+    if not IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then
+        TaskPlayAnim(ped, TILL_DICT, 'loop', 4.0, -4.0, -1, AF_LOOPING, 0.0, false, false, false)
+    end
+end
+
+--- Done: the bag is on the counter, the hands go up.
+local function simpleHandsup(ped, post, state)
+    if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then StopAnimTask(ped, TILL_DICT, 'loop', -4.0) end
+    if state.bag == 'ready' and not Rob.prop(post, 'bag') and GetGameTimer() - (bagMadeAt[post.id] or 0) > 3000 then
+        local model = loadModel(Rob.models.bag)
+        if model then
+            bagMadeAt[post.id] = GetGameTimer()
+            local bag = CreateObject(model, post.bag.x, post.bag.y, post.bag.z + 0.25, true, true, false)
+            PlaceObjectOnGroundProperly(bag)
+            FreezeEntityPosition(bag, true)
+            SetEntityInvincible(bag, true)
+            TriggerServerEvent('pd_robbery:server:props', post.id, NetworkGetNetworkIdFromEntity(bag))
+        end
+    end
+    if IsPedRagdoll(ped) or taskActive(ped, 'SCRIPT_TASK_HANDS_UP') then return end
+    TaskHandsUp(ped, -1, robberPed(state), -1, false)
+    SetPedKeepTask(ped, true)
+end
+
+--- Frightened off: Rockstar's shop staff cower where they are.
+local function simpleFlee(ped)
+    if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then StopAnimTask(ped, TILL_DICT, 'loop', -4.0) end
+    if IsPedRagdoll(ped) or taskActive(ped, 'SCRIPT_TASK_COWER') then return end
+    ClearFacialIdleAnimOverride(ped)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    TaskCower(ped, -1)
+    SetPedKeepTask(ped, true)
+end
+
 -- ---- what he does in each state -----------------------------------------------------------------------------
 
 local behaviours = Rob.behaviours
@@ -167,6 +221,7 @@ end
 
 --- Filling the bag: their scene, at the speed the server gives.
 function behaviours.emptying(ped, post, state)
+    if not Rob.hasScene(post) then return simpleEmptying(ped, post) end
     local scene = runningScene(state)
     if scene then
         SetSynchronizedSceneRate(scene, (state.rate or R.rateMin) + 0.0)
@@ -185,6 +240,7 @@ end
 
 --- The register is done: hands up, facing whoever robbed him.
 function behaviours.handsup(ped, post, state)
+    if not Rob.hasScene(post) then return simpleHandsup(ped, post, state) end
     local scene = runningScene(state)
     if scene and GetSynchronizedScenePhase(scene) < 0.95 then
         SetSynchronizedSceneRate(scene, R.rateMax + 0.0)    -- the server's clock is ahead of the scene here: catch up
@@ -204,6 +260,7 @@ end
 
 --- He runs for the back room and cowers there (their sequence).
 function behaviours.flee(ped, post, state)
+    if not Rob.hasScene(post) then return simpleFlee(ped) end
     if runningScene(state) or starting[post.id] then stopScene(post, state) end
     if not loadDict(DICT) then return end
     if taskActive(ped, 'SCRIPT_TASK_PERFORM_SEQUENCE') or IsPedRagdoll(ped) then return end

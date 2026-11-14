@@ -136,4 +136,9 @@ Each milestone ends with a commit after its checks pass.
 - The test menu's three store entries describe the new flow (`pd_core/shared/testfeatures.lua`), "Reset robbery cooldowns" restarts `pd_robbery` too, and the vMenu `[Test]` teleports were renamed to match.
 - Not checked: opening a safe with the note (qbx's own keypad, unchanged), the wallet cash of a search (a 50% roll that missed both times), real key presses.
 
-**Not built yet:** M4 (clothes shops), M5 (gun shops), M6 (docs).
+**M4 done (clothes shops).** `rockstar_clothes.py` runs their `GET_CLOTHES_SHOP_DATA` for the 14 shops (assistant model and spot, turned to each shop by their own alignment); the till and a place for the bag were measured in the game once per kind of shop, in the assistant's own frame (`CLOTHES_LAYOUT` in `robrules.py`), and `build.py` writes them as posts 21-34. Shops without their till scene share one plain flow (`Rob.hasScene` is false): she walks to the till and empties it with the hands-in-the-drawer loop, the bag is put on the counter, hands up; frightened off she cowers where she is (their `MAKE_SHOP_STAFF_COWER`).
+- Different from the plan: aiming is the demand here too, as in the stores (the plan had hands up first, then E). One rule for every shop.
+- Checked: `shopcheck.py 21..34` (all 14 behind their counters); a hold-up in each kind of shop with the bag on the counter (Discount Store, Suburban, Ponsonbys); the bag paid $810 (half a store's roll); a shot before any demand made her cower and the till gave $460 by hand; never armed (`rolls`: armed=False even on a streak); `pd_clothing:enter` answered "There is nobody to serve you." during the hold-up and let the player in again after the reopen.
+- The Ponsonbys desk has a terminal instead of a till; she goes to that.
+
+**Not built yet:** M5 (gun shops), M6 (docs).

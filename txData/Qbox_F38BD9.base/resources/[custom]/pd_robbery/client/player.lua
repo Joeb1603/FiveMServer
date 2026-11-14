@@ -127,12 +127,6 @@ end
 
 -- ---- the till, by hand --------------------------------------------------------------------------------------
 
---- Where the player stands to empty the till: half a metre behind it, on the clerk's side (their offset).
-local function tillSpot(post)
-    local h = math.rad(post.till.w)
-    return vec3(post.till.x + 0.5 * math.sin(h), post.till.y - 0.5 * math.cos(h), post.till.z)
-end
-
 local function grabTill(post)
     if busy then return end
     busy = true
@@ -148,7 +142,7 @@ local function grabTill(post)
 
         -- Their scene: stand at the till facing it, weapon away, enter / loop / exit, a hand-held camera
         -- drifting round for six seconds; money on two beats of every loop.
-        local spot = tillSpot(post)
+        local spot = Rob.tillSpot(post)
         local weapon = GetSelectedPedWeapon(ped)
         SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
         SetEntityCoords(ped, spot.x, spot.y, GetEntityCoords(ped).z - 1.0, false, false, false, false)
@@ -230,7 +224,7 @@ local function prompts(post, state, ped, pos)
     end
     -- The till, when the clerk can't empty it any more.
     if state.till == 'full' and (state.state == 'dead' or state.state == 'flee') then
-        local spot = tillSpot(post)
+        local spot = Rob.tillSpot(post)
         if math.abs(pos.x - spot.x) <= 0.6 and math.abs(pos.y - spot.y) <= 0.6 and math.abs(pos.z - spot.z) <= 1.2 then
             help('FHU_MANR')
             if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post) end
@@ -357,5 +351,5 @@ exports('devTill', function()
 end)
 exports('devTillSpot', function()
     local post = Rob.near()
-    return post and tillSpot(post) or false
+    return post and Rob.tillSpot(post) or false
 end)
