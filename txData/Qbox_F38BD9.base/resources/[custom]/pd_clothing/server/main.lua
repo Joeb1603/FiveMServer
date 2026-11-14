@@ -49,6 +49,11 @@ local function ownedFor(citizenid)
     return owned[citizenid]
 end
 
+--- Drops the cached ownership of a character (it changed in the database: migrate.lua).
+function Clothing.forgetOwned(citizenid)
+    owned[citizenid] = nil
+end
+
 -- ---- helpers ---------------------------------------------------------------------------------------
 
 local function citizenidOf(src)

@@ -18,18 +18,22 @@ namespace ClothingShop
     ///   - scrolling previews the highlighted garment, left/right previews its colours;
     ///   - Enter wears an owned item, or asks Lua to buy it (server-validated) and wears it on success;
     ///   - leaving a list puts back what you are really wearing (the "committed" look).
+    /// What a choice does to the rest of the outfit (Look.With) is shown in the row's description first.
     /// Events: Lua -> C#  pd_clothing:cs:open / buyResult / close / dev
     ///         C# -> Lua  pd_clothing:lua:opened / buy / dirty / closed
     /// </summary>
     public class ShopMenu : BaseScript
     {
+        private enum Special { None, NoProp, NoJacket, NoShirt, NoGloves, NoNeck, Empty }
+
         private class Row
         {
-            public Garment Garment;      // null for "None" and placeholder rows
+            public Garment Garment;      // null for the special rows
             public List<Item> Items;     // the colours shown (all for sale here, or owned ones in the wardrobe)
             public UIMenuListItem List;
-            public UIMenuItem Plain;     // "None" / empty placeholder
-            public int NoneSlot = -1;    // prop slot cleared by a "None" row
+            public UIMenuItem Plain;     // special rows
+            public Special Special;
+            public int PropSlot = -1;    // prop slot cleared by a NoProp row
             public UIMenuItem Item => (UIMenuItem)List ?? Plain;
         }
 
@@ -72,6 +76,7 @@ namespace ClothingShop
             EventHandlers["pd_clothing:cs:buyResult"] += new Action<dynamic, dynamic, dynamic, dynamic>(OnBuyResult);
             EventHandlers["pd_clothing:cs:close"] += new Action<dynamic>(reason => Close(false));
             EventHandlers["pd_clothing:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
+            EventHandlers["pd_clothing:cs:fix"] += new Action<dynamic, dynamic>(OnFix);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
             {
                 if (name == GetCurrentResourceName()) camera.Stop();
@@ -101,7 +106,7 @@ namespace ClothingShop
 
                 catalog = Catalog.Get((string)sexArg);
                 if (catalog == null) { Opened(false, "The shop has no stock (catalogue missing)."); return; }
-                if (catalog.Version != version) { Opened(false, "The shop stock is out of date. Try again after a restart."); return; }
+                if (catalog.Version != version || catalog.RulesVersion != version) { Opened(false, "The shop stock is out of date. Try again after a restart."); return; }
                 if (catalog.Build != Int(buildArg)) { Opened(false, "The shop stock was made for a different game build."); return; }
 
                 owned = new HashSet<string>(((string)ownedArg ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
@@ -110,11 +115,15 @@ namespace ClothingShop
                 int deadline = GetGameTimer() + 2000;
                 while (!HasStreamedTextureDictLoaded(banner) && GetGameTimer() < deadline) await Delay(0);
 
-                committed = Look.Capture(Ped);
-                // Fix clashes the player walked in with (worn before the rules, or from vMenu); the
-                // session saves the look when they leave, so it stays fixed.
-                var clashes = committed.RemoveClashes(Ped, catalog);
-                if (clashes.Count > 0) committed = Look.Capture(Ped);
+                // Make the look the player walked in with right (worn before the rules, or from vMenu):
+                // a top gets the arms and under-layer it was measured with, clashing accessories come
+                // off. The session saves the look when they leave, so it stays fixed.
+                var walkedIn = Look.Capture(Ped);
+                committed = walkedIn.Normalized(catalog);
+                var lost = walkedIn.Lost(committed, catalog);
+                bool changed = !committed.Same(walkedIn);
+                if (changed) committed.Apply(Ped);
+
                 BuildMenus(banner);
                 camera.Start(Ped, ShopCamera.Shot.Full);
                 main.Visible = true;
@@ -123,12 +132,10 @@ namespace ClothingShop
                 open = true;
                 Tick += OnTick;
                 Opened(true, "");
-                if (clashes.Count > 0)
-                {
-                    TriggerEvent("pd_clothing:lua:dirty");
-                    TriggerEvent("pd_clothing:lua:notify", "Took off your " + Look.Join(clashes) +
-                        (clashes.Count == 1 ? ": it clashes" : ": they clash") + " with your top.");
-                }
+                if (changed) TriggerEvent("pd_clothing:lua:dirty");
+                if (lost.Count > 0)
+                    TriggerEvent("pd_clothing:lua:notify", "Took off your " + Look.Join(lost) +
+                        (lost.Count == 1 ? ": it clashes" : ": they clash") + " with your top.");
             }
             catch (Exception e)
             {
@@ -139,6 +146,29 @@ namespace ClothingShop
         }
 
         private void Opened(bool ok, string reason) => TriggerEvent("pd_clothing:lua:opened", ok, reason);
+
+        /// <summary>
+        /// Outside a shop (client/fix.lua, once after loading in): make the look the ped is wearing right
+        /// the same way a shop does on entering, and tell Lua to save it if anything changed.
+        /// </summary>
+        private void OnFix(dynamic sexArg, dynamic buildArg)
+        {
+            if (open) return;
+            try
+            {
+                var rules = Catalog.Get((string)sexArg);
+                if (rules == null || rules.RulesVersion != rules.Version || rules.Build != Int(buildArg)) return;
+                var worn = Look.Capture(Ped);
+                var right = worn.Normalized(rules);
+                if (right.Same(worn)) return;
+                right.Apply(Ped);
+                TriggerEvent("pd_clothing:lua:fixed", Look.Join(worn.Lost(right, rules)));
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine("[pd_clothing] outfit check failed: " + e);
+            }
+        }
 
         /// <summary>Closes the menu. `byPlayer` = the player backed out (tell Lua); otherwise Lua asked.</summary>
         private void Close(bool byPlayer)
@@ -166,10 +196,16 @@ namespace ClothingShop
                 case "Shoes": return ShopCamera.Shot.Feet;
                 case "Hats":
                 case "Glasses": return ShopCamera.Shot.Head;
-                case "Accessories": return group == "Earrings" ? ShopCamera.Shot.Head : group == null ? ShopCamera.Shot.Full : ShopCamera.Shot.Wrists;
+                case "Accessories":
+                    if (group == null) return ShopCamera.Shot.Full;
+                    if (group == "Earrings") return ShopCamera.Shot.Head;
+                    return IsNeckGroup(group) ? ShopCamera.Shot.Upper : ShopCamera.Shot.Wrists;
                 default: return ShopCamera.Shot.Full;
             }
         }
+
+        private static bool IsNeckGroup(string group) =>
+            group == "Chains" || group == "Necklaces" || group == "Scarves" || group == "Ties";
 
         private static int PropSlotOf(string menu, string group)
         {
@@ -192,6 +228,8 @@ namespace ClothingShop
             menu.AddInstructionalButton(new InstructionalButton(Control.FrontendLb, "Rotate"));
         }
 
+        private bool ForSale(Garment g) => g.Tier == tier;
+
         private void BuildMenus(string banner)
         {
             pool = new MenuPool();
@@ -203,15 +241,14 @@ namespace ClothingShop
             pool.Add(main);
             shots[main] = ShopCamera.Shot.Full;
 
-            Func<Garment, bool> forSale = g => g.Tier == tier;
             foreach (var menuName in Catalog.MenuOrder)
             {
-                var groups = catalog.GroupsOf(menuName, forSale);
+                var groups = catalog.GroupsOf(menuName, ForSale);
                 if (groups.Count == 0) continue;
                 if (groups.Count == 1)
                 {
                     var only = pool.AddSubMenu(main, menuName, "Browse " + menuName.ToLowerInvariant() + ".");
-                    FillList(NewList(only, menuName, groups[0], false), forSale);
+                    FillList(NewList(only, menuName, groups[0], false));
                     continue;
                 }
                 var category = pool.AddSubMenu(main, menuName, "Browse " + menuName.ToLowerInvariant() + ".");
@@ -220,7 +257,7 @@ namespace ClothingShop
                 foreach (var group in groups)
                 {
                     var sub = pool.AddSubMenu(category, group, group + ".");
-                    FillList(NewList(sub, menuName, group, false), forSale);
+                    FillList(NewList(sub, menuName, group, false));
                 }
             }
 
@@ -251,34 +288,71 @@ namespace ClothingShop
             return list;
         }
 
-        private void FillList(ListMenu list, Func<Garment, bool> filter)
+        private Row AddSpecial(ListMenu list, Special special, string text, string description)
+        {
+            var item = new UIMenuItem(text, description);
+            if (special != Special.Empty) item.SetRightLabel("Free");
+            else item.Enabled = false;
+            var row = new Row { Plain = item, Special = special };
+            list.Rows.Add(row);
+            list.Menu.AddItem(item);
+            return row;
+        }
+
+        /// <summary>
+        /// (Re)builds a list's rows. Lists of tops are rebuilt whenever they open or the outfit changes:
+        /// their "No Jacket" and "Nothing Under It" rows depend on what you are wearing.
+        /// </summary>
+        private void FillList(ListMenu list)
         {
             list.Menu.Clear();
             list.Rows.Clear();
-            if (list.PropSlot >= 0)
-            {
-                var none = new UIMenuItem("None", "Take it off.");
-                none.SetRightLabel("Free");
-                list.Rows.Add(new Row { Plain = none, NoneSlot = list.PropSlot });
-                list.Menu.AddItem(none);
-            }
+            var rows = new List<Row>();
             foreach (var g in catalog.Garments)
             {
-                if (g.Menu != list.MenuName || (list.Group != null && g.Group != list.Group) || !filter(g)) continue;
+                if (g.Menu != list.MenuName || (list.Group != null && g.Group != list.Group)) continue;
+                if (!list.Wardrobe && !ForSale(g)) continue;
                 var items = list.Wardrobe ? g.Items.Where(i => owned.Contains(i.Key)).ToList() : g.Items;
                 if (items.Count == 0) continue;
-                var row = new Row { Garment = g, Items = items };
-                row.List = new UIMenuListItem(items[0].Name, Labels(items), 0, "");
+                rows.Add(new Row { Garment = g, Items = items });
+            }
+
+            if (list.PropSlot >= 0)
+                AddSpecial(list, Special.NoProp, "None", "Take it off.").PropSlot = list.PropSlot;
+            if (!list.Wardrobe && list.MenuName == "Accessories" && list.Group == "Gloves")
+                AddSpecial(list, Special.NoGloves, "None", "Take your gloves off.");
+            if (!list.Wardrobe && list.MenuName == "Accessories" && IsNeckGroup(list.Group))
+                AddSpecial(list, Special.NoNeck, "None", "Wear nothing at your neck.");
+            if (list.Wardrobe && list.MenuName == "Accessories" && committed != null)
+            {
+                // One list for every kind of accessory: a way to take off each kind you have on.
+                if (!committed.PropEmpty(6)) AddSpecial(list, Special.NoProp, "No Watch", "Take your watch off.").PropSlot = 6;
+                if (!committed.PropEmpty(7)) AddSpecial(list, Special.NoProp, "No Bracelet", "Take your bracelet off.").PropSlot = 7;
+                if (!committed.PropEmpty(2)) AddSpecial(list, Special.NoProp, "No Earrings", "Take your earrings off.").PropSlot = 2;
+                if (committed.Gloves(catalog) != null) AddSpecial(list, Special.NoGloves, "No Gloves", "Take your gloves off.");
+                if (committed.NeckOn(catalog)) AddSpecial(list, Special.NoNeck, "Nothing At The Neck", "Take off what you wear at your neck.");
+            }
+            if (list.MenuName == "Tops" && committed != null)
+            {
+                var top = committed.Top(catalog);
+                var shirt = committed.UnderForm(catalog)?.Owner;
+                int arms;
+                // Only a shirt you own: the one a jacket came with stays under that jacket.
+                if (rows.Any(r => r.Items[0].IsJacket) && shirt != null && shirt.Slot == 11 && owned.Contains(shirt.Key))
+                    AddSpecial(list, Special.NoJacket, "No Jacket", "Take your jacket off and keep the " + shirt.Name + " on.");
+                if (rows.Any(r => !r.Items[0].IsJacket && (r.Items[0].IsUnderOnly || catalog.HasForms(r.Items[0]))) &&
+                    catalog.TakesBare(top, out arms))
+                    AddSpecial(list, Special.NoShirt, "Nothing Under It", "Wear your jacket over a bare chest.");
+            }
+            foreach (var row in rows)
+            {
+                row.List = new UIMenuListItem(row.Items[0].Name, Labels(row.Items), 0, "");
                 list.Rows.Add(row);
                 list.Menu.AddItem(row.List);
-                RefreshRow(row);
             }
-            if (list.Rows.Count == 0)
-            {
-                var empty = new UIMenuItem("Nothing here yet", "Buy something in a shop first.") { Enabled = false };
-                list.Rows.Add(new Row { Plain = empty });
-                list.Menu.AddItem(empty);
-            }
+            if (rows.Count == 0)
+                AddSpecial(list, Special.Empty, "Nothing here yet", "Buy something in a shop first.");
+            foreach (var row in list.Rows) RefreshRow(row);
             list.Menu.RefreshIndex();
         }
 
@@ -289,13 +363,71 @@ namespace ClothingShop
             return labels;
         }
 
+        /// <summary>The look a row would give, or null when it can't be worn as things are.</summary>
+        private Look LookFor(Row row)
+        {
+            switch (row.Special)
+            {
+                case Special.NoProp: return committed.WithoutProp(row.PropSlot);
+                case Special.NoJacket: return committed.WithoutJacket(catalog);
+                case Special.NoShirt: return committed.BareUnderJacket(catalog) ? committed : committed.WithoutShirt(catalog);
+                case Special.NoGloves: return committed.WithoutGloves(catalog) ?? committed;
+                case Special.NoNeck: return committed.WithoutNeck(catalog) ?? committed;
+                case Special.Empty: return null;
+            }
+            var item = row.Items[Math.Max(0, Math.Min(row.List.Index, row.Items.Count - 1))];
+            return LockReason(item) != null ? null : committed.With(item, catalog);
+        }
+
+        /// <summary>Why an item can't go on right now, or null.</summary>
+        private string LockReason(Item item)
+        {
+            if (!item.IsProp && item.Slot == 6 && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
+                return "These don't go with the trousers you are wearing.";
+            // Trousers normally win over the shoes (which go back to the plain pair). A few go with neither
+            // your shoes nor the plain pair: trousers cut for one kind of boot.
+            if (!item.IsProp && item.Slot == 4 && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
+                return "These need the boots that go with them. Put those on first.";
+            if (item.IsProp && item.Slot == 0 && !catalog.HatSuitsHair(item, committed.Hair))
+                return "This doesn't fit over your hairstyle.";
+            if (item.IsProp && (item.Slot == 6 || item.Slot == 7) && committed.WristsCovered(catalog))
+                return committed.Gloved(catalog)
+                    ? "Your gloves cover your wrists. Take them off first."
+                    : "Your sleeves cover your wrists. Wear a top with shorter sleeves first.";
+            if (item.IsGloves && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
+                return "These gloves aren't made for the top you are wearing.";
+            if (item.IsNeck && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
+                return "This doesn't go with the top you are wearing.";
+            if (item.IsUnderOnly && !committed.Wears(item, catalog) && catalog.FormFor(item, committed.Top(catalog)) == null)
+            {
+                var top = committed.Top(catalog);
+                return top != null && top.IsJacket
+                    ? "This doesn't fit under the jacket you are wearing."
+                    : "This is worn under a jacket. Put on a jacket that takes it first.";
+            }
+            // A top and trousers that aren't worn together (a tux jacket over jeans). Only a choice that
+            // makes such a pair is refused: one you walked in with doesn't lock everything else.
+            if (!item.IsProp && (item.Slot == 11 || item.Slot == 4) && !committed.Wears(item, catalog) && committed.TopSuitsLegs(catalog))
+            {
+                var after = committed.With(item, catalog);
+                if (after != null && !after.TopSuitsLegs(catalog))
+                    return item.Slot == 4
+                        ? "These don't go with the top you are wearing."
+                        : "This doesn't go with the trousers you are wearing.";
+            }
+            return null;
+        }
+
         /// <summary>Row text = the highlighted colour's name; badge if you're wearing it; price or "Owned".</summary>
         private void RefreshRow(Row row)
         {
             if (row.List == null)
             {
-                if (row.NoneSlot >= 0)
-                    row.Plain.SetLeftBadge(committed.PropEmpty(row.NoneSlot) ? UIMenuItem.BadgeStyle.Clothes : UIMenuItem.BadgeStyle.None);
+                bool on = (row.Special == Special.NoProp && committed.PropEmpty(row.PropSlot)) ||
+                          (row.Special == Special.NoShirt && committed.BareUnderJacket(catalog)) ||
+                          (row.Special == Special.NoGloves && !committed.Gloved(catalog)) ||
+                          (row.Special == Special.NoNeck && !committed.NeckOn(catalog));
+                row.Plain.SetLeftBadge(on ? UIMenuItem.BadgeStyle.Clothes : UIMenuItem.BadgeStyle.None);
                 return;
             }
             int index = Math.Max(0, Math.Min(row.List.Index, row.Items.Count - 1));
@@ -303,38 +435,60 @@ namespace ClothingShop
             row.List.Index = index;
             var item = row.Items[index];
             row.List.Text = item.Name;
-            bool wearing = committed.Wears(item);
-            bool locked = Locked(item);
-            row.List.SetLeftBadge(wearing ? UIMenuItem.BadgeStyle.Clothes : locked ? UIMenuItem.BadgeStyle.Lock : UIMenuItem.BadgeStyle.None);
-            string colours = row.Items.Count > 1 ? "Colour " + (index + 1) + " of " + row.Items.Count + ". " : "";
-            if (locked)
+            bool wearing = committed.Wears(item, catalog);
+            string locked = wearing ? null : LockReason(item);
+            row.List.SetLeftBadge(wearing ? UIMenuItem.BadgeStyle.Clothes : locked != null ? UIMenuItem.BadgeStyle.Lock : UIMenuItem.BadgeStyle.None);
+            if (locked != null)
             {
-                row.List.Description = "Your sleeves cover your wrists. Wear a top with shorter sleeves first.";
+                row.List.Description = locked;
                 return;
             }
+            string colours = row.Items.Count > 1 ? "Colour " + (index + 1) + " of " + row.Items.Count + ". " : "";
             string action = wearing ? "You are wearing this." : owned.Contains(item.Key) ? "Owned. Select to wear." : "Select to buy for " + Money(item.Price) + ".";
-            var off = wearing ? new List<string>() : committed.TakenOffBy(item, catalog);
-            string takes = off.Count > 0 ? " Takes off your " + Look.Join(off) + "." : "";
-            row.List.Description = colours + action + takes;
+            row.List.Description = colours + action + (wearing ? "" : Effect(item));
         }
 
-        /// <summary>Watches and bracelets can't go on while the sleeves cover the wrists (they'd clip).</summary>
-        private bool Locked(Item item) => item.IsProp && (item.Slot == 6 || item.Slot == 7) && committed.WristsCovered(catalog);
+        /// <summary>What wearing an item would do to the rest of the outfit, as a sentence or two (or "").</summary>
+        private string Effect(Item item)
+        {
+            var after = committed.With(item, catalog);
+            if (after == null) return "";
+            var text = new StringBuilder();
+            var top = committed.Top(catalog);
+            if (item.IsJacket)
+            {
+                var under = after.UnderForm(catalog)?.Owner;
+                if (under != null)
+                    text.Append(owned.Contains(under.Key) || committed.Wears(under, catalog)
+                        ? " Goes over your " + under.Name + "." : " Comes with a " + under.Name + " under it.");
+                else if (after.BareUnderJacket(catalog)) text.Append(" Worn over a bare chest.");
+            }
+            else if ((item.Slot == 11 || item.IsUnderOnly) && top != null && top.IsJacket && after.Top(catalog) == top)
+                text.Append(" Goes under your jacket.");
+            var off = committed.Lost(after, catalog, item);
+            if (off.Remove("shoes"))
+                text.Append(" Your shoes don't go with these: you'll be in your " + (catalog.Starter(6)?.Name ?? "plain shoes") + ".");
+            if (off.Count > 0) text.Append(" Takes off your " + Look.Join(off) + ".");
+            return text.ToString();
+        }
 
         /// <summary>
         /// Opening a list: highlight what you're wearing (row and colour). If that isn't sold here, the
-        /// first garment, not "None" (previewing something new beats taking yours off).
+        /// first garment, not a "None" row (previewing something new beats taking yours off).
         /// </summary>
         private void PositionOnWorn(ListMenu list)
         {
-            int selection = list.Rows.Count > 1 && list.Rows[0].NoneSlot >= 0 && !committed.PropEmpty(list.Rows[0].NoneSlot) ? 1 : 0;
+            int selection = list.Rows.FindIndex(r => r.Garment != null);
+            if (selection < 0) selection = 0;
             for (int r = 0; r < list.Rows.Count; r++)
             {
                 var row = list.Rows[r];
-                if (row.NoneSlot >= 0 && committed.PropEmpty(row.NoneSlot)) { selection = r; break; }
-                if (row.Garment == null || !committed.WearsGarment(row.Garment)) continue;
-                int texture = committed.TextureOf(row.Garment);
-                int index = row.Items.FindIndex(i => i.Texture == texture);
+                if (row.Special == Special.NoProp && committed.PropEmpty(row.PropSlot)) { selection = r; break; }
+                if (row.Special == Special.NoGloves && !committed.Gloved(catalog)) { selection = r; break; }
+                if (row.Special == Special.NoNeck && !committed.NeckOn(catalog)) { selection = r; break; }
+                if (row.Garment == null) continue;
+                var worn = committed.WornOf(row.Garment, catalog);
+                int index = worn == null ? -1 : row.Items.IndexOf(worn);
                 if (index < 0) continue;
                 row.List.Index = index;
                 selection = r;
@@ -412,7 +566,7 @@ namespace ClothingShop
                 lastMenu = menu;
                 if (list != null)
                 {
-                    if (list.Wardrobe) FillList(list, g => true);
+                    if (list.Wardrobe || list.MenuName == "Tops") FillList(list);
                     PositionOnWorn(list);
                     camera.SetShot(list.Shot);
                 }
@@ -437,35 +591,32 @@ namespace ClothingShop
             Preview(row);
         }
 
-        private void Preview(Row row)
-        {
-            committed.Apply(Ped);
-            if (row.NoneSlot >= 0) ClearPedProp(Ped, row.NoneSlot);
-            else if (row.List != null && !Locked(row.Items[row.List.Index])) Look.Wear(Ped, row.Items[row.List.Index], catalog);
-        }
+        private void Preview(Row row) => (LookFor(row) ?? committed).Apply(Ped);
 
         // =================================================================================================
         // Wearing and buying
         // =================================================================================================
 
+        private static void Refuse() => PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", false);
+
         private void OnSelect(ListMenu list, UIMenuItem selected)
         {
             if (!open) return;
             var row = list.Rows.FirstOrDefault(r => r.Item == selected);
-            if (row == null || (row.Garment == null && row.NoneSlot < 0)) return;
-            if (pendingRequest != 0) { PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", false); return; }
+            if (row == null || row.Special == Special.Empty) return;
+            if (pendingRequest != 0) { Refuse(); return; }
 
-            if (row.NoneSlot >= 0)
+            if (row.Special != Special.None)
             {
-                committed.Apply(Ped);
-                ClearPedProp(Ped, row.NoneSlot);
-                Commit(list);
+                var look = LookFor(row);
+                if (look == null) { Refuse(); return; }
+                Commit(look, list, null);
                 return;
             }
 
             var item = row.Items[row.List.Index];
-            if (committed.Wears(item)) return;
-            if (Locked(item)) { PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", false); return; }
+            if (committed.Wears(item, catalog)) return;
+            if (LockReason(item) != null) { Refuse(); return; }
             if (owned.Contains(item.Key))
             {
                 PutOn(item, list);
@@ -488,7 +639,7 @@ namespace ClothingShop
 
             if (!(bool)okArg)
             {
-                PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", false);
+                Refuse();
                 return;
             }
             PlaySoundFrontend(-1, "PURCHASE", "HUD_LIQUOR_STORE_SOUNDSET", false);
@@ -498,23 +649,47 @@ namespace ClothingShop
             PutOn(item, list);
         }
 
-        /// <summary>Wears an item for real, and says what it took off with it (chain, watch...).</summary>
+        /// <summary>Wears an item for real, and says what it took off with it (chain, watch, jacket...).</summary>
         private void PutOn(Item item, ListMenu list)
         {
-            var off = committed.TakenOffBy(item, catalog);
-            committed.Apply(Ped);
-            Look.Wear(Ped, item, catalog);
-            Commit(list);
-            if (off.Count > 0) TriggerEvent("pd_clothing:lua:notify", "Took off your " + Look.Join(off) + " to go with this top.");
+            var look = committed.With(item, catalog);
+            if (look == null) { if (list != null) Rebuild(list, null); return; } // bought, but can't go on right now
+            var off = committed.Lost(look, catalog, item);
+            Commit(look, list, item);
+            if (off.Count > 0) TriggerEvent("pd_clothing:lua:notify", "Took off your " + Look.Join(off) + " to go with it.");
         }
 
-        /// <summary>The ped's current clothes become "what you're wearing"; Lua saves them when you leave.</summary>
-        private void Commit(ListMenu list)
+        /// <summary>A look becomes "what you're wearing"; Lua saves it when you leave.</summary>
+        private void Commit(Look look, ListMenu list, Item worn)
         {
-            committed = Look.Capture(Ped);
+            committed = look;
+            committed.Apply(Ped);
             TriggerEvent("pd_clothing:lua:dirty");
-            if (list != null) { foreach (var row in list.Rows) RefreshRow(row); list.Menu.UpdateDescription(); }
-            if (list != null) { var row = CurrentRow(list); if (row != null) Preview(row); }
+            if (list != null) Rebuild(list, worn);
+        }
+
+        /// <summary>Refreshes a list after the outfit or ownership changed, staying on the same garment.</summary>
+        private void Rebuild(ListMenu list, Item keep)
+        {
+            var current = CurrentRow(list);
+            var garment = keep?.Garment ?? current?.Garment;
+            int colour = current?.List?.Index ?? 0;
+            int selection = list.Menu.CurrentSelection;
+            if (list.Wardrobe || list.MenuName == "Tops") FillList(list);
+            else foreach (var row in list.Rows) RefreshRow(row);
+
+            int found = garment == null ? -1 : list.Rows.FindIndex(r => r.Garment == garment);
+            if (found >= 0)
+            {
+                var row = list.Rows[found];
+                int index = keep != null ? row.Items.IndexOf(keep) : colour;
+                row.List.Index = Math.Max(0, Math.Min(index, row.Items.Count - 1));
+                RefreshRow(row);
+                selection = found;
+            }
+            list.Menu.CurrentSelection = Math.Max(0, Math.Min(selection, list.Rows.Count - 1));
+            list.Menu.UpdateDescription();
+            lastSelection = -1; // preview whatever is highlighted now
         }
 
         // =================================================================================================
@@ -538,6 +713,23 @@ namespace ClothingShop
                 case "row": menu.CurrentSelection = n; break;
                 case "select": menu.SelectItem(); break;
                 case "back": menu.GoBack(); break;
+                case "find": // highlight the row whose text contains this (in the visible list)
+                {
+                    string wanted = ((string)arg).ToLowerInvariant();
+                    ListMenu list;
+                    if (!lists.TryGetValue(menu, out list)) return;
+                    for (int r = 0; r < list.Rows.Count; r++)
+                    {
+                        var row = list.Rows[r];
+                        int index = row.Items == null ? -1 : row.Items.FindIndex(i => i.Name.ToLowerInvariant().Contains(wanted));
+                        if (index < 0 && !(row.Plain != null && row.Plain.Text.ToLowerInvariant().Contains(wanted))) continue;
+                        if (index >= 0) row.List.Index = index;
+                        menu.CurrentSelection = r;
+                        return;
+                    }
+                    Debug.WriteLine("[pd_clothing] dev find: nothing matches " + wanted);
+                    break;
+                }
                 case "open": // "Tops/Shirts": select items by their text, starting from the visible menu
                     foreach (var name in ((string)arg).Split('/'))
                     {
@@ -569,7 +761,8 @@ namespace ClothingShop
             }
             sb.Append(" | pending=").Append(pendingRequest).Append(" | cash=").Append(cash).Append(" bank=").Append(bank)
               .Append(" | owned=").Append(owned.Count).Append(" | cam=").Append(camera.Describe())
-              .Append(" | wearing=").Append(committed.Describe());
+              .Append(" | wearing=").Append(committed.Describe())
+              .Append(" | ped=").Append(Look.Capture(Ped).Describe());
             return sb.ToString();
         }
     }

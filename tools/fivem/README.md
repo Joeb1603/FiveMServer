@@ -8,6 +8,7 @@ Python 3.9+, stdlib only. Run from the repo root.
 | `devexec.py "<lua>"` / `--file x.lua` | Runs Lua in a connected client (`--target first`, the default, or a player id) or on the server (`--target server`) through the `pd_devbridge` resource, and prints the JSON result. Exit 1 if it errored. |
 | `logs.py client\|server [--lines N] [--grep re] [--errors]` | Tails the newest client log (= F8 console, `%LOCALAPPDATA%\FiveM\FiveM.app\logs\CitizenFX_log_*.log`) or `txData/default/logs/fxserver.log`. |
 | `lint.py [paths]` | luacheck over `[custom]` + snippets (or the given files). Handles CfxLua `+=`. Needs `tools/bin/luacheck.exe` (lunarmodules/luacheck v1.2.0 release, gitignored). |
+| `gamewindow.ps1 [-Width w -Height h]` | PowerShell (`-ExecutionPolicy Bypass -File ...`): prints the game window's position and client size; with a size, resizes the client area to exactly that, even beyond the desktop's size (the clothing photo measurements need 1920x1080). |
 | `screenshot.py [--target id] [--window]` | Prints the path of a screenshot to open with Read. Default: the game's own frame from the server's `[standalone]/screencapture` (via `devshot` in pd_devbridge), which works with the game fullscreen, minimised or covered, but contains no NUI (HUD icons, ox_lib menus, inventory, phone). `--window` captures the FiveM window from the desktop (it must be visible). Keeps the last 20 in `pd_devbridge/results/`. |
 | `snippets/*.lua` | Ready-made checks: `whereami`, `wanted`, `kill` (death → PD respawn), `copattrs`, `resources`. |
 

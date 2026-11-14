@@ -1,0 +1,915 @@
+{
+ "f": {
+  "0": {
+   "belly": 0.06,
+   "chest": 0.85,
+   "forearm": 0.98,
+   "hand": 1.0,
+   "neck": 0.97,
+   "shoulder": 0.02,
+   "upper_arm": 0.78
+  },
+  "1": {
+   "belly": 0.05,
+   "chest": 0.86,
+   "forearm": 0.66,
+   "hand": 1.0,
+   "neck": 0.95,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "10": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.11,
+   "hand": 0.46,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "11": {
+   "belly": 0.06,
+   "chest": 0.92,
+   "forearm": 0.99,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 1.0
+  },
+  "112": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.16,
+   "hand": 1.0,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "113": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.16,
+   "hand": 0.99,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "114": {
+   "belly": 0.06,
+   "chest": 0.85,
+   "forearm": 0.97,
+   "hand": 0.96,
+   "neck": 0.98,
+   "shoulder": 0.01,
+   "upper_arm": 0.78
+  },
+  "115": {
+   "belly": 0.06,
+   "chest": 0.85,
+   "forearm": 0.64,
+   "hand": 0.96,
+   "neck": 0.94,
+   "shoulder": 0.01,
+   "upper_arm": 0.02
+  },
+  "116": {
+   "belly": 0.05,
+   "chest": 0.7,
+   "forearm": 0.97,
+   "hand": 0.96,
+   "neck": 0.96,
+   "shoulder": 0.41,
+   "upper_arm": 0.61
+  },
+  "117": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.12,
+   "hand": 0.96,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "118": {
+   "belly": 0.99,
+   "chest": 0.96,
+   "forearm": 0.98,
+   "hand": 0.96,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 1.0
+  },
+  "119": {
+   "belly": 0.84,
+   "chest": 0.82,
+   "forearm": 0.67,
+   "hand": 0.96,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "12": {
+   "belly": 0.19,
+   "chest": 0.96,
+   "forearm": 0.99,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 0.99
+  },
+  "120": {
+   "belly": 0.92,
+   "chest": 0.85,
+   "forearm": 0.13,
+   "hand": 0.96,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "121": {
+   "belly": 0.13,
+   "chest": 0.85,
+   "forearm": 0.12,
+   "hand": 0.96,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "122": {
+   "belly": 0.06,
+   "chest": 0.76,
+   "forearm": 0.97,
+   "hand": 0.96,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.07
+  },
+  "123": {
+   "belly": 0.06,
+   "chest": 0.92,
+   "forearm": 0.97,
+   "hand": 0.96,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 0.99
+  },
+  "124": {
+   "belly": 0.19,
+   "chest": 0.95,
+   "forearm": 0.98,
+   "hand": 0.96,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 0.99
+  },
+  "125": {
+   "belly": 0.05,
+   "chest": 0.69,
+   "forearm": 0.97,
+   "hand": 0.96,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.58
+  },
+  "126": {
+   "belly": 1.0,
+   "chest": 1.0,
+   "forearm": 0.98,
+   "hand": 0.96,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 1.0
+  },
+  "129": {
+   "belly": 0.83,
+   "chest": 0.86,
+   "forearm": 0.98,
+   "hand": 1.0,
+   "neck": 0.88,
+   "shoulder": 0.83,
+   "upper_arm": 0.97
+  },
+  "13": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.11,
+   "hand": 0.46,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "130": {
+   "belly": 0.08,
+   "chest": 0.67,
+   "forearm": 1.0,
+   "hand": 1.0,
+   "neck": 0.94,
+   "shoulder": 1.0,
+   "upper_arm": 0.99
+  },
+  "131": {
+   "belly": 0.05,
+   "chest": 0.81,
+   "forearm": 0.99,
+   "hand": 1.0,
+   "neck": 0.89,
+   "shoulder": 0.85,
+   "upper_arm": 0.99
+  },
+  "14": {
+   "belly": 0.05,
+   "chest": 0.69,
+   "forearm": 0.99,
+   "hand": 1.0,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.58
+  },
+  "15": {
+   "belly": 1.0,
+   "chest": 1.0,
+   "forearm": 1.0,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 1.0
+  },
+  "153": {
+   "belly": 0.99,
+   "chest": 0.67,
+   "forearm": 1.0,
+   "hand": 1.0,
+   "neck": 0.88,
+   "shoulder": 0.15,
+   "upper_arm": 0.87
+  },
+  "161": {
+   "belly": 0.99,
+   "chest": 0.69,
+   "forearm": 1.0,
+   "hand": 1.0,
+   "neck": 0.94,
+   "shoulder": 1.0,
+   "upper_arm": 0.97
+  },
+  "17": {
+   "belly": 0.06,
+   "chest": 0.6,
+   "forearm": 0.24,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "2": {
+   "belly": 0.05,
+   "chest": 0.71,
+   "forearm": 0.99,
+   "hand": 1.0,
+   "neck": 0.98,
+   "shoulder": 0.36,
+   "upper_arm": 0.62
+  },
+  "205": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.96,
+   "hand": 0.97,
+   "neck": 0.88,
+   "shoulder": 0.2,
+   "upper_arm": 0.83
+  },
+  "206": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.14,
+   "hand": 1.0,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "207": {
+   "belly": 0.06,
+   "chest": 0.61,
+   "forearm": 0.12,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "208": {
+   "belly": 0.06,
+   "chest": 0.6,
+   "forearm": 0.65,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "209": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.68,
+   "hand": 1.0,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "210": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.96,
+   "hand": 0.97,
+   "neck": 0.89,
+   "shoulder": 0.2,
+   "upper_arm": 0.82
+  },
+  "229": {
+   "belly": 0.82,
+   "chest": 0.84,
+   "forearm": 0.99,
+   "hand": 1.0,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.07
+  },
+  "240": {
+   "belly": 0.06,
+   "chest": 0.6,
+   "forearm": 0.14,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "241": {
+   "belly": 0.05,
+   "chest": 0.69,
+   "forearm": 0.98,
+   "hand": 0.73,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.59
+  },
+  "242": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.14,
+   "hand": 1.0,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "243": {
+   "belly": 0.06,
+   "chest": 0.61,
+   "forearm": 0.12,
+   "hand": 0.99,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "244": {
+   "belly": 0.06,
+   "chest": 0.85,
+   "forearm": 0.98,
+   "hand": 1.0,
+   "neck": 0.97,
+   "shoulder": 0.02,
+   "upper_arm": 0.78
+  },
+  "245": {
+   "belly": 0.05,
+   "chest": 0.61,
+   "forearm": 0.13,
+   "hand": 1.0,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "246": {
+   "belly": 0.05,
+   "chest": 0.83,
+   "forearm": 0.12,
+   "hand": 1.0,
+   "neck": 0.99,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "247": {
+   "belly": 0.06,
+   "chest": 0.61,
+   "forearm": 0.13,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "3": {
+   "belly": 0.06,
+   "chest": 0.61,
+   "forearm": 0.12,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "4": {
+   "belly": 0.99,
+   "chest": 0.96,
+   "forearm": 1.0,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 1.0
+  },
+  "5": {
+   "belly": 0.84,
+   "chest": 0.83,
+   "forearm": 0.68,
+   "hand": 1.0,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "6": {
+   "belly": 0.92,
+   "chest": 0.85,
+   "forearm": 0.13,
+   "hand": 1.0,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "7": {
+   "belly": 0.14,
+   "chest": 0.84,
+   "forearm": 0.12,
+   "hand": 1.0,
+   "neck": 0.88,
+   "shoulder": 0.0,
+   "upper_arm": 0.01
+  },
+  "8": {
+   "belly": 0.06,
+   "chest": 0.6,
+   "forearm": 0.09,
+   "hand": 0.46,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.02
+  },
+  "9": {
+   "belly": 0.05,
+   "chest": 0.77,
+   "forearm": 0.98,
+   "hand": 1.0,
+   "neck": 0.89,
+   "shoulder": 0.0,
+   "upper_arm": 0.07
+  }
+ },
+ "m": {
+  "0": {
+   "belly": 0.16,
+   "chest": 0.1,
+   "forearm": 0.89,
+   "hand": 1.0,
+   "neck": 0.9,
+   "shoulder": 0.0,
+   "upper_arm": 0.3
+  },
+  "1": {
+   "belly": 0.16,
+   "chest": 0.1,
+   "forearm": 0.09,
+   "hand": 1.0,
+   "neck": 0.9,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "10": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.08,
+   "hand": 0.42,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "100": {
+   "belly": 0.16,
+   "chest": 0.1,
+   "forearm": 0.09,
+   "hand": 0.99,
+   "neck": 0.9,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "101": {
+   "belly": 0.16,
+   "chest": 0.06,
+   "forearm": 0.92,
+   "hand": 0.99,
+   "neck": 0.96,
+   "shoulder": 0.78,
+   "upper_arm": 0.82
+  },
+  "102": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.08,
+   "hand": 0.98,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "103": {
+   "belly": 0.16,
+   "chest": 0.51,
+   "forearm": 0.89,
+   "hand": 0.99,
+   "neck": 1.0,
+   "shoulder": 0.98,
+   "upper_arm": 0.88
+  },
+  "104": {
+   "belly": 0.16,
+   "chest": 0.28,
+   "forearm": 0.09,
+   "hand": 0.99,
+   "neck": 1.0,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "105": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.69,
+   "hand": 0.99,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "106": {
+   "belly": 0.16,
+   "chest": 0.02,
+   "forearm": 0.92,
+   "hand": 0.98,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.03
+  },
+  "107": {
+   "belly": 0.16,
+   "chest": 0.14,
+   "forearm": 0.09,
+   "hand": 0.99,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "108": {
+   "belly": 0.93,
+   "chest": 0.9,
+   "forearm": 0.15,
+   "hand": 0.99,
+   "neck": 1.0,
+   "shoulder": 0.09,
+   "upper_arm": 0.12
+  },
+  "109": {
+   "belly": 1.0,
+   "chest": 1.0,
+   "forearm": 1.0,
+   "hand": 0.99,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 1.0
+  },
+  "11": {
+   "belly": 0.16,
+   "chest": 0.02,
+   "forearm": 0.9,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.04
+  },
+  "112": {
+   "belly": 0.87,
+   "chest": 0.8,
+   "forearm": 0.93,
+   "hand": 1.0,
+   "neck": 0.96,
+   "shoulder": 0.79,
+   "upper_arm": 0.83
+  },
+  "113": {
+   "belly": 0.16,
+   "chest": 0.17,
+   "forearm": 0.9,
+   "hand": 1.0,
+   "neck": 0.96,
+   "shoulder": 0.86,
+   "upper_arm": 0.85
+  },
+  "114": {
+   "belly": 0.16,
+   "chest": 0.65,
+   "forearm": 0.89,
+   "hand": 1.0,
+   "neck": 0.96,
+   "shoulder": 0.8,
+   "upper_arm": 0.88
+  },
+  "12": {
+   "belly": 0.16,
+   "chest": 0.14,
+   "forearm": 0.1,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "13": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.08,
+   "hand": 0.42,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "14": {
+   "belly": 0.95,
+   "chest": 0.94,
+   "forearm": 0.21,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 0.05,
+   "upper_arm": 0.08
+  },
+  "15": {
+   "belly": 1.0,
+   "chest": 1.0,
+   "forearm": 1.0,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 1.0
+  },
+  "16": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.2,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "164": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.85,
+   "hand": 0.96,
+   "neck": 0.87,
+   "shoulder": 0.25,
+   "upper_arm": 0.7
+  },
+  "165": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.1,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "166": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.09,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "167": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.58,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "168": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.62,
+   "hand": 1.0,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "169": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.85,
+   "hand": 0.96,
+   "neck": 0.87,
+   "shoulder": 0.25,
+   "upper_arm": 0.7
+  },
+  "184": {
+   "belly": 0.8,
+   "chest": 0.73,
+   "forearm": 0.94,
+   "hand": 1.0,
+   "neck": 0.93,
+   "shoulder": 0.03,
+   "upper_arm": 0.1
+  },
+  "195": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.12,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "196": {
+   "belly": 0.16,
+   "chest": 0.1,
+   "forearm": 0.92,
+   "hand": 0.71,
+   "neck": 0.9,
+   "shoulder": 0.0,
+   "upper_arm": 0.3
+  },
+  "197": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.09,
+   "hand": 0.99,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "198": {
+   "belly": 0.16,
+   "chest": 0.23,
+   "forearm": 0.9,
+   "hand": 1.0,
+   "neck": 0.91,
+   "shoulder": 0.0,
+   "upper_arm": 0.31
+  },
+  "2": {
+   "belly": 0.16,
+   "chest": 0.06,
+   "forearm": 0.92,
+   "hand": 1.0,
+   "neck": 0.96,
+   "shoulder": 0.79,
+   "upper_arm": 0.83
+  },
+  "209": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.16,
+   "hand": 0.99,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "210": {
+   "belly": 0.16,
+   "chest": 0.1,
+   "forearm": 0.92,
+   "hand": 1.0,
+   "neck": 0.9,
+   "shoulder": 0.0,
+   "upper_arm": 0.3
+  },
+  "211": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.09,
+   "hand": 0.99,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "212": {
+   "belly": 0.16,
+   "chest": 0.27,
+   "forearm": 0.09,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "213": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.1,
+   "hand": 0.99,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "3": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.09,
+   "hand": 0.41,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "4": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.1,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "5": {
+   "belly": 0.16,
+   "chest": 0.43,
+   "forearm": 0.92,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 1.0,
+   "upper_arm": 0.95
+  },
+  "6": {
+   "belly": 0.16,
+   "chest": 0.28,
+   "forearm": 0.09,
+   "hand": 1.0,
+   "neck": 1.0,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "7": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.09,
+   "hand": 0.41,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "8": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.7,
+   "hand": 1.0,
+   "neck": 0.86,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "9": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.08,
+   "hand": 0.42,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "97": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.12,
+   "hand": 0.98,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "98": {
+   "belly": 0.16,
+   "chest": 0.0,
+   "forearm": 0.12,
+   "hand": 0.96,
+   "neck": 0.87,
+   "shoulder": 0.0,
+   "upper_arm": 0.0
+  },
+  "99": {
+   "belly": 0.16,
+   "chest": 0.09,
+   "forearm": 0.89,
+   "hand": 0.99,
+   "neck": 0.9,
+   "shoulder": 0.0,
+   "upper_arm": 0.3
+  }
+ }
+}

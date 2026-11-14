@@ -98,19 +98,21 @@ namespace CharacterCreator
         #endregion
 
         #region Apparel presets
-        // Starting-point outfits: (component, drawable, texture). Tune these freely.
+        // Starting-point outfits: (component, drawable, texture).
+        // Every piece is a free starter item in pd_clothing (tools/clothing/rules.py STARTER_ITEMS), and a top's
+        // arms (3) and under-layer (8) are the ones the shop catalogue gives it: change them together.
         // Components: 3 = arms/torso, 4 = legs, 6 = shoes, 8 = undershirt, 11 = top.
         private static readonly int[][][] MaleOutfits =
         {
             new[] { new[] { 3, 0, 0 }, new[] { 4, 1, 0 }, new[] { 6, 1, 0 }, new[] { 8, 15, 0 }, new[] { 11, 0, 0 } },   // Street
-            new[] { new[] { 3, 4, 0 }, new[] { 4, 10, 0 }, new[] { 6, 10, 0 }, new[] { 8, 15, 0 }, new[] { 11, 4, 0 } },  // Formal
+            new[] { new[] { 3, 4, 0 }, new[] { 4, 10, 0 }, new[] { 6, 10, 0 }, new[] { 8, 10, 0 }, new[] { 11, 4, 0 } },  // Formal: sports coat over the white shirt
             new[] { new[] { 3, 0, 0 }, new[] { 4, 0, 0 }, new[] { 6, 1, 0 }, new[] { 8, 15, 0 }, new[] { 11, 1, 0 } },    // Casual
         };
         private static readonly int[][][] FemaleOutfits =
         {
-            new[] { new[] { 3, 0, 0 }, new[] { 4, 0, 0 }, new[] { 6, 1, 0 }, new[] { 8, 14, 0 }, new[] { 11, 9, 0 } },    // Street
-            new[] { new[] { 3, 5, 0 }, new[] { 4, 6, 0 }, new[] { 6, 0, 0 }, new[] { 8, 14, 0 }, new[] { 11, 6, 0 } },    // Formal
-            new[] { new[] { 3, 0, 0 }, new[] { 4, 1, 0 }, new[] { 6, 3, 0 }, new[] { 8, 14, 0 }, new[] { 11, 0, 0 } },    // Casual
+            new[] { new[] { 3, 9, 0 }, new[] { 4, 0, 0 }, new[] { 6, 1, 0 }, new[] { 8, 3, 0 }, new[] { 11, 9, 0 } },     // Street
+            new[] { new[] { 3, 5, 0 }, new[] { 4, 6, 0 }, new[] { 6, 0, 0 }, new[] { 8, 0, 0 }, new[] { 11, 6, 0 } },     // Formal: tux jacket over the white T-shirt
+            new[] { new[] { 3, 0, 0 }, new[] { 4, 1, 0 }, new[] { 6, 3, 0 }, new[] { 8, 3, 0 }, new[] { 11, 0, 0 } },     // Casual
         };
         #endregion
 

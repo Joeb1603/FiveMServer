@@ -7,8 +7,8 @@ anything these rules don't cover yet (unknown tags, items in the catch-all group
 SOLD_SLOTS = ("c11", "c4", "c6", "p0", "p1", "p2", "p6", "p7")
 
 MENUS = {
-    "c11": "Tops", "c4": "Pants", "c6": "Shoes", "p0": "Hats", "p1": "Glasses",
-    "p2": "Accessories", "p6": "Accessories", "p7": "Accessories",
+    "c11": "Tops", "c8": "Tops", "c4": "Pants", "c6": "Shoes", "p0": "Hats", "p1": "Glasses",
+    "p2": "Accessories", "p6": "Accessories", "p7": "Accessories", "c3": "Accessories",
 }
 
 TIER_NAMES = ("Cheap (Discount Store, Binco)", "Mid (Suburban)", "Expensive (Ponsonbys)")
@@ -20,27 +20,66 @@ TIER_SPLIT = (0.40, 0.35)  # share of each menu group's garments that goes to ch
 TIER_BANDS = ((20, 300), (150, 1500), (800, 8000))
 GROUP_PRICE_FACTOR = {
     "Coats": 1.6, "Suit Jackets": 1.5, "Jackets": 1.3, "Sweaters": 1.1, "Hoodies": 1.0, "Vests": 0.9,
+    "Dress Shirts": 0.9, "Suit Vests": 1.0,
     "Shirts": 0.9, "Polo Shirts": 0.8, "T-Shirts": 0.6, "Crop Tops & Swimwear": 0.6, "Nightwear": 0.8,
     "Other Tops": 0.9, "Suit Pants": 1.1, "Jeans": 0.9, "Cargo & Work Pants": 0.9, "Sweatpants": 0.7,
     "Shorts": 0.6, "Skirts": 0.8, "Leggings": 0.6, "Other Pants": 0.8, "Boots": 1.2, "Smart Shoes": 1.3,
     "Sneakers": 1.0, "Heels & Flats": 1.0, "Sandals": 0.5, "Other Shoes": 0.9, "Helmets": 1.2, "Hats": 0.8,
     "Caps": 0.6, "Beanies": 0.5, "Glasses": 0.8, "Watches": 1.6, "Earrings": 0.9, "Bracelets": 0.8,
+    "Gloves": 0.5, "Chains": 1.4, "Necklaces": 1.2, "Scarves": 0.7, "Ties": 0.6,
 }
 
 # The six outfits the character creator hands out (src/CharacterCreator Main.cs): free and always owned.
+# (Male c8 10 is the white shirt under the Formal outfit's sports coat.)
 STARTER_ITEMS = {
     "m": {("c11", 0, 0), ("c11", 4, 0), ("c11", 1, 0), ("c4", 1, 0), ("c4", 10, 0), ("c4", 0, 0),
-          ("c6", 1, 0), ("c6", 10, 0)},
+          ("c6", 1, 0), ("c6", 10, 0), ("c8", 10, 0)},
     "f": {("c11", 9, 0), ("c11", 6, 0), ("c11", 0, 0), ("c4", 0, 0), ("c4", 6, 0), ("c4", 1, 0),
           ("c6", 1, 0), ("c6", 0, 0), ("c6", 3, 0)},
 }
 
-# Arms and under-layer for base-game tops when Rockstar's outfits don't settle it:
-# {sex: {top drawable: (arms drawable, (under-layer drawable, texture))}}. From the creator's presets.
+# Arms and under-layer of the base-game tops, which carry no data of their own in the game files:
+# {sex: {top drawable: (arms drawable, (under-layer drawable, texture))}}. These are the "requisites"
+# Rockstar's scripts hold for them (rockstar.py; GET_PED_COMPONENT_ITEM_REQUISITE_MP), and they win
+# over what the ready-made outfits suggest. Jackets are in BASE_JACKETS instead.
 BASE_TOP_OVERRIDES = {
-    "m": {0: (0, (15, 0)), 1: (0, (15, 0)), 4: (4, (15, 0)), 13: (11, (15, 0))},  # 13: checked in-game
-    "f": {9: (0, (14, 0)), 6: (5, (14, 0)), 0: (0, (14, 0))},
+    "m": {0: (0, (15, 0)), 1: (0, (15, 0)), 2: (2, (15, 0)), 5: (5, (15, 0)), 8: (8, (15, 0)), 9: (0, (15, 0)),
+          12: (12, (15, 0)), 13: (11, (15, 0)), 14: (4, (15, 0))},
+    "f": {0: (0, (3, 0)), 2: (2, (3, 0)), 3: (3, (3, 0)), 4: (4, (3, 0)), 5: (4, (3, 0)), 9: (9, (3, 0)),
+          11: (11, (3, 0)), 12: (12, (3, 0)), 13: (4, (13, 0)), 14: (14, (3, 0)), 15: (15, (3, 0))},
 }
+
+# ---- Jackets and under-layers (layering.py, fit.py) -----------------------------------------------
+# The under-layer drawable that shows nothing: the one Rockstar's scripts use for "nothing" (their
+# rules test for exactly it).
+UNDER_NONE = {"m": 15, "f": 3}
+# Every under-layer drawable that shows nothing. The game's own data puts several different ones
+# under closed female tops; all of them count as "nothing under it" (checked: holes.py blanks).
+UNDER_BLANKS = {"m": {15}, "f": {2, 3, 6, 14}}
+# Base-game jackets carry no tags, so they are listed here: {top drawable: arms to try first}.
+# (Male: track jacket, sports coat, leather jacket, open hoodie, closed jacket, waistcoat.
+#  Female: denim jacket, tux, blazer, cropped biker, track jacket.)
+BASE_JACKETS = {     # the arms are their scripts' requisites too
+    "m": {3: 1, 4: 1, 6: 12, 7: 1, 10: 1, 11: 11},
+    "f": {1: 5, 6: 5, 7: 6, 8: 5, 10: 7},
+}
+# Base-game shirts and the under-layer drawables that are their under-jacket versions, colour for
+# colour (DLC shirts carry this as links in the game data): {top drawable: [under-layer drawables]}.
+# Checked by eye with `audit.py forms`.
+BASE_UNDER_FORMS = {
+    "m": {0: [0, 2], 1: [1, 14], 5: [5], 8: [8], 9: [9], 13: [13]},
+    "f": {0: [0, 1], 4: [4], 5: [5], 11: [11], 12: [12], 13: [13], 15: [15]},
+}
+# Base-game under-layers that are one garment in two cuts (closed and open collar, or for closed and
+# open jackets), colour for colour: {the one it is sold as: [its other cuts]}. Male: business shirt,
+# suit vest.
+BASE_UNDER_TWINS = {"m": {10: [11], 3: [4]}, "f": {}}
+# Base-game waistcoats (tops without sleeves that take an under-layer) and the base-game under-layers
+# made for them: shirts with sleeves of their own ("vest shirts"). DLC ones are found by their tags.
+WAISTCOATS = {"m": {11}, "f": set()}
+WAISTCOAT_SHIRTS = {"m": {6, 7}, "f": set()}
+# A woman's jacket is never worn over nothing: the game always puts at least a bikini top under it.
+BARE_CHEST_ALLOWED = {"m": True, "f": False}
 
 # ---- Accessories against tops ---------------------------------------------------------------------
 # Arm types (arms drawables, component 3) whose sleeves cover the wrists, checked in-game with
@@ -78,23 +117,27 @@ BLOCKING_TAGS = {
 
 # Sold later, with the layering step: they need a rule about what they're worn with. {slot: {tag: reason}}
 PENDING_TAGS = {
-    "c6": {
-        "HAS_ALT_VERSION": "boots with a tucked/untucked version (layering step)",
-        "ALT_FEET": "boots with a tucked/untucked version (layering step)",
-        "KNEE_HIGH": "knee-high boots (layering step)",
-        "HIGH_HEELS": "heels (layering step)",
-        "COWBOY_BOOTS": "cowboy boots (layering step)",
-    },
-    "c4": {
-        "ALT_LEGS": "trousers made to tuck into boots (layering step)",
-    },
     "c11": {
         "ALT_JBIB": "alternate version of another top (layering step)",
     },
 }
 
+# Tags that only keep an item out of some slots. OUTFIT_CHECKS marks items Rockstar's scripts check
+# against the rest of the outfit: for boots and trousers that check is boot-against-trouser, which
+# legfit.py measures in-game instead, so there it doesn't block.
+SLOT_ALLOWED_TAGS = {"c4": {"OUTFIT_CHECKS"}, "c6": {"OUTFIT_CHECKS"},
+                     # Gloves (arms slot) are tagged as heist gear, but GTA Online sells them to everyone.
+                     "c3": {"HEIST_GEAR", "COMBAT_GEAR"}}
+# The second version of a pair of trousers or boots (tucked / cut down): never sold as a garment of
+# its own, the menu swaps to it when the pairing needs it (legfit.py).
+ALT_VERSION_TAGS = {"c4": "ALT_LEGS", "c6": "ALT_FEET"}
+
 # Understood and acted on by the build or the menu's resolver.
 HANDLED_TAGS = {
+    # Gloves: sold as styles, worn in the version for the arms the top needs (holes.py gloves).
+    "GLOVES",
+    # Boots against trousers: which version of each goes with which, measured by legfit.py.
+    "ALT_FEET", "ALT_LEGS", "KNEE_HIGH", "KNEE_HIGH_COMPAT", "HIGH_HEELS", "COWBOY_BOOTS",
     # Tops: jacket family. A top is only sold when the game also names its arms and under-layer.
     "JACKET", "OPEN_JACKET", "CLOSED_JACKET", "JACKET_ONLY", "HOODED_JACKET", "FITTED_HOOD", "HOOD_DOWN",
     "HOOD_UP", "HOOD_COMPAT", "HOOD_TUCKED", "OVER_JACKET", "UNDER_JACKET",
@@ -145,6 +188,11 @@ GROUPS = {
                     " plaid", " hawaiian", " uniform", " service", " blouse", " unbuttoned", " buttoned")),
         ("Other Tops", ()),
     ],
+    # Under-layers sold on their own: they only go on under a jacket that takes them.
+    "c8": [
+        ("Suit Vests", (" vest ", " waistcoat")),
+        ("Dress Shirts", ()),
+    ],
     "c4": [
         ("Shorts", (" shorts", " boards", " trunks", " swim")),
         ("Skirts", (" skirt",)),
@@ -172,6 +220,7 @@ GROUPS = {
         ("Beanies", (" beanie", " bobble", " knit")),
         ("Hats", ()),
     ],
+    "c3": [("Gloves", ())],
     "p1": [("Glasses", ())],
     "p2": [("Earrings", ())],
     "p6": [("Watches", ())],

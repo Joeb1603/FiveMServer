@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'pd_clothing'
 description 'GTA Online-style clothing shops: named items, per-brand stock, owned wardrobe'
-version '0.3.0'
+version '0.4.0'
 
 dependencies {
     'ox_lib',
@@ -22,6 +22,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/catalog.lua',
     'server/main.lua',
+    'server/migrate.lua', -- console-only `pd_clothing_migrate`
     'dev/dev_server.lua', -- dev tooling (probe + data dump); inert unless `set pd_devbridge true`
 }
 
@@ -29,6 +30,7 @@ client_scripts {
     'client/session.lua',
     'client/bridge.lua',
     'client/shops.lua',
+    'client/fix.lua',
     'ClothingShop.net.dll', -- the menu (C#, source in src/ClothingShop)
     'dev/dev_client.lua',
     'dev/tags.lua',

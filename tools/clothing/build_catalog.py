@@ -10,6 +10,11 @@ Rules (see the plan in CLAUDE.md > pd_clothing): only named items; only items wh
 are all understood; a top is only sold when the game's own data says which arms and under-layer go
 with it; prices are the game's where it has one and estimated from similar items otherwise; each
 garment is placed in one shop tier by price rank within its menu group.
+
+Jackets whose under-layer the game leaves open are sold with the under-layers that were measured to
+fit them in-game (tools/clothing/fit.py -> fit_<sex>.json; see layering.py). Shirts carry their
+under-jacket versions, and under-layers that only exist as such (dress shirts, suit vests) are sold
+as garments of their own.
 """
 import hashlib
 import json
@@ -19,14 +24,17 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from dumpdata import HASH_OF_ZERO, ROOT, SEXES, load_all, load_meta, load_outfits
-from rules import (BASE_TOP_OVERRIDES, BENIGN_TAG_PREFIXES, BENIGN_TAGS, BLOCKING_TAGS, FORMAL_WORDS,
-                   GROUP_PRICE_FACTOR, GROUPS, HANDLED_TAGS, MENUS, NECK_CHAIN_TAGS, NECK_CHAIN_WORDS,
-                   NECK_NONE, NECK_SCARF_TAGS, NECK_SCARF_WORDS, PENDING_TAGS, SOLD_SLOTS, STARTER_ITEMS,
-                   TIER_BANDS, TIER_NAMES, TIER_SPLIT, WRISTS_BARE_ARMS, WRISTS_COVERED_ARMS)
+from rules import (ALT_VERSION_TAGS, BASE_TOP_OVERRIDES, BENIGN_TAG_PREFIXES, BENIGN_TAGS, BLOCKING_TAGS,
+                   FORMAL_WORDS, GROUP_PRICE_FACTOR, GROUPS, HANDLED_TAGS, MENUS, NECK_CHAIN_TAGS,
+                   NECK_CHAIN_WORDS, NECK_NONE, NECK_SCARF_TAGS, NECK_SCARF_WORDS, PENDING_TAGS,
+                   SLOT_ALLOWED_TAGS, SOLD_SLOTS, STARTER_ITEMS, TIER_BANDS, TIER_NAMES, TIER_SPLIT,
+                   UNDER_BLANKS, WRISTS_BARE_ARMS, WRISTS_COVERED_ARMS)
 
 DATA_DIR = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_clothing" / "data"
 REPORT = ROOT / "tools" / "clothing" / "report.md"
 WEARABLE = ROOT / "tools" / "clothing" / "wearable.json"  # what the game refuses to put on (wearable.py)
+NECK_GROUPS = {88: "Chains", 91: "Scarves", 92: "Ties", 95: "Necklaces", 244: "Necklaces"}   # by Rockstar's shop menu
+GLOVE_ARMS = ROOT / "tools" / "clothing" / "glove_arms.json"  # which arm shape each glove drawable is for (holes.py gloves)
 
 PLACEHOLDER_COSTS = {0, 9999}   # the game holds no real price for these
 NOT_IN_SHOPS = {-99, -1}        # Rockstar's menu group for items no shop sells (heist gear, outfit parts)
@@ -35,6 +43,9 @@ FLAG_STARTER = 1
 FLAG_BLOCKS_CHAINS = 2   # a top (or its under-layer) that a chain would clip through
 FLAG_BLOCKS_SCARVES = 4
 FLAG_COVERS_WRISTS = 8   # sleeves cover the wrists: no watch or bracelet
+FLAG_JACKET = 16         # takes an under-layer: the `under` column is only its default
+FLAG_CLOSED_COLLAR = 64  # (under-layer forms) buttoned to the neck
+FLAG_OPEN_COLLAR = 128
 COLUMNS = ("key", "kind", "slot", "drawable", "texture", "gxt", "name", "menu", "group", "tier", "price",
            "flags", "torso", "decal", "under", "collection", "localIndex")
 
@@ -55,6 +66,10 @@ class Entry:
     under: tuple = None    # (drawable, texture) of the under-layer a top needs
     decal: tuple = None
     notes: list = field(default_factory=list)
+    layer: dict = None     # a jacket's measured fits: {"classes": {class: (arms, visible)}, "bare": arms}
+    forms: list = None     # an under-layer garment's cuts: [(class, c8 drawable, texture, tags)]
+    gloves: dict = None    # a glove style's versions: {bare arms drawable: glove drawable}
+    neck: list = None      # a neck item's versions (c7 drawables, the sold one first)
 
 
 class Sex:
@@ -108,7 +123,10 @@ def tag_problems(slot: str, tags) -> list:
     """Tags that stop an item being sold: blocking ones, and any the rules don't know."""
     problems = []
     pending = PENDING_TAGS.get(slot, {})
+    allowed = SLOT_ALLOWED_TAGS.get(slot, ())
     for tag in sorted(tags):
+        if tag in allowed:
+            continue
         if tag in BLOCKING_TAGS:
             problems.append(("blocked", tag))
         elif tag in BENIGN_TAGS or tag in HANDLED_TAGS or tag in pending:
@@ -118,6 +136,29 @@ def tag_problems(slot: str, tags) -> list:
         else:
             problems.append(("unknown", tag))
     return problems
+
+
+def eligible(sex, slot: str, item, refused: dict, starter: bool = False):
+    """Why an item can't be sold whatever it is worn with (a short reason), or None if it can.
+    Slot-specific rules (a top's arms, a jacket's under-layers, boots against trousers) come on top."""
+    name = display_name(item)[0]
+    if not name or name in ("NULL", "None", "No Tie"):
+        return "no official name"
+    if (item.drawable, item.texture) in refused.get(slot, ()):
+        # Valid and named, but SetPedComponentVariation leaves the old item on (probably
+        # next-gen-console-only): the arms would change and the top wouldn't.
+        return "the game refuses to put it on"
+    if item.hash and item.locate in NOT_IN_SHOPS and not starter:
+        return "not sold in any GTA Online shop"
+    problems = tag_problems(slot, item.tags)
+    if any(kind == "blocked" for kind, _ in problems):
+        return "full-body suit, mission gear or outfit-only part"
+    if problems:
+        return "carries a tag the rules don't understand yet"
+    pending = [reason for tag, reason in PENDING_TAGS.get(slot, {}).items() if tag in item.tags]
+    if pending and not starter:
+        return pending[0]
+    return None
 
 
 def classify(slot: str, name: str) -> tuple:
@@ -175,10 +216,15 @@ def resolve_top(sex: Sex, item, none_under, evidence, stats) -> tuple:
                 stats["outfit_agrees"] += 1
         return (torso, under, decal), None
 
-    # Base-game top: its arms and under-layer are only known from Rockstar's outfits (or an override).
+    # Base-game top: its arms and under-layer are what Rockstar's scripts require with it; failing
+    # that, what their ready-made outfits pair it with.
+    if item.drawable in BASE_TOP_OVERRIDES[sex.sex]:
+        arms, under = BASE_TOP_OVERRIDES[sex.sex][item.drawable]
+        return ((arms, 0), under, decal), None
     seen = evidence.get(item.drawable)
     # Rockstar's outfits often add gloves, which would put gloves on with the top: bare arms only.
-    bare = [(combo, n) for combo, n in (seen or {}).items() if combo[1] == none_under and combo[0] not in sex.gloves]
+    bare = [(combo, n) for combo, n in (seen or {}).items()
+            if combo[1][0] in UNDER_BLANKS[sex.sex] and combo[0] not in sex.gloves]
     override = BASE_TOP_OVERRIDES[sex.sex].get(item.drawable)
     if override and not bare:
         return ((override[0], 0), override[1], decal), None
@@ -190,18 +236,35 @@ def resolve_top(sex: Sex, item, none_under, evidence, stats) -> tuple:
     return ((torso_d, 0), none_under, decal), None
 
 
-def top_rules(sex: Sex, entry, under_tags: dict, unaudited: Counter) -> int:
-    """Accessory flags for a top, from its tags, its under-layer's tags and its arm type."""
-    tags = set(entry.item.tags) | set(under_tags.get(entry.under, ()))
+def neck_flags(tags) -> int:
+    """Which neck items a garment's tags rule out."""
     flags = 0
     if "BLOCK_CHAINS" in tags:
         flags |= FLAG_BLOCKS_CHAINS
     if "BLOCK_SCARFS" in tags or "BLOCK_SCARVES" in tags:
         flags |= FLAG_BLOCKS_SCARVES
+    return flags
+
+
+def arms_wrists(sex_name: str, arm: int) -> str:
+    """'bare', 'covered' or 'unchecked': do sleeves worn with this arms drawable cover the wrists?
+    From the in-game sheets (rules.py), else from holes.py's measurement of the arms drawable."""
+    if arm in WRISTS_BARE_ARMS[sex_name]:
+        return "bare"
+    if arm in WRISTS_COVERED_ARMS[sex_name]:
+        return "covered"
+    import layering
+    return layering.wrist_class(sex_name, arm) or "unchecked"
+
+
+def top_rules(sex: Sex, entry, under_tags: dict, unaudited: Counter) -> int:
+    """Accessory flags for a top, from its tags, its under-layer's tags and its arm type."""
+    flags = neck_flags(set(entry.item.tags) | set(under_tags.get(entry.under, ())))
     arm = entry.torso[0]
-    if arm not in WRISTS_BARE_ARMS[sex.sex] and arm not in WRISTS_COVERED_ARMS[sex.sex]:
+    wrists = arms_wrists(sex.sex, arm)
+    if wrists == "unchecked":
         unaudited[arm] += 1
-    if arm not in WRISTS_BARE_ARMS[sex.sex] or "LONG_SLEEVE" in entry.item.tags:
+    if wrists != "bare" or "LONG_SLEEVE" in entry.item.tags:
         flags |= FLAG_COVERS_WRISTS
     return flags
 
@@ -220,24 +283,284 @@ def neck_kind(item) -> str:
     return ""
 
 
-def write_rules(sex: Sex) -> Counter:
-    """data/rules_<sex>.tsv for the menu: each arms drawable's wrist class (bare / covered / glove /
-    unchecked) and every neck item that is a chain or scarf. Returns neck counts for the report."""
-    rows = [f"none\tneck\t{NECK_NONE[sex.sex]}"]
+def rules_rows(sex: Sex, entries: list, none_under: tuple) -> tuple:
+    """The lines of data/rules_<sex>.tsv for the menu, and neck counts for the report:
+      none   neck|under  drawable                     the empty neck item / under-layer
+      blank  under  drawable                          another under-layer that shows nothing
+      arms   drawable  bare|covered|glove|unchecked   do sleeves worn with these arms cover the wrists
+      neck   drawable  texture  chain|scarf
+      jacket top drawable  class  arms  visible       this jacket takes under-layers of this class, with these arms
+      bare   top drawable  arms                       this jacket can be worn over nothing, with these arms
+      form   under drawable  texture  class  flags  owner key   an under-jacket cut of a sold garment
+      glove  style drawable  bare arms drawable  glove drawable   a glove style's version for one arm shape
+      ushirt top drawable  shirt:under-layer...       the shirts Rockstar's rules let under this jacket, each
+                                                      with the under-layer drawable they use for it (a
+                                                      shirt not listed doesn't go under it)
+      ucut   top drawable  under-layer drawables...   the under-layers sold on their own that pass their
+                                                      check for this jacket
+      nolegs top drawable  trousers drawables...       trousers Rockstar's rules don't let this top be worn with
+      nohat  hair drawable  hat drawables...           hats their rules keep off this hairstyle (they would clip)
+      nver   sold neck drawable  version drawables...   the other cuts of a neck item (worn in whichever suits)
+      nset   id  neck drawables...                    a set of neck drawables that can be worn
+      ntop   top drawable  set                        what goes with a closed top
+      njacket top drawable  group / nunder under-layer drawable  group / npair jacket group  under group  set
+                                                      what goes with a jacket over an under-layer"""
+    rows = [f"none\tneck\t{NECK_NONE[sex.sex]}", f"none\tunder\t{none_under[0]}"]
+    rows += [f"blank\tunder\t{d}" for d in sorted(UNDER_BLANKS[sex.sex] - {none_under[0]})]
     for d in sorted({i.drawable for i in sex.slots["c3"]}):
-        kind = ("glove" if d in sex.gloves else "bare" if d in WRISTS_BARE_ARMS[sex.sex]
-                else "covered" if d in WRISTS_COVERED_ARMS[sex.sex] else "unchecked")
-        rows.append(f"arms\t{d}\t{kind}")
+        rows.append(f"arms\t{d}\t{'glove' if d in sex.gloves else arms_wrists(sex.sex, d)}")
     counts = Counter()
     for item in sex.slots["c7"]:
         kind = neck_kind(item)
         if kind:
             rows.append(f"neck\t{item.drawable}\t{item.texture}\t{kind}")
             counts[kind] += 1
-    with open(DATA_DIR / f"rules_{sex.sex}.tsv", "w", encoding="utf-8", newline="\n") as f:
-        f.write("#v1 kind\tdrawable\t[texture]\tclass (written by tools/clothing/build_catalog.py)\n")
-        f.write("\n".join(rows) + "\n")
-    return counts
+    seen = set()
+    for e in sorted(entries, key=lambda e: (e.item.slot, e.item.drawable, e.item.texture)):
+        if e.layer and e.item.drawable not in seen:
+            seen.add(e.item.drawable)
+            for cls, (arms, visible) in sorted(e.layer["classes"].items()):
+                rows.append(f"jacket\t{e.item.drawable}\t{cls}\t{arms}\t{visible}")
+            if e.layer["bare"] is not None:
+                rows.append(f"bare\t{e.item.drawable}\t{e.layer['bare']}")
+        for cls, d, t, tags in e.forms or ():
+            flags = (neck_flags(tags) | (FLAG_CLOSED_COLLAR if "CLOSED_COLLAR" in tags else 0)
+                     | (FLAG_OPEN_COLLAR if "OPEN_COLLAR" in tags else 0))
+            rows.append(f"form\t{d}\t{t}\t{cls}\t{flags}\t{e.key}")
+        if e.gloves and e.item.texture == 0:
+            for arms, glove in sorted(e.gloves.items()):
+                rows.append(f"glove\t{e.item.drawable}\t{arms}\t{glove}")
+    rows += toplegs_rows(sex, entries)
+    rows += hat_rows(sex, entries)
+    rows += under_rows(sex, entries)
+    rows += neck_rows(sex, entries, none_under)
+    return rows, counts
+
+
+def toplegs_data(sex: Sex) -> dict:
+    """{top drawable: {trousers drawables}} that Rockstar's rules refuse together (rockstar.py toplegs)."""
+    path = ROOT / "tools" / "clothing" / f"toplegs_{sex.sex}.json"
+    if not path.exists():
+        return {}
+    return {int(top): set(legs) for top, legs in json.loads(path.read_text(encoding="utf-8"))["refused"].items()}
+
+
+def toplegs_rows(sex: Sex, entries: list) -> list:
+    refused = toplegs_data(sex)
+    legs = {e.item.drawable for e in entries if e.item.slot == "c4"}
+    rows = []
+    for top in sorted({e.item.drawable for e in entries if e.item.slot == "c11"}):
+        bad = sorted(refused.get(top, set()) & legs)
+        if bad:
+            rows.append(f"nolegs\t{top}" + "".join(f"\t{d}" for d in bad))
+    return rows
+
+
+def hat_rows(sex: Sex, entries: list) -> list:
+    path = ROOT / "tools" / "clothing" / f"hats_{sex.sex}.json"
+    if not path.exists():
+        return []
+    sold = {e.item.drawable for e in entries if e.item.slot == "p0"}
+    rows = []
+    for hair, hats in sorted(json.loads(path.read_text(encoding="utf-8"))["refused"].items(), key=lambda kv: int(kv[0])):
+        bad = sorted(set(hats) & sold)
+        if bad:
+            rows.append(f"nohat\t{hair}" + "".join(f"\t{d}" for d in bad))
+    return rows
+
+
+def drop_unmatched(sex: Sex, entries: list, excluded: Counter) -> list:
+    """Without the tops that go with none of the trousers sold (a pyjama top whose bottoms have no
+    name), and the trousers that go with none of the tops."""
+    refused = toplegs_data(sex)
+    if not refused:
+        return entries
+    tops = {e.item.drawable for e in entries if e.item.slot == "c11"}
+    legs = {e.item.drawable for e in entries if e.item.slot == "c4"}
+    lone_tops = {t for t in tops if legs and legs <= refused.get(t, set())}
+    lone_legs = {d for d in legs if tops and all(d in refused.get(t, ()) for t in tops)}
+    kept = []
+    for e in entries:
+        if e.item.slot == "c11" and e.item.drawable in lone_tops:
+            excluded["goes with none of the trousers sold (Rockstar's rules)"] += 1
+        elif e.item.slot == "c4" and e.item.drawable in lone_legs:
+            excluded["go with none of the tops sold (Rockstar's rules)"] += 1
+        else:
+            kept.append(e)
+    return kept
+
+
+_UNDER = {}
+
+
+def under_data(sex: Sex):
+    """Rockstar's say on shirts under jackets (rockstar.py under), or None:
+    {"shirts": {jacket: {shirt top drawable: under-layer drawable or None}}, "garments": {jacket: [under-layer drawables]}}."""
+    if sex.sex not in _UNDER:
+        path = ROOT / "tools" / "clothing" / f"under_{sex.sex}.json"
+        _UNDER[sex.sex] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    return _UNDER[sex.sex]
+
+
+def under_usable(sex: Sex, jacket: int, owner, form: tuple) -> bool:
+    """May this cut of this garment go under this jacket by their rules? (Yes when they weren't asked.)"""
+    data = under_data(sex)
+    if data is None or str(jacket) not in data["shirts"]:
+        return True
+    if owner.slot == "c11":
+        return data["shirts"][str(jacket)].get(str(owner.drawable)) is not None
+    return form[1] in data["garments"][str(jacket)]
+
+
+def under_rows(sex: Sex, entries: list) -> list:
+    data = under_data(sex)
+    if data is None:
+        return []
+    shirts = sorted({e.item.drawable for e in entries if e.forms and e.item.slot == "c11"})
+    cuts = {f[1] for e in entries if e.forms and e.item.slot == "c8" for f in e.forms}
+    rows = []
+    for d in sorted({e.item.drawable for e in entries if e.layer}):
+        if str(d) not in data["shirts"]:
+            continue
+        theirs = data["shirts"][str(d)]
+        rows.append(f"ushirt\t{d}" + "".join(f"\t{s}:{theirs[str(s)]}" for s in shirts if theirs.get(str(s)) is not None))
+        rows.append(f"ucut\t{d}" + "".join(f"\t{c}" for c in sorted(cuts & set(data["garments"][str(d)]))))
+    return rows
+
+
+_NECK = {}
+
+
+def neck_data(sex: Sex):
+    """What Rockstar's shop offers at the neck with every outfit (rockstar.py neck), or None. Returns
+    (data, proxies): base-game neck items aren't in their DLC menus, so each takes the answers of the
+    DLC item their data marks as the same shape (tag DRAW_<its drawable>)."""
+    if sex.sex not in _NECK:
+        path = ROOT / "tools" / "clothing" / f"neck_{sex.sex}.json"
+        if not path.exists():
+            _NECK[sex.sex] = None
+        else:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            listed = set(data["listed"])
+            tags = {}
+            for item in sex.slots["c7"]:
+                tags.setdefault(item.drawable, item)
+            proxies = {}
+            for d, item in tags.items():
+                if item.is_base and display_name(item)[0]:
+                    same = sorted(x for x in listed if f"DRAW_{d}" in tags[x].tags)
+                    if same:
+                        proxies[d] = same[0]
+            _NECK[sex.sex] = (data, proxies)
+    return _NECK[sex.sex]
+
+
+def neck_offered(raw: list, proxies: dict) -> set:
+    offered = set(raw)
+    return offered | {base for base, dlc in proxies.items() if dlc in offered}
+
+
+def neck_entries(sex: Sex, entries: list, excluded: Counter, refused: dict, none_under: tuple, stats: Counter) -> None:
+    """Neckwear: chains, necklaces, scarves and ties. Like gloves, one item exists in several cuts (a
+    chain to lie on bare skin and one to lie over cloth, a scarf for under a jacket, a tie for a
+    waistcoat), all with the same names and colours: it is sold once, and worn in whichever cut
+    Rockstar's own shop would offer with the outfit. An item that shop offers with nothing we sell
+    is left out."""
+    found = neck_data(sex)
+    by_part = {(i.drawable, i.texture): i for i in sex.slots["c7"]}
+    colours = defaultdict(list)
+    for d, t in sorted(by_part):
+        colours[d].append(t)
+    if found is None:
+        named = sum(1 for i in sex.slots["c7"] if i.locate in NECK_GROUPS and display_name(i)[0])
+        stats["seen"] += named
+        excluded["neckwear: Rockstar's shop rules not worked out yet (run rockstar.py neck)"] += named
+        return
+    data, proxies = found
+    # The cuts of one item carry the same colours under the same names, give or take a renamed
+    # colour or two between the base game and a later pack.
+    styles = []      # [(names of the first cut found, [drawables])]
+    for d in sorted(set(data["listed"]) | set(proxies)):
+        names = tuple(display_name(by_part[(d, t)])[0] for t in colours[d])
+        if not all(names):
+            continue
+        for known, members in styles:
+            if len(known) == len(names) and sum(a == b for a, b in zip(known, names)) >= 0.8 * len(names):
+                members.append(d)
+                break
+        else:
+            styles.append((names, [d]))
+    tops = {e.item.drawable for e in entries if e.item.slot == "c11" and not e.layer}
+    jackets = {e.item.drawable for e in entries if e.layer}
+    unders = {f[1] for e in entries for f in e.forms or ()} | {none_under[0]}
+    ever = set()
+    for d in tops:
+        ever |= neck_offered(data["tops"].get(str(d), []), proxies)
+    for d in jackets:
+        for u in unders:
+            ever |= neck_offered(data["jackets"].get(str(d), {}).get(str(u), []), proxies)
+    bad = refused.get("c7", set())
+    for names, drawables in styles:
+        stats["seen"] += len(names)
+        versions = [d for d in drawables if d in ever and not any((d, t) in bad for t in colours[d])]
+        if not versions:
+            excluded["neck item Rockstar's shop offers with nothing we sell"] += len(names)
+            continue
+        menus = [by_part[(d, colours[d][0])].locate for d in drawables + [proxies.get(d, d) for d in drawables]]
+        group = next((NECK_GROUPS[m] for m in menus if m in NECK_GROUPS), "Chains")
+        for index in range(len(names)):
+            item = by_part[(versions[0], colours[versions[0]][index])]
+            name, label = display_name(item)
+            entry = Entry(item=item, key=item_key(item), name=name, gxt=label, neck=versions)
+            entry.menu, entry.group = "Accessories", group
+            entries.append(entry)
+        stats["neck_styles"] += 1
+
+
+def neck_rows(sex: Sex, entries: list, none_under: tuple) -> list:
+    """The neck tables of data/rules_<sex>.tsv. Outfits that allow the same things share a set;
+    jackets and under-layers that behave alike share a group, so the jacket-over-under-layer table
+    stays small."""
+    found = neck_data(sex)
+    styles = [e for e in entries if e.neck and e.item.texture == min(x.item.texture for x in entries
+                                                                    if x.neck and x.item.drawable == e.item.drawable)]
+    if found is None or not styles:
+        return []
+    data, proxies = found
+    rows = [f"nver\t{e.item.drawable}" + "".join(f"\t{d}" for d in e.neck[1:]) for e in styles]
+    sold = {d for e in styles for d in e.neck}
+    sets = {frozenset(): 0}
+
+    def set_id(raw: list) -> int:
+        return sets.setdefault(frozenset(neck_offered(raw, proxies) & sold), len(sets))
+
+    for d in sorted({e.item.drawable for e in entries if e.item.slot == "c11" and not e.layer}):
+        chosen = set_id(data["tops"].get(str(d), []))
+        if chosen:
+            rows.append(f"ntop\t{d}\t{chosen}")
+    unders = sorted({f[1] for e in entries for f in e.forms or ()} | {none_under[0]})
+    asked = {none_under[0]: data.get("none", none_under[0])}       # the file may know "nothing" by another drawable
+    matrix = {}
+    for d in sorted({e.item.drawable for e in entries if e.layer}):
+        answers = data["jackets"].get(str(d), {})
+        matrix[d] = tuple(set_id(answers.get(str(asked.get(u, u)), [])) for u in unders)
+    jacket_groups, under_groups = {}, {}
+    for d, row in matrix.items():
+        rows.append(f"njacket\t{d}\t{jacket_groups.setdefault(row, len(jacket_groups))}")
+    for index, u in enumerate(unders):
+        column = tuple(row[index] for row in jacket_groups)
+        rows.append(f"nunder\t{u}\t{under_groups.setdefault(column, len(under_groups))}")
+    for row, j in jacket_groups.items():
+        seen = set()
+        for index, u in enumerate(unders):
+            g = under_groups[tuple(r[index] for r in jacket_groups)]
+            if row[index] and g not in seen:
+                seen.add(g)
+                rows.append(f"npair\t{j}\t{g}\t{row[index]}")
+    for members, index in sorted(sets.items(), key=lambda kv: kv[1]):
+        if index:
+            rows.append(f"nset\t{index}" + "".join(f"\t{d}" for d in sorted(members)))
+    return rows
 
 
 def estimate_prices(entries: list) -> None:
@@ -319,6 +642,127 @@ def refused_items(sex_name: str) -> dict:
     return {slot: {tuple(int(x) for x in pair.split(":")) for pair in pairs} for slot, pairs in data.items()}
 
 
+def layer_entries(sex: Sex, plan, entries: list, excluded: Counter, refused: dict, none_under: tuple,
+                  stats: Counter, unaudited: Counter) -> None:
+    """The layering half of the build: adds the under-layers sold on their own, drops jackets and
+    under-layers nothing fits, and gives every jacket the under-layer it is worn over by default."""
+    by_under = {(i.drawable, i.texture): i for i in sex.slots["c8"]}
+    bad_under = refused.get("c8", set())
+
+    # Under-layers sold as garments of their own (dress shirts, suit vests).
+    for primary, colours in plan.garments():
+        for texture, forms in sorted(colours.items()):
+            item = by_under[(primary, texture)]
+            stats["seen"] += 1
+            name, gxt = display_name(item)
+            if item.hash and item.locate in NOT_IN_SHOPS:
+                excluded["not sold in any GTA Online shop"] += 1
+                continue
+            forms = [f for f in forms if (f[1], f[2]) not in bad_under]
+            if not forms:
+                excluded["the game refuses to put it on"] += 1
+                continue
+            entry = Entry(item=item, key=item_key(item), name=name, gxt=gxt, forms=forms,
+                          flags=FLAG_STARTER if ("c8", primary, texture) in STARTER_ITEMS[sex.sex] else 0)
+            entry.menu, entry.group = classify("c8", name)
+            entries.append(entry)
+
+    # What each jacket really takes: only classes that some sold garment comes in.
+    jackets = [e for e in entries if e.layer]
+    sold_classes = {f[0] for e in entries for f in e.forms or ()}
+    for e in jackets:
+        e.layer = {"classes": {c: v for c, v in e.layer["classes"].items() if c in sold_classes}, "bare": e.layer["bare"]}
+    taken = {c for e in jackets for c in e.layer["classes"]}
+    for e in list(entries):
+        if e.forms is None:
+            continue
+        e.forms = [f for f in e.forms if f[0] in taken and (f[1], f[2]) not in bad_under] or None
+        if e.forms is None and e.item.slot == "c8":
+            entries.remove(e)
+            excluded["under-layer that fits no sold jacket (measured in-game)"] += 1
+
+    # Default under-layer, in order: a starter shirt's version (everyone owns those), the under-layer
+    # Rockstar's data dresses the jacket with, the most widely fitting sold one, nothing at all.
+    starters = [e for e in entries if e.flags & FLAG_STARTER and e.forms]
+    popular = Counter(c for e in jackets for c in e.layer["classes"])
+    sold_forms = sorted(((f, e.item) for e in entries if e.forms and not e.layer for f in e.forms),
+                        key=lambda fo: (-popular[fo[0][0]], fo[0][2] != 0, fo[0][1], fo[0][2]))
+    theirs = under_data(sex)
+
+    def best(forms, classes, jacket=None, owner=None):
+        """The cut to wear: one that fits (and that Rockstar's rules allow under this jacket); theirs
+        if they name one of these, else the one that shows least of those that show."""
+        fitting = [f for f in forms if f[0] in classes and (owner is None or under_usable(sex, jacket, owner, f))]
+        if not fitting:
+            return None
+        named = theirs["shirts"].get(str(jacket), {}).get(str(owner.drawable)) if theirs and owner is not None and owner.slot == "c11" else None
+        return min(fitting, key=lambda f: (f[1] != named, classes[f[0]][1] == 0, classes[f[0]][1]))
+
+    for e in jackets:
+        classes = e.layer["classes"]
+        choice = None
+        for starter in starters:
+            choice = choice or best(starter.forms, classes, e.item.drawable, starter.item)
+        if choice is None:
+            worn = [(by_under[u].drawable, by_under[u].texture) for u in plan.jacket_wears.get(e.item.drawable, ()) if u in by_under]
+            data_forms = [(plan.unders[d].cls, d, t, plan.unders[d].tags) for d, t in worn if (d, t) not in bad_under]
+            choice = best(data_forms, classes)
+            for form, owner in sold_forms:
+                choice = choice or best([form], classes, e.item.drawable, owner)
+        if choice is not None:
+            e.under, arms = (choice[1], choice[2]), classes[choice[0]][0]
+        elif e.layer["bare"] is not None:
+            e.under, arms = none_under, e.layer["bare"]
+        else:
+            entries.remove(e)
+            excluded["jacket that no sold under-layer fits (measured in-game)"] += 1
+            continue
+        e.torso = (arms, 0)
+        wrists = arms_wrists(sex.sex, arms)
+        if wrists == "unchecked":
+            unaudited[arms] += 1
+        if wrists != "bare" or "LONG_SLEEVE" in e.item.tags:
+            e.flags |= FLAG_COVERS_WRISTS
+        stats["jackets"] += 1
+
+
+def glove_entries(sex: Sex, entries: list, excluded: Counter, refused: dict, stats: Counter) -> None:
+    """Gloves. They live in the arms slot: each style exists once per arm shape (same names and
+    colours), so a style is sold as one garment and the menu puts on the version for the arms the
+    top needs. Which glove drawable belongs to which arm shape isn't in the game data: Rockstar's
+    scripts hold a table of it (rockstar.py gloves -> gloves_<sex>.json), and holes.py measures it
+    from photos (glove_arms.json) for the gloves newer than that table. Styles that exist for one
+    arm shape only are left out."""
+    measured = json.loads(GLOVE_ARMS.read_text(encoding="utf-8")).get(sex.sex) if GLOVE_ARMS.exists() else None
+    theirs_file = ROOT / "tools" / "clothing" / f"gloves_{sex.sex}.json"
+    if theirs_file.exists():
+        measured = {**(measured or {}), **json.loads(theirs_file.read_text(encoding="utf-8"))["versions"]}
+    by_part = {(i.drawable, i.texture): i for i in sex.slots["c3"]}
+    styles = defaultdict(list)
+    for d in sorted(sex.gloves):
+        colours = sorted(t for (dd, t) in by_part if dd == d)
+        styles[tuple(display_name(by_part[(d, t)])[0] for t in colours)].append(d)
+    bad = refused.get("c3", set())
+    for names, drawables in styles.items():
+        first = by_part[(drawables[0], 0)]
+        if len(drawables) < 2 or not all(names) or first.locate in NOT_IN_SHOPS or tag_problems("c3", first.tags):
+            continue
+        stats["seen"] += len(names)
+        if measured is None:
+            excluded["gloves not matched to arm shapes yet (run rockstar.py gloves, holes.py gloves)"] += len(names)
+            continue
+        versions = {}   # bare arms drawable -> glove drawable
+        for d in drawables:
+            arms = measured.get(str(d))
+            if arms is not None and not any((d, t) in bad for t in range(len(names))):
+                versions.setdefault(arms, d)
+        for texture, name in enumerate(names):
+            item = by_part[(drawables[0], texture)]
+            entry = Entry(item=item, key=item_key(item), name=name, gxt=item.label, gloves=versions)
+            entry.menu, entry.group = classify("c3", name)
+            entries.append(entry)
+
+
 def build_sex(sex_name: str) -> tuple:
     sex = Sex(sex_name)
     refused = refused_items(sex_name)
@@ -338,6 +782,10 @@ def build_sex(sex_name: str) -> tuple:
     starters = STARTER_ITEMS[sex_name]
     under_tags = {(i.drawable, i.texture): i.tags for i in sex.slots["c8"]}
     unaudited = Counter()
+    import layering   # here, not at the top: layering imports this module
+    plan = layering.Plan(sex)
+    import legdata
+    legs = legdata.LegPlan(sex, eligible, refused)
 
     entries = []
     for slot in SOLD_SLOTS:
@@ -345,33 +793,39 @@ def build_sex(sex_name: str) -> tuple:
             stats["seen"] += 1
             name, gxt = display_name(item)
             starter = (slot, item.drawable, item.texture) in starters
-            if not name or name in ("NULL", "None", "No Tie"):
-                excluded["no official name"] += 1
+            reason = eligible(sex, slot, item, refused, starter)
+            if reason:
+                excluded[reason] += 1
+                if reason.startswith("carries a tag"):
+                    for kind, tag in tag_problems(slot, item.tags):
+                        if kind == "unknown":
+                            unknown_tags[(slot, tag)] += 1
                 continue
-            if (item.drawable, item.texture) in refused.get(slot, ()):
-                # Valid and named, but SetPedComponentVariation leaves the old item on (probably
-                # next-gen-console-only): the arms would change and the top wouldn't.
-                excluded["the game refuses to put it on"] += 1
-                continue
-            if item.hash and item.locate in NOT_IN_SHOPS and not starter:
-                excluded["not sold in any GTA Online shop"] += 1
-                continue
-            problems = tag_problems(slot, item.tags)
-            if problems:
-                kind = "blocked" if any(k == "blocked" for k, _ in problems) else "unknown"
-                excluded["full-body suit, mission gear or outfit-only part" if kind == "blocked"
-                         else "carries a tag the rules don't understand yet"] += 1
-                if kind == "unknown":
-                    for _, tag in problems:
-                        unknown_tags[(slot, tag)] += 1
-                continue
-            pending = [reason for tag, reason in PENDING_TAGS.get(slot, {}).items() if tag in item.tags]
-            if pending and not starter:
-                excluded[pending[0]] += 1
-                continue
+            if ALT_VERSION_TAGS.get(slot) in item.tags:
+                continue    # the second version of a garment sold in its first: not an item of its own
+            if slot in ("c4", "c6"):
+                reason = legs.unmeasured(slot, item.drawable)
+                if reason:
+                    excluded[reason] += 1
+                    continue
 
             entry = Entry(item=item, key=item_key(item), name=name, gxt=gxt, flags=FLAG_STARTER if starter else 0)
             entry.menu, entry.group = classify(slot, name)
+            if slot == "c11" and item.drawable in plan.jackets:
+                # A jacket whose under-layer the game leaves open: sold with what was measured to fit.
+                if "HOOD_UP" in item.tags:
+                    excluded["hood-up version (layering step)"] += 1
+                    continue
+                entry.layer = plan.jacket(item.drawable)
+                if entry.layer is None:
+                    excluded["jacket not measured in-game yet (run fit.py)"] += 1
+                    continue
+                forced = [sex.decode(link) for link in item.forced]
+                decals = [f[1:] for f in forced if f and f[0] == "c10"]
+                entry.decal = decals[0] if decals else None
+                entry.flags |= FLAG_JACKET | neck_flags(item.tags)
+                entries.append(entry)
+                continue
             if slot == "c11":
                 resolved, reason = resolve_top(sex, item, none_under, evidence, stats)
                 if resolved is None:
@@ -385,17 +839,25 @@ def build_sex(sex_name: str) -> tuple:
                     excluded["hood-up version (layering step)"] += 1
                     continue
                 entry.flags |= top_rules(sex, entry, under_tags, unaudited)
+                # Its under-jacket versions, if the game has any (each colour has its own).
+                entry.forms = plan.top_forms.get((item.drawable, item.texture)) or None
             entries.append(entry)
 
+    entries[:] = drop_unmatched(sex, entries, excluded)
+    layer_entries(sex, plan, entries, excluded, refused, none_under, stats, unaudited)
+    glove_entries(sex, entries, excluded, refused, stats)
+    neck_entries(sex, entries, excluded, refused, none_under, stats)
     estimate_prices(entries)
     assign_tiers(entries)
     stats["sellable"] = len(entries)
     stats["real_price"] = sum(1 for e in entries if e.price_is_real)
     stats["unaudited_arms"] = unaudited
+    stats["legs"] = legs
     return sex, entries, stats, excluded, unknown_tags, none_under
 
 
-def write_catalog(sex_name: str, entries: list, build: int) -> str:
+def write_catalog(sex_name: str, entries: list, build: int, rules: list) -> str:
+    """Writes catalog_<sex>.tsv and rules_<sex>.tsv. Both carry one version: a hash of the two together."""
     def pair(value):
         return f"{value[0]}:{value[1]}" if value else ""
 
@@ -407,11 +869,15 @@ def write_catalog(sex_name: str, entries: list, build: int) -> str:
             e.key, kind, i.slot[1:], i.drawable, i.texture, e.gxt, e.name, e.menu, e.group, e.tier, e.price,
             e.flags, pair(e.torso), pair(e.decal), pair(e.under), i.collection, i.local_index)))
     body = "\n".join(rows) + "\n"
-    version = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+    rules_body = "\n".join(rules) + "\n"
+    version = hashlib.sha1((body + rules_body).encode("utf-8")).hexdigest()[:12]
     header = f"#v1 build={build} sex={sex_name} rows={len(rows)} version={version}\n#" + "\t".join(COLUMNS) + "\n"
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(DATA_DIR / f"catalog_{sex_name}.tsv", "w", encoding="utf-8", newline="\n") as f:
         f.write(header + body)
+    with open(DATA_DIR / f"rules_{sex_name}.tsv", "w", encoding="utf-8", newline="\n") as f:
+        f.write(f"#v1 version={version} (written by tools/clothing/build_catalog.py; rows explained there)\n")
+        f.write(rules_body)
     return version
 
 
@@ -477,8 +943,10 @@ def main() -> None:
              "Shop tiers: Cheap = Discount Store and Binco, Mid = Suburban, Expensive = Ponsonbys.", ""]
     for sex_name in SEXES:
         sex, entries, stats, excluded, unknown_tags, none_under = build_sex(sex_name)
-        version = write_catalog(sex_name, entries, build)
-        neck = write_rules(sex)
+        rules, neck = rules_rows(sex, entries, none_under)
+        leg_rows, stats["leg_swaps"], stats["leg_bad"] = stats["legs"].rows(entries)
+        rules += leg_rows
+        version = write_catalog(sex_name, entries, build, rules)
         report_sex(lines, sex_name, entries, stats, excluded, unknown_tags, none_under)
         print(f"{sex_name}: {stats['sellable']} sellable of {stats['seen']} (version {version}); "
               f"excluded {sum(excluded.values())}; neck {dict(neck)}; unchecked arms {dict(stats['unaudited_arms'])}")

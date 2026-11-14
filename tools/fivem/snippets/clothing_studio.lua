@@ -1,15 +1,24 @@
--- DEV: a photo studio for clothing audits (tools/clothing/audit.py drives it). A local, non-networked
--- freemode ped stands in the character-creator room with a scripted camera on it, so nobody else sees
--- it and the player's own ped is untouched (just hidden from this camera).
+-- DEV: a photo studio for clothing audits (tools/clothing/audit.py and holes.py drive it). A local,
+-- non-networked freemode ped stands in the character-creator room with a scripted camera on it, so
+-- nobody else sees it and the player's own ped is untouched (just hidden from this camera).
 --   STUDIO_CMD = 'setup'  STUDIO_SEX = 'm'|'f'        teleport there, spawn the ped, start the camera
 --   STUDIO_CMD = 'dress'  STUDIO_PARTS = {{'c', slot, d, t}, {'p', slot, d, t}, ...}
---                         STUDIO_VIEW = 'wrists'|'upper'|'full', STUDIO_ORBIT = degrees around the ped
+--                         STUDIO_VIEW = 'wrists'|'upper'|'full'|'lower', STUDIO_ORBIT = degrees around the ped
+--                         STUDIO_BACKDROP = true   flat magenta wall behind the ped (holes.py: anything
+--                                                  see-through shows up as magenta inside the body)
+--                         STUDIO_POSE = 'idle'|'arms'   frozen stance; 'arms' holds the arms away from the body
 --   STUDIO_CMD = 'teardown'                            delete the ped and camera, back to the PD
 local ROOM = vec4(402.9, -996.86, -99.0, 181.01)
-local VIEWS = { -- camera offset from the ped (x right, y forward, z up), point looked at
+local VIEWS = { -- camera offset from the ped (x right, y forward, z up), point looked at, fov
     wrists = { vec3(0.0, 1.05, -0.05), vec3(0.0, 0.0, -0.12), 50.0 },
     upper = { vec3(0.0, 1.75, 0.3), vec3(0.0, 0.0, 0.25), 50.0 },
     full = { vec3(0.0, 2.9, 0.25), vec3(0.0, 0.0, -0.1), 50.0 },
+    lower = { vec3(0.0, 1.9, -0.45), vec3(0.0, 0.0, -0.55), 50.0 },
+    body = { vec3(0.0, 3.4, 0.0), vec3(0.0, 0.0, -0.05), 40.0 },
+}
+local POSES = { -- {dict, clip, time 0..1}: played, then frozen, so every photo has the same stance
+    idle = { 'mp_sleep', 'bind_pose_180', 0.0 },
+    arms = { 'missfam5_yoga', 'a2_pose', 0.0 },
 }
 local S = STUDIO or {}
 STUDIO = S
@@ -30,6 +39,30 @@ local function placeCamera(view, orbit)
     SetCamCoord(S.cam, pos.x, pos.y, pos.z)
     PointCamAtCoord(S.cam, look.x, look.y, look.z)
     SetCamFov(S.cam, v[3])
+    -- The backdrop wall stands behind the ped as seen from the camera, facing it.
+    local dir = vec3(look.x - pos.x, look.y - pos.y, 0.0)
+    local len = math.sqrt(dir.x * dir.x + dir.y * dir.y)
+    dir = vec3(dir.x / len, dir.y / len, 0.0)
+    local centre = vec3(look.x + dir.x * 0.9, look.y + dir.y * 0.9, look.z)
+    local side = vec3(-dir.y, dir.x, 0.0)
+    S.wall = {
+        centre + side * 4.0 + vec3(0.0, 0.0, 3.0), centre - side * 4.0 + vec3(0.0, 0.0, 3.0),
+        centre - side * 4.0 - vec3(0.0, 0.0, 3.0), centre + side * 4.0 - vec3(0.0, 0.0, 3.0),
+    }
+end
+
+local function setPose(name)
+    local pose = POSES[name]
+    if not pose or S.pose == name then return end
+    RequestAnimDict(pose[1])
+    local deadline = GetGameTimer() + 3000
+    while not HasAnimDictLoaded(pose[1]) and GetGameTimer() < deadline do Wait(0) end
+    ClearPedTasksImmediately(S.ped)
+    TaskPlayAnim(S.ped, pose[1], pose[2], 1000.0, 1000.0, -1, 1, 0.0, false, false, false)
+    Wait(300)
+    SetEntityAnimCurrentTime(S.ped, pose[1], pose[2], pose[3])
+    SetEntityAnimSpeed(S.ped, pose[1], pose[2], 0.0)
+    S.pose = name
 end
 
 if STUDIO_CMD == 'setup' then
@@ -54,6 +87,8 @@ if STUDIO_CMD == 'setup' then
     ClearAllPedProps(S.ped)
     TaskStandStill(S.ped, -1)
     S.sex = STUDIO_SEX
+    S.pose = nil
+    S.backdrop = false
     if not S.cam then S.cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true) end
     SetCamActive(S.cam, true)
     RenderScriptCams(true, false, 0, true, false)
@@ -67,6 +102,14 @@ if STUDIO_CMD == 'setup' then
                     HideHudAndRadarThisFrame()
                     SetEntityLocallyInvisible(PlayerPedId())
                     NetworkOverrideClockTime(12, 0, 0)
+                    if S.backdrop and S.wall then
+                        local w = S.wall
+                        -- both windings, so the wall shows from either side
+                        DrawPoly(w[1].x, w[1].y, w[1].z, w[2].x, w[2].y, w[2].z, w[3].x, w[3].y, w[3].z, 255, 0, 255, 255)
+                        DrawPoly(w[1].x, w[1].y, w[1].z, w[3].x, w[3].y, w[3].z, w[4].x, w[4].y, w[4].z, 255, 0, 255, 255)
+                        DrawPoly(w[3].x, w[3].y, w[3].z, w[2].x, w[2].y, w[2].z, w[1].x, w[1].y, w[1].z, 255, 0, 255, 255)
+                        DrawPoly(w[4].x, w[4].y, w[4].z, w[3].x, w[3].y, w[3].z, w[1].x, w[1].y, w[1].z, 255, 0, 255, 255)
+                    end
                     Wait(0)
                 else
                     Wait(500)
@@ -96,8 +139,10 @@ if STUDIO_CMD == 'dress' then
     end
     local deadline = GetGameTimer() + 4000
     while not HasPedPreloadVariationDataFinished(S.ped) and GetGameTimer() < deadline do Wait(0) end
+    if STUDIO_POSE then setPose(STUDIO_POSE) end
+    S.backdrop = STUDIO_BACKDROP == true
     placeCamera(STUDIO_VIEW or 'upper', STUDIO_ORBIT or 0.0)
-    Wait(700)
+    Wait(STUDIO_SETTLE or 700)
     return 'dressed'
 end
 

@@ -395,6 +395,17 @@
         "IsZero": false
       },
       "heading": 0.0
+    },
+    {
+      "name": "[Test] Clothing shops (pd_clothing)",
+      "coordinates": {
+        "X": 425.3,
+        "Y": -807.06,
+        "Z": 29.49,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 90.0
     }
   ],
   "blips": [

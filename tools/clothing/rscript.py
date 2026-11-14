@@ -1,0 +1,605 @@
+"""A small interpreter for the functions in Rockstar's GTA V script source that say which clothes go
+together (stuff-for-claude/GTAV Source, kept out of the repo). Nothing is copied from the source:
+its functions are read where they lie and run as they are, against our own dump of the game's
+items, so the answers (which arms go with this jacket over that shirt, may this tie be worn with
+that top) become data of ours. rockstar.py does the asking.
+
+The language is plain: IF/ELIF/ELSE, SWITCH with fall-through, REPEAT, RETURN, assignments, calls,
+comparisons on enum values. Enum constants come from the source's own ENUM blocks; anything the
+interpreter doesn't know is a symbol that only equals itself, which is all a tag name or a model
+name ever needs. Game natives are supplied by the caller as Python functions.
+"""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "stuff-for-claude" / "GTAV Source" / "script" / "dev_ng"
+# Preprocessor switches: the shipped PC game. FEATURE_* (content packs) count as present.
+DEFINES = {"USE_TU_CHANGES": True, "IS_DEBUG_BUILD": False, "USE_CLF_DLC": False, "USE_NRM_DLC": False,
+           "IS_NEXTGEN_BUILD": True, "IS_JAPANESE_BUILD": False}
+
+TOKEN = re.compile(r'''
+    (?P<comment>//[^\n]*|/\*.*?\*/)
+  | (?P<str>"(?:[^"\\\n]|\\.)*")
+  | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d*|\.\d+|\d+)
+  | (?P<id>[A-Za-z_][A-Za-z0-9_]*)
+  | (?P<op><=|>=|!=|<>|\+=|-=|\+\+|--|[()\[\],=<>+\-*/&|.:%])
+  | (?P<ws>\s+)
+''', re.S | re.X)
+SILENT = {"CPRINTLN", "PRINTLN", "PRINTSTRING", "PRINTINT", "PRINTNL", "CDEBUG1LN", "CDEBUG2LN", "CDEBUG3LN", "CERRORLN",
+          "CWARNINGLN", "SCRIPT_ASSERT", "ASSERTLN", "CASSERTLN", "UNUSED_PARAMETER", "NET_PRINT", "NET_NL", "DEBUG_PRINTCALLSTACK"}
+KEYWORDS_END = {"ENDIF", "ELIF", "ELSE", "ENDSWITCH", "CASE", "DEFAULT", "ENDREPEAT", "ENDWHILE", "ENDFOR",
+                "ENDFUNC", "ENDPROC"}
+
+
+class Sym(str):
+    """A name the interpreter has no value for (a tag, a model, a debug channel): equal only to itself."""
+    __slots__ = ()
+
+    def __repr__(self):
+        return f"<{str(self)}>"
+
+
+class Struct(dict):
+    """A script struct or array: fields and elements spring into being as 0."""
+
+    def __missing__(self, key):
+        return 0
+
+
+class Cell:
+    """Somewhere a value lives, so `&` parameters and natives with out-parameters can write to it."""
+    __slots__ = ("holder", "key")
+
+    def __init__(self, holder, key):
+        self.holder, self.key = holder, key
+
+    def get(self):
+        return self.holder[self.key]
+
+    def set(self, value):
+        self.holder[self.key] = value
+
+
+class ScriptError(Exception):
+    pass
+
+
+class _Return(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
+class _Break(Exception):
+    pass
+
+
+def joaat(text: str) -> int:
+    """The game's string hash (unsigned)."""
+    h = 0
+    for ch in text.lower().encode("utf-8"):
+        h = (h + ch) & 0xFFFFFFFF
+        h = (h + (h << 10)) & 0xFFFFFFFF
+        h ^= h >> 6
+    h = (h + (h << 3)) & 0xFFFFFFFF
+    h ^= h >> 11
+    h = (h + (h << 15)) & 0xFFFFFFFF
+    return h
+
+
+def preprocess(lines: list) -> str:
+    """Drop the branches of #IF blocks that the shipped game doesn't compile."""
+    out, stack = [], []
+    for line in lines:
+        text = line.strip()
+        low = text.lower()
+        if low.startswith("#if"):
+            words = text[3:].split("//")[0].split()
+            negate = bool(words) and words[0].upper() == "NOT"
+            name = (words[1] if negate else words[0]).upper() if words else ""
+            value = DEFINES.get(name, name.startswith("FEATURE_") or name not in DEFINES and True)
+            stack.append(bool(value) != negate)
+            out.append("")
+        elif low.startswith("#else"):
+            stack[-1] = not stack[-1]
+            out.append("")
+        elif low.startswith("#endif"):
+            stack.pop()
+            out.append("")
+        else:
+            out.append(line if all(stack) else "")
+    return "\n".join(out)
+
+
+def tokenize(text: str) -> list:
+    tokens, pos = [], 0
+    while pos < len(text):
+        m = TOKEN.match(text, pos)
+        if not m:
+            raise ScriptError(f"can't read {text[pos:pos + 30]!r}")
+        pos = m.end()
+        kind = m.lastgroup
+        if kind in ("comment", "ws"):
+            continue
+        value = m.group()
+        if kind == "num":
+            value = int(value, 16) if value[:2].lower() == "0x" else float(value) if "." in value else int(value)
+        elif kind == "str":
+            value = value[1:-1]
+        elif kind == "id":
+            value = value.upper() if value.upper() in ("IF", "ELIF", "ELSE", "ENDIF", "AND", "OR", "NOT", "TRUE", "FALSE") else value
+        tokens.append((kind, value))
+    return tokens
+
+
+class Parser:
+    """Tokens of one function -> (name, [(param name, by reference, default expr)], body)."""
+
+    def __init__(self, tokens: list):
+        self.t, self.i = tokens, 0
+
+    def peek(self, offset: int = 0):
+        return self.t[self.i + offset] if self.i + offset < len(self.t) else ("end", None)
+
+    def take(self):
+        token = self.t[self.i]
+        self.i += 1
+        return token
+
+    def expect(self, value):
+        token = self.take()
+        if token[1] != value:
+            raise ScriptError(f"expected {value!r}, found {token[1]!r} near token {self.i}")
+
+    def at(self, value) -> bool:
+        return self.peek()[1] == value and self.peek()[0] != "str"
+
+    def function(self):
+        if self.take()[1] == "FUNC":
+            self.take()                      # return type
+        name = self.take()[1]
+        self.expect("(")
+        params = []
+        while not self.at(")"):
+            self.take()                      # type
+            by_ref = self.at("&")
+            if by_ref:
+                self.take()
+            pname = self.take()[1]
+            while self.at("["):              # array parameter
+                while not self.at("]"):
+                    self.take()
+                self.take()
+            default = None
+            if self.at("="):
+                self.take()
+                default = self.expression()
+            params.append((pname, by_ref, default))
+            if self.at(","):
+                self.take()
+        self.expect(")")
+        body = self.block()
+        return name, params, body
+
+    def block(self) -> list:
+        statements = []
+        while self.peek()[0] != "end" and not (self.peek()[0] == "id" and self.peek()[1] in KEYWORDS_END):
+            statements.append(self.statement())
+        return statements
+
+    def statement(self):
+        kind, value = self.peek()
+        if kind != "id":
+            raise ScriptError(f"a statement can't start with {value!r}")
+        if value == "IF":
+            self.take()
+            arms = [(self.expression(), self.block())]
+            otherwise = []
+            while self.at("ELIF"):
+                self.take()
+                arms.append((self.expression(), self.block()))
+            if self.at("ELSE"):
+                self.take()
+                otherwise = self.block()
+            self.expect("ENDIF")
+            return ("if", arms, otherwise)
+        if value == "SWITCH":
+            self.take()
+            subject = self.expression()
+            parts = []                       # ("case", expr) | ("default",) | ("do", statement)
+            while not self.at("ENDSWITCH"):
+                if self.at("CASE"):
+                    self.take()
+                    parts.append(("case", self.expression()))
+                elif self.at("DEFAULT"):
+                    self.take()
+                    parts.append(("default",))
+                else:
+                    parts.append(("do", self.statement()))
+            self.take()
+            return ("switch", subject, parts)
+        if value == "REPEAT":
+            self.take()
+            count = self.expression()
+            var = self.take()[1]
+            body = self.block()
+            self.expect("ENDREPEAT")
+            return ("repeat", count, var, body)
+        if value == "WHILE":
+            self.take()
+            condition = self.expression()
+            body = self.block()
+            self.expect("ENDWHILE")
+            return ("while", condition, body)
+        if value == "FOR":
+            self.take()
+            var = self.take()[1]
+            self.expect("=")
+            first = self.expression()
+            self.expect("TO")
+            last = self.expression()
+            body = self.block()
+            self.expect("ENDFOR")
+            return ("for", var, first, last, body)
+        if value == "RETURN":
+            self.take()
+            return ("return", self.expression())
+        if value == "EXIT":
+            self.take()
+            return ("return", None)
+        if value == "BREAK":
+            self.take()
+            return ("break",)
+        if value == "CALL":                  # CALL fp(args): through a function pointer held in a variable
+            self.take()
+            call = self.postfix()
+            return ("do", ("callptr", call[1], call[2]))
+        nxt = self.peek(1)
+        if nxt[0] == "id" and nxt[1] not in ("AND", "OR"):      # TYPE name [= expr] [, name ...]
+            self.take()
+            declared = []
+            while True:
+                name = self.take()[1]
+                is_array = False
+                while self.at("["):
+                    is_array = True
+                    while not self.at("]"):
+                        self.take()
+                    self.take()
+                init = None
+                if self.at("="):
+                    self.take()
+                    init = self.expression()
+                declared.append((name, init, is_array or value[:1].islower() or "STRUCT" in value.upper()))
+                if not self.at(","):
+                    break
+                self.take()
+            return ("declare", declared)
+        target = self.postfix()
+        if self.peek()[1] in ("=", "+=", "-="):
+            op = self.take()[1]
+            return ("assign", target, op, self.expression())
+        if self.peek()[1] in ("++", "--"):
+            op = self.take()[1]
+            return ("assign", target, "+=" if op == "++" else "-=", ("num", 1))
+        return ("do", target)
+
+    # expressions, loosest first
+    def expression(self):
+        left = self.conjunction()
+        while self.at("OR"):
+            self.take()
+            left = ("or", left, self.conjunction())
+        return left
+
+    def conjunction(self):
+        left = self.negation()
+        while self.at("AND"):
+            self.take()
+            left = ("and", left, self.negation())
+        return left
+
+    def negation(self):
+        if self.at("NOT"):
+            self.take()
+            return ("not", self.negation())
+        return self.comparison()
+
+    def comparison(self):
+        left = self.sum()
+        while self.peek()[0] == "op" and self.peek()[1] in ("=", "!=", "<>", "<", ">", "<=", ">="):
+            op = self.take()[1]
+            left = ("cmp", op, left, self.sum())
+        return left
+
+    def sum(self):
+        left = self.product()
+        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-", "|", "&"):
+            op = self.take()[1]
+            left = ("math", op, left, self.product())
+        return left
+
+    def product(self):
+        left = self.unary()
+        while self.peek()[0] == "op" and self.peek()[1] in ("*", "/", "%"):
+            op = self.take()[1]
+            left = ("math", op, left, self.unary())
+        return left
+
+    def unary(self):
+        if self.peek() == ("op", "-"):
+            self.take()
+            return ("math", "-", ("num", 0), self.unary())
+        return self.postfix()
+
+    def postfix(self):
+        kind, value = self.take()
+        if kind == "num":
+            return ("num", value)
+        if kind == "str":
+            return ("str", value)
+        if kind == "op" and value == "(":
+            inner = self.expression()
+            self.expect(")")
+            return inner
+        if kind != "id":
+            raise ScriptError(f"unexpected {value!r} in an expression")
+        if value == "TRUE":
+            return ("num", True)
+        if value == "FALSE":
+            return ("num", False)
+        if self.at("("):
+            self.take()
+            args = []
+            while not self.at(")"):
+                args.append(self.expression())
+                if self.at(","):
+                    self.take()
+            self.take()
+            node = ("call", value, args)
+        else:
+            node = ("name", value)
+        while self.peek()[0] == "op" and self.peek()[1] in (".", "["):
+            if self.take()[1] == ".":
+                node = ("field", node, self.take()[1])
+            else:
+                index = self.expression()
+                self.expect("]")
+                node = ("index", node, index)
+        return node
+
+
+class Script:
+    """The source files, their functions found by name, parsed on first use and run on demand."""
+
+    def __init__(self, files: list, enum_files: list, natives: dict):
+        self.lines, self.where = {}, {}
+        for rel in files:
+            lines = (SOURCE / rel).read_text(encoding="latin-1").splitlines()
+            self.lines[rel] = lines
+            start = None
+            for number, line in enumerate(lines):
+                m = re.match(r"\s*(?:FUNC\s+\w+|PROC)\s+(\w+)\s*\(", line)
+                if m and start is None:
+                    start = (m.group(1), number)
+                elif start and re.match(r"\s*(ENDFUNC|ENDPROC)\b", line):
+                    self.where.setdefault(start[0], (rel, start[1], number))
+                    start = None
+        self.enums = {}
+        for rel in enum_files:
+            self.read_enums((SOURCE / rel).read_text(encoding="latin-1"))
+        self.natives = natives
+        self.parsed = {}
+        self.globals = Struct()
+        self.calls = 0
+
+    def read_enums(self, text: str) -> None:
+        """Every ENUM block: names count up from 0, or from wherever an entry says `= n`. And every
+        CONST_INT."""
+        for name, value in re.findall(r"^\s*CONST_INT\s+(\w+)\s+(-?\d+)", text, re.M):
+            self.enums.setdefault(name, int(value))
+        for block in re.findall(r"^\s*(?:STRICT_)?ENUM\s+\w+(.*?)^\s*ENDENUM", preprocess(text.splitlines()), re.S | re.M):
+            value = 0
+            for entry in re.sub(r"//[^\n]*|/\*.*?\*/", "", block, flags=re.S).split(","):
+                entry = entry.strip()
+                if not entry:
+                    continue
+                name, _, given = entry.partition("=")
+                name, given = name.strip(), given.strip()
+                if given:
+                    try:
+                        value = int(given, 0)
+                    except ValueError:
+                        value = self.enums.get(given, value)
+                if re.fullmatch(r"\w+", name):
+                    self.enums.setdefault(name, value)
+                    value += 1
+
+    def function(self, name: str):
+        if name not in self.parsed:
+            rel, start, end = self.where[name]
+            tokens = tokenize(preprocess(self.lines[rel][start:end]))
+            try:
+                self.parsed[name] = Parser(tokens).function()
+            except (ScriptError, IndexError) as e:
+                raise ScriptError(f"{name} ({rel}:{start + 1}): {e}")
+        return self.parsed[name]
+
+    def call(self, name: str, *args):
+        """Run a script function (or a native) with Python values."""
+        return self.invoke(name, [(a, None) for a in args])
+
+    def invoke(self, name: str, args: list):
+        """args: [(value, Cell or None)]."""
+        self.calls += 1
+        if name in self.natives:
+            return self.natives[name](self, [a[0] if a else 0 for a in args], [a[1] if a else None for a in args])
+        if name not in self.where:
+            raise ScriptError(f"no function or native called {name}")
+        _, params, body = self.function(name)
+        env = {}
+        for index, (pname, by_ref, default) in enumerate(params):
+            if index < len(args) and args[index] is not None:
+                value, cell = args[index]
+                if by_ref and cell is not None:
+                    env[pname] = cell
+                    continue
+            elif default is not None:
+                value = self.value(default, env)
+            else:
+                value = 0
+            env[pname] = Cell({0: value}, 0)
+        try:
+            self.run(body, env)
+        except _Return as r:
+            return r.value
+        return 0
+
+    # ---- running ---------------------------------------------------------------------------------------
+
+    def run(self, statements: list, env: dict) -> None:
+        for s in statements:
+            kind = s[0]
+            if kind == "if":
+                for condition, body in s[1]:
+                    if self.value(condition, env):
+                        self.run(body, env)
+                        break
+                else:
+                    self.run(s[2], env)
+            elif kind == "assign":
+                cell = self.cell(s[1], env)
+                value = self.value(s[3], env)
+                if s[2] == "+=" and (isinstance(value, str) or isinstance(cell.get(), str)):
+                    cell.set(f"{cell.get() or ''}{value}")
+                else:
+                    cell.set(value if s[2] == "=" else cell.get() + value if s[2] == "+=" else cell.get() - value)
+            elif kind == "return":
+                raise _Return(self.value(s[1], env) if s[1] is not None else None)
+            elif kind == "do":
+                self.value(s[1], env)
+            elif kind == "declare":
+                for name, init, is_struct in s[1]:
+                    env[name] = Cell({0: self.value(init, env) if init is not None else Struct() if is_struct else 0}, 0)
+            elif kind == "switch":
+                subject = self.value(s[1], env)
+                running = False
+                try:
+                    for attempt in ("case", "default"):      # a matching CASE first; DEFAULT only if none
+                        for part in s[2]:
+                            if part[0] == "do":
+                                if running:
+                                    self.run([part[1]], env)
+                            elif not running:
+                                running = (part[0] == "case" and attempt == "case" and self.same(subject, self.value(part[1], env))) \
+                                    or (part[0] == "default" and attempt == "default")
+                        if running:
+                            break
+                except _Break:
+                    pass
+            elif kind == "repeat":
+                cell = self.cell(("name", s[2]), env)
+                for n in range(int(self.value(s[1], env))):
+                    cell.set(n)
+                    self.run(s[3], env)
+            elif kind == "for":
+                cell = self.cell(("name", s[1]), env)
+                for n in range(int(self.value(s[2], env)), int(self.value(s[3], env)) + 1):
+                    cell.set(n)
+                    self.run(s[4], env)
+            elif kind == "while":
+                guard = 0
+                while self.value(s[1], env):
+                    self.run(s[2], env)
+                    guard += 1
+                    if guard > 100000:
+                        raise ScriptError("a WHILE loop didn't end")
+            elif kind == "break":
+                raise _Break()
+
+    def cell(self, node, env: dict) -> Cell:
+        if node[0] == "name":
+            name = node[1]
+            if name in env:
+                return env[name]
+            if name.startswith("g_"):
+                return Cell(self.globals, name)
+            env[name] = Cell({0: 0}, 0)      # used before being declared in a branch we skipped
+            return env[name]
+        if node[0] in ("field", "index"):
+            holder = self.cell(node[1], env)
+            inner = holder.get()
+            if not isinstance(inner, Struct):
+                inner = Struct()
+                holder.set(inner)
+            return Cell(inner, node[2] if node[0] == "field" else self.value(node[2], env))
+        raise ScriptError(f"can't assign to {node[0]}")
+
+    @staticmethod
+    def same(a, b) -> bool:
+        if isinstance(a, Sym) or isinstance(b, Sym):
+            return isinstance(a, Sym) and isinstance(b, Sym) and str(a) == str(b)
+        return a == b
+
+    def value(self, node, env: dict):
+        kind = node[0]
+        if kind == "num" or kind == "str":
+            return node[1]
+        if kind == "name":
+            name = node[1]
+            if name in env:
+                return env[name].get()
+            if name in self.enums:
+                return self.enums[name]
+            if name.startswith("g_"):
+                return self.globals[name]
+            return Sym(name)
+        if kind == "cmp":
+            a, b = self.value(node[2], env), self.value(node[3], env)
+            op = node[1]
+            if op == "=":
+                return self.same(a, b)
+            if op in ("!=", "<>"):
+                return not self.same(a, b)
+            if isinstance(a, Sym) or isinstance(b, Sym):
+                raise ScriptError(f"can't order {a!r} {op} {b!r}: an enum the interpreter has no value for")
+            return a < b if op == "<" else a > b if op == ">" else a <= b if op == "<=" else a >= b
+        if kind == "or":
+            return bool(self.value(node[1], env)) or bool(self.value(node[2], env))
+        if kind == "and":
+            return bool(self.value(node[1], env)) and bool(self.value(node[2], env))
+        if kind == "not":
+            return not self.value(node[1], env)
+        if kind == "callptr":
+            target = env[node[1]].get() if node[1] in env else None
+            if target is None:
+                raise ScriptError(f"CALL through {node[1]}, which holds nothing")
+            return self.value(("call", str(target), node[2]), env)
+        if kind == "call":
+            if node[1] in SILENT:
+                return 0                     # debug output: its arguments aren't worth working out
+            args = []
+            for arg in node[2]:
+                if arg == ("name", "DEFAULT"):       # DEFAULT in a call: leave that parameter at its default
+                    args.append(None)
+                    continue
+                cell = None
+                base = arg
+                while base[0] in ("field", "index"):
+                    base = base[1]
+                if arg[0] in ("name", "field", "index") and base[0] == "name" and (base[1] in env or base[1].startswith("g_")):
+                    cell = self.cell(arg, env)
+                args.append((cell.get() if cell else self.value(arg, env), cell))
+            return self.invoke(node[1], args)
+        if kind == "math":
+            a, b = self.value(node[2], env), self.value(node[3], env)
+            op = node[1]
+            if isinstance(a, Sym) or isinstance(b, Sym):
+                raise ScriptError(f"can't do {a!r} {op} {b!r}")
+            if op == "+" and (isinstance(a, str) or isinstance(b, str)):
+                return f"{a}{b}"             # text labels are built by appending numbers
+            return a + b if op == "+" else a - b if op == "-" else a * b if op == "*" else a | b if op == "|" else \
+                a & b if op == "&" else a % b if op == "%" else (a // b if isinstance(a, int) and isinstance(b, int) else a / b)
+        if kind in ("field", "index"):
+            return self.cell(node, env).get()
+        raise ScriptError(f"can't evaluate {kind}")

@@ -190,3 +190,19 @@ Commands used throughout:
 ## Later (not in this plan)
 
 Mask shop at Vespucci Movie Masks; saved outfits; turning the apartment wardrobe into an owned-clothes wardrobe; gloves; dresses and one-piece suits; shop clerk peds.
+
+## Status
+
+Built: M0-M4 and the M5 migration command, test-menu entry and docs. What M4 turned into:
+
+- **Rockstar's own rules are the first source** for what goes with what. Their shop script source was made available partway through, and `rscript.py` / `rockstar.py` run its functions against our game dump (see `CLAUDE.md`, "Rockstar's rules"). The tag inference this plan describes is only the fallback now.
+- **In-game photo measurements check every rule on this game build** and decide where their rules say nothing: jackets over under-layers (`fit.py`), boots against trousers (`legfit.py`), every sold top as the catalogue dresses it (`holes.py tops`), and contact sheets to look at (`audit.py`). The "hole audit" of this plan became `holes.py`.
+- Jackets with a chosen shirt under them, dress shirts and suit vests, boots and trousers in two versions, gloves, chains, necklaces, scarves and ties, tops that don't go with some trousers: all sold and resolved by the menu.
+- Looks saved before the rules existed are repaired when a shop opens and once after loading in.
+
+Left out on purpose:
+
+- **Hood-up versions** of hoodies (in GTA Online that is an interaction-menu toggle, not a shop item) and the open/closed twins of some jackets: only the first version is sold.
+- **Hats against hairstyles** beyond Rockstar's own rule, which only knows four base-game hairstyles (taken over as `nohat` rows). The game shrinks hair under hats by itself.
+- **Masks, one-piece suits, mission gear**, and items with no official name.
+- Anything that needs a second client to verify (shop full, hiding other players): see "Known issues" in `CLAUDE.md`.
