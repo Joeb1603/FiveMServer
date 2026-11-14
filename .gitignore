@@ -21,12 +21,15 @@
 /txData/Qbox_F38BD9.base/cache/
 /txData/Qbox_F38BD9.base/db/
 /txData/Qbox_F38BD9.base/.replxx_history
+# NPWD (phone) server debug log: grows on every run and holds character identifiers
+/txData/Qbox_F38BD9.base/resources/[[]npwd]/npwd/sv_npwd.log
 
 # Dev tooling: downloaded binaries (luacheck.exe), devexec result files
 /tools/bin/
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.json
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.jpg
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.png
+/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/results/*.datauri
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_devbridge/inbox.txt
 /txData/Qbox_F38BD9.base/resources/[[]custom]/pd_clothing/dev_out/*
 !/txData/Qbox_F38BD9.base/resources/[[]custom]/pd_clothing/dev_out/.gitkeep
