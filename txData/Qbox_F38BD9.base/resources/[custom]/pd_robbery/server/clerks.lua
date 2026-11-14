@@ -1,0 +1,151 @@
+-- The clerks. One networked ped per post, made by the server when a player first comes near and removed
+-- when nobody is left, so every player sees the same clerk. Which client simulates him is up to the
+-- game (whoever is nearest); client/clerks.lua makes that client do what the post's state asks for.
+--
+-- A post's public state is GlobalState['pdRob:<id>'] = { state, net, look }. States here:
+--   idle    the clerk is at his counter (or will be as soon as somebody comes near)
+--   dead    he was killed; the body stays until the store reopens
+--   closed  nobody is serving (he is dead or ran off); a new clerk turns up at `reopenAt`
+
+Clerks = { posts = {} }
+
+local R = Rob.rules
+local MODEL_TIMEOUT_MS = 5000
+
+for id, def in pairs(Rob.posts) do
+    Clerks.posts[id] = { id = id, def = def, state = 'idle', ped = nil, net = nil, look = nil, reopenAt = nil }
+end
+
+local function publish(post)
+    GlobalState[Rob.stateKey(post.id)] = { state = post.state, net = post.net, look = post.look }
+end
+
+--- Changes a post's state and tells every client.
+function Clerks.setState(post, state)
+    if post.state == state then return end
+    post.state = state
+    publish(post)
+end
+
+--- The clerk's entity, or nil when he doesn't exist right now.
+function Clerks.ped(post)
+    if post.ped and DoesEntityExist(post.ped) then return post.ped end
+    return nil
+end
+
+local function hour()
+    local time = GlobalState.currentTime    -- Renewed-Weathersync's clock
+    return type(time) == 'table' and tonumber(time.hour) or 12
+end
+
+local function spawn(post)
+    local def = post.def
+    post.spawning = true
+    -- CreatePed puts the feet at the given height; the scene's start position is the ped's origin, a metre up.
+    local ped = CreatePed(4, joaat(def.model), def.clerk.x, def.clerk.y, def.clerk.z - 1.0, def.clerk.w, true, true)
+    local deadline = GetGameTimer() + MODEL_TIMEOUT_MS
+    while not DoesEntityExist(ped) and GetGameTimer() < deadline do Wait(50) end
+    post.spawning = false
+    if not DoesEntityExist(ped) then
+        print(('^3[pd_robbery] the clerk of post %d (%s) could not be created^7'):format(post.id, def.key))
+        return
+    end
+    if SetEntityOrphanMode then SetEntityOrphanMode(ped, 2) end   -- stays when the client simulating him leaves
+    post.look = Rob.isDay(def, hour()) and 'day' or 'night'
+    post.ped, post.net = ped, NetworkGetNetworkIdFromEntity(ped)
+    Entity(ped).state:set('pdClerk', { post = post.id, look = post.look }, true)
+    publish(post)
+end
+
+local function remove(post)
+    local ped = Clerks.ped(post)
+    if ped then DeleteEntity(ped) end
+    post.ped, post.net = nil, nil
+    publish(post)
+end
+Clerks.remove = remove
+
+--- The store stops serving until the cooldown is over (the clerk is dead or gone).
+function Clerks.close(post, state)
+    post.reopenAt = GetGameTimer() + R.cooldownMs
+    Clerks.setState(post, state or 'closed')
+end
+
+local function reopen(post)
+    remove(post)
+    post.reopenAt = nil
+    post.state = 'idle'
+    publish(post)
+end
+Clerks.reopen = reopen
+
+--- Called for each post once a second with the distance of the nearest player.
+local function tick(post, nearest)
+    local now = GetGameTimer()
+    if post.reopenAt and now >= post.reopenAt then
+        reopen(post)
+    end
+    local ped = Clerks.ped(post)
+    if post.ped and not ped then                 -- the entity went away under us (deleted by something else)
+        post.ped, post.net = nil, nil
+        publish(post)
+    end
+
+    if ped and post.state ~= 'dead' and GetEntityHealth(ped) < 100 then
+        Clerks.close(post, 'dead')
+        TriggerEvent('pd_robbery:server:clerkDied', post.id)
+        return
+    end
+
+    if post.state == 'idle' then
+        if not ped and not post.spawning and nearest <= R.spawnRange then
+            CreateThread(function() spawn(post) end)
+        elseif ped and nearest > R.despawnRange then
+            remove(post)
+        end
+    elseif not post.reopenAt and not ped and nearest > R.despawnRange then
+        -- A hold-up nobody is left to see: back to normal.
+        post.state = 'idle'
+        publish(post)
+    end
+end
+
+CreateThread(function()
+    for _, post in pairs(Clerks.posts) do publish(post) end
+    while true do
+        local coords = {}
+        for _, src in ipairs(GetPlayers()) do
+            local ped = GetPlayerPed(src)
+            if ped ~= 0 then coords[#coords + 1] = GetEntityCoords(ped) end
+        end
+        for _, post in pairs(Clerks.posts) do
+            local nearest = math.huge
+            local at = post.def.clerk.xyz
+            for i = 1, #coords do
+                local d = #(coords[i] - at)
+                if d < nearest then nearest = d end
+            end
+            tick(post, nearest)
+        end
+        Wait(1000)
+    end
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for _, post in pairs(Clerks.posts) do
+        local ped = Clerks.ped(post)
+        if ped then DeleteEntity(ped) end
+        GlobalState[Rob.stateKey(post.id)] = nil
+    end
+end)
+
+-- Console, dev only: where every post stands.
+RegisterCommand('pd_robbery_posts', function(source)
+    if source ~= 0 then return end
+    for id = 1, #Clerks.posts do
+        local post = Clerks.posts[id]
+        print(('%2d %-22s %-7s clerk=%s look=%s reopen=%s'):format(id, post.def.key, post.state, tostring(Clerks.ped(post) ~= nil),
+            tostring(post.look), post.reopenAt and math.ceil((post.reopenAt - GetGameTimer()) / 1000) .. 's' or '-'))
+    end
+end, true)

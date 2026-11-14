@@ -26,6 +26,7 @@ TOKEN = re.compile(r'''
   | (?P<op><<|>>|<=|>=|!=|<>|\+=|-=|\+\+|--|[()\[\],=<>+\-*/&|.:%!])
   | (?P<ws>\s+)
 ''', re.S | re.X)
+ONE_LINE_IF = re.compile(r"#IF\s+(NOT\s+)?(\w+)(.*?)#ENDIF", re.I)
 SILENT = {"CPRINTLN", "PRINTLN", "PRINTSTRING", "PRINTINT", "PRINTNL", "CDEBUG1LN", "CDEBUG2LN", "CDEBUG3LN", "CERRORLN",
           "CWARNINGLN", "SCRIPT_ASSERT", "ASSERTLN", "CASSERTLN", "UNUSED_PARAMETER", "NET_PRINT", "NET_NL", "DEBUG_PRINTCALLSTACK"}
 KEYWORDS_END = {"ENDIF", "ELIF", "ELSE", "ENDSWITCH", "CASE", "DEFAULT", "ENDREPEAT", "ENDWHILE", "ENDFOR",
@@ -121,7 +122,18 @@ def signed_hash(text: str) -> int:
 def preprocess(lines: list) -> str:
     """Drop the branches of #IF blocks that the shipped game doesn't compile."""
     out, stack = [], []
+
+    def switch(words: list) -> bool:
+        negate = bool(words) and words[0].upper() == "NOT"
+        name = (words[1] if negate else words[0]).upper() if words else ""
+        return bool(DEFINES.get(name, name.startswith("FEATURE_") or name not in DEFINES and True)) != negate
+
+    def inline(m) -> str:
+        return m.group(3) if switch(((m.group(1) or "") + m.group(2)).split()) else ""
+
     for line in lines:
+        if "#" in line and ONE_LINE_IF.search(line):     # `#IF X  code  #ENDIF` on one line
+            line = ONE_LINE_IF.sub(inline, line)
         text = line.strip()
         low = text.lower()
         if low.startswith("#if"):
@@ -135,7 +147,8 @@ def preprocess(lines: list) -> str:
             stack[-1] = not stack[-1]
             out.append("")
         elif low.startswith("#endif"):
-            stack.pop()
+            if stack:                                    # an #ENDIF left over from a commented-out #IF
+                stack.pop()
             out.append("")
         else:
             out.append(line if all(stack) else "")
@@ -598,6 +611,11 @@ class Script:
             raise ScriptError(f"can't do {a!r} {op} {b!r}")
         if isinstance(a, Struct) or isinstance(b, Struct):       # vector maths
             va, vb = as_vec(a), as_vec(b)
+            if op in ("+", "-"):                     # a number added to a vector goes on every component
+                if va is not None and isinstance(b, (int, float)) and not isinstance(b, bool):
+                    vb = Vec(b, b, b)
+                elif vb is not None and isinstance(a, (int, float)) and not isinstance(a, bool):
+                    va = Vec(a, a, a)
             if op in ("+", "-") and va is not None and vb is not None:
                 sign = 1 if op == "+" else -1
                 return Vec(va["x"] + sign * vb["x"], va["y"] + sign * vb["y"], va["z"] + sign * vb["z"])

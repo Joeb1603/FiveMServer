@@ -53,3 +53,6 @@ Desktop.ini
 
 # Gun shop screenshots (tools/guns/menu.py, shopcheck.py)
 /tools/guns/audit/
+
+# Robbery audit contact sheets (tools/robbery/shopcheck.py)
+/tools/robbery/audit/

@@ -1,0 +1,122 @@
+# Shop robberies, GTA Online style (`pd_robbery`)
+
+## Context
+
+Store robbery today is stock `qbx_storerobbery`: lockpick a register through ox_target, maybe get a sticky note, type the code at the safe. There is no clerk in the stores at all, the clothes shops have no clerk, and the gun shop clerk is a local, invincible ped on each client.
+
+Joe wants hold-ups that work like GTA Online: point a gun at the clerk and he fills a bag from the till, or empty the till yourself. On top of that: demand the safe code (he writes a note, may not know, may lie), intimidate him, risk him pulling a hidden gun when you look away, search him. Clothes shops get a robbable clerk (no safe, never armed). Gun shops get a robbable clerk at higher risk.
+
+Rockstar's own scripts in `stuff-for-claude/GTAV Source/script/dev_ng` already hold nearly all of it, and are used the same way as for clothing and guns (run by our interpreter, answers stored as our own data, nothing copied):
+
+| Their file | What we take |
+|---|---|
+| `multiplayer/scripts/modes/freemode/Ambient/AM_HOLD_UP.sc` | The Online hold-up: per-store scene position, clerk look and voice by time of day, back-room cower spot, clerk state machine, the 20 s till-emptying synced scene (`mp_am_hold_up`: `holdup_victim_20s`, `_bag`, `_till`), speed-up by shouting and shots, attack roll and weapon table, cash-bag fill rule, manual till grab (`oddjobs@shop_robbery@rob_till`, with its camera), wanted-level rules |
+| `multiplayer/include/public/net_hold_ups.sch` | The 20 hold-up points (10 24/7, 5 liquor, 5 gas): interior, rooms, store / behind-counter / back-room boxes, doors, store cooldown |
+| `singleplayer/scripts/Ambient/ShopRobberies/ShopRobberies.sc` | The stubborn clerk who refuses until a shot is fired near him (our "liar"), aim-time check, clerk forgetting |
+| `singleplayer/include/private/shops/clothes_shop_private.sch`, `shop_private.sch` | Clothes clerk models and positions (`FILL_CLOTHES_SHOP_DATA`), what counts as threatening staff |
+| `singleplayer/scripts/shops/gunclub_shop.sc` (`PROCESS_GUN_SHOP_KICKOFF`) | The gun clerk fighting back: assault shotgun, defensive, 3 m area, always fights |
+
+Joe's answers: intimidation = shots near him and talking into the mic (no extra button); a lying clerk may claim not to know **or** write a false code; the gun clerk sometimes surrenders; all three shop types, stores first.
+
+## What the player gets
+
+**Stores (20)**
+1. A clerk stands behind the counter (shared: every player sees the same one). He greets you; buying still uses the existing counter target.
+2. Draw a weapon and he gets wary. Aim at him and he empties the till into a bag (their scene). He works faster while aimed at, when you talk into your mic, and when a shot lands within 3 m (their numbers: rate 0.75 to 1.75).
+3. The bag lands on the counter: E takes the cash. Their fill rule: nothing before half way, full from 80%. If he is dead, fled or cowering first, "empty the register yourself" (their till-grab scene, four grabs).
+4. Register done, his hands are up. While aiming: **E to demand the safe code**. The server rolled beforehand whether he knows it and whether he is honest:
+   - knows, honest: writes it down, you get a `stickynote` with the code.
+   - doesn't know: says so. Intimidating changes nothing and may make him bolt.
+   - liar: says he doesn't know, or writes a false code (the note looks the same).
+   - After you intimidate him (shot within 3 m, or mic), a liar writes the real code. So intimidating first guarantees the truth, at the price of noise.
+5. Hidden gun: their attack roll (1, 2 or 3 in 10 for 24/7, gas, liquor, plus up to 4 for stores robbed in quick succession). If it hits he draws the moment nobody is aiming at him. Dry-firing an empty gun makes him attack at once (their rule).
+6. **Search**: within reach while his hands are up, hold E. Finds and takes his gun if he has one (you keep it as a ped weapon), sometimes wallet cash. Searching counts as covering him. A dead clerk can be searched too.
+7. Cops: their rules. 2 stars when the hold-up starts, 3 from the third store in quick succession, 4 from the fifth, 3 for killing the clerk, 1 for brawling. Stars stay hidden as always. Player cops get the Qbox alert.
+8. Afterwards the store is shut (no clerk, no buying) for their cooldown, then a new clerk appears.
+
+**Clothes shops (14):** clerk at Rockstar's spot (their low/mid/high models). Aim: hands up; E to demand the cash; she empties the till, bag on the counter; or grab the till yourself. No safe, never armed, smaller payout. The shop won't serve while she is gone.
+
+**Gun shops (11):** the existing clerk becomes shared and robbable. About half the time he grabs his shotgun the moment you aim (their gun-clerk combat setup). Otherwise he complies but is very likely to draw when not covered. Bigger payout, 3 stars from the start, no safe. Search disarms him.
+
+## Design
+
+### New resource `[custom]/pd_robbery` (Lua)
+
+| File | Job |
+|---|---|
+| `data/stores.tsv`, `data/version` | Generated (see pipeline): one row per robbable post: kind (store/clothes/guns), scene position and rotation, resolved clerk / bag / till positions, clerk model, looks and voice for day and night, room keys, boxes, back-room spot, attack chance, cash range, linked qbx safe index, linked ox_inventory shop location |
+| `shared/data.lua` | Reads the TSV for client and server |
+| `server/clerks.lua` | One networked clerk per post, created when a player first comes near and removed when the area is empty. Marked with the entity state bag `pdClerk = <postId>`. Respawn after the cooldown |
+| `server/robbery.lua` | The state machine per post (their `PROCESS_STAFF_BRAIN`): idle, wary, emptying, bag ready, hands up, writing, attack, flee, dead, closed. Holds every roll (knows / liar / armed / cash), the fill clock, cooldowns and the per-character "quick succession" counter. Publishes a small public state (`GlobalState['pd_rob:<id>']`: state, rate, start time). Secrets never leave the server |
+| `server/callbacks.lua` | `pd_robbery:takeBag`, `:grabTill`, `:demandCode`, `:search`. Each checks post state, distance to the post, alive, armed where needed, and timing against the server's own clock (a bag can't be full sooner than the fastest rate allows). Money, note and weapon grants happen only here |
+| `server/exports.lua` | `canServe(kind, id)` for pd_clothing / pd_guns; an ox_inventory `openShop` hook that refuses a shut store |
+| `client/body.lua` | Their `PROCESS_STAFF_BODY`: runs on whichever client has network control of the clerk, re-applied after control migrates. Tasks per state, the synced scene with bag and till objects, flee / cower / attack sequences, weapon setup. Every client hides the map's own till locally (`CreateModelHide`) |
+| `client/player.lua` | Their `PLAYER_ACTION_CHECKS`: per frame near a clerk, is the player armed, aiming at him from the front, firing near him, dry-firing, talking. Sends rate-limited claims to the server. Prompts, E handling, bag pickup, the till-grab scene and camera, the search, the head-additive aim anims, wanted level |
+| `client/speech.lua` | Clerk voice lines (their voices `MP_M_SHOPKEEP_01_*_MINI_01`, contexts found in the M0 probe) |
+| `client/dev.lua` | Dev hooks (`devClaim`, `devState`) so the flow can be driven from `devexec` (GTA ignores synthetic input) |
+
+Reused as is: `stickynote` item (ox_inventory), the `client/text.lua` pattern from pd_guns for Rockstar's help labels (`FHU_HELP3`, `FHU_HELPM`, `FHU_MANR`), `lib.points` spawn ranges as in `pd_guns/client/clerk.lua`, the layout-frame transform in `pd_clothing/shared/shops.lua` (`toWorld`) to place the clothes clerk in all 14 shops from Rockstar's three base positions, `tools/clothing/rscript.py`.
+
+### Edits to existing code
+
+- **`qbx_storerobbery`** (stays running for the safes, keypad NUI and safecracker minigame): remove the register lockpicking (targets in `client/main.lua`, register events in `server/main.lua`), add export `PdSafeNote(safeIndex)` returning the note text the old code built. Originals to `backups/pre-pd-changes/`, `pd_core:` comments.
+- **`pd_guns`**: `client/clerk.lua` stops creating its own ped and uses the shared one (`Guns.clerkPed()` looks it up by state bag; speech stays local, animations only on the owning client). `server/main.lua` `pd_guns:enter` asks `canServe`.
+- **`pd_clothing`**: `server/main.lua` `pd_clothing:enter` asks `canServe`.
+- **`pd_core`**: `shared/testfeatures.lua` store entries rewritten (hold-up, till grab, safe code, search), `robberyRestart` list gains `pd_robbery`; vMenu `[Test]` teleports regenerated.
+- **`CLAUDE.md`**: new `pd_robbery` section, edits list, known issues. `tools/robbery/PLAN.md` holds this plan with a Status section, as the other features do.
+
+### Data pipeline (`tools/robbery/`)
+
+1. `rockstar.py` (no client; needs the source folder): runs `GOT_NEAREST_STORE_DATA` for each of the 20 points, once as day and once as night, plus `HOLD_UP_DETAILS*`, `HOLD_UP_DOOR_DETAILS`, the weapon table (`SETUP_STAFF_TO_ATTACK` with each random value), the clothes keeper data, and the tunable defaults (cash low / high, cap, store cooldown) from `MP_globals_Tunables.sch`. Natives are bound or recorded as in `tools/guns/rockstar.py`. Output `rs_holdups.json`, committed.
+2. `dump.py` (client): resolves what only the game knows: `GetAnimInitialOffsetPosition/Rotation` for clerk, bag and till in each store, room keys, which till model stands there; for clothes shops the till position per layout (found with the existing `near_objects.lua`).
+3. `build.py`: writes `pd_robbery/data/stores.tsv` and `report.md`; links each store to the nearest qbx safe and ox_inventory shop location and lists any store without one.
+4. Our own numbers live in `robrules.py`: knows / liar odds, clothes and gun payout factors, gun clerk odds, search loot, bolt chance.
+
+## Milestones
+
+- **M0 Spikes and data.** Pipeline above, plus proving the uncertain parts before building on them:
+  - a server-created clerk that persists and migrates between clients (fallback: the nearest client creates it and the server checks model and position);
+  - the networked synced scene with ped, bag and till, and whether the rate set by the owner reaches other clients (fallback: every client sets it from the public state);
+  - getting a wanted level from script at all (`CLAUDE.md` notes it failed from devexec, cause unknown; try `SetPlayerWantedLevelNow`, `ReportCrime`, and look for whatever clears it);
+  - mic detection under pma-voice;
+  - which speech contexts the clerk voices have.
+- **M1 Clerks in the 20 stores:** spawn, look by time of day, idle, greeting, shut-store state. No robbery yet.
+- **M2 Hold-up core:** aim, scene, bag, cash, speed-up, till grab, flee and cower, wanted level, cooldown, all server checks.
+- **M3 The extras:** safe code with honest / clueless / liar clerks and the note, intimidation, hidden gun, search, the `qbx_storerobbery` patch, test menu entries.
+- **M4 Clothes shops.**
+- **M5 Gun shops** (shared clerk, pd_guns change).
+- **M6 Docs and tests:** `CLAUDE.md`, `PLAN.md` status, refusal snippets.
+
+Each milestone ends with a commit after its checks pass.
+
+## Verification
+
+- `python tools/fivem/lint.py` after every Lua edit; `rockstar.py` rerun leaves the clothing and gun answers unchanged (`git status`).
+- Driving it live (client connected, launched by me): `python tools/robbery/drive.py goto <id> + aim + wait bag + take + demand + shoot + search + state` through the dev hooks and `devexec`, with `screenshot.py` shots of the scene, bag, note writing and the till-grab camera.
+- Server refusals, `tools/fivem/snippets/robbery_refusals.lua`: take the bag with no hold-up, from too far, before it can be full, twice; grab a till while the clerk is serving; demand the code before the register is done; search without hands up; a second note; anything while dead or on cooldown. `robbery_money.lua` checks the cash and item really arrive once.
+- Rolls: a console command `pd_robbery_roll <post> knows|liar|armed` (inert unless `pd_devbridge` is on) forces each branch so every path is seen: honest note opens the safe, false note doesn't, intimidated liar gives the real one, armed clerk draws when aim is dropped, search disarms him.
+- Death mid-robbery, logout, and `restart pd_robbery` leave no stuck clerk, bag, camera or frozen player.
+- Shops: `pd_clothing` and `pd_guns` refuse entry while their clerk is dead or fled and work again after the respawn; `tools/guns/menu.py` and `tools/clothing/menu.py` still pass a buy.
+
+## Limits known in advance
+
+- One client only: clerk control migrating between players, two robbers at once, and what a second player sees can't be verified live. They go in Known issues.
+- Real key presses (E while aiming, hold E) and mic shouting need Joe in the game; the dev hooks stand in for them.
+- "Aiming at the clerk" is the client's claim. The server checks position, weapon and timing, so a modified client gains little: payout is bounded per store by the cooldown and the fill clock.
+- The bag goes to whoever picks it up (Rockstar splits it between everyone in the store).
+- Clothes shops have no Rockstar hold-up scene: the clerk's till-emptying there is ours, built from their till-grab animations.
+
+## Status
+
+**M0 done (spikes and data).**
+- Data: `rockstar.py holdups` runs their store set-up for the 20 hold-up points (day and night), boxes, doors, the weapon roll and the tunables; `dump.py scenes` asks the game where clerk, bag and till start in each scene and how long the animations run; `build.py` writes `pd_robbery/data/stores.tsv` and `report.md`. 19 of the 20 stores have a qbx safe; the Sandy Shores 24/7 (post 1) has none.
+- The interpreter learned two things for their hold-up script: one-line `#IF X ... #ENDIF`, and a number added to a vector (it goes on every component). Clothing and gun answers are unchanged.
+- A clerk made by the server (`CreatePed` server-side) exists with nobody near, is handed to the first client that comes near, and is found through his entity state bag. No fallback needed.
+- Their till scene runs as a networked synchronised scene on that clerk with the bag and till drawer; `SetSynchronizedSceneRate` on the local scene id changes its speed (1.75 measured as 1.75x). Whether the rate reaches a second client is untested (one client).
+- **Wanted levels were dead server-wide.** vMenu's own default for "Never Wanted" is on, and `vMenu/pd_session_reset.lua` wiped the saved settings back to that default every session, so vMenu cleared the wanted level every frame and dropped the cap to 0. The reset script now writes that setting as off. This was the unexplained "wanted level stays 0" in `CLAUDE.md`.
+- The three clerk voices have every line their script uses (`SHOP_GREET`, `SHOP_SCARED`, `SHOP_HURRYING`, `SHOP_BRAVE`, `SHOP_THREATENED`, `SHOP_NO_COPS`, `SHOP_COPS_ARRIVED`, `SHOP_SELL`...), plus `GUN_BEG` and `APOLOGY_NO_TROUBLE`.
+- Mic: `NetworkIsPlayerTalking` and `MumbleIsPlayerTalking` answer and Mumble is connected; real shouting is untested (needs a person at the mic).
+
+**M1 done (clerks in the 20 stores).** `server/clerks.lua` makes and removes them by player distance, `client/clerks.lua` dresses them (their look for the time of day) on whichever client simulates them and has them greet. A dead clerk shuts the store (`server/exports.lua`: `canServe`, `canServeAt`, and an ox_inventory `openShop` hook) until the cooldown ends; `pd_robbery_reopen <post>` (console, dev) ends it early. Checked: `shopcheck.py` photographed all 20 behind their counters; `snippets/robbery_shop_ask.lua` was allowed while the clerk lived and refused once he was dead.
+
+**Not built yet:** M2 (the hold-up), M3 (safe code, lying, hidden gun, search), M4 (clothes shops), M5 (gun shops), M6 (docs and refusal tests).
