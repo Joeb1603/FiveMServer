@@ -50,3 +50,6 @@ Desktop.ini
 
 # Clothing audit contact sheets (tools/clothing/audit.py)
 /tools/clothing/audit/
+
+# Gun shop screenshots (tools/guns/menu.py, shopcheck.py)
+/tools/guns/audit/

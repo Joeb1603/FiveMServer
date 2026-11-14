@@ -1,0 +1,8753 @@
+{
+ "weapons": {
+  "GADGET_PARACHUTE": {
+   "weapon": "GADGET_PARACHUTE",
+   "hash": 4222310262,
+   "type": "ITEM_TYPE_PARACHUTE",
+   "label": "WT_PARA",
+   "desc": "WTD_PARA",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 100,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 500,
+    "ammo": 500
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_MICROSMG": {
+   "weapon": "WEAPON_MICROSMG",
+   "hash": 324215364,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SMG_MCR",
+   "desc": "WTD_SMG_MCR",
+   "clip": 16,
+   "level": 0,
+   "story": {
+    "cost": 850,
+    "ammo": 20
+   },
+   "online": {
+    "cost": 3750,
+    "ammo": 60
+   },
+   "inStory": true,
+   "ammoCount": 32,
+   "components": [
+    {
+     "component": "COMPONENT_MICROSMG_CLIP_01",
+     "hash": 3410538224,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 120,
+     "label": "WCT_CLIP1",
+     "desc": "WCDMSMG_CLIP1",
+     "storyCost": 300
+    },
+    {
+     "component": "COMPONENT_MICROSMG_CLIP_02",
+     "hash": 283556395,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9325,
+     "label": "WCT_CLIP2",
+     "desc": "WCDMSMG_CLIP2",
+     "storyCost": 342
+    },
+    {
+     "component": "COMPONENT_AT_PI_FLSH",
+     "hash": 899381934,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 1900,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 475
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MACRO",
+     "hash": 2637152041,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10800,
+     "label": "WCT_SCOPE_MAC",
+     "desc": "WCD_SCOPE_MAC",
+     "storyCost": 1372
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12150,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP2",
+     "storyCost": 1937
+    },
+    {
+     "component": "COMPONENT_MICROSMG_VARMOD_LUXE",
+     "hash": 1215999497,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_MSMG",
+     "storyCost": 37750
+    },
+    {
+     "component": "COMPONENT_MICROSMG_VARMOD_SECURITY",
+     "hash": 2012362801,
+     "modType": "gun_root",
+     "count": 2,
+     "default": false,
+     "cost": 58515,
+     "label": "WCT_VAR_WEED",
+     "desc": "WCD_VAR_MSMG"
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_SMG": {
+   "weapon": "WEAPON_SMG",
+   "hash": 736523883,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SMG",
+   "desc": "WTD_SMG",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 1300,
+    "ammo": 38
+   },
+   "online": {
+    "cost": 7500,
+    "ammo": 113
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_SMG_CLIP_01",
+     "hash": 643254679,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 119,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_SMG_CLIP1",
+     "storyCost": 297
+    },
+    {
+     "component": "COMPONENT_SMG_CLIP_02",
+     "hash": 889808635,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9475,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_SMG_CLIP2",
+     "storyCost": 335
+    },
+    {
+     "component": "COMPONENT_SMG_CLIP_03",
+     "hash": 2043113590,
+     "modType": "WAPClip",
+     "count": 3,
+     "default": false,
+     "cost": 23600,
+     "label": "WCT_CLIP_DRM",
+     "desc": "WCD_CLIP3",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2050,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 525
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MACRO_02",
+     "hash": 1019656791,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10825,
+     "label": "WCT_SCOPE_MAC",
+     "desc": "WCD_SCOPE_MAC",
+     "storyCost": 1372
+    },
+    {
+     "component": "COMPONENT_AT_PI_SUPP",
+     "hash": 3271853210,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12250,
+     "label": "WCT_SUPP",
+     "desc": "WCD_PI_SUPP",
+     "storyCost": 2037
+    },
+    {
+     "component": "COMPONENT_SMG_VARMOD_LUXE",
+     "hash": 663170192,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_SMG",
+     "storyCost": 48250
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_ASSAULTSMG": {
+   "weapon": "WEAPON_ASSAULTSMG",
+   "hash": 4024951519,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SMG_ASL",
+   "desc": "WTD_SMG_ASL",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 0,
+    "ammo": 38
+   },
+   "online": {
+    "cost": 12550,
+    "ammo": 113
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_ASSAULTSMG_CLIP_01",
+     "hash": 2366834608,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 110,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_ASMG_CLIP1",
+     "storyCost": 275
+    },
+    {
+     "component": "COMPONENT_ASSAULTSMG_CLIP_02",
+     "hash": 3141985303,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9700,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_ASMG_CLIP2",
+     "storyCost": 24250
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2275,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 5687
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MACRO",
+     "hash": 2637152041,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10875,
+     "label": "WCT_SCOPE_MAC",
+     "desc": "WCD_SCOPE_MAC",
+     "storyCost": 27187
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12400,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP2",
+     "storyCost": 31000
+    },
+    {
+     "component": "COMPONENT_ASSAULTSMG_VARMOD_LOWRIDER",
+     "hash": 663517359,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 44000,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_ASMG",
+     "storyCost": 44000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 0,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_PUMPSHOTGUN": {
+   "weapon": "WEAPON_PUMPSHOTGUN",
+   "hash": 487013001,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SG_PMP",
+   "desc": "WTD_SG_PMP",
+   "clip": 8,
+   "level": 0,
+   "story": {
+    "cost": 550,
+    "ammo": 8
+   },
+   "online": {
+    "cost": 3500,
+    "ammo": 24
+   },
+   "inStory": true,
+   "ammoCount": 16,
+   "components": [
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 1750,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 472
+    },
+    {
+     "component": "COMPONENT_AT_SR_SUPP",
+     "hash": 3859329886,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12350,
+     "label": "WCT_SUPP",
+     "desc": "WCD_SR_SUPP",
+     "storyCost": 2437
+    },
+    {
+     "component": "COMPONENT_PUMPSHOTGUN_VARMOD_LOWRIDER",
+     "hash": 2732039643,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 42250,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_PSHT",
+     "storyCost": 42250
+    },
+    {
+     "component": "COMPONENT_PUMPSHOTGUN_VARMOD_SECURITY",
+     "hash": 4052644405,
+     "modType": "gun_root",
+     "count": 2,
+     "default": false,
+     "cost": 53090,
+     "label": "WCT_VAR_BONE",
+     "desc": "WCD_VAR_PSHT"
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_ASSAULTSHOTGUN": {
+   "weapon": "WEAPON_ASSAULTSHOTGUN",
+   "hash": 3800352039,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SG_ASL",
+   "desc": "WTD_SG_ASL",
+   "clip": 8,
+   "level": 0,
+   "story": {
+    "cost": 1500,
+    "ammo": 8
+   },
+   "online": {
+    "cost": 10000,
+    "ammo": 24
+   },
+   "inStory": true,
+   "ammoCount": 16,
+   "components": [
+    {
+     "component": "COMPONENT_ASSAULTSHOTGUN_CLIP_01",
+     "hash": 2498239431,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 129,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_AS_CLIP1",
+     "storyCost": 322
+    },
+    {
+     "component": "COMPONENT_ASSAULTSHOTGUN_CLIP_02",
+     "hash": 2260565874,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9625,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_AS_CLIP2",
+     "storyCost": 347
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4275,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 375
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2200,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 562
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12350,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP",
+     "storyCost": 2247
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_ASSAULTRIFLE": {
+   "weapon": "WEAPON_ASSAULTRIFLE",
+   "hash": 3220176749,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RIFLE_ASL",
+   "desc": "WTD_RIFLE_ASL",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 1400,
+    "ammo": 36
+   },
+   "online": {
+    "cost": 8550,
+    "ammo": 108
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_ASSAULTRIFLE_CLIP_01",
+     "hash": 3193891350,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 120,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_AR_CLIP1",
+     "storyCost": 300
+    },
+    {
+     "component": "COMPONENT_ASSAULTRIFLE_CLIP_02",
+     "hash": 2971750299,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9550,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_AR_CLIP2",
+     "storyCost": 322
+    },
+    {
+     "component": "COMPONENT_ASSAULTRIFLE_CLIP_03",
+     "hash": 3689981245,
+     "modType": "WAPClip",
+     "count": 3,
+     "default": false,
+     "cost": 24250,
+     "label": "WCT_CLIP_DRM",
+     "desc": "WCD_CLIP3",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4200,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 397
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2125,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 472
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MACRO",
+     "hash": 2637152041,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10850,
+     "label": "WCT_SCOPE_MAC",
+     "desc": "WCD_SCOPE_MAC",
+     "storyCost": 1412
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12300,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP2",
+     "storyCost": 2025
+    },
+    {
+     "component": "COMPONENT_ASSAULTRIFLE_VARMOD_LUXE",
+     "hash": 1319990579,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_AR",
+     "storyCost": 36000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_CARBINERIFLE": {
+   "weapon": "WEAPON_CARBINERIFLE",
+   "hash": 2210333304,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RIFLE_CBN",
+   "desc": "WTD_RIFLE_CBN",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 2100,
+    "ammo": 36
+   },
+   "online": {
+    "cost": 13000,
+    "ammo": 108
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_CARBINERIFLE_CLIP_01",
+     "hash": 2680042476,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 99,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_CR_CLIP1",
+     "storyCost": 247
+    },
+    {
+     "component": "COMPONENT_CARBINERIFLE_CLIP_02",
+     "hash": 2433783441,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9775,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_CR_CLIP2",
+     "storyCost": 262
+    },
+    {
+     "component": "COMPONENT_CARBINERIFLE_CLIP_03",
+     "hash": 3127044405,
+     "modType": "WAPClip",
+     "count": 3,
+     "default": false,
+     "cost": 25550,
+     "label": "WCT_CLIP_BOX",
+     "desc": "WCD_CLIP3",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4350,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 330
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2350,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 375
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MEDIUM",
+     "hash": 2698550338,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10900,
+     "label": "WCT_SCOPE_MED",
+     "desc": "WCD_SCOPE_MED",
+     "storyCost": 1125
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12450,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP",
+     "storyCost": 2037
+    },
+    {
+     "component": "COMPONENT_CARBINERIFLE_VARMOD_LUXE",
+     "hash": 3634075224,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_CR",
+     "storyCost": 44750
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_ADVANCEDRIFLE": {
+   "weapon": "WEAPON_ADVANCEDRIFLE",
+   "hash": 2937143193,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RIFLE_ADV",
+   "desc": "WTD_RIFLE_ADV",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 3500,
+    "ammo": 36
+   },
+   "online": {
+    "cost": 14250,
+    "ammo": 108
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_ADVANCEDRIFLE_CLIP_01",
+     "hash": 4203716879,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 110,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_ADR_CLIP1",
+     "storyCost": 275
+    },
+    {
+     "component": "COMPONENT_ADVANCEDRIFLE_CLIP_02",
+     "hash": 2395064697,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9925,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_ADR_CLIP2",
+     "storyCost": 310
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2425,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 397
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_SMALL",
+     "hash": 2855028148,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10950,
+     "label": "WCT_SCOPE_SML",
+     "desc": "WCD_SCOPE_SML",
+     "storyCost": 1125
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12500,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP",
+     "storyCost": 2030
+    },
+    {
+     "component": "COMPONENT_ADVANCEDRIFLE_VARMOD_LUXE",
+     "hash": 930927479,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_METAL",
+     "desc": "WCD_VAR_ADR",
+     "storyCost": 41250
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_SNIPERRIFLE": {
+   "weapon": "WEAPON_SNIPERRIFLE",
+   "hash": 100416529,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SNIP_RIF",
+   "desc": "WTD_SNIP_RIF",
+   "clip": 10,
+   "level": 0,
+   "story": {
+    "cost": 5000,
+    "ammo": 48
+   },
+   "online": {
+    "cost": 20000,
+    "ammo": 145
+   },
+   "inStory": true,
+   "ammoCount": 20,
+   "components": [
+    {
+     "component": "COMPONENT_SNIPERRIFLE_CLIP_01",
+     "hash": 2613461129,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": -1,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_SR_CLIP1",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12050,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP2",
+     "storyCost": 2300
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_LARGE",
+     "hash": 3527687644,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": true,
+     "cost": 12400,
+     "label": "WCT_SCOPE_LRG",
+     "desc": "WCD_SCOPE_LRG",
+     "storyCost": 1397
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MAX",
+     "hash": 3159677559,
+     "modType": "WAPScop",
+     "count": 2,
+     "default": false,
+     "cost": 12500,
+     "label": "WCT_SCOPE_MAX",
+     "desc": "WCD_SCOPE_MAX",
+     "storyCost": 2437
+    },
+    {
+     "component": "COMPONENT_SNIPERRIFLE_VARMOD_LUXE",
+     "hash": 1077065191,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_WOOD",
+     "desc": "WCD_VAR_SNP",
+     "storyCost": 32500
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_HEAVYSNIPER": {
+   "weapon": "WEAPON_HEAVYSNIPER",
+   "hash": 205991906,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SNIP_HVY",
+   "desc": "WTD_SNIP_HVY",
+   "clip": 6,
+   "level": 0,
+   "story": {
+    "cost": 9500,
+    "ammo": 29
+   },
+   "online": {
+    "cost": 38150,
+    "ammo": 87
+   },
+   "inStory": true,
+   "ammoCount": 12,
+   "components": [
+    {
+     "component": "COMPONENT_HEAVYSNIPER_CLIP_01",
+     "hash": 1198478068,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": -1,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_HS_CLIP1",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_LARGE",
+     "hash": 3527687644,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": true,
+     "cost": 99,
+     "label": "WCT_SCOPE_LRG",
+     "desc": "WCD_SCOPE_LRG",
+     "storyCost": 1437
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MAX",
+     "hash": 3159677559,
+     "modType": "WAPScop",
+     "count": 2,
+     "default": false,
+     "cost": 12500,
+     "label": "WCT_SCOPE_MAX",
+     "desc": "WCD_SCOPE_MAX",
+     "storyCost": 2497
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_PRECISIONRIFLE": {
+   "weapon": "WEAPON_PRECISIONRIFLE",
+   "hash": 1853742572,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_PRCSRIFLE",
+   "desc": "",
+   "clip": 6,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 450000,
+    "ammo": 145
+   },
+   "inStory": false,
+   "ammoCount": 12,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 0,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_MG": {
+   "weapon": "WEAPON_MG",
+   "hash": 2634544996,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MG",
+   "desc": "WTD_MG",
+   "clip": 54,
+   "level": 0,
+   "story": {
+    "cost": 3000,
+    "ammo": 50
+   },
+   "online": {
+    "cost": 13500,
+    "ammo": 150
+   },
+   "inStory": true,
+   "ammoCount": 108,
+   "components": [
+    {
+     "component": "COMPONENT_MG_CLIP_01",
+     "hash": 4097109892,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 135,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_MG_CLIP1",
+     "storyCost": 337
+    },
+    {
+     "component": "COMPONENT_MG_CLIP_02",
+     "hash": 2182449991,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9850,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_MG_CLIP2",
+     "storyCost": 362
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_SMALL_02",
+     "hash": 1006677997,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10925,
+     "label": "WCT_SCOPE_SML",
+     "desc": "WCD_SCOPE_SML",
+     "storyCost": 1125
+    },
+    {
+     "component": "COMPONENT_MG_VARMOD_LOWRIDER",
+     "hash": 3604658878,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 39000,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_MG",
+     "storyCost": 39000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_COMBATMG": {
+   "weapon": "WEAPON_COMBATMG",
+   "hash": 2144741730,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MG_CBT",
+   "desc": "WTD_MG_CBT",
+   "clip": 100,
+   "level": 0,
+   "story": {
+    "cost": 3700,
+    "ammo": 92
+   },
+   "online": {
+    "cost": 14800,
+    "ammo": 277
+   },
+   "inStory": true,
+   "ammoCount": 200,
+   "components": [
+    {
+     "component": "COMPONENT_COMBATMG_CLIP_01",
+     "hash": 3791631178,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 119,
+     "label": "WCT_CLIP1",
+     "desc": "WCDCMG_CLIP1",
+     "storyCost": 297
+    },
+    {
+     "component": "COMPONENT_COMBATMG_CLIP_02",
+     "hash": 3603274966,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 10000,
+     "label": "WCT_CLIP2",
+     "desc": "WCDCMG_CLIP2",
+     "storyCost": 315
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4425,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 322
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MEDIUM",
+     "hash": 2698550338,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 10975,
+     "label": "WCT_SCOPE_MED",
+     "desc": "WCD_SCOPE_MED",
+     "storyCost": 1397
+    },
+    {
+     "component": "COMPONENT_COMBATMG_VARMOD_LOWRIDER",
+     "hash": 2466172125,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 35000,
+     "label": "WCT_VAR_ETCHM",
+     "desc": "WCD_VAR_CBMG",
+     "storyCost": 35000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_RPG": {
+   "weapon": "WEAPON_RPG",
+   "hash": 2982836145,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RPG",
+   "desc": "WTD_RPG",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 6500,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 26250,
+    "ammo": 1000
+   },
+   "inStory": true,
+   "ammoCount": 2,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_GRENADELAUNCHER": {
+   "weapon": "WEAPON_GRENADELAUNCHER",
+   "hash": 2726580491,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_GL",
+   "desc": "WTD_GL",
+   "clip": 10,
+   "level": 0,
+   "story": {
+    "cost": 8100,
+    "ammo": 50
+   },
+   "online": {
+    "cost": 32400,
+    "ammo": 5000
+   },
+   "inStory": true,
+   "ammoCount": 20,
+   "components": [
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4500,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 320
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2500,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 462
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_SMALL",
+     "hash": 2855028148,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 11000,
+     "label": "WCT_SCOPE_SML",
+     "desc": "WCD_SCOPE_SML",
+     "storyCost": 1312
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_MINIGUN": {
+   "weapon": "WEAPON_MINIGUN",
+   "hash": 1119849093,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MINIGUN",
+   "desc": "WTD_MINIGUN",
+   "clip": 50,
+   "level": 0,
+   "story": {
+    "cost": 15000,
+    "ammo": 50
+   },
+   "online": {
+    "cost": 50000,
+    "ammo": 150
+   },
+   "inStory": true,
+   "ammoCount": 100,
+   "components": [
+    {
+     "component": "COMPONENT_MINIGUN_CLIP_01",
+     "hash": 3370020614,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": -1,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_MIG_CLIP2",
+     "storyCost": -1
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_RAYCARBINE": {
+   "weapon": "WEAPON_RAYCARBINE",
+   "hash": 1198256469,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RAYCARBINE",
+   "desc": "WTD_RAYCARBINE",
+   "clip": 100,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 449000,
+    "ammo": 277
+   },
+   "inStory": false,
+   "ammoCount": 200,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "RWT_TINT7",
+     "desc": "",
+     "cost": 0,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 0
+    },
+    {
+     "index": 1,
+     "label": "RWT_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 2,
+     "label": "RWT_TINT2",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 3,
+     "label": "RWT_TINT3",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 4,
+     "label": "RWT_TINT4",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 5,
+     "label": "RWT_TINT5",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 6,
+     "label": "RWT_TINT6",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    }
+   ]
+  },
+  "WEAPON_RAYMINIGUN": {
+   "weapon": "WEAPON_RAYMINIGUN",
+   "hash": 3056410471,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RAYMINIGUN",
+   "desc": "WTD_RAYMINIGUN",
+   "clip": 50,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 499000,
+    "ammo": 150
+   },
+   "inStory": false,
+   "ammoCount": 100,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "RWT_TINT7",
+     "desc": "",
+     "cost": 0,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 0
+    },
+    {
+     "index": 1,
+     "label": "RWT_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 2,
+     "label": "RWT_TINT2",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 3,
+     "label": "RWT_TINT3",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 4,
+     "label": "RWT_TINT4",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 5,
+     "label": "RWT_TINT5",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 6,
+     "label": "RWT_TINT6",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    }
+   ]
+  },
+  "WEAPON_KNIFE": {
+   "weapon": "WEAPON_KNIFE",
+   "hash": 2578778090,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_KNIFE",
+   "desc": "WTD_KNIFE",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 100,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 400,
+    "ammo": 100
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_NIGHTSTICK": {
+   "weapon": "WEAPON_NIGHTSTICK",
+   "hash": 1737195953,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_NGTSTK",
+   "desc": "WTD_NGTSTK",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 100,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 400,
+    "ammo": 100
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_HAMMER": {
+   "weapon": "WEAPON_HAMMER",
+   "hash": 1317494643,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_HAMMER",
+   "desc": "WTD_HAMMER",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 500,
+    "ammo": 0
+   },
+   "online": {
+    "cost": 500,
+    "ammo": 0
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_BOTTLE": {
+   "weapon": "WEAPON_BOTTLE",
+   "hash": 4192643659,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_BOTTLE",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 300,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 300,
+    "ammo": 0
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_KNUCKLE": {
+   "weapon": "WEAPON_KNUCKLE",
+   "hash": 3638508604,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_KNUCKLE",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 7500,
+    "ammo": 0
+   },
+   "online": {
+    "cost": 7500,
+    "ammo": 0
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_BASE",
+     "hash": 4081463091,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_01",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_PIMP",
+     "hash": 3323197061,
+     "modType": "gun_root",
+     "count": 2,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_02",
+     "desc": "",
+     "storyCost": 12250
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_BALLAS",
+     "hash": 4007263587,
+     "modType": "gun_root",
+     "count": 3,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_BG",
+     "desc": "",
+     "storyCost": 14000
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_DOLLAR",
+     "hash": 1351683121,
+     "modType": "gun_root",
+     "count": 4,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_DLR",
+     "desc": "",
+     "storyCost": 13750
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_DIAMOND",
+     "hash": 2539772380,
+     "modType": "gun_root",
+     "count": 5,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_DMD",
+     "desc": "",
+     "storyCost": 13000
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_HATE",
+     "hash": 2112683568,
+     "modType": "gun_root",
+     "count": 6,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_HT",
+     "desc": "",
+     "storyCost": 11500
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_LOVE",
+     "hash": 1062111910,
+     "modType": "gun_root",
+     "count": 7,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_LV",
+     "desc": "",
+     "storyCost": 11750
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_PLAYER",
+     "hash": 146278587,
+     "modType": "gun_root",
+     "count": 8,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_PC",
+     "desc": "",
+     "storyCost": 12000
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_KING",
+     "hash": 3800804335,
+     "modType": "gun_root",
+     "count": 9,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_SLG",
+     "desc": "",
+     "storyCost": 10750
+    },
+    {
+     "component": "COMPONENT_KNUCKLE_VARMOD_VAGOS",
+     "hash": 2062808965,
+     "modType": "gun_root",
+     "count": 10,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_KNUCK_VG",
+     "desc": "",
+     "storyCost": 10000
+    }
+   ],
+   "tints": []
+  },
+  "WEAPON_APPISTOL": {
+   "weapon": "WEAPON_APPISTOL",
+   "hash": 584646201,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_PIST_AP",
+   "desc": "WTD_PIST_AP",
+   "clip": 18,
+   "level": 0,
+   "story": {
+    "cost": 1000,
+    "ammo": 25
+   },
+   "online": {
+    "cost": 5000,
+    "ammo": 85
+   },
+   "inStory": true,
+   "ammoCount": 36,
+   "components": [
+    {
+     "component": "COMPONENT_APPISTOL_CLIP_01",
+     "hash": 834974250,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 145,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_AP_CLIP1",
+     "storyCost": 362
+    },
+    {
+     "component": "COMPONENT_APPISTOL_CLIP_02",
+     "hash": 614078421,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9400,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_AP_CLIP2",
+     "storyCost": 412
+    },
+    {
+     "component": "COMPONENT_AT_PI_FLSH",
+     "hash": 899381934,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 1975,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 462
+    },
+    {
+     "component": "COMPONENT_AT_PI_SUPP",
+     "hash": 3271853210,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12200,
+     "label": "WCT_SUPP",
+     "desc": "WCD_PI_SUPP",
+     "storyCost": 1825
+    },
+    {
+     "component": "COMPONENT_APPISTOL_VARMOD_LUXE",
+     "hash": 2608252716,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_METAL",
+     "desc": "WCD_VAR_AP",
+     "storyCost": 39500
+    },
+    {
+     "component": "COMPONENT_APPISTOL_VARMOD_SECURITY",
+     "hash": 1657753414,
+     "modType": "gun_root",
+     "count": 2,
+     "default": false,
+     "cost": 72075,
+     "label": "WCT_VAR_STUD",
+     "desc": "WCD_VAR_AP"
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_COMBATPISTOL": {
+   "weapon": "WEAPON_COMBATPISTOL",
+   "hash": 1593441988,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_PIST_CBT",
+   "desc": "WTD_PIST_CBT",
+   "clip": 12,
+   "level": 0,
+   "story": {
+    "cost": 600,
+    "ammo": 19
+   },
+   "online": {
+    "cost": 3200,
+    "ammo": 57
+   },
+   "inStory": true,
+   "ammoCount": 24,
+   "components": [
+    {
+     "component": "COMPONENT_COMBATPISTOL_CLIP_01",
+     "hash": 119648377,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 136,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_CP_CLIP1",
+     "storyCost": 340
+    },
+    {
+     "component": "COMPONENT_COMBATPISTOL_CLIP_02",
+     "hash": 3598405421,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9200,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_CP_CLIP2",
+     "storyCost": 397
+    },
+    {
+     "component": "COMPONENT_AT_PI_FLSH",
+     "hash": 899381934,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 1825,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 472
+    },
+    {
+     "component": "COMPONENT_AT_PI_SUPP",
+     "hash": 3271853210,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12100,
+     "label": "WCT_SUPP",
+     "desc": "WCD_PI_SUPP",
+     "storyCost": 1837
+    },
+    {
+     "component": "COMPONENT_COMBATPISTOL_VARMOD_LOWRIDER",
+     "hash": 3328527730,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 36250,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_CBP",
+     "storyCost": 36250
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_PISTOL": {
+   "weapon": "WEAPON_PISTOL",
+   "hash": 453432689,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_PIST",
+   "desc": "WT_PIST_DESC",
+   "clip": 12,
+   "level": 0,
+   "story": {
+    "cost": 350,
+    "ammo": 19
+   },
+   "online": {
+    "cost": 2500,
+    "ammo": 57
+   },
+   "inStory": true,
+   "ammoCount": 24,
+   "components": [
+    {
+     "component": "COMPONENT_PISTOL_CLIP_01",
+     "hash": 4275109233,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 120,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_P_CLIP1",
+     "storyCost": 300
+    },
+    {
+     "component": "COMPONENT_PISTOL_CLIP_02",
+     "hash": 3978713628,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9175,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_P_CLIP2",
+     "storyCost": 387
+    },
+    {
+     "component": "COMPONENT_AT_PI_FLSH",
+     "hash": 899381934,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 1675,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 472
+    },
+    {
+     "component": "COMPONENT_AT_PI_SUPP_02",
+     "hash": 1709866683,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12050,
+     "label": "WCT_SUPP",
+     "desc": "WCD_PI_SUPP",
+     "storyCost": 1822
+    },
+    {
+     "component": "COMPONENT_PISTOL_VARMOD_LUXE",
+     "hash": 3610841222,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_P",
+     "storyCost": 46500
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_PISTOL50": {
+   "weapon": "WEAPON_PISTOL50",
+   "hash": 2578377531,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_PIST_50",
+   "desc": "WTD_PIST_50",
+   "clip": 24,
+   "level": 0,
+   "story": {
+    "cost": 4000,
+    "ammo": 19
+   },
+   "online": {
+    "cost": 3900,
+    "ammo": 57
+   },
+   "inStory": true,
+   "ammoCount": 24,
+   "components": [
+    {
+     "component": "COMPONENT_PISTOL50_CLIP_01",
+     "hash": 580369945,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_P50_CLIP1",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_PISTOL50_CLIP_02",
+     "hash": 3654528146,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_P50_CLIP2",
+     "storyCost": 23750
+    },
+    {
+     "component": "COMPONENT_AT_PI_FLSH",
+     "hash": 899381934,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 5000
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP2",
+     "storyCost": 30625
+    },
+    {
+     "component": "COMPONENT_PISTOL50_VARMOD_LUXE",
+     "hash": 2008591151,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_SIL",
+     "desc": "WCD_VAR_P50",
+     "storyCost": 50000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_SMOKEGRENADE": {
+   "weapon": "WEAPON_SMOKEGRENADE",
+   "hash": 4256991824,
+   "type": "ITEM_TYPE_NADE",
+   "label": "WT_GNADE_SMK",
+   "desc": "WTD_GNADE_SMK",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 150,
+    "ammo": 150
+   },
+   "online": {
+    "cost": 0,
+    "ammo": 150
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_GRENADE": {
+   "weapon": "WEAPON_GRENADE",
+   "hash": 2481070269,
+   "type": "ITEM_TYPE_NADE",
+   "label": "WT_GNADE",
+   "desc": "WTD_GNADE",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 150,
+    "ammo": 150
+   },
+   "online": {
+    "cost": 250,
+    "ammo": 250
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_STICKYBOMB": {
+   "weapon": "WEAPON_STICKYBOMB",
+   "hash": 741814745,
+   "type": "ITEM_TYPE_NADE",
+   "label": "WT_GNADE_STK",
+   "desc": "WTD_GNADE_STK",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 400,
+    "ammo": 400
+   },
+   "online": {
+    "cost": 600,
+    "ammo": 600
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_PROXMINE": {
+   "weapon": "WEAPON_PROXMINE",
+   "hash": 2874559379,
+   "type": "ITEM_TYPE_NADE",
+   "label": "WT_PRXMINE",
+   "desc": "WTD_PRXMINE",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 750,
+    "ammo": 750
+   },
+   "online": {
+    "cost": 1000,
+    "ammo": 1000
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_PIPEBOMB": {
+   "weapon": "WEAPON_PIPEBOMB",
+   "hash": 3125143736,
+   "type": "ITEM_TYPE_NADE",
+   "label": "WT_PIPEBOMB",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 14500,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 500,
+    "ammo": 500
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_PETROLCAN": {
+   "weapon": "WEAPON_PETROLCAN",
+   "hash": 883325847,
+   "type": "ITEM_TYPE_PETROLTANK",
+   "label": "WT_PETROL",
+   "desc": "WTD_PETROL",
+   "clip": 5000,
+   "level": 0,
+   "story": {
+    "cost": 25,
+    "ammo": 25
+   },
+   "online": {
+    "cost": 100,
+    "ammo": 100
+   },
+   "inStory": true,
+   "ammoCount": 5000,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_DOUBLEACTION": {
+   "weapon": "WEAPON_DOUBLEACTION",
+   "hash": 2548703416,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_REV_DA",
+   "desc": "WTD_REV_DA_3",
+   "clip": 3,
+   "level": 0,
+   "story": {
+    "cost": 3450,
+    "ammo": 10
+   },
+   "online": {
+    "cost": 1000,
+    "ammo": 28
+   },
+   "inStory": false,
+   "ammoCount": 6,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_SAWNOFFSHOTGUN": {
+   "weapon": "WEAPON_SAWNOFFSHOTGUN",
+   "hash": 2017895192,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SG_SOF",
+   "desc": "WTD_SG_SOF",
+   "clip": 8,
+   "level": 0,
+   "story": {
+    "cost": 300,
+    "ammo": 8
+   },
+   "online": {
+    "cost": 0,
+    "ammo": 24
+   },
+   "inStory": true,
+   "ammoCount": 16,
+   "components": [
+    {
+     "component": "COMPONENT_SAWNOFFSHOTGUN_VARMOD_LUXE",
+     "hash": 2242268665,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_METAL",
+     "desc": "WCD_VAR_SOF",
+     "storyCost": 34250
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_BULLPUPSHOTGUN": {
+   "weapon": "WEAPON_BULLPUPSHOTGUN",
+   "hash": 2640438543,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SG_BLP",
+   "desc": "WTD_SG_BLP",
+   "clip": 8,
+   "level": 0,
+   "story": {
+    "cost": 1250,
+    "ammo": 8
+   },
+   "online": {
+    "cost": 8000,
+    "ammo": 24
+   },
+   "inStory": true,
+   "ammoCount": 16,
+   "components": [
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4100,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 10250
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 5750
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP2",
+     "storyCost": 31125
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 100
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 200
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 400
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 600
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 800
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 1500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 2000
+    }
+   ]
+  },
+  "WEAPON_GUSENBERG": {
+   "weapon": "WEAPON_GUSENBERG",
+   "hash": 1627465347,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_GUSENBERG",
+   "desc": "",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 14600,
+    "ammo": 108
+   },
+   "online": {
+    "cost": 14600,
+    "ammo": 83
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_GUSENBERG_CLIP_01",
+     "hash": 484812453,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 9960
+    },
+    {
+     "component": "COMPONENT_GUSENBERG_CLIP_02",
+     "hash": 3939025520,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9960,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9960
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_SPECIALCARBINE": {
+   "weapon": "WEAPON_SPECIALCARBINE",
+   "hash": 3231910285,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RIFLE_SCBN",
+   "desc": "",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 14750,
+    "ammo": 108
+   },
+   "online": {
+    "cost": 14750,
+    "ammo": 108
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_SPECIALCARBINE_CLIP_01",
+     "hash": 3334989185,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 270
+    },
+    {
+     "component": "COMPONENT_SPECIALCARBINE_CLIP_02",
+     "hash": 2089537806,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9975,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 24937
+    },
+    {
+     "component": "COMPONENT_SPECIALCARBINE_CLIP_03",
+     "hash": 1801039530,
+     "modType": "WAPClip",
+     "count": 3,
+     "default": false,
+     "cost": 27500,
+     "label": "WCT_CLIP_DRM",
+     "desc": "",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlsh",
+     "count": 1,
+     "default": false,
+     "cost": 2525,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 6312
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MEDIUM",
+     "hash": 2698550338,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 11550,
+     "label": "WCT_SCOPE_MED",
+     "desc": "WCD_SCOPE_MED",
+     "storyCost": 28875
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12500,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP2",
+     "storyCost": 31250
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4350,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_SPECIALCARBINE_VARMOD_LOWRIDER",
+     "hash": 1929467122,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 45000,
+     "label": "WCT_VAR_ETCHM",
+     "desc": "WCD_VAR_SCAR",
+     "storyCost": 45000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_BULLPUPRIFLE": {
+   "weapon": "WEAPON_BULLPUPRIFLE",
+   "hash": 2132975508,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_BULLRIFLE",
+   "desc": "",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 14500,
+    "ammo": 108
+   },
+   "online": {
+    "cost": 14500,
+    "ammo": 108
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_BULLPUPRIFLE_CLIP_01",
+     "hash": 3315675008,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 270
+    },
+    {
+     "component": "COMPONENT_BULLPUPRIFLE_CLIP_02",
+     "hash": 3009973007,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9950,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 24875
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlsh",
+     "count": 1,
+     "default": false,
+     "cost": 2575,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 6437
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_SMALL",
+     "hash": 2855028148,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 11350,
+     "label": "WCT_SCOPE_SML",
+     "desc": "WCD_SCOPE_SML",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12500,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4275,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 10687
+    },
+    {
+     "component": "COMPONENT_BULLPUPRIFLE_VARMOD_LOW",
+     "hash": 2824322168,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 41500,
+     "label": "WCT_VAR_METAL",
+     "desc": "WCD_VAR_BPR",
+     "storyCost": 41500
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_MUSKET": {
+   "weapon": "WEAPON_MUSKET",
+   "hash": 2828843422,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MUSKET",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 21400,
+    "ammo": 15
+   },
+   "online": {
+    "cost": 15000,
+    "ammo": 3
+   },
+   "inStory": true,
+   "ammoCount": 2,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINTDF",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_MARKSMANPISTOL": {
+   "weapon": "WEAPON_MARKSMANPISTOL",
+   "hash": 3696079510,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MKPISTOL",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 4350,
+    "ammo": 5
+   },
+   "online": {
+    "cost": 4350,
+    "ammo": 5
+   },
+   "inStory": true,
+   "ammoCount": 2,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINTDF",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_COMBATPDW": {
+   "weapon": "WEAPON_COMBATPDW",
+   "hash": 171789620,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_COMBATPDW",
+   "desc": "",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 11750,
+    "ammo": 113
+   },
+   "online": {
+    "cost": 11750,
+    "ammo": 113
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_COMBATPDW_CLIP_01",
+     "hash": 1125642654,
+     "modType": "WAPClip_2",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_COMBATPDW_CLIP_02",
+     "hash": 860508675,
+     "modType": "WAPClip_2",
+     "count": 2,
+     "default": false,
+     "cost": 9950,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9900
+    },
+    {
+     "component": "COMPONENT_COMBATPDW_CLIP_03",
+     "hash": 1857603803,
+     "modType": "WAPClip_2",
+     "count": 3,
+     "default": false,
+     "cost": 24900,
+     "label": "WCT_CLIP_DRM",
+     "desc": "",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 11350,
+     "label": "WCT_FLASH",
+     "desc": "",
+     "storyCost": 11350
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip_2",
+     "count": 1,
+     "default": false,
+     "cost": 2400,
+     "label": "WCT_GRIP",
+     "desc": "",
+     "storyCost": 2400
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_SMALL",
+     "hash": 2855028148,
+     "modType": "WAPScop_2",
+     "count": 1,
+     "default": false,
+     "cost": 11350,
+     "label": "WCT_SCOPE_SML",
+     "desc": "",
+     "storyCost": 11350
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_DBSHOTGUN": {
+   "weapon": "WEAPON_DBSHOTGUN",
+   "hash": 4019527611,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_DBSHGN",
+   "desc": "WTD_DBSHGN",
+   "clip": 2,
+   "level": 0,
+   "story": {
+    "cost": 15450,
+    "ammo": 6
+   },
+   "online": {
+    "cost": 15450,
+    "ammo": 6
+   },
+   "inStory": false,
+   "ammoCount": 4,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINTDF",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_COMPACTRIFLE": {
+   "weapon": "WEAPON_COMPACTRIFLE",
+   "hash": 1649403952,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_CMPRIFLE",
+   "desc": "WTD_CMPRIFLE",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 14650,
+    "ammo": 108
+   },
+   "online": {
+    "cost": 14650,
+    "ammo": 108
+   },
+   "inStory": false,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_COMPACTRIFLE_CLIP_01",
+     "hash": 1363085923,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_COMPACTRIFLE_CLIP_02",
+     "hash": 1509923832,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9950,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9950
+    },
+    {
+     "component": "COMPONENT_COMPACTRIFLE_CLIP_03",
+     "hash": 3322377230,
+     "modType": "WAPClip",
+     "count": 3,
+     "default": false,
+     "cost": 26850,
+     "label": "WCT_CLIP_DRM",
+     "desc": "",
+     "storyCost": -1
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_AUTOSHOTGUN": {
+   "weapon": "WEAPON_AUTOSHOTGUN",
+   "hash": 317205821,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_AUTOSHGN",
+   "desc": "",
+   "clip": 10,
+   "level": 0,
+   "story": {
+    "cost": 14900,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 14900,
+    "ammo": 30
+   },
+   "inStory": false,
+   "ammoCount": 20,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_MINISMG": {
+   "weapon": "WEAPON_MINISMG",
+   "hash": 3173288789,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MINISMG",
+   "desc": "",
+   "clip": 20,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 8900,
+    "ammo": 75
+   },
+   "inStory": false,
+   "ammoCount": 40,
+   "components": [
+    {
+     "component": "COMPONENT_MINISMG_CLIP_01",
+     "hash": 2227745491,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_MINISMG_CLIP_02",
+     "hash": 2474561719,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9520,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 50
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_RAYPISTOL": {
+   "weapon": "WEAPON_RAYPISTOL",
+   "hash": 2939590305,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RAYPISTOL",
+   "desc": "WTD_RAYPISTOL",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 399000,
+    "ammo": 0
+   },
+   "inStory": false,
+   "ammoCount": 2,
+   "components": [
+    {
+     "component": "COMPONENT_RAYPISTOL_VARMOD_XMAS18",
+     "hash": 3621517063,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_VAR_RAY18",
+     "desc": "",
+     "storyCost": 30000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "RWT_TINT0",
+     "desc": "",
+     "cost": 0,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 0
+    },
+    {
+     "index": 1,
+     "label": "RWT_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 2,
+     "label": "RWT_TINT2",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 3,
+     "label": "RWT_TINT3",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 4,
+     "label": "RWT_TINT4",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 5,
+     "label": "RWT_TINT5",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 6,
+     "label": "RWT_TINT6",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    }
+   ]
+  },
+  "WEAPON_MILITARYRIFLE": {
+   "weapon": "WEAPON_MILITARYRIFLE",
+   "hash": 2636060646,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MLTRYRFL",
+   "desc": "WTD_MLTRYRFL",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 1000,
+    "ammo": 1200
+   },
+   "online": {
+    "cost": 397500,
+    "ammo": 108
+   },
+   "inStory": false,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_MILITARYRIFLE_CLIP_01",
+     "hash": 759617595,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 99
+    },
+    {
+     "component": "COMPONENT_MILITARYRIFLE_CLIP_02",
+     "hash": 1749732930,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 57500,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 105
+    },
+    {
+     "component": "COMPONENT_MILITARYRIFLE_SIGHT_01",
+     "hash": 1803744149,
+     "modType": "WAPScop_2",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_MRFL_SIGHT",
+     "desc": "",
+     "storyCost": 132
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_SMALL",
+     "hash": 2855028148,
+     "modType": "WAPScop_2",
+     "count": 2,
+     "default": false,
+     "cost": 32500,
+     "label": "WCT_SCOPE_SML",
+     "desc": "",
+     "storyCost": 132
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr_2",
+     "count": 1,
+     "default": false,
+     "cost": 13750,
+     "label": "WCT_FLASH",
+     "desc": "",
+     "storyCost": 150
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "WAPSupp_2",
+     "count": 1,
+     "default": false,
+     "cost": 52500,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 815
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_HEAVYRIFLE": {
+   "weapon": "WEAPON_HEAVYRIFLE",
+   "hash": 3347935668,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_HEAVYRIFLE",
+   "desc": "",
+   "clip": 30,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 450000,
+    "ammo": 108
+   },
+   "inStory": false,
+   "ammoCount": 60,
+   "components": [
+    {
+     "component": "COMPONENT_HEAVYRIFLE_CLIP_01",
+     "hash": 1525977990,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_HEAVYRIFLE_CLIP_02",
+     "hash": 1824470811,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 57500,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_HEAVYRIFLE_SIGHT_01",
+     "hash": 3017917522,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_HVYRFLE_SIG",
+     "desc": "",
+     "storyCost": 132
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MEDIUM",
+     "hash": 2698550338,
+     "modType": "WAPScop",
+     "count": 2,
+     "default": false,
+     "cost": 32500,
+     "label": "WCT_SCOPE_MED",
+     "desc": "WCD_SCOPE_MED",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 13750,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 150
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 52500,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP",
+     "storyCost": 815
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 10050,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_HEAVYRIFLE_CAMO1",
+     "hash": 3969903833,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 69365,
+     "label": "WCT_VAR_FAM",
+     "desc": "WCD_VAR_HRF"
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 0,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_PISTOLXM3": {
+   "weapon": "WEAPON_PISTOLXM3",
+   "hash": 465894841,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_PISTOLXM3",
+   "desc": "",
+   "clip": 12,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "inStory": false,
+   "ammoCount": 24,
+   "components": [
+    {
+     "component": "0x1663E75E",
+     "hash": 375646046,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "0x1E02B7E0",
+     "hash": 503494624,
+     "modType": "WAPSupp_2",
+     "count": 1,
+     "default": false,
+     "cost": 500,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 500
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_RAILGUNXM3": {
+   "weapon": "WEAPON_RAILGUNXM3",
+   "hash": 4272043364,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_RAILGUNXM3",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "inStory": false,
+   "ammoCount": 2,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_TECPISTOL": {
+   "weapon": "WEAPON_TECPISTOL",
+   "hash": 350597077,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_TECPISTOL",
+   "desc": "",
+   "clip": 33,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "inStory": false,
+   "ammoCount": 66,
+   "components": [
+    {
+     "component": "0x383664EE",
+     "hash": 943088878,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "0x1286198E",
+     "hash": 310778254,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 500,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 500
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 500,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 500
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_MACRO",
+     "hash": 2637152041,
+     "modType": "WAPScop_2",
+     "count": 1,
+     "default": false,
+     "cost": 500,
+     "label": "WCT_SCOPE_MAC2",
+     "desc": "",
+     "storyCost": 500
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_BATTLERIFLE": {
+   "weapon": "WEAPON_BATTLERIFLE",
+   "hash": 1924557585,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_BATTLERIFLE",
+   "desc": "",
+   "clip": 20,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "inStory": false,
+   "ammoCount": 40,
+   "components": [
+    {
+     "component": "0xEE91D10E",
+     "hash": 4002533646,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "0x1D7E2EEA",
+     "hash": 494808810,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "1186679724",
+     "count": 1,
+     "default": false,
+     "cost": 500,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 500
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_STUNROD": {
+   "weapon": "WEAPON_STUNROD",
+   "hash": 3670016037,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_STUNROD",
+   "desc": "",
+   "clip": 0,
+   "level": 0,
+   "story": {
+    "cost": 2000,
+    "ammo": 0
+   },
+   "online": {
+    "cost": 2000,
+    "ammo": 0
+   },
+   "inStory": false,
+   "ammoCount": 0,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "ARMOUR_0": {
+   "weapon": "WEAPON_UNARMED",
+   "hash": 2725352035,
+   "type": "ITEM_TYPE_ARMOUR",
+   "label": "WT_BA_0",
+   "desc": "WTD_BA_0",
+   "clip": 20,
+   "level": 0,
+   "story": {
+    "cost": 500,
+    "ammo": 500
+   },
+   "online": {
+    "cost": 100,
+    "ammo": 100
+   },
+   "inStory": true,
+   "ammoCount": 20,
+   "components": [],
+   "tints": []
+  },
+  "ARMOUR_1": {
+   "weapon": "WEAPON_UNARMED",
+   "hash": 2725352035,
+   "type": "ITEM_TYPE_ARMOUR",
+   "label": "WT_BA_1",
+   "desc": "WTD_BA_1",
+   "clip": 40,
+   "level": 1,
+   "story": {
+    "cost": 1000,
+    "ammo": 1000
+   },
+   "online": {
+    "cost": 200,
+    "ammo": 200
+   },
+   "inStory": true,
+   "ammoCount": 40,
+   "components": [],
+   "tints": []
+  },
+  "ARMOUR_2": {
+   "weapon": "WEAPON_UNARMED",
+   "hash": 2725352035,
+   "type": "ITEM_TYPE_ARMOUR",
+   "label": "WT_BA_2",
+   "desc": "WTD_BA_2",
+   "clip": 60,
+   "level": 2,
+   "story": {
+    "cost": 1500,
+    "ammo": 1500
+   },
+   "online": {
+    "cost": 300,
+    "ammo": 300
+   },
+   "inStory": true,
+   "ammoCount": 60,
+   "components": [],
+   "tints": []
+  },
+  "ARMOUR_3": {
+   "weapon": "WEAPON_UNARMED",
+   "hash": 2725352035,
+   "type": "ITEM_TYPE_ARMOUR",
+   "label": "WT_BA_3",
+   "desc": "WTD_BA_3",
+   "clip": 80,
+   "level": 3,
+   "story": {
+    "cost": 2000,
+    "ammo": 2000
+   },
+   "online": {
+    "cost": 400,
+    "ammo": 400
+   },
+   "inStory": true,
+   "ammoCount": 80,
+   "components": [],
+   "tints": []
+  },
+  "ARMOUR_4": {
+   "weapon": "WEAPON_UNARMED",
+   "hash": 2725352035,
+   "type": "ITEM_TYPE_ARMOUR",
+   "label": "WT_BA_4",
+   "desc": "WTD_BA_4",
+   "clip": 100,
+   "level": 4,
+   "story": {
+    "cost": 2500,
+    "ammo": 2500
+   },
+   "online": {
+    "cost": 500,
+    "ammo": 500
+   },
+   "inStory": true,
+   "ammoCount": 100,
+   "components": [],
+   "tints": []
+  },
+  "WEAPON_MACHETE": {
+   "weapon": "WEAPON_MACHETE",
+   "hash": 3713923289,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_MACHETE",
+   "desc": "WTD_MACHETE",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 8900,
+    "ammo": 0
+   },
+   "online": {
+    "cost": 8900,
+    "ammo": 0
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_DAGGER": {
+   "weapon": "WEAPON_DAGGER",
+   "hash": 2460120199,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_DAGGER",
+   "desc": "WTD_DAGGER",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 2000,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 2000,
+    "ammo": 0
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_SWITCHBLADE": {
+   "weapon": "WEAPON_SWITCHBLADE",
+   "hash": 3756226112,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_SWBLADE",
+   "desc": "WTD_SWBLADE",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 1950,
+    "ammo": 0
+   },
+   "online": {
+    "cost": 1950,
+    "ammo": 0
+   },
+   "inStory": false,
+   "ammoCount": 1,
+   "components": [
+    {
+     "component": "COMPONENT_SWITCHBLADE_VARMOD_BASE",
+     "hash": 2436343040,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_SB_BASE",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_SWITCHBLADE_VARMOD_VAR1",
+     "hash": 1530822070,
+     "modType": "gun_root",
+     "count": 2,
+     "default": false,
+     "cost": 12000,
+     "label": "WCT_SB_VAR1",
+     "desc": "",
+     "storyCost": 12150
+    },
+    {
+     "component": "COMPONENT_SWITCHBLADE_VARMOD_VAR2",
+     "hash": 3885209186,
+     "modType": "gun_root",
+     "count": 3,
+     "default": false,
+     "cost": 8500,
+     "label": "WCT_SB_VAR2",
+     "desc": "",
+     "storyCost": 12150
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_HATCHET": {
+   "weapon": "WEAPON_HATCHET",
+   "hash": 4191993645,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_HATCHET",
+   "desc": "WTD_DLC_HATCHET",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 750,
+    "ammo": 0
+   },
+   "online": {
+    "cost": 750,
+    "ammo": 0
+   },
+   "inStory": true,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_SNSPISTOL": {
+   "weapon": "WEAPON_SNSPISTOL",
+   "hash": 3218215474,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_SNSPISTOL",
+   "desc": "",
+   "clip": 12,
+   "level": 0,
+   "story": {
+    "cost": 2750,
+    "ammo": 10
+   },
+   "online": {
+    "cost": 2750,
+    "ammo": 29
+   },
+   "inStory": true,
+   "ammoCount": 12,
+   "components": [
+    {
+     "component": "COMPONENT_SNSPISTOL_CLIP_01",
+     "hash": 4169150169,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 72
+    },
+    {
+     "component": "COMPONENT_SNSPISTOL_CLIP_02",
+     "hash": 2063610803,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9150,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 22875
+    },
+    {
+     "component": "COMPONENT_SNSPISTOL_VARMOD_LOWRIDER",
+     "hash": 2150886575,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 34750,
+     "label": "WCT_VAR_WOOD",
+     "desc": "WCD_VAR_SNS",
+     "storyCost": 34750
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_HEAVYPISTOL": {
+   "weapon": "WEAPON_HEAVYPISTOL",
+   "hash": 3523564046,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_HEAVYPSTL",
+   "desc": "",
+   "clip": 36,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 3750,
+    "ammo": 85
+   },
+   "inStory": true,
+   "ammoCount": 36,
+   "components": [
+    {
+     "component": "COMPONENT_HEAVYPISTOL_CLIP_01",
+     "hash": 222992026,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_HEAVYPISTOL_CLIP_02",
+     "hash": 1694090795,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9200,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9200
+    },
+    {
+     "component": "COMPONENT_AT_PI_FLSH",
+     "hash": 899381934,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 1775,
+     "label": "WCT_FLASH",
+     "desc": "",
+     "storyCost": 1775
+    },
+    {
+     "component": "COMPONENT_AT_PI_SUPP",
+     "hash": 3271853210,
+     "modType": "WAPSupp_2",
+     "count": 1,
+     "default": false,
+     "cost": 12100,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 12000
+    },
+    {
+     "component": "COMPONENT_HEAVYPISTOL_VARMOD_LUXE",
+     "hash": 2053798779,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 30000,
+     "label": "WCT_VAR_WOOD",
+     "desc": "",
+     "storyCost": 30000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_VINTAGEPISTOL": {
+   "weapon": "WEAPON_VINTAGEPISTOL",
+   "hash": 137902532,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_VPISTOL",
+   "desc": "WTD_VPISTOL",
+   "clip": 14,
+   "level": 0,
+   "story": {
+    "cost": 3450,
+    "ammo": 10
+   },
+   "online": {
+    "cost": 3450,
+    "ammo": 33
+   },
+   "inStory": true,
+   "ammoCount": 14,
+   "components": [
+    {
+     "component": "COMPONENT_VINTAGEPISTOL_CLIP_01",
+     "hash": 1168357051,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 9275
+    },
+    {
+     "component": "COMPONENT_VINTAGEPISTOL_CLIP_02",
+     "hash": 867832552,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9275,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9275
+    },
+    {
+     "component": "COMPONENT_AT_PI_SUPP",
+     "hash": 3271853210,
+     "modType": "WAPSupp_2",
+     "count": 1,
+     "default": false,
+     "cost": 12150,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 12150
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_FLAREGUN": {
+   "weapon": "WEAPON_FLAREGUN",
+   "hash": 1198879012,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_FLAREGUN",
+   "desc": "",
+   "clip": 2,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 5750,
+    "ammo": 100
+   },
+   "inStory": false,
+   "ammoCount": 2,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINTDF",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_REVOLVER": {
+   "weapon": "WEAPON_REVOLVER",
+   "hash": 3249783761,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_REVOLVER",
+   "desc": "WTD_REVOLVER",
+   "clip": 12,
+   "level": 0,
+   "story": {
+    "cost": 5900,
+    "ammo": 28
+   },
+   "online": {
+    "cost": 5900,
+    "ammo": 28
+   },
+   "inStory": false,
+   "ammoCount": 12,
+   "components": [
+    {
+     "component": "COMPONENT_REVOLVER_CLIP_01",
+     "hash": 3917905123,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "WCD_P_CLIP1",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_REVOLVER_VARMOD_BOSS",
+     "hash": 384708672,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 29500,
+     "label": "WCT_REV_VARB",
+     "desc": "WCD_REV_VARB",
+     "storyCost": 12150
+    },
+    {
+     "component": "COMPONENT_REVOLVER_VARMOD_GOON",
+     "hash": 2492708877,
+     "modType": "gun_root",
+     "count": 2,
+     "default": false,
+     "cost": 16750,
+     "label": "WCT_REV_VARG",
+     "desc": "WCD_REV_VARG",
+     "storyCost": 12150
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_MACHINEPISTOL": {
+   "weapon": "WEAPON_MACHINEPISTOL",
+   "hash": 3675956304,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MCHPIST",
+   "desc": "WTD_MCHPIST",
+   "clip": 24,
+   "level": 0,
+   "story": {
+    "cost": 6250,
+    "ammo": 85
+   },
+   "online": {
+    "cost": 6250,
+    "ammo": 85
+   },
+   "inStory": true,
+   "ammoCount": 36,
+   "components": [
+    {
+     "component": "COMPONENT_MACHINEPISTOL_CLIP_01",
+     "hash": 1198425599,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_MACHINEPISTOL_CLIP_02",
+     "hash": 3106695545,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9200
+    },
+    {
+     "component": "COMPONENT_MACHINEPISTOL_CLIP_03",
+     "hash": 2850671348,
+     "modType": "WAPClip",
+     "count": 3,
+     "default": false,
+     "cost": 22950,
+     "label": "WCT_CLIP_DRM",
+     "desc": "",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_PI_SUPP",
+     "hash": 3271853210,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 0,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 12100
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_COMPACTLAUNCHER": {
+   "weapon": "WEAPON_COMPACTLAUNCHER",
+   "hash": 125959754,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_CMPGL",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 14500,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 45000,
+    "ammo": 500
+   },
+   "inStory": false,
+   "ammoCount": 2,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_HOMINGLAUNCHER": {
+   "weapon": "WEAPON_HOMINGLAUNCHER",
+   "hash": 1672152130,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_HOMLNCH",
+   "desc": "WTD_HOMLNCH",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 15500,
+    "ammo": 400
+   },
+   "online": {
+    "cost": 75000,
+    "ammo": 1500
+   },
+   "inStory": true,
+   "ammoCount": 2,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_CERAMICPISTOL": {
+   "weapon": "WEAPON_CERAMICPISTOL",
+   "hash": 727643628,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_CERPST",
+   "desc": "WTD_CERPST",
+   "clip": 24,
+   "level": 0,
+   "story": {
+    "cost": 3750,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 20000,
+    "ammo": 57
+   },
+   "inStory": false,
+   "ammoCount": 24,
+   "components": [
+    {
+     "component": "COMPONENT_CERAMICPISTOL_CLIP_01",
+     "hash": 1423184737,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 500
+    },
+    {
+     "component": "COMPONENT_CERAMICPISTOL_CLIP_02",
+     "hash": 2172153001,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 15000,
+     "label": "WCT_CLIP2",
+     "desc": "WCD_CLIP2",
+     "storyCost": 500
+    },
+    {
+     "component": "COMPONENT_CERAMICPISTOL_SUPP",
+     "hash": 2466764538,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 17500,
+     "label": "WCT_SUPP",
+     "desc": "WCD_PI_SUPP",
+     "storyCost": 500
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_POOLCUE": {
+   "weapon": "WEAPON_POOLCUE",
+   "hash": 2484171525,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_POOLCUE",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 14500,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 6250,
+    "ammo": 0
+   },
+   "inStory": false,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_BATTLEAXE": {
+   "weapon": "WEAPON_BATTLEAXE",
+   "hash": 3441901897,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_BATTLEAXE",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 14500,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 9500,
+    "ammo": 0
+   },
+   "inStory": false,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_WRENCH": {
+   "weapon": "WEAPON_WRENCH",
+   "hash": 419712736,
+   "type": "ITEM_TYPE_MELEE",
+   "label": "WT_WRENCH",
+   "desc": "",
+   "clip": 1,
+   "level": 0,
+   "story": {
+    "cost": 14500,
+    "ammo": 100
+   },
+   "online": {
+    "cost": 7150,
+    "ammo": 0
+   },
+   "inStory": false,
+   "ammoCount": 1,
+   "components": [],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_MARKSMANRIFLE": {
+   "weapon": "WEAPON_MARKSMANRIFLE",
+   "hash": 3342088282,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_MKRIFLE",
+   "desc": "",
+   "clip": 8,
+   "level": 0,
+   "story": {
+    "cost": 15750,
+    "ammo": 87
+   },
+   "online": {
+    "cost": 15750,
+    "ammo": 116
+   },
+   "inStory": true,
+   "ammoCount": 16,
+   "components": [
+    {
+     "component": "COMPONENT_MARKSMANRIFLE_CLIP_01",
+     "hash": 3627761985,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_MARKSMANRIFLE_CLIP_02",
+     "hash": 3439143621,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9030,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9030
+    },
+    {
+     "component": "COMPONENT_AT_SCOPE_LARGE_FIXED_ZOOM",
+     "hash": 471997210,
+     "modType": "WAPScop",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_SCOPE_LRG",
+     "desc": "",
+     "storyCost": 0
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlsh",
+     "count": 1,
+     "default": false,
+     "cost": 2550,
+     "label": "WCT_FLASH",
+     "desc": "WCD_FLASH",
+     "storyCost": 2550
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP",
+     "hash": 2205435306,
+     "modType": "WAPSupp",
+     "count": 1,
+     "default": false,
+     "cost": 12500,
+     "label": "WCT_SUPP",
+     "desc": "WCD_AR_SUPP",
+     "storyCost": 12500
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip",
+     "count": 1,
+     "default": false,
+     "cost": 4400,
+     "label": "WCT_GRIP",
+     "desc": "WCD_GRIP",
+     "storyCost": 4400
+    },
+    {
+     "component": "COMPONENT_MARKSMANRIFLE_VARMOD_LUXE",
+     "hash": 371102273,
+     "modType": "gun_root",
+     "count": 1,
+     "default": false,
+     "cost": 43000,
+     "label": "WCT_VAR_GOLD",
+     "desc": "WCD_VAR_MKRF",
+     "storyCost": 43000
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  },
+  "WEAPON_HEAVYSHOTGUN": {
+   "weapon": "WEAPON_HEAVYSHOTGUN",
+   "hash": 984333226,
+   "type": "ITEM_TYPE_GUN",
+   "label": "WT_HVYSHOT",
+   "desc": "",
+   "clip": 6,
+   "level": 0,
+   "story": {
+    "cost": 13550,
+    "ammo": 18
+   },
+   "online": {
+    "cost": 13550,
+    "ammo": 18
+   },
+   "inStory": true,
+   "ammoCount": 12,
+   "components": [
+    {
+     "component": "COMPONENT_HEAVYSHOTGUN_CLIP_01",
+     "hash": 844049759,
+     "modType": "WAPClip",
+     "count": 1,
+     "default": true,
+     "cost": 0,
+     "label": "WCT_CLIP1",
+     "desc": "",
+     "storyCost": 50
+    },
+    {
+     "component": "COMPONENT_HEAVYSHOTGUN_CLIP_02",
+     "hash": 2535257853,
+     "modType": "WAPClip",
+     "count": 2,
+     "default": false,
+     "cost": 9900,
+     "label": "WCT_CLIP2",
+     "desc": "",
+     "storyCost": 9900
+    },
+    {
+     "component": "COMPONENT_HEAVYSHOTGUN_CLIP_03",
+     "hash": 2294798931,
+     "modType": "WAPClip",
+     "count": 3,
+     "default": false,
+     "cost": 26200,
+     "label": "WCT_CLIP_DRM",
+     "desc": "",
+     "storyCost": -1
+    },
+    {
+     "component": "COMPONENT_AT_AR_FLSH",
+     "hash": 2076495324,
+     "modType": "WAPFlshLasr",
+     "count": 1,
+     "default": false,
+     "cost": 2400,
+     "label": "WCT_FLASH",
+     "desc": "",
+     "storyCost": 2400
+    },
+    {
+     "component": "COMPONENT_AT_AR_SUPP_02",
+     "hash": 2805810788,
+     "modType": "WAPSupp_2",
+     "count": 1,
+     "default": false,
+     "cost": 12475,
+     "label": "WCT_SUPP",
+     "desc": "",
+     "storyCost": 12475
+    },
+    {
+     "component": "COMPONENT_AT_AR_AFGRIP",
+     "hash": 202788691,
+     "modType": "WAPGrip_2",
+     "count": 1,
+     "default": false,
+     "cost": 4375,
+     "label": "WCT_GRIP",
+     "desc": "",
+     "storyCost": 4375
+    }
+   ],
+   "tints": [
+    {
+     "index": 0,
+     "label": "WM_TINT0",
+     "desc": "",
+     "cost": 500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 500
+    },
+    {
+     "index": 4,
+     "label": "WM_TINT4",
+     "desc": "",
+     "cost": 5000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5000
+    },
+    {
+     "index": 1,
+     "label": "WM_TINT1",
+     "desc": "",
+     "cost": 5250,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5250
+    },
+    {
+     "index": 6,
+     "label": "WM_TINT6",
+     "desc": "",
+     "cost": 5500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5500
+    },
+    {
+     "index": 5,
+     "label": "WM_TINT5",
+     "desc": "",
+     "cost": 5750,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 5750
+    },
+    {
+     "index": 3,
+     "label": "WM_TINT3",
+     "desc": "",
+     "cost": 7500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 7500
+    },
+    {
+     "index": 2,
+     "label": "WM_TINT2",
+     "desc": "",
+     "cost": 10000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 10000
+    },
+    {
+     "index": 7,
+     "label": "WM_TINT7",
+     "desc": "",
+     "cost": 12500,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 12500
+    },
+    {
+     "index": 8,
+     "label": "WM_TINT8",
+     "desc": "",
+     "cost": 15000,
+     "type": "GUNSHOP_TINT_WEAPON",
+     "storyCost": 15000
+    }
+   ]
+  }
+ },
+ "labels": [
+  "BLIP_110",
+  "GS_BROWSE_A",
+  "GS_BROWSE_W",
+  "GS_BUY_A",
+  "GS_BUY_AF",
+  "GS_COST",
+  "GS_EQUIP",
+  "GS_FREE",
+  "GS_FULL",
+  "GS_NOEQUIP",
+  "GS_NONE",
+  "GS_TITLE_0",
+  "GS_TITLE_1",
+  "GS_TITLE_2",
+  "GS_TITLE_3",
+  "ITEM_AMMO",
+  "ITEM_BACK",
+  "ITEM_BUY",
+  "ITEM_INSPECT",
+  "ITEM_MOVE",
+  "ITEM_REM",
+  "ITEM_SCROLL",
+  "ITEM_SELECT",
+  "ITEM_VIEW_COMP",
+  "ITEM_ZOOM",
+  "RWT_TINT0",
+  "RWT_TINT1",
+  "RWT_TINT2",
+  "RWT_TINT3",
+  "RWT_TINT4",
+  "RWT_TINT5",
+  "RWT_TINT6",
+  "RWT_TINT7",
+  "S_G_01",
+  "WCDCMG_CLIP1",
+  "WCDCMG_CLIP2",
+  "WCDMSMG_CLIP1",
+  "WCDMSMG_CLIP2",
+  "WCD_ADR_CLIP1",
+  "WCD_ADR_CLIP2",
+  "WCD_AP_CLIP1",
+  "WCD_AP_CLIP2",
+  "WCD_AR_CLIP1",
+  "WCD_AR_CLIP2",
+  "WCD_AR_SUPP",
+  "WCD_AR_SUPP2",
+  "WCD_ASMG_CLIP1",
+  "WCD_ASMG_CLIP2",
+  "WCD_AS_CLIP1",
+  "WCD_AS_CLIP2",
+  "WCD_CLIP2",
+  "WCD_CLIP3",
+  "WCD_CP_CLIP1",
+  "WCD_CP_CLIP2",
+  "WCD_CR_CLIP1",
+  "WCD_CR_CLIP2",
+  "WCD_FLASH",
+  "WCD_GRIP",
+  "WCD_HS_CLIP1",
+  "WCD_MG_CLIP1",
+  "WCD_MG_CLIP2",
+  "WCD_MIG_CLIP2",
+  "WCD_P50_CLIP1",
+  "WCD_P50_CLIP2",
+  "WCD_PI_SUPP",
+  "WCD_P_CLIP1",
+  "WCD_P_CLIP2",
+  "WCD_REV_VARB",
+  "WCD_REV_VARG",
+  "WCD_SCOPE_LRG",
+  "WCD_SCOPE_MAC",
+  "WCD_SCOPE_MAX",
+  "WCD_SCOPE_MED",
+  "WCD_SCOPE_SML",
+  "WCD_SMG_CLIP1",
+  "WCD_SMG_CLIP2",
+  "WCD_SR_CLIP1",
+  "WCD_SR_SUPP",
+  "WCD_VAR_ADR",
+  "WCD_VAR_AP",
+  "WCD_VAR_AR",
+  "WCD_VAR_ASMG",
+  "WCD_VAR_BPR",
+  "WCD_VAR_CBMG",
+  "WCD_VAR_CBP",
+  "WCD_VAR_CR",
+  "WCD_VAR_HRF",
+  "WCD_VAR_MG",
+  "WCD_VAR_MKRF",
+  "WCD_VAR_MSMG",
+  "WCD_VAR_P",
+  "WCD_VAR_P50",
+  "WCD_VAR_PSHT",
+  "WCD_VAR_SCAR",
+  "WCD_VAR_SMG",
+  "WCD_VAR_SNP",
+  "WCD_VAR_SNS",
+  "WCD_VAR_SOF",
+  "WCT_CLIP1",
+  "WCT_CLIP2",
+  "WCT_CLIP_BOX",
+  "WCT_CLIP_DRM",
+  "WCT_FLASH",
+  "WCT_GRIP",
+  "WCT_HVYRFLE_SIG",
+  "WCT_KNUCK_01",
+  "WCT_KNUCK_02",
+  "WCT_KNUCK_BG",
+  "WCT_KNUCK_DLR",
+  "WCT_KNUCK_DMD",
+  "WCT_KNUCK_HT",
+  "WCT_KNUCK_LV",
+  "WCT_KNUCK_PC",
+  "WCT_KNUCK_SLG",
+  "WCT_KNUCK_VG",
+  "WCT_MRFL_SIGHT",
+  "WCT_REV_VARB",
+  "WCT_REV_VARG",
+  "WCT_SB_BASE",
+  "WCT_SB_VAR1",
+  "WCT_SB_VAR2",
+  "WCT_SCOPE_LRG",
+  "WCT_SCOPE_MAC",
+  "WCT_SCOPE_MAC2",
+  "WCT_SCOPE_MAX",
+  "WCT_SCOPE_MED",
+  "WCT_SCOPE_SML",
+  "WCT_SUB_TINT",
+  "WCT_SUB_TINTc",
+  "WCT_SUPP",
+  "WCT_VAR_BONE",
+  "WCT_VAR_ETCHM",
+  "WCT_VAR_FAM",
+  "WCT_VAR_GOLD",
+  "WCT_VAR_METAL",
+  "WCT_VAR_RAY18",
+  "WCT_VAR_SIL",
+  "WCT_VAR_STUD",
+  "WCT_VAR_WEED",
+  "WCT_VAR_WOOD",
+  "WEAP_AR",
+  "WEAP_DLC1",
+  "WEAP_EX",
+  "WEAP_HG",
+  "WEAP_K",
+  "WEAP_LMG",
+  "WEAP_P",
+  "WEAP_S",
+  "WEAP_SG",
+  "WEAP_SMG",
+  "WEAP_SR",
+  "WEAP_T",
+  "WM_TINT0",
+  "WM_TINT1",
+  "WM_TINT2",
+  "WM_TINT3",
+  "WM_TINT4",
+  "WM_TINT5",
+  "WM_TINT6",
+  "WM_TINT7",
+  "WM_TINT8",
+  "WM_TINTDF",
+  "WTD_BA_0",
+  "WTD_BA_1",
+  "WTD_BA_2",
+  "WTD_BA_3",
+  "WTD_BA_4",
+  "WTD_CERPST",
+  "WTD_CMPRIFLE",
+  "WTD_DAGGER",
+  "WTD_DBSHGN",
+  "WTD_DLC_HATCHET",
+  "WTD_GL",
+  "WTD_GNADE",
+  "WTD_GNADE_SMK",
+  "WTD_GNADE_STK",
+  "WTD_HAMMER",
+  "WTD_HOMLNCH",
+  "WTD_KNIFE",
+  "WTD_MACHETE",
+  "WTD_MCHPIST",
+  "WTD_MG",
+  "WTD_MG_CBT",
+  "WTD_MINIGUN",
+  "WTD_MLTRYRFL",
+  "WTD_NGTSTK",
+  "WTD_PARA",
+  "WTD_PETROL",
+  "WTD_PIST_50",
+  "WTD_PIST_AP",
+  "WTD_PIST_CBT",
+  "WTD_PRXMINE",
+  "WTD_RAYCARBINE",
+  "WTD_RAYMINIGUN",
+  "WTD_RAYPISTOL",
+  "WTD_REVOLVER",
+  "WTD_REV_DA_3",
+  "WTD_RIFLE_ADV",
+  "WTD_RIFLE_ASL",
+  "WTD_RIFLE_CBN",
+  "WTD_RPG",
+  "WTD_SG_ASL",
+  "WTD_SG_BLP",
+  "WTD_SG_PMP",
+  "WTD_SG_SOF",
+  "WTD_SMG",
+  "WTD_SMG_ASL",
+  "WTD_SMG_MCR",
+  "WTD_SNIP_HVY",
+  "WTD_SNIP_RIF",
+  "WTD_SWBLADE",
+  "WTD_VPISTOL",
+  "WT_AUTOSHGN",
+  "WT_BATTLEAXE",
+  "WT_BATTLERIFLE",
+  "WT_BA_0",
+  "WT_BA_1",
+  "WT_BA_2",
+  "WT_BA_3",
+  "WT_BA_4",
+  "WT_BOTTLE",
+  "WT_BULLRIFLE",
+  "WT_CERPST",
+  "WT_CMPGL",
+  "WT_CMPRIFLE",
+  "WT_COMBATPDW",
+  "WT_DAGGER",
+  "WT_DBSHGN",
+  "WT_FLAREGUN",
+  "WT_GL",
+  "WT_GNADE",
+  "WT_GNADE_SMK",
+  "WT_GNADE_STK",
+  "WT_GUSENBERG",
+  "WT_HAMMER",
+  "WT_HATCHET",
+  "WT_HEAVYPSTL",
+  "WT_HEAVYRIFLE",
+  "WT_HOMLNCH",
+  "WT_HVYSHOT",
+  "WT_KNIFE",
+  "WT_KNUCKLE",
+  "WT_MACHETE",
+  "WT_MCHPIST",
+  "WT_MG",
+  "WT_MG_CBT",
+  "WT_MINIGUN",
+  "WT_MINISMG",
+  "WT_MKPISTOL",
+  "WT_MKRIFLE",
+  "WT_MLTRYRFL",
+  "WT_MUSKET",
+  "WT_NGTSTK",
+  "WT_PARA",
+  "WT_PETROL",
+  "WT_PIPEBOMB",
+  "WT_PIST",
+  "WT_PISTOLXM3",
+  "WT_PIST_50",
+  "WT_PIST_AP",
+  "WT_PIST_CBT",
+  "WT_PIST_DESC",
+  "WT_POOLCUE",
+  "WT_PRCSRIFLE",
+  "WT_PRXMINE",
+  "WT_RAILGUNXM3",
+  "WT_RAYCARBINE",
+  "WT_RAYMINIGUN",
+  "WT_RAYPISTOL",
+  "WT_REVOLVER",
+  "WT_REV_DA",
+  "WT_RIFLE_ADV",
+  "WT_RIFLE_ASL",
+  "WT_RIFLE_CBN",
+  "WT_RIFLE_SCBN",
+  "WT_RPG",
+  "WT_SG_ASL",
+  "WT_SG_BLP",
+  "WT_SG_PMP",
+  "WT_SG_SOF",
+  "WT_SMG",
+  "WT_SMG_ASL",
+  "WT_SMG_MCR",
+  "WT_SNIP_HVY",
+  "WT_SNIP_RIF",
+  "WT_SNSPISTOL",
+  "WT_STUNROD",
+  "WT_SWBLADE",
+  "WT_TECPISTOL",
+  "WT_VPISTOL",
+  "WT_WRENCH"
+ ]
+}

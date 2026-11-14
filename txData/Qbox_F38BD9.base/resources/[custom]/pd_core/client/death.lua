@@ -43,6 +43,8 @@ local function respawnAtPd()
         Wait(250)
         PD.fadeIn(500)
         respawning = false
+        -- Back on their feet: other resources put back what a death takes (pd_guns: the gun that was dropped).
+        TriggerEvent('pd_core:client:respawned')
     end)
 end
 

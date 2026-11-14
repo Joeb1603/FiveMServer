@@ -23,7 +23,7 @@ TOKEN = re.compile(r'''
   | (?P<str>"(?:[^"\\\n]|\\.)*")
   | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d*|\.\d+|\d+)
   | (?P<id>[A-Za-z_][A-Za-z0-9_]*)
-  | (?P<op><=|>=|!=|<>|\+=|-=|\+\+|--|[()\[\],=<>+\-*/&|.:%])
+  | (?P<op><<|>>|<=|>=|!=|<>|\+=|-=|\+\+|--|[()\[\],=<>+\-*/&|.:%!])
   | (?P<ws>\s+)
 ''', re.S | re.X)
 SILENT = {"CPRINTLN", "PRINTLN", "PRINTSTRING", "PRINTINT", "PRINTNL", "CDEBUG1LN", "CDEBUG2LN", "CDEBUG3LN", "CERRORLN",
@@ -45,6 +45,31 @@ class Struct(dict):
 
     def __missing__(self, key):
         return 0
+
+
+class Vec(Struct):
+    """A script VECTOR (<<x, y, z>>). A value: assigning or passing one makes a copy."""
+
+    def __init__(self, x=0.0, y=0.0, z=0.0):
+        super().__init__(x=x, y=y, z=z)
+
+    def copy(self):
+        return Vec(self["x"], self["y"], self["z"])
+
+    def __repr__(self):
+        return f"<<{self['x']}, {self['y']}, {self['z']}>>"
+
+
+def as_vec(value):
+    """A Vec for anything that holds a vector: a Vec, a struct whose x/y/z were set one by one, or
+    the 0 a vector variable holds before it is first written."""
+    if isinstance(value, Vec):
+        return value
+    if isinstance(value, Struct) and set(value) <= {"x", "y", "z"}:
+        return Vec(value["x"], value["y"], value["z"])
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value == 0:
+        return Vec()
+    return None
 
 
 class Cell:
@@ -85,6 +110,12 @@ def joaat(text: str) -> int:
     h ^= h >> 11
     h = (h + (h << 15)) & 0xFFFFFFFF
     return h
+
+
+def signed_hash(text: str) -> int:
+    """The game's string hash as the scripts see it (a signed 32-bit INT)."""
+    h = joaat(text)
+    return h - (1 << 32) if h >= (1 << 31) else h
 
 
 def preprocess(lines: list) -> str:
@@ -270,7 +301,8 @@ class Parser:
                 if self.at("="):
                     self.take()
                     init = self.expression()
-                declared.append((name, init, is_array or value[:1].islower() or "STRUCT" in value.upper()))
+                declared.append((name, init, "vec" if value.upper() == "VECTOR" and not is_array else
+                                 is_array or value[:1].islower() or "STRUCT" in value.upper()))
                 if not self.at(","):
                     break
                 self.take()
@@ -330,6 +362,9 @@ class Parser:
         if self.peek() == ("op", "-"):
             self.take()
             return ("math", "-", ("num", 0), self.unary())
+        if self.peek() == ("op", "!"):
+            self.take()
+            return ("not", self.unary())
         return self.postfix()
 
     def postfix(self):
@@ -342,6 +377,12 @@ class Parser:
             inner = self.expression()
             self.expect(")")
             return inner
+        if kind == "op" and value == "<<":
+            parts = []
+            for closing in (",", ",", ">>"):
+                parts.append(self.expression())
+                self.expect(closing)
+            return ("vec", parts[0], parts[1], parts[2])
         if kind != "id":
             raise ScriptError(f"unexpected {value!r} in an expression")
         if value == "TRUE":
@@ -386,11 +427,13 @@ class Script:
                     self.where.setdefault(start[0], (rel, start[1], number))
                     start = None
         self.enums = {}
+        self.hash_names = {}             # hash -> the game name an enum entry was the HASH() of
         for rel in enum_files:
             self.read_enums((SOURCE / rel).read_text(encoding="latin-1"))
         self.natives = natives
         self.parsed = {}
         self.globals = Struct()
+        self.script_globals = set()      # names of script-level variables (not g_...) kept between calls
         self.calls = 0
 
     def read_enums(self, text: str) -> None:
@@ -398,7 +441,8 @@ class Script:
         CONST_INT."""
         for name, value in re.findall(r"^\s*CONST_INT\s+(\w+)\s+(-?\d+)", text, re.M):
             self.enums.setdefault(name, int(value))
-        for block in re.findall(r"^\s*(?:STRICT_)?ENUM\s+\w+(.*?)^\s*ENDENUM", preprocess(text.splitlines()), re.S | re.M):
+        blocks = re.findall(r"^\s*((?:STRICT_|HASH_)?ENUM)\s+\w+(.*?)^\s*ENDENUM", preprocess(text.splitlines()), re.S | re.M)
+        for kind, block in blocks:
             value = 0
             for entry in re.sub(r"//[^\n]*|/\*.*?\*/", "", block, flags=re.S).split(","):
                 entry = entry.strip()
@@ -406,11 +450,18 @@ class Script:
                     continue
                 name, _, given = entry.partition("=")
                 name, given = name.strip(), given.strip()
-                if given:
+                hashed = re.fullmatch(r'HASH\s*\(\s*"([^"]*)"\s*\)', given)
+                if hashed:                       # weapons, attachments, ammo types: the hash of a game name
+                    value = signed_hash(hashed.group(1))
+                    self.hash_names.setdefault(value, hashed.group(1))
+                elif given:
                     try:
                         value = int(given, 0)
                     except ValueError:
                         value = self.enums.get(given, value)
+                elif kind == "HASH_ENUM":        # every entry is the hash of its own name
+                    value = signed_hash(name)
+                    self.hash_names.setdefault(value, name)
                 if re.fullmatch(r"\w+", name):
                     self.enums.setdefault(name, value)
                     value += 1
@@ -448,7 +499,7 @@ class Script:
                 value = self.value(default, env)
             else:
                 value = 0
-            env[pname] = Cell({0: value}, 0)
+            env[pname] = Cell({0: value.copy() if isinstance(value, Vec) else value}, 0)
         try:
             self.run(body, env)
         except _Return as r:
@@ -472,15 +523,19 @@ class Script:
                 value = self.value(s[3], env)
                 if s[2] == "+=" and (isinstance(value, str) or isinstance(cell.get(), str)):
                     cell.set(f"{cell.get() or ''}{value}")
+                elif s[2] == "=":
+                    cell.set(value.copy() if isinstance(value, Vec) else value)
                 else:
-                    cell.set(value if s[2] == "=" else cell.get() + value if s[2] == "+=" else cell.get() - value)
+                    cell.set(self.arith("+" if s[2] == "+=" else "-", cell.get(), value))
             elif kind == "return":
                 raise _Return(self.value(s[1], env) if s[1] is not None else None)
             elif kind == "do":
                 self.value(s[1], env)
             elif kind == "declare":
                 for name, init, is_struct in s[1]:
-                    env[name] = Cell({0: self.value(init, env) if init is not None else Struct() if is_struct else 0}, 0)
+                    start = self.value(init, env) if init is not None else Vec() if is_struct == "vec" else \
+                        Struct() if is_struct else 0
+                    env[name] = Cell({0: start.copy() if isinstance(start, Vec) else start}, 0)
             elif kind == "switch":
                 subject = self.value(s[1], env)
                 running = False
@@ -522,7 +577,7 @@ class Script:
             name = node[1]
             if name in env:
                 return env[name]
-            if name.startswith("g_"):
+            if name.startswith("g_") or name in self.script_globals:
                 return Cell(self.globals, name)
             env[name] = Cell({0: 0}, 0)      # used before being declared in a branch we skipped
             return env[name]
@@ -532,8 +587,29 @@ class Script:
             if not isinstance(inner, Struct):
                 inner = Struct()
                 holder.set(inner)
-            return Cell(inner, node[2] if node[0] == "field" else self.value(node[2], env))
+            if node[0] == "field":
+                return Cell(inner, node[2].lower() if node[2] in ("X", "Y", "Z") else node[2])
+            return Cell(inner, self.value(node[2], env))
         raise ScriptError(f"can't assign to {node[0]}")
+
+    @staticmethod
+    def arith(op: str, a, b):
+        if isinstance(a, Sym) or isinstance(b, Sym):
+            raise ScriptError(f"can't do {a!r} {op} {b!r}")
+        if isinstance(a, Struct) or isinstance(b, Struct):       # vector maths
+            va, vb = as_vec(a), as_vec(b)
+            if op in ("+", "-") and va is not None and vb is not None:
+                sign = 1 if op == "+" else -1
+                return Vec(va["x"] + sign * vb["x"], va["y"] + sign * vb["y"], va["z"] + sign * vb["z"])
+            if op in ("*", "/") and va is not None and isinstance(b, (int, float)):
+                return Vec(*(va[k] * b if op == "*" else va[k] / b for k in "xyz"))
+            if op == "*" and vb is not None and isinstance(a, (int, float)):
+                return Vec(*(vb[k] * a for k in "xyz"))
+            raise ScriptError(f"can't do {a!r} {op} {b!r}")
+        if op == "+" and (isinstance(a, str) or isinstance(b, str)):
+            return f"{a}{b}"                 # text labels are built by appending numbers
+        return a + b if op == "+" else a - b if op == "-" else a * b if op == "*" else a | b if op == "|" else \
+            a & b if op == "&" else a % b if op == "%" else (a // b if isinstance(a, int) and isinstance(b, int) else a / b)
 
     @staticmethod
     def same(a, b) -> bool:
@@ -551,9 +627,11 @@ class Script:
                 return env[name].get()
             if name in self.enums:
                 return self.enums[name]
-            if name.startswith("g_"):
+            if name.startswith("g_") or name in self.script_globals:
                 return self.globals[name]
             return Sym(name)
+        if kind == "vec":
+            return Vec(*(self.value(part, env) for part in node[1:]))
         if kind == "cmp":
             a, b = self.value(node[2], env), self.value(node[3], env)
             op = node[1]
@@ -587,19 +665,14 @@ class Script:
                 base = arg
                 while base[0] in ("field", "index"):
                     base = base[1]
-                if arg[0] in ("name", "field", "index") and base[0] == "name" and (base[1] in env or base[1].startswith("g_")):
+                if arg[0] in ("name", "field", "index") and base[0] == "name" and                         (base[1] in env or base[1].startswith("g_") or base[1] in self.script_globals):
                     cell = self.cell(arg, env)
                 args.append((cell.get() if cell else self.value(arg, env), cell))
             return self.invoke(node[1], args)
         if kind == "math":
             a, b = self.value(node[2], env), self.value(node[3], env)
             op = node[1]
-            if isinstance(a, Sym) or isinstance(b, Sym):
-                raise ScriptError(f"can't do {a!r} {op} {b!r}")
-            if op == "+" and (isinstance(a, str) or isinstance(b, str)):
-                return f"{a}{b}"             # text labels are built by appending numbers
-            return a + b if op == "+" else a - b if op == "-" else a * b if op == "*" else a | b if op == "|" else \
-                a & b if op == "&" else a % b if op == "%" else (a // b if isinstance(a, int) and isinstance(b, int) else a / b)
+            return self.arith(op, a, b)
         if kind in ("field", "index"):
             return self.cell(node, env).get()
         raise ScriptError(f"can't evaluate {kind}")

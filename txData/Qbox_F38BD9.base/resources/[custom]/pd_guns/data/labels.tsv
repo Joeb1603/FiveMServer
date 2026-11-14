@@ -1,0 +1,276 @@
+version	7460a52829
+label	BLIP_110	Ammu-Nation
+label	GS_BROWSE_A	Press ~a~ to browse armor.
+label	GS_BROWSE_W	Press ~a~ to browse weapons.
+label	GS_BUY_A	~a~ x ~1~
+label	GS_BUY_AF	Full ammo
+label	GS_COST	$~1~
+label	GS_EQUIP	EQUIPPED
+label	GS_FREE	FREE
+label	GS_FULL	FULL
+label	GS_NOEQUIP	FREE
+label	GS_NONE	No items available
+label	GS_TITLE_0	WEAPONS
+label	GS_TITLE_1	~a~ UPGRADES
+label	GS_TITLE_2	UPGRADES
+label	GS_TITLE_3	REVERT
+label	ITEM_AMMO	Toggle
+label	ITEM_BACK	Back
+label	ITEM_BUY	Buy
+label	ITEM_INSPECT	Inspect
+label	ITEM_MOVE	Navigate
+label	ITEM_REM	Remove
+label	ITEM_SCROLL	Scroll
+label	ITEM_SELECT	Select
+label	ITEM_VIEW_COMP	Upgrade
+label	ITEM_ZOOM	Zoom
+label	RWT_TINT0	Blue tint
+label	RWT_TINT1	Purple tint
+label	RWT_TINT2	Green tint
+label	RWT_TINT3	Orange tint
+label	RWT_TINT4	Pink tint
+label	RWT_TINT5	Gold tint
+label	RWT_TINT6	Platinum tint
+label	RWT_TINT7	Space Ranger tint
+label	S_G_01	Ammu-Nation
+label	WCDCMG_CLIP1	Standard capacity for Combat MG.
+label	WCDCMG_CLIP2	Extended capacity for Combat MG.
+label	WCDMSMG_CLIP1	Standard capacity for Micro SMG.
+label	WCDMSMG_CLIP2	Extended capacity for Micro SMG.
+label	WCD_ADR_CLIP1	Standard capacity for Advanced Rifle.
+label	WCD_ADR_CLIP2	Extended capacity for Advanced Rifle.
+label	WCD_AP_CLIP1	Standard capacity for AP Pistol.
+label	WCD_AP_CLIP2	Extended capacity for AP Pistol.
+label	WCD_AR_CLIP1	Standard capacity for Assault Rifle.
+label	WCD_AR_CLIP2	Extended capacity for Assault Rifle.
+label	WCD_AR_SUPP	Reduces noise and muzzle flash.
+label	WCD_AR_SUPP2	Reduces noise and muzzle flash.
+label	WCD_ASMG_CLIP1	Standard capacity for Assault SMG.
+label	WCD_ASMG_CLIP2	Extended capacity for Assault SMG.
+label	WCD_AS_CLIP1	Standard capacity for Assault Shotgun.
+label	WCD_AS_CLIP2	Extended capacity for Assault Shotgun.
+label	WCD_CLIP2	Extended capacity for regular ammo.
+label	WCD_CLIP3	Expanded capacity and slower reload.
+label	WCD_CP_CLIP1	Standard capacity for Combat Pistol.
+label	WCD_CP_CLIP2	Extended capacity for Combat Pistol.
+label	WCD_CR_CLIP1	Standard capacity for Carbine Rifle.
+label	WCD_CR_CLIP2	Extended capacity for Carbine Rifle.
+label	WCD_FLASH	Aids low light target acquisition.
+label	WCD_GRIP	Improves weapon accuracy.
+label	WCD_MG_CLIP1	Standard capacity for MG.
+label	WCD_MG_CLIP2	Extended capacity for MG.
+label	WCD_P50_CLIP1	Standard capacity for Pistol .50.
+label	WCD_P50_CLIP2	Extended capacity for Pistol .50.
+label	WCD_PI_SUPP	Reduces noise and muzzle flash.
+label	WCD_P_CLIP1	Standard capacity for Pistol.
+label	WCD_P_CLIP2	Extended capacity for Pistol.
+label	WCD_REV_VARB	Item available to purchase.
+label	WCD_REV_VARG	Item available to purchase.
+label	WCD_SCOPE_LRG	Long-range zoom functionality.
+label	WCD_SCOPE_MAC	Standard-range zoom functionality.
+label	WCD_SCOPE_MAX	Maximum zoom functionality.
+label	WCD_SCOPE_MED	Extended-range zoom functionality.
+label	WCD_SCOPE_SML	Medium-range zoom functionality.
+label	WCD_SMG_CLIP1	Standard capacity for SMG.
+label	WCD_SMG_CLIP2	Extended capacity for SMG.
+label	WCD_SR_SUPP	Reduces noise and muzzle flash.
+label	WCD_VAR_ADR	Item available to purchase.
+label	WCD_VAR_AP	Item available to purchase.
+label	WCD_VAR_AR	Item available to purchase.
+label	WCD_VAR_ASMG	Item available to purchase.
+label	WCD_VAR_BPR	Item available to purchase.
+label	WCD_VAR_CBMG	Item available to purchase.
+label	WCD_VAR_CBP	Item available to purchase.
+label	WCD_VAR_CR	Item available to purchase.
+label	WCD_VAR_HRF	Item available to purchase.
+label	WCD_VAR_MG	Item available to purchase.
+label	WCD_VAR_MKRF	Item available to purchase.
+label	WCD_VAR_MSMG	Item available to purchase.
+label	WCD_VAR_P	Item available to purchase.
+label	WCD_VAR_P50	Item available to purchase.
+label	WCD_VAR_PSHT	Item available to purchase.
+label	WCD_VAR_SCAR	Item available to purchase.
+label	WCD_VAR_SMG	Item available to purchase.
+label	WCD_VAR_SNP	Item available to purchase.
+label	WCD_VAR_SNS	Item available to purchase.
+label	WCD_VAR_SOF	Item available to purchase.
+label	WCT_CLIP1	Default Clip
+label	WCT_CLIP2	Extended Clip
+label	WCT_CLIP_BOX	Box magazine
+label	WCT_CLIP_DRM	Drum magazine
+label	WCT_FLASH	Flashlight
+label	WCT_GRIP	Grip
+label	WCT_HVYRFLE_SIG	Iron Sights
+label	WCT_KNUCK_01	Base Model
+label	WCT_KNUCK_02	The Pimp
+label	WCT_KNUCK_BG	The Ballas
+label	WCT_KNUCK_DLR	The Hustler
+label	WCT_KNUCK_DMD	The Rock
+label	WCT_KNUCK_HT	The Hater
+label	WCT_KNUCK_LV	The Lover
+label	WCT_KNUCK_PC	The Player
+label	WCT_KNUCK_SLG	The King
+label	WCT_KNUCK_VG	The Vagos
+label	WCT_MRFL_SIGHT	Iron Sights
+label	WCT_REV_VARB	VIP Variant
+label	WCT_REV_VARG	Bodyguard Variant
+label	WCT_SB_BASE	Default Handle
+label	WCT_SB_VAR1	VIP Variant
+label	WCT_SB_VAR2	Bodyguard Variant
+label	WCT_SCOPE_LRG	Scope
+label	WCT_SCOPE_MAC	Scope
+label	WCT_SCOPE_MAC2	Small Scope
+label	WCT_SCOPE_MAX	Advanced Scope
+label	WCT_SCOPE_MED	Scope
+label	WCT_SCOPE_SML	Scope
+label	WCT_SUB_TINT	Tints
+label	WCT_SUB_TINTc	TINTS
+label	WCT_SUPP	Suppressor
+label	WCT_VAR_BONE	Bone Finish
+label	WCT_VAR_ETCHM	Etched Gun Metal Finish
+label	WCT_VAR_FAM	Families Finish
+label	WCT_VAR_GOLD	Yusuf Amir Luxury Finish
+label	WCT_VAR_METAL	Gilded Gun Metal Finish
+label	WCT_VAR_RAY18	Festive tint
+label	WCT_VAR_SIL	Platinum Pearl Deluxe Finish
+label	WCT_VAR_STUD	Record A Finish
+label	WCT_VAR_WEED	Organics Finish
+label	WCT_VAR_WOOD	Etched Wood Grip Finish
+label	WM_TINT0	Black tint
+label	WM_TINT1	Green tint
+label	WM_TINT2	Gold tint
+label	WM_TINT3	Pink tint
+label	WM_TINT4	Army tint
+label	WM_TINT5	LSPD tint
+label	WM_TINT6	Orange tint
+label	WM_TINT7	Platinum tint
+label	WM_TINTDF	Default tint
+label	WTD_BA_0	This body armor offers good protection from small-caliber handgun projectiles but is also extremely lightweight and easily concealable.
+label	WTD_BA_1	This lightweight body armor combines the comfort and mobility of a soft vest with the option of hard armor inserts for extra protection.
+label	WTD_BA_2	Featuring full-size hard armor panels to the front and rear, with the option to fit additional soft side panels, this ballistic vest offers excellent protection from handgun and rifle projectiles.
+label	WTD_BA_3	This heavy-duty ballistic vest comes with full-size front and rear hard armor panels and optional hard armor side inserts for all-round protection.
+label	WTD_BA_4	This heavy-duty body armor features full-size high tensile strength ballistic plate to the front, rear and sides for maximum protection against large-caliber firearm projectiles and high-explosive shell fragments.
+label	WTD_CERPST	Not your grandma's ceramics. Although this pint-sized pistol is small enough to fit into her purse and won't set off a metal detector.
+label	WTD_CMPRIFLE	Half the size, all the power, double the recoil: there's no riskier way to say "I'm compensating for something". Part of Lowriders: Custom Classics.
+label	WTD_DAGGER	You've been rocking the pirate-chic look for a while, but no vicious weapon to complete the look? Get this dagger with guarded hilt. Part of The "I'm Not a Hipster" Update.
+label	WTD_DBSHGN	Do one thing, do it well. Who needs a high rate of fire when your first shot turns the other guy into a fine mist? Part of Lowriders: Custom Classics.
+label	WTD_DLC_HATCHET	Make kindling... of your pals with this easy to wield, easy to hide hatchet.
+label	WTD_GL	A compact, lightweight grenade launcher with semi-automatic functionality. Holds up to 10 rounds.
+label	WTD_GNADE	Standard fragmentation grenade. Pull pin, throw, then find cover. Ideal for eliminating clustered assailants.
+label	WTD_GNADE_SMK	Tear gas grenade, particularly effective at incapacitating multiple assailants. Sustained exposure can be lethal.
+label	WTD_GNADE_STK	A plastic explosive charge fitted with a remote detonator. Can be thrown and then detonated or attached to a vehicle then detonated.
+label	WTD_HAMMER	A robust, multi-purpose hammer with wooden handle and curved claw, this old classic still nails the competition.
+label	WTD_HOMLNCH	Infrared guided fire-and-forget missile launcher. For all your moving target needs. Part of the Festive Surprise.
+label	WTD_KNIFE	This carbon steel 7" bladed knife is dual edged with a serrated spine to provide improved stabbing and thrusting capabilities.
+label	WTD_MACHETE	America's West African arms trade isn't just about giving. Rediscover the simple life with this rusty cleaver. Part of Lowriders.
+label	WTD_MCHPIST	This fully automatic is the snare drum to your twin-engine V8 bass: no drive-by sounds quite right without it. Part of Lowriders.
+label	WTD_MG	General purpose machine gun that combines rugged design with dependable performance. Long range penetrative power. Very effective against large groups.
+label	WTD_MG_CBT	Lightweight, compact machine gun that combines excellent maneuverability with a high rate of fire to devastating effect.
+label	WTD_MINIGUN	A devastating 6-barrel machine gun that features Gatling-style rotating barrels. Very high rate of fire (2000 to 6000 rounds per minute).
+label	WTD_MLTRYRFL	This immensely powerful assault rifle was designed for highly qualified, exceptionally skilled soldiers. Yes, you can buy it.
+label	WTD_NGTSTK	24" polycarbonate side-handled nightstick.
+label	WTD_PARA	This nylon sports parachute features a ram-air parafoil design for increased control over direction and speed.
+label	WTD_PETROL	Leaves a trail of gasoline that can be ignited.
+label	WTD_PIST_50	High-impact pistol that delivers immense power but with extremely strong recoil. Holds 9 rounds in magazine.
+label	WTD_PIST_AP	High-penetration, fully-automatic pistol. Holds 18 rounds in magazine with option to extend to 36 rounds.
+label	WTD_PIST_CBT	A compact, lightweight, semi-automatic pistol designed for law enforcement and personal defense. 12-round magazine with option to extend to 16 rounds.
+label	WTD_PRXMINE	Leave a present for your friends with these motion sensor landmines. Short delay after activation. Part of the Festive Surprise.
+label	WTD_RAYCARBINE	Republican Space Ranger Special. If you want to turn a little green man into little green goo, this is the only American way to do it.
+label	WTD_RAYMINIGUN	Republican Space Ranger Special. GO AHEAD, SAY I'M COMPENSATING FOR SOMETHING. I DARE YOU.
+label	WTD_RAYPISTOL	Republican Space Ranger Special, fresh from the galactic war on socialism: no ammo, no mag, just one brutal energy pulse after another.
+label	WTD_REVOLVER	A handgun with enough stopping power to drop a crazed rhino, and heavy enough to beat it to death if you're out of ammo. Part of Executives and Other Criminals.
+label	WTD_REV_DA_3	Because sometimes revenge is a dish best served six times, in quick succession, right between the eyes. Sign up to the Rockstar Games Social Club to get access to the Double-Action Revolver headshot challenge. Beating this challenge will unlock a GTA$ reward and an exclusive variation of the weapon in Red Dead Redemption 2. Sign up now at socialclub.rockstargames.com and link your account.
+label	WTD_RIFLE_ADV	The most lightweight and compact of all assault rifles, without compromising accuracy and rate of fire.
+label	WTD_RIFLE_ASL	This standard assault rifle boasts a large capacity magazine and long distance accuracy.
+label	WTD_RIFLE_CBN	Combining long distance accuracy with a high-capacity magazine, the carbine rifle can be relied on to make the hit.
+label	WTD_RPG	A portable, shoulder-launched, anti-tank weapon that fires explosive warheads. Very effective for taking down vehicles or large groups of assailants.
+label	WTD_SG_ASL	Fully automatic shotgun with 8 round magazine and high rate of fire.
+label	WTD_SG_BLP	More than makes up for its slow, pump-action rate of fire with its range and spread.  Decimates anything in its projectile path.
+label	WTD_SG_PMP	Standard shotgun ideal for short-range combat. A high-projectile spread makes up for its lower accuracy at long range.
+label	WTD_SG_SOF	This single-barrel, sawed-off shotgun compensates for its low range and ammo capacity with devastating efficiency in close combat.
+label	WTD_SMG	This is known as a good all-round submachine gun. Lightweight with an accurate sight and 30-round magazine capacity.
+label	WTD_SMG_ASL	A high-capacity submachine gun that is both compact and lightweight. Holds up to 30 bullets in one magazine.
+label	WTD_SMG_MCR	Combines compact design with a high rate of fire at approximately 700-900 rounds per minute.
+label	WTD_SNIP_HVY	Features armor-piercing rounds for heavy damage. Comes with laser scope as standard.
+label	WTD_SNIP_RIF	Standard sniper rifle. Ideal for situations that require accuracy at long range. Limitations include slow reload speed and very low rate of fire.
+label	WTD_SWBLADE	From your pocket to hilt-deep in the other guy's ribs in under a second: folding knives will never go out of style. Part of Executives and Other Criminals.
+label	WTD_VPISTOL	What you really need is a more recognizable gun. Stand out from the crowd at an armed robbery with this engraved pistol. Part of The "I'm Not a Hipster" Update.
+label	WT_AUTOSHGN	Sweeper Shotgun
+label	WT_BATTLEAXE	Battle Axe
+label	WT_BATTLERIFLE	Battle Rifle
+label	WT_BA_0	Super Light Armor
+label	WT_BA_1	Light Armor
+label	WT_BA_2	Standard Armor
+label	WT_BA_3	Heavy Armor
+label	WT_BA_4	Super Heavy Armor
+label	WT_BOTTLE	Bottle
+label	WT_BULLRIFLE	Bullpup Rifle
+label	WT_CERPST	Ceramic Pistol
+label	WT_CMPGL	Compact Grenade Launcher
+label	WT_CMPRIFLE	Compact Rifle
+label	WT_COMBATPDW	Combat PDW
+label	WT_DAGGER	Antique Cavalry Dagger
+label	WT_DBSHGN	Double Barrel Shotgun
+label	WT_FLAREGUN	Flare Gun
+label	WT_GL	Grenade Launcher
+label	WT_GNADE	Grenade
+label	WT_GNADE_SMK	Tear Gas
+label	WT_GNADE_STK	Sticky Bomb
+label	WT_GUSENBERG	Gusenberg Sweeper
+label	WT_HAMMER	Hammer
+label	WT_HATCHET	Hatchet
+label	WT_HEAVYPSTL	Heavy Pistol
+label	WT_HEAVYRIFLE	Heavy Rifle
+label	WT_HOMLNCH	Homing Launcher
+label	WT_HVYSHOT	Heavy Shotgun
+label	WT_KNIFE	Knife
+label	WT_KNUCKLE	Knuckle Duster
+label	WT_MACHETE	Machete
+label	WT_MCHPIST	Machine Pistol
+label	WT_MG	MG
+label	WT_MG_CBT	Combat MG
+label	WT_MINIGUN	Minigun
+label	WT_MINISMG	Mini SMG
+label	WT_MKPISTOL	Marksman Pistol
+label	WT_MKRIFLE	Marksman Rifle
+label	WT_MLTRYRFL	Military Rifle
+label	WT_MUSKET	Musket
+label	WT_NGTSTK	Nightstick
+label	WT_PARA	Parachute
+label	WT_PETROL	Jerry Can
+label	WT_PIPEBOMB	Pipe Bomb
+label	WT_PIST	Pistol
+label	WT_PISTOLXM3	WM 29 Pistol
+label	WT_PIST_50	Pistol .50
+label	WT_PIST_AP	AP Pistol
+label	WT_PIST_CBT	Combat Pistol
+label	WT_PIST_DESC	Standard handgun. A .45 caliber pistol with a magazine capacity of 12 rounds that can be extended to 16.
+label	WT_POOLCUE	Pool Cue
+label	WT_PRCSRIFLE	Precision Rifle
+label	WT_PRXMINE	Proximity Mine
+label	WT_RAILGUNXM3	Railgun
+label	WT_RAYCARBINE	Unholy Hellbringer
+label	WT_RAYMINIGUN	Widowmaker
+label	WT_RAYPISTOL	Up-n-Atomizer
+label	WT_REVOLVER	Heavy Revolver
+label	WT_REV_DA	Double-Action Revolver
+label	WT_RIFLE_ADV	Advanced Rifle
+label	WT_RIFLE_ASL	Assault Rifle
+label	WT_RIFLE_CBN	Carbine Rifle
+label	WT_RIFLE_SCBN	Special Carbine
+label	WT_RPG	RPG
+label	WT_SG_ASL	Assault Shotgun
+label	WT_SG_BLP	Bullpup Shotgun
+label	WT_SG_PMP	Pump Shotgun
+label	WT_SG_SOF	Sawed-Off Shotgun
+label	WT_SMG	SMG
+label	WT_SMG_ASL	Assault SMG
+label	WT_SMG_MCR	Micro SMG
+label	WT_SNIP_HVY	Heavy Sniper
+label	WT_SNIP_RIF	Sniper Rifle
+label	WT_SNSPISTOL	SNS Pistol
+label	WT_STUNROD	The Shocker
+label	WT_SWBLADE	Switchblade
+label	WT_TECPISTOL	Tactical SMG
+label	WT_VPISTOL	Vintage Pistol
+label	WT_WRENCH	Pipe Wrench

@@ -429,9 +429,13 @@ PD.testFeatures = {
     },
     {
         id = 'ammunation', cat = 'Economy & misc', label = 'Ammu-Nation',
-        setup = { licences = { weapon = true }, money = { cash = 5000 } },
-        tp = vec4(22.56, -1109.89, 29.8, 160.0),
-        steps = { 'ox_target the counter. The pistol needs a weapon licence (Set me up grants it).', 'Note: weapons are plain GTA weapons on the wheel; inventory weapons are not usable while the wheel override is on.' },
+        setup = { money = { cash = 5000 } },
+        tp = vec4(21.2, -1106.9, 29.8, 340.0),
+        steps = {
+            'pd_guns. Stand in front of the gun wall: "Press E to browse weapons". Arrow keys move from gun to gun, Enter buys.',
+            'On a gun you own, Enter opens its list: ammo, attachments, tints. Space zooms, hold right mouse to turn the gun.',
+            'The armour rack on the other side has its own prompt. What you buy is back after a reconnect or a death.',
+        },
     },
     {
         id = 'blackmarket', cat = 'Economy & misc', label = 'Black market (arms)',
