@@ -110,6 +110,8 @@ namespace ClothingShop
                 if (catalog.Build != Int(buildArg)) { Opened(false, "The shop stock was made for a different game build."); return; }
 
                 owned = new HashSet<string>(((string)ownedArg ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+                // Rockstar's equip code only swaps in an under-layer the player owns (a closed collar under a tie).
+                catalog.IsOwned = i => owned.Contains(i.Key) || (i.Flags & Catalog.FlagStarter) != 0;
 
                 RequestStreamedTextureDict(banner, false);
                 int deadline = GetGameTimer() + 2000;
@@ -390,6 +392,9 @@ namespace ClothingShop
                 return "These need the boots that go with them. Put those on first.";
             if (item.IsProp && item.Slot == 0 && !catalog.HatSuitsHair(item, committed.Hair))
                 return "This doesn't fit over your hairstyle.";
+            // Rockstar's equip check: a prop that a garment you wear refuses (their code would swap the garment).
+            if (item.IsProp && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
+                return committed.Why ?? "This doesn't go with what you are wearing.";
             if (item.IsProp && (item.Slot == 6 || item.Slot == 7) && committed.WristsCovered(catalog))
                 return committed.Gloved(catalog)
                     ? "Your gloves cover your wrists. Take them off first."
@@ -397,7 +402,7 @@ namespace ClothingShop
             if (item.IsGloves && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
                 return "These gloves aren't made for the top you are wearing.";
             if (item.IsNeck && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
-                return "This doesn't go with the top you are wearing.";
+                return committed.Why ?? "This doesn't go with the top you are wearing.";
             if (item.IsUnderOnly && !committed.Wears(item, catalog) && catalog.FormFor(item, committed.Top(catalog)) == null)
             {
                 var top = committed.Top(catalog);
@@ -465,6 +470,17 @@ namespace ClothingShop
             }
             else if ((item.Slot == 11 || item.IsUnderOnly) && top != null && top.IsJacket && after.Top(catalog) == top)
                 text.Append(" Goes under your jacket.");
+            else if (item.IsNeck && top != null && top.IsJacket)
+            {
+                // Rockstar's equip code changes the shirt under the jacket for some neck items (a closed
+                // collar under a tie, an open one under a loose tie).
+                var before = committed.UnderForm(catalog);
+                var now = after.UnderForm(catalog);
+                if (now != null && now != before)
+                    text.Append(" Puts your " + now.Owner.Name + " under your jacket" +
+                                ((now.Flags & Catalog.FlagClosedCollar) != 0 ? ", buttoned up." :
+                                 (now.Flags & Catalog.FlagOpenCollar) != 0 ? ", open at the collar." : "."));
+            }
             var off = committed.Lost(after, catalog, item);
             if (off.Remove("shoes"))
                 text.Append(" Your shoes don't go with these: you'll be in your " + (catalog.Starter(6)?.Name ?? "plain shoes") + ".");

@@ -1,4 +1,4 @@
-#v1 build=3258 sex=m rows=8015 version=f9795c4920f9
+#v1 build=3258 sex=m rows=8015 version=82b1e83da10c
 #key	kind	slot	drawable	texture	gxt	name	menu	group	tier	price	flags	torso	decal	under	collection	localIndex
 h75ee7296	c	11	77	0	CLO_L2M_U_4_0	Gray Overcoat	Tops	Coats	0	30	24	4:0		0:0	mp_m_luxe_02	1
 h67c0d63b	c	11	77	1	CLO_L2M_U_4_1	Beige Overcoat	Tops	Coats	0	30	24	4:0		0:0	mp_m_luxe_02	1

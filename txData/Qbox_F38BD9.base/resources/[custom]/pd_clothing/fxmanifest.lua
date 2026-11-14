@@ -31,6 +31,7 @@ client_scripts {
     'client/bridge.lua',
     'client/shops.lua',
     'client/fix.lua',
+    'client/barber.lua', -- a hat that doesn't go over the new hairstyle stays off after the barber
     'ClothingShop.net.dll', -- the menu (C#, source in src/ClothingShop)
     'dev/dev_client.lua',
     'dev/tags.lua',

@@ -44,10 +44,39 @@ namespace ClothingShop
         public Item Owner;     // the shirt (a top) or under-only garment this is a cut of
     }
 
+    /// <summary>
+    /// What Rockstar's equip code does to the under-layer when a neck item goes on that it doesn't let
+    /// stay over it (a tie over an open collar): put on Free for anyone, else the first of Owned the
+    /// player owns; Fallback = nothing fits, so the neck item can't stay on.
+    /// </summary>
+    public class NeckSwap
+    {
+        public int[] Free;
+        public bool Fallback;
+        public readonly List<int[]> Owned = new List<int[]>();
+    }
+
+    /// <summary>What goes at the neck with one outfit: what their shop offers, and what then stays on.</summary>
+    public class NeckRule
+    {
+        public HashSet<long> Offered, Kept;
+        public int Map;   // which swaps the offered-but-not-kept items take (0: none)
+    }
+
+    /// <summary>One row of Rockstar's equip-check refusals: these parts, when worn, can't stay when those go on.</summary>
+    public class MixRefusal
+    {
+        public bool WornProp;
+        public int WornSlot;
+        public HashSet<long> Worn;
+    }
+
     public class Catalog
     {
         // Item.Flags bits (tools/clothing/build_catalog.py)
         public const int FlagStarter = 1, FlagBlocksChains = 2, FlagBlocksScarves = 4, FlagCoversWrists = 8, FlagJacket = 16;
+        // Form.Flags bits
+        public const int FlagClosedCollar = 64, FlagOpenCollar = 128;
 
         public string Sex, Version;
         public int Build;
@@ -72,24 +101,37 @@ namespace ClothingShop
         private readonly Dictionary<long, int[]> secondOf = new Dictionary<long, int[]>();   // part -> {drawable, texture}
         private readonly Dictionary<long, string> legFit = new Dictionary<long, string>();   // trousers, shoe drawables -> 1|2|3|x
         private readonly Dictionary<int, HashSet<int>> noLegs = new Dictionary<int, HashSet<int>>();   // top drawable -> trousers it isn't worn with
-        private readonly Dictionary<int, HashSet<int>> noHats = new Dictionary<int, HashSet<int>>();   // hair drawable -> hats that would clip
+        private readonly Dictionary<int, HashSet<long>> noHats = new Dictionary<int, HashSet<long>>();   // hair drawable -> hats their shop greys out
+        private readonly HashSet<long> shrinkHats = new HashSet<long>();   // hats that put the hair-shrinking mask on
+        public int[] Shrinker;                                             // that mask (component 1), or null
         // Gloves: a style (sold as its first drawable) has one arms drawable per bare arm shape.
         private readonly Dictionary<long, int> gloveFor = new Dictionary<long, int>();       // style drawable, bare arms -> glove drawable
         private readonly Dictionary<int, int> bareOf = new Dictionary<int, int>();           // glove drawable -> bare arms
         // Neckwear: the cuts of each item, and which neck drawables Rockstar's own shop would offer with
         // each top, or each jacket over each under-layer (outfits that allow the same things share a set).
         private readonly Dictionary<int, int[]> neckVersions = new Dictionary<int, int[]>();     // sold drawable -> every cut, itself first
-        private readonly Dictionary<int, HashSet<int>> neckSets = new Dictionary<int, HashSet<int>>();
-        private readonly Dictionary<int, int> neckTop = new Dictionary<int, int>();              // closed top drawable -> set
-        private readonly Dictionary<int, int> neckJacket = new Dictionary<int, int>();           // jacket drawable -> group
-        private readonly Dictionary<int, int> neckUnder = new Dictionary<int, int>();            // under-layer drawable -> group
-        private readonly Dictionary<long, int> neckPair = new Dictionary<long, int>();           // jacket group, under group -> set
-        private static readonly HashSet<int> nothing = new HashSet<int>();
+        // Colour by colour (parts as PartKey): each closed top, and each jacket over each under-layer, has
+        // the set their shop offers, the set their equip code lets stay on, and how the rest swap the
+        // under-layer. Outfits that allow the same things share a set; jackets and under-layers that
+        // behave alike share a group.
+        private readonly Dictionary<int, HashSet<long>> neckSets = new Dictionary<int, HashSet<long>>();
+        private readonly Dictionary<long, NeckRule> neckTop = new Dictionary<long, NeckRule>();     // closed top part -> rule
+        private readonly Dictionary<long, int> neckJacket = new Dictionary<long, int>();            // jacket part -> group
+        private readonly Dictionary<long, int> neckUnder = new Dictionary<long, int>();             // under-layer part -> group
+        private readonly Dictionary<long, NeckRule> neckPair = new Dictionary<long, NeckRule>();    // jacket group, under group -> rule
+        private readonly Dictionary<int, NeckSwap> neckSwaps = new Dictionary<int, NeckSwap>();
+        private readonly Dictionary<int, List<int[]>> neckSwapMaps = new Dictionary<int, List<int[]>>(); // map -> {set, swap}...
+        private static readonly HashSet<long> nothing = new HashSet<long>();
+        private static readonly NeckRule nothingRule = new NeckRule { Offered = nothing, Kept = nothing };
+        // Rockstar's equip check, pair by pair, where one side is an accessory: put-on part -> what can't stay.
+        private readonly Dictionary<long, List<MixRefusal>> mixRefused = new Dictionary<long, List<MixRefusal>>();
+        /// <summary>Does the player own this item (or get it free)? Set by the menu.</summary>
+        public Func<Item, bool> IsOwned = item => (item.Flags & FlagStarter) != 0;
         public int NeckNone, UnderNone = 15;
         private readonly HashSet<int> underBlanks = new HashSet<int>();   // other under-layers that show nothing
         public string RulesVersion;
 
-        private static long PartKey(bool prop, int slot, int drawable, int texture) =>
+        public static long PartKey(bool prop, int slot, int drawable, int texture) =>
             ((prop ? 100L : 0L) + slot) * 100000000L + drawable * 10000L + texture;
 
         /// <summary>The catalogue item for something the ped wears, or null (not sold, e.g. from vMenu).</summary>
@@ -209,12 +251,28 @@ namespace ClothingShop
             return top == null || legs == null || !noLegs.TryGetValue(top.Drawable, out bad) || !bad.Contains(legs.Drawable);
         }
 
-        /// <summary>False for a hat Rockstar's rules keep off this hairstyle (a cap over a ponytail).</summary>
+        /// <summary>False for a hat Rockstar's clothes shop greys out with this hairstyle (old helmets over braids).</summary>
         public bool HatSuitsHair(Item hat, int hair)
         {
-            HashSet<int> bad;
-            return hat == null || !noHats.TryGetValue(hair, out bad) || !bad.Contains(hat.Drawable);
+            HashSet<long> bad;
+            return hat == null || !noHats.TryGetValue(hair, out bad) || !bad.Contains(PartKey(true, 0, hat.Drawable, hat.Texture));
         }
+
+        /// <summary>Does this hat put the hair-shrinking mask on while it is worn (Rockstar's SHRINK_HAIR hats)?</summary>
+        public bool ShrinksHair(int drawable, int texture) => Shrinker != null && shrinkHats.Contains(PartKey(true, 0, drawable, texture));
+
+        // ---- Rockstar's equip check (accessories) --------------------------------------------------------
+
+        /// <summary>
+        /// What can't stay on when this part goes on: the refusals listed for it (each a slot and the parts
+        /// in it that refuse). Empty for a pair their check allows.
+        /// </summary>
+        public List<MixRefusal> Refusals(bool prop, int slot, int drawable, int texture)
+        {
+            List<MixRefusal> list;
+            return mixRefused.TryGetValue(PartKey(prop, slot, drawable, texture), out list) ? list : noRefusals;
+        }
+        private static readonly List<MixRefusal> noRefusals = new List<MixRefusal>();
 
         /// <summary>The drawable and texture to put on for an item: as sold, or its second version.</summary>
         public int[] Part(Item item, bool second)
@@ -243,32 +301,47 @@ namespace ClothingShop
         // ---- neckwear -------------------------------------------------------------------------------------
 
         /// <summary>
-        /// The neck drawables that can be worn with a top (over an under-layer, for a jacket). Null for
+        /// What goes at the neck with a top (over an under-layer, for a jacket), colour by colour. Null for
         /// a top the shops don't sell: nothing is known about it.
         /// </summary>
-        public HashSet<int> NeckAllowed(Item top, int underDrawable)
+        public NeckRule Neck(Item top, int underDrawable, int underTexture)
         {
             if (top == null) return null;
-            int set;
+            NeckRule rule;
             if (top.IsJacket)
             {
                 int jacket, under;
-                if (!neckJacket.TryGetValue(top.Drawable, out jacket) ||
-                    !neckUnder.TryGetValue(IsBlankUnder(underDrawable) ? UnderNone : underDrawable, out under) ||
-                    !neckPair.TryGetValue(jacket * 100000L + under, out set)) return nothing;
+                if (IsBlankUnder(underDrawable)) { underDrawable = UnderNone; underTexture = 0; }
+                if (!neckJacket.TryGetValue(PartKey(false, 11, top.Drawable, top.Texture), out jacket) ||
+                    !neckUnder.TryGetValue(PartKey(false, 8, underDrawable, underTexture), out under) ||
+                    !neckPair.TryGetValue(jacket * 100000L + under, out rule)) return nothingRule;
+                return rule;
             }
-            else if (!neckTop.TryGetValue(top.Drawable, out set)) return nothing;
-            HashSet<int> allowed;
-            return neckSets.TryGetValue(set, out allowed) ? allowed : nothing;
+            return neckTop.TryGetValue(PartKey(false, 11, top.Drawable, top.Texture), out rule) ? rule : nothingRule;
         }
 
-        /// <summary>The cut of a neck item to wear, given what is allowed; -1 if none of its cuts is.</summary>
-        public int NeckVersion(Item item, HashSet<int> allowed)
+        /// <summary>The cut of a neck item (in its colour) to wear, out of those in `allowed`; -1 if none of its cuts is.</summary>
+        public int NeckVersion(Item item, HashSet<long> allowed)
         {
             int[] versions;
             if (item == null || allowed == null || !neckVersions.TryGetValue(item.Drawable, out versions)) return -1;
-            foreach (int drawable in versions) if (allowed.Contains(drawable)) return drawable;
+            foreach (int drawable in versions) if (allowed.Contains(PartKey(false, 7, drawable, item.Texture))) return drawable;
             return -1;
+        }
+
+        /// <summary>How their equip code changes the under-layer for this neck part under this rule, or null.</summary>
+        public NeckSwap SwapFor(NeckRule rule, int drawable, int texture)
+        {
+            List<int[]> map;
+            if (rule == null || rule.Map == 0 || !neckSwapMaps.TryGetValue(rule.Map, out map)) return null;
+            long key = PartKey(false, 7, drawable, texture);
+            foreach (var entry in map)
+            {
+                HashSet<long> members;
+                NeckSwap swap;
+                if (neckSets.TryGetValue(entry[0], out members) && members.Contains(key) && neckSwaps.TryGetValue(entry[1], out swap)) return swap;
+            }
+            return null;
         }
 
         /// <summary>The first starter item of a component slot (everyone owns those), or null.</summary>
@@ -422,11 +495,34 @@ namespace ClothingShop
                         byPart[PartKey(false, sold.Slot, Int(f[4]), Int(f[5]))] = sold;   // wearing it = wearing the garment
                         break;
                     }
-                    case "nohat": // hair drawable, hat drawables...
+                    case "nohat": // hair drawable, hat parts...
                     {
-                        var bad = new HashSet<int>();
-                        for (int i = 2; i < f.Length; i++) bad.Add(Int(f[i]));
+                        var bad = new HashSet<long>();
+                        for (int i = 2; i < f.Length; i++) { var h = Pair(f[i]); bad.Add(PartKey(true, 0, h[0], h[1])); }
                         noHats[Int(f[1])] = bad;
+                        break;
+                    }
+                    case "shrinker": // drawable, texture of the hair-shrinking mask
+                        Shrinker = new[] { Int(f[1]), Int(f[2]) };
+                        break;
+                    case "shrink": // hat drawable, texture
+                        shrinkHats.Add(PartKey(true, 0, Int(f[1]), Int(f[2])));
+                        break;
+                    case "nomix": // worn slot, put-on slot, worn parts..., |, put-on parts...
+                    {
+                        var refusal = new MixRefusal { WornProp = f[1][0] == 'p', WornSlot = Int(f[1].Substring(1)), Worn = new HashSet<long>() };
+                        bool putOnProp = f[2][0] == 'p';
+                        int putOnSlot = Int(f[2].Substring(1));
+                        int i = 3;
+                        for (; i < f.Length && f[i] != "|"; i++) { var w = Pair(f[i]); refusal.Worn.Add(PartKey(refusal.WornProp, refusal.WornSlot, w[0], w[1])); }
+                        for (i++; i < f.Length; i++)
+                        {
+                            var o = Pair(f[i]);
+                            long key = PartKey(putOnProp, putOnSlot, o[0], o[1]);
+                            List<MixRefusal> list;
+                            if (!mixRefused.TryGetValue(key, out list)) mixRefused[key] = list = new List<MixRefusal>();
+                            list.Add(refusal);
+                        }
                         break;
                     }
                     case "nolegs": // top drawable, trousers drawables...
@@ -468,24 +564,38 @@ namespace ClothingShop
                                     foreach (int cut in versions) byPart[PartKey(false, 7, cut, colour.Texture)] = colour;
                         break;
                     }
-                    case "nset": // id, neck drawables...
+                    case "nset": // id, neck parts...
                     {
-                        var members = new HashSet<int>();
-                        for (int i = 2; i < f.Length; i++) members.Add(Int(f[i]));
+                        var members = new HashSet<long>();
+                        for (int i = 2; i < f.Length; i++) { var n = Pair(f[i]); members.Add(PartKey(false, 7, n[0], n[1])); }
                         neckSets[Int(f[1])] = members;
                         break;
                     }
-                    case "ntop":
-                        neckTop[Int(f[1])] = Int(f[2]);
+                    case "nswap": // id, free part or -, fallback 0|1, owned parts...
+                    {
+                        var swap = new NeckSwap { Free = f[2] == "-" ? null : Pair(f[2]), Fallback = f[3] == "1" };
+                        for (int i = 4; i < f.Length; i++) swap.Owned.Add(Pair(f[i]));
+                        neckSwaps[Int(f[1])] = swap;
                         break;
-                    case "njacket":
-                        neckJacket[Int(f[1])] = Int(f[2]);
+                    }
+                    case "nsmap": // id, set:swap...
+                    {
+                        var map = new List<int[]>();
+                        for (int i = 2; i < f.Length; i++) map.Add(Pair(f[i]));
+                        neckSwapMaps[Int(f[1])] = map;
                         break;
-                    case "nunder":
-                        neckUnder[Int(f[1])] = Int(f[2]);
+                    }
+                    case "ntop": // top drawable, texture, offered set, kept set, swap map
+                        neckTop[PartKey(false, 11, Int(f[1]), Int(f[2]))] = Rule(Int(f[3]), Int(f[4]), Int(f[5]));
                         break;
-                    case "npair": // jacket group, under-layer group, set
-                        neckPair[Int(f[1]) * 100000L + Int(f[2])] = Int(f[3]);
+                    case "njacket": // jacket drawable, texture, group
+                        neckJacket[PartKey(false, 11, Int(f[1]), Int(f[2]))] = Int(f[3]);
+                        break;
+                    case "nunder": // under-layer drawable, texture, group
+                        neckUnder[PartKey(false, 8, Int(f[1]), Int(f[2]))] = Int(f[3]);
+                        break;
+                    case "npair": // jacket group, under-layer group, offered set, kept set, swap map
+                        neckPair[Int(f[1]) * 100000L + Int(f[2])] = Rule(Int(f[3]), Int(f[4]), Int(f[5]));
                         break;
                     case "glove": // style drawable, bare arms drawable, glove drawable
                     {
@@ -512,7 +622,23 @@ namespace ClothingShop
                     }
                 }
             }
+            // Neck sets come after the rows that name them.
+            foreach (var pending in pendingRules)
+            {
+                HashSet<long> offered, kept;
+                pending.Key.Offered = pending.Value[0] != 0 && neckSets.TryGetValue(pending.Value[0], out offered) ? offered : nothing;
+                pending.Key.Kept = pending.Value[1] != 0 && neckSets.TryGetValue(pending.Value[1], out kept) ? kept : nothing;
+            }
+            pendingRules.Clear();
         }
+
+        private NeckRule Rule(int offered, int kept, int map)
+        {
+            var rule = new NeckRule { Map = map };
+            pendingRules.Add(new KeyValuePair<NeckRule, int[]>(rule, new[] { offered, kept }));
+            return rule;
+        }
+        private readonly List<KeyValuePair<NeckRule, int[]>> pendingRules = new List<KeyValuePair<NeckRule, int[]>>();
 
         /// <summary>Groups of a menu in the order they first appear in the catalogue file's sorted rows.</summary>
         public List<string> GroupsOf(string menu, Func<Garment, bool> filter)

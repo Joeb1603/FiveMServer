@@ -17,9 +17,9 @@ namespace ClothingShop
     /// </summary>
     public class Look
     {
-        // Components: 3 arms, 4 legs, 6 feet, 7 neck, 8 under-layer, 10 decals, 11 top.
-        // Props: 0 hat, 1 glasses, 2 ears, 6 watch, 7 bracelet.
-        public static readonly int[] Components = { 3, 4, 6, 7, 8, 10, 11 };
+        // Components: 1 mask (only for the hair-shrinking one some hats put on), 3 arms, 4 legs, 6 feet,
+        // 7 neck, 8 under-layer, 10 decals, 11 top. Props: 0 hat, 1 glasses, 2 ears, 6 watch, 7 bracelet.
+        public static readonly int[] Components = { 1, 3, 4, 6, 7, 8, 10, 11 };
         public static readonly int[] Props = { 0, 1, 2, 6, 7 };
 
         private readonly int[,] comp = new int[12, 3]; // drawable, texture, palette
@@ -27,6 +27,9 @@ namespace ClothingShop
 
         /// <summary>The hairstyle (component 2's drawable). Only read: some hats don't go over some hair.</summary>
         public int Hair { get; private set; }
+
+        /// <summary>Why the last With() on this look came back null, when it says (else null).</summary>
+        public string Why;
 
         public static Look Capture(int ped)
         {
@@ -151,6 +154,25 @@ namespace ClothingShop
             }
         }
 
+        private static readonly string[] PropWords = { "hat", "glasses", "earrings", "", "", "", "watch", "bracelet" };
+
+        /// <summary>A word for what is in a slot, for "takes off your ..." and "doesn't go with your ...".</summary>
+        public string SlotWord(bool isProp, int slot, Catalog c)
+        {
+            if (isProp) return slot < PropWords.Length ? PropWords[slot] : "accessory";
+            switch (slot)
+            {
+                case 3: return Gloved(c) ? "gloves" : "top";
+                case 4: return "trousers";
+                case 6: return "shoes";
+                case 7: return NeckWord(c) != "" ? NeckWord(c) : "neckwear";
+                case 8: return "shirt";
+                default: return "top";
+            }
+        }
+
+        private static bool IsAccessory(bool isProp, int slot) => isProp || slot == 7;
+
         public bool Wears(Item item, Catalog c)
         {
             if (item.IsProp) return prop[item.Slot, 0] == item.Drawable && prop[item.Slot, 1] == item.Texture;
@@ -202,8 +224,12 @@ namespace ClothingShop
         /// </summary>
         private void DropClashes(Catalog c)
         {
+            // Rockstar's equip code checks the neck item against the new top and under-layer: it keeps a
+            // cut their check lets stay (the other cuts of a chain are tried, as their alternate
+            // versions are), and takes it off otherwise.
             var worn = Neck(c);
-            var allowed = worn == null ? null : c.NeckAllowed(Top(c), comp[8, 0]);
+            var rule = worn == null ? null : c.Neck(Top(c), comp[8, 0], comp[8, 1]);
+            var allowed = rule?.Kept;
             if (allowed != null)
             {
                 int cut = c.NeckVersion(worn, allowed);
@@ -220,6 +246,52 @@ namespace ClothingShop
                 prop[6, 0] = -1;
                 prop[7, 0] = -1;
             }
+            FitShrinker(c);
+        }
+
+        /// <summary>The hair-shrinking mask on while a hat that wants it is worn, and off otherwise (as Rockstar's shop controller does).</summary>
+        private void FitShrinker(Catalog c)
+        {
+            if (c.Shrinker == null) return;
+            bool wants = prop[0, 0] >= 0 && c.ShrinksHair(prop[0, 0], prop[0, 1]);
+            bool on = comp[1, 0] == c.Shrinker[0] && comp[1, 1] == c.Shrinker[1];
+            if (wants && !on) Set(1, c.Shrinker);
+            else if (!wants && on) Set(1, 0, 0);
+        }
+
+        /// <summary>
+        /// Rockstar's equip check for the part just put on, against everything else worn (only pairs
+        /// with an accessory on one side are listed): an accessory that can't stay comes off, as their
+        /// code takes it off. False when it is a garment that can't stay (their code would swap your
+        /// trousers or top for something else; here the choice is refused instead), with Why set.
+        /// </summary>
+        private bool FitMix(bool isProp, int slot, Catalog c)
+        {
+            int d = isProp ? prop[slot, 0] : comp[slot, 0], t = isProp ? prop[slot, 1] : comp[slot, 1];
+            if (d < 0) return true;
+            foreach (var refusal in c.Refusals(isProp, slot, d, t))
+            {
+                int wd = refusal.WornProp ? prop[refusal.WornSlot, 0] : comp[refusal.WornSlot, 0];
+                int wt = refusal.WornProp ? prop[refusal.WornSlot, 1] : comp[refusal.WornSlot, 1];
+                if (wd < 0 || !refusal.Worn.Contains(Catalog.PartKey(refusal.WornProp, refusal.WornSlot, wd, wt))) continue;
+                if (IsAccessory(refusal.WornProp, refusal.WornSlot))
+                {
+                    if (refusal.WornProp) prop[refusal.WornSlot, 0] = -1;
+                    else Set(7, c.NeckNone, 0);
+                }
+                else
+                {
+                    Why = "This doesn't go with your " + SlotWord(false, refusal.WornSlot, c) + ".";
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>FitMix for every slot a garment change touched: the accessories still on are checked against it.</summary>
+        private void FitMixAll(Catalog c)
+        {
+            foreach (var slot in Components) if (slot != 1 && slot != 7) FitMix(false, slot, c);
         }
 
         private Item Legs(Catalog c) => c.Find(false, 4, comp[4, 0], comp[4, 1]);
@@ -260,6 +332,9 @@ namespace ClothingShop
             if (top != null && top.IsJacket && (afterTop == null || !afterTop.IsJacket)) off.Add("jacket");
             bool choseNeck = chosen != null && chosen.IsNeck;
             if (!choseNeck && NeckOn(c) && !after.NeckOn(c) && NeckWord(c) != "") off.Add(NeckWord(c));
+            bool choseProp = chosen != null && chosen.IsProp;
+            foreach (var p in new[] { 0, 1, 2 })
+                if (prop[p, 0] >= 0 && after.prop[p, 0] < 0 && !(choseProp && chosen.Slot == p)) off.Add(PropWords[p]);
             if (prop[6, 0] >= 0 && after.prop[6, 0] < 0) off.Add("watch");
             if (prop[7, 0] >= 0 && after.prop[7, 0] < 0) off.Add("bracelet");
             string arms, afterArms;
@@ -304,22 +379,22 @@ namespace ClothingShop
         /// </summary>
         public Look With(Item item, Catalog c)
         {
+            Why = null;
             var look = Clone();
             if (item.IsProp)
             {
                 look.prop[item.Slot, 0] = item.Drawable;
                 look.prop[item.Slot, 1] = item.Texture;
+                if (!look.FitMix(true, item.Slot, c)) { Why = look.Why; return null; }
+                look.FitShrinker(c);
                 return look;
             }
             var top = Top(c);
             var gloves = Gloves(c);
             if (item.IsNeck)
             {
-                // The cut for this top; with a top the shops don't sell, the item as it is sold.
-                var allowed = c.NeckAllowed(top, comp[8, 0]);
-                int cut = allowed == null ? item.Drawable : c.NeckVersion(item, allowed);
-                if (cut < 0) return null;
-                look.Set(7, cut, item.Texture);
+                if (!look.PutNeck(item, c)) { Why = look.Why; return null; }
+                if (!look.FitMix(false, 7, c)) { Why = look.Why; return null; }
                 return look;
             }
             if (item.IsGloves)
@@ -367,11 +442,66 @@ namespace ClothingShop
                     look.Set(6, plain.Drawable, plain.Texture);
                     if (!look.FitLegs(c)) return null;
                 }
+                look.FitMixAll(c);
                 return look;
             }
             if (!item.IsGloves) look.KeepGloves(gloves, c);
             look.DropClashes(c);
+            look.FitMixAll(c);
             return look;
+        }
+
+        /// <summary>
+        /// A neck item on, as Rockstar's shop and equip code put it on: in the cut their shop offers with
+        /// this top and under-layer. Where their equip check doesn't then let it stay over the
+        /// under-layer (a tie over an open collar, a loose tie over a buttoned one), their code changes
+        /// the under-layer first: to the one it picks for anyone, else to the first in its list the
+        /// player owns (here: that the jacket was also measured to take). False when nothing does, with
+        /// Why set. With a top the shops don't sell, the item goes on as it is sold.
+        /// </summary>
+        private bool PutNeck(Item item, Catalog c)
+        {
+            var top = Top(c);
+            var rule = c.Neck(top, comp[8, 0], comp[8, 1]);
+            if (rule == null) { Set(7, item.Drawable, item.Texture); return true; }
+            int cut = c.NeckVersion(item, rule.Offered);
+            if (cut < 0) { Why = "This doesn't go with the top you are wearing."; return false; }
+            if (!rule.Kept.Contains(Catalog.PartKey(false, 7, cut, item.Texture)))
+            {
+                var swap = c.SwapFor(rule, cut, item.Texture);
+                Form under = null;
+                if (swap != null && top.IsJacket)
+                {
+                    if (swap.Free != null) under = UsableUnder(c.FormAt(swap.Free[0], swap.Free[1]), top, c, false);
+                    if (under == null)
+                        foreach (var part in swap.Owned)
+                            if ((under = UsableUnder(c.FormAt(part[0], part[1]), top, c, true)) != null) break;
+                }
+                if (under == null)
+                {
+                    Why = top.IsJacket ? "You don't own a shirt this goes over that fits under your jacket."
+                                       : "This doesn't go with the top you are wearing.";
+                    return false;
+                }
+                var gloves = Gloves(c);
+                PutUnder(under, top, c);
+                var after = c.Neck(top, comp[8, 0], comp[8, 1]);
+                int kept = c.NeckVersion(item, after.Kept);
+                if (kept < 0) { Why = "This doesn't go with the top you are wearing."; return false; }
+                Set(7, kept, item.Texture);
+                // The new shirt brings its own arms: gloves go back on them, and the wrist rule is checked again.
+                KeepGloves(gloves, c);
+                DropClashes(c);
+                return true;
+            }
+            Set(7, cut, item.Texture);
+            return true;
+        }
+
+        private static Form UsableUnder(Form form, Item jacket, Catalog c, bool mustOwn)
+        {
+            if (form == null || !c.FormAllowed(form, jacket)) return null;
+            return !mustOwn || c.IsOwned(form.Owner) ? form : null;
         }
 
         /// <summary>The gloves off: the bare arms they were a version of. Null when not wearing sold gloves.</summary>
@@ -453,6 +583,8 @@ namespace ClothingShop
             }
             look.KeepGloves(Gloves(c), c);
             look.DropClashes(c);
+            look.FitMixAll(c);
+            foreach (var p in Props) look.FitMix(true, p, c);
             return look;
         }
 

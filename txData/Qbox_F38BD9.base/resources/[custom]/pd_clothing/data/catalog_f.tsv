@@ -1,4 +1,4 @@
-#v1 build=3258 sex=f rows=8007 version=0c981e622758
+#v1 build=3258 sex=f rows=7968 version=0422ad6077c0
 #key	kind	slot	drawable	texture	gxt	name	menu	group	tier	price	flags	torso	decal	under	collection	localIndex
 h237950fb	c	11	107	0	CLO_EXF_AU_25_0	Gray Cashmere Coat	Tops	Coats	0	299	24	6:0		0:0	Female_Apt01	25
 h3ed8014c	c	11	139	0	CLO_EXF_EU_12_0	Black Cashmere Coat	Tops	Coats	0	60	24	6:0		0:0	mp_f_executive_01	12
@@ -5720,45 +5720,6 @@ h9679bcc6	c	7	63	2	CLO_L2F_T_13_2	Tan Plaid Woolen Scarf	Accessories	Scarves	2	1
 hf522fa17	c	7	63	3	CLO_L2F_T_13_3	Gray Plaid Woolen Scarf	Accessories	Scarves	2	1750	0				mp_f_luxe_02	10
 he0fdd1cd	c	7	63	4	CLO_L2F_T_13_4	Black Plaid Woolen Scarf	Accessories	Scarves	2	1750	0				mp_f_luxe_02	10
 hd1cb3368	c	7	63	5	CLO_L2F_T_13_5	Peach Plaid Woolen Scarf	Accessories	Scarves	2	1750	0				mp_f_luxe_02	10
-h979de362	c	7	21	0	CLO_HSTF_T_2_0	White Skinny Tie	Accessories	Ties	0	20	0				Female_Heist	2
-h44f53e12	c	7	21	1	CLO_HSTF_T_2_1	Gray Skinny Tie	Accessories	Ties	0	20	0				Female_Heist	2
-h9b576ad1	c	7	21	2	CLO_HSTF_T_2_2	Black Skinny Tie	Accessories	Ties	0	20	0				Female_Heist	2
-had084a80	c	7	23	0	CLO_HSTF_T_4_0	Black Bow Tie	Accessories	Ties	0	179	0				Female_Heist	4
-he641bcf2	c	7	23	1	CLO_HSTF_T_4_1	White Bow Tie	Accessories	Ties	0	179	0				Female_Heist	4
-hd397979e	c	7	23	2	CLO_HSTF_T_4_2	Red Bow Tie	Accessories	Ties	0	179	0				Female_Heist	4
-h8f33f864	c	7	20	0	CLO_HSTF_T_1_0	Charcoal Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h15a20532	c	7	20	1	CLO_HSTF_T_1_1	Khaki Hatch Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h23cfa18d	c	7	20	2	CLO_HSTF_T_1_2	White Stripy Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h5230fe4f	c	7	20	3	CLO_HSTF_T_1_3	Green Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-he0ca9b84	c	7	20	4	CLO_HSTF_T_1_4	Purple Diamond Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h5ea7973c	c	7	20	5	CLO_HSTF_T_1_5	Fuchsia Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h6971acd0	c	7	20	6	CLO_HSTF_T_1_6	Gray Diamond Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h773c4865	c	7	20	7	CLO_HSTF_T_1_7	Tan Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h85f165cf	c	7	20	8	CLO_HSTF_T_1_8	Blue Stripy Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-ha3bf216e	c	7	20	9	CLO_HSTF_T_1_9	Teal Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h4b1b2465	c	7	20	10	CLO_HSTF_T_1_10	Orange Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h78447eb7	c	7	20	11	CLO_HSTF_T_1_11	Blue Diamond Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h87251c7c	c	7	20	12	CLO_HSTF_T_1_12	Tan Stripy Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-h938f3550	c	7	20	13	CLO_HSTF_T_1_13	Pink Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-ha1dad1e7	c	7	20	14	CLO_HSTF_T_1_14	Green Diamond Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-hb00bee49	c	7	20	15	CLO_HSTF_T_1_15	Blue Hatch Loose Tie	Accessories	Ties	1	149	0				Female_Heist	1
-hfbae76d5	c	7	22	0	CLO_HSTF_T_3_0	Charcoal Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-he96fd258	c	7	22	1	CLO_HSTF_T_3_1	Khaki Hatch Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-he034bfe2	c	7	22	2	CLO_HSTF_T_3_2	White Stripy Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-hce031b7f	c	7	22	3	CLO_HSTF_T_3_3	Green Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-hfcdc7939	c	7	22	4	CLO_HSTF_T_3_4	Purple Diamond Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-hef21ddc4	c	7	22	5	CLO_HSTF_T_3_5	Fuchsia Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-hd862b046	c	7	22	6	CLO_HSTF_T_3_6	Gray Diamond Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-hcaad14db	c	7	22	7	CLO_HSTF_T_3_7	Tan Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-h4cb898f0	c	7	22	8	CLO_HSTF_T_3_8	Blue Stripy Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-h326b6456	c	7	22	9	CLO_HSTF_T_3_9	Teal Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-h01da7219	c	7	22	10	CLO_HSTF_T_3_10	Orange Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-hf8875f73	c	7	22	11	CLO_HSTF_T_3_11	Blue Diamond Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-he6b0bbc6	c	7	22	12	CLO_HSTF_T_3_12	Tan Stripy Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-h4ad1840a	c	7	22	13	CLO_HSTF_T_3_13	Pink Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-h3913e08f	c	7	22	14	CLO_HSTF_T_3_14	Green Diamond Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-h2e394ada	c	7	22	15	CLO_HSTF_T_3_15	Blue Hatch Straight Tie	Accessories	Ties	1	899	0				Female_Heist	3
-hc6330b99	c	7	19	0	CLO_HSTF_T_0_0	Black Loose Bow Tie	Accessories	Ties	2	1500	0				Female_Heist	0
 h826214c5	c	8	75	0	CLO_EXF_ES_0_0	Blue Sweater Shirt	Tops	Dress Shirts	0	269	0				mp_f_executive_01	0
 h95dd3bbb	c	8	75	1	CLO_EXF_ES_0_1	Black Sweater Shirt	Tops	Dress Shirts	0	269	0				mp_f_executive_01	0
 ha55edabe	c	8	75	2	CLO_EXF_ES_0_2	Check Sweater Shirt	Tops	Dress Shirts	0	269	0				mp_f_executive_01	0

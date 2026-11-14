@@ -299,12 +299,9 @@ def rules_rows(sex: Sex, entries: list, none_under: tuple) -> tuple:
       ucut   top drawable  under-layer drawables...   the under-layers sold on their own that pass their
                                                       check for this jacket
       nolegs top drawable  trousers drawables...       trousers Rockstar's rules don't let this top be worn with
-      nohat  hair drawable  hat drawables...           hats their rules keep off this hairstyle (they would clip)
-      nver   sold neck drawable  version drawables...   the other cuts of a neck item (worn in whichever suits)
-      nset   id  neck drawables...                    a set of neck drawables that can be worn
-      ntop   top drawable  set                        what goes with a closed top
-      njacket top drawable  group / nunder under-layer drawable  group / npair jacket group  under group  set
-                                                      what goes with a jacket over an under-layer"""
+      nohat, bhat, shrink, shrinker                   hats and hair: see hat_rows
+      nver, nset, nswap, nsmap, ntop, njacket, nunder, npair   neckwear: see neck_rows
+      nomix  worn slot  put-on slot  parts | parts     pairs Rockstar's equip check refuses: see mix_rows"""
     rows = [f"none\tneck\t{NECK_NONE[sex.sex]}", f"none\tunder\t{none_under[0]}"]
     rows += [f"blank\tunder\t{d}" for d in sorted(UNDER_BLANKS[sex.sex] - {none_under[0]})]
     for d in sorted({i.drawable for i in sex.slots["c3"]}):
@@ -333,7 +330,8 @@ def rules_rows(sex: Sex, entries: list, none_under: tuple) -> tuple:
     rows += toplegs_rows(sex, entries)
     rows += hat_rows(sex, entries)
     rows += under_rows(sex, entries)
-    rows += neck_rows(sex, entries, none_under)
+    rows += neck_rows(sex, entries, none_under, counts)
+    rows += mix_rows(sex, entries, counts)
     return rows, counts
 
 
@@ -357,15 +355,29 @@ def toplegs_rows(sex: Sex, entries: list) -> list:
 
 
 def hat_rows(sex: Sex, entries: list) -> list:
-    path = ROOT / "tools" / "clothing" / f"hats_{sex.sex}.json"
-    if not path.exists():
-        return []
-    sold = {e.item.drawable for e in entries if e.item.slot == "p0"}
+    """nohat  hair drawable  hat parts...   hats Rockstar's clothes shop greys out for this hairstyle
+    bhat   hair drawable  hat parts...   hats their barber takes off when you leave with this hairstyle
+    shrink hat drawable  colour           a hat that puts the hair-shrinking mask on while worn
+    shrinker drawable  colour             that mask (component 1, tag HAIR_SHRINK)
+    (rockstar.py hats; the shrinking hats are the ones the dump finds tagged SHRINK_HAIR)."""
     rows = []
-    for hair, hats in sorted(json.loads(path.read_text(encoding="utf-8"))["refused"].items(), key=lambda kv: int(kv[0])):
-        bad = sorted(set(hats) & sold)
-        if bad:
-            rows.append(f"nohat\t{hair}" + "".join(f"\t{d}" for d in bad))
+    path = ROOT / "tools" / "clothing" / f"hats_{sex.sex}.json"
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if "shop" not in data:
+            raise SystemExit(f"{path.name} is in the old format: run rockstar.py hats {sex.sex}")
+        sold = {(e.item.drawable, e.item.texture) for e in entries if e.item.slot == "p0"}
+        for hair, hats in sorted(data["shop"].items(), key=lambda kv: int(kv[0])):
+            bad = {tuple(h) for h in hats} & sold
+            if bad:
+                rows.append(f"nohat\t{hair}" + pairs_text(bad))
+        for hair, hats in sorted(data["barber"].items(), key=lambda kv: int(kv[0])):
+            rows.append(f"bhat\t{hair}" + pairs_text(tuple(h) for h in hats))
+    shrinker = next((i for i in sex.slots.get("c1", []) if "HAIR_SHRINK" in i.tags), None)
+    shrinking = [i for i in sex.slots.get("p0", []) if "SHRINK_HAIR" in i.tags]
+    if shrinker is not None and shrinking:
+        rows.append(f"shrinker\t{shrinker.drawable}\t{shrinker.texture}")
+        rows += [f"shrink\t{i.drawable}\t{i.texture}" for i in shrinking]
     return rows
 
 
@@ -432,32 +444,39 @@ _NECK = {}
 
 
 def neck_data(sex: Sex):
-    """What Rockstar's shop offers at the neck with every outfit (rockstar.py neck), or None. Returns
-    (data, proxies): base-game neck items aren't in their DLC menus, so each takes the answers of the
-    DLC item their data marks as the same shape (tag DRAW_<its drawable>)."""
+    """What Rockstar's shop offers at the neck with every outfit, and what their equip code then keeps
+    (rockstar.py neck), or None. Returns (data, proxies, parts_of): base-game neck items aren't in
+    their DLC menus, so each takes the answers of the DLC item their data marks as the same shape
+    (tag DRAW_<its drawable>); parts_of maps a neck class id to its parts."""
     if sex.sex not in _NECK:
         path = ROOT / "tools" / "clothing" / f"neck_{sex.sex}.json"
         if not path.exists():
             _NECK[sex.sex] = None
         else:
             data = json.loads(path.read_text(encoding="utf-8"))
+            if "sets" not in data:
+                raise SystemExit(f"{path.name} is in the old format: run rockstar.py neck {sex.sex}")
             listed = set(data["listed"])
-            tags = {}
+            first = {}
             for item in sex.slots["c7"]:
-                tags.setdefault(item.drawable, item)
+                first.setdefault(item.drawable, item)
             proxies = {}
-            for d, item in tags.items():
+            for d, item in first.items():
                 if item.is_base and display_name(item)[0]:
-                    same = sorted(x for x in listed if f"DRAW_{d}" in tags[x].tags)
+                    same = sorted(x for x in listed if not first[x].is_base and f"DRAW_{d}" in first[x].tags)
                     if same:
                         proxies[d] = same[0]
-            _NECK[sex.sex] = (data, proxies)
+            parts_of = [[tuple(p) for p in members] for members in data["necks"]]
+            _NECK[sex.sex] = (data, proxies, parts_of)
     return _NECK[sex.sex]
 
 
-def neck_offered(raw: list, proxies: dict) -> set:
-    offered = set(raw)
-    return offered | {base for base, dlc in proxies.items() if dlc in offered}
+def neck_parts(found, set_id: int) -> set:
+    """The neck parts (drawable, colour) of one of the file's sets, with the base-game items that
+    stand in for a DLC item of the same shape (in the same colour) added."""
+    data, proxies, parts_of = found
+    parts = {p for cls in data["sets"][set_id] for p in parts_of[cls]}
+    return parts | {(base, t) for base, dlc in proxies.items() for d, t in list(parts) if d == dlc}
 
 
 def neck_entries(sex: Sex, entries: list, excluded: Counter, refused: dict, none_under: tuple, stats: Counter) -> None:
@@ -476,7 +495,7 @@ def neck_entries(sex: Sex, entries: list, excluded: Counter, refused: dict, none
         stats["seen"] += named
         excluded["neckwear: Rockstar's shop rules not worked out yet (run rockstar.py neck)"] += named
         return
-    data, proxies = found
+    data, proxies, _ = found
     # The cuts of one item carry the same colours under the same names, give or take a renamed
     # colour or two between the base game and a later pack.
     styles = []      # [(names of the first cut found, [drawables])]
@@ -490,15 +509,9 @@ def neck_entries(sex: Sex, entries: list, excluded: Counter, refused: dict, none
                 break
         else:
             styles.append((names, [d]))
-    tops = {e.item.drawable for e in entries if e.item.slot == "c11" and not e.layer}
-    jackets = {e.item.drawable for e in entries if e.layer}
-    unders = {f[1] for e in entries for f in e.forms or ()} | {none_under[0]}
     ever = set()
-    for d in tops:
-        ever |= neck_offered(data["tops"].get(str(d), []), proxies)
-    for d in jackets:
-        for u in unders:
-            ever |= neck_offered(data["jackets"].get(str(d), {}).get(str(u), []), proxies)
+    for entry in data["tops"] + data["jackets"]:
+        ever |= {d for d, _ in neck_parts(found, entry["offered"])}
     bad = refused.get("c7", set())
     for names, drawables in styles:
         stats["seen"] += len(names)
@@ -517,50 +530,138 @@ def neck_entries(sex: Sex, entries: list, excluded: Counter, refused: dict, none
         stats["neck_styles"] += 1
 
 
-def neck_rows(sex: Sex, entries: list, none_under: tuple) -> list:
-    """The neck tables of data/rules_<sex>.tsv. Outfits that allow the same things share a set;
-    jackets and under-layers that behave alike share a group, so the jacket-over-under-layer table
-    stays small."""
+def pairs_text(parts) -> str:
+    return "".join(f"\t{d}:{t}" for d, t in sorted(parts))
+
+
+def neck_rows(sex: Sex, entries: list, none_under: tuple, stats: Counter) -> list:
+    """The neck tables of data/rules_<sex>.tsv, colour by colour:
+      nver    sold neck drawable  version drawables...    the other cuts of a neck item
+      nset    id  neck parts (drawable:colour)...         a set of neck parts
+      nswap   id  free|-  fallback 0|1  owned parts...    what their equip code does to the under-layer when
+                                                          a neck item goes on that it refuses: the part it
+                                                          puts on for anyone ("-": none), else the first
+                                                          of `owned` the player owns, else (fallback 1)
+                                                          the neck item can't stay on
+      nsmap   id  set:swap...                             which neck parts (a set) take which swap
+      ntop    top part  offered set  kept set  swap map   a closed top: what their shop offers at the neck,
+                                                          and what their equip code lets stay on
+      njacket jacket part  group / nunder  under-layer part  group
+      npair   jacket group  under group  offered set  kept set  swap map
+    Outfits that allow the same things share a set; jackets and under-layers that behave alike share
+    a group, so the jacket-over-under-layer table stays small."""
     found = neck_data(sex)
     styles = [e for e in entries if e.neck and e.item.texture == min(x.item.texture for x in entries
                                                                     if x.neck and x.item.drawable == e.item.drawable)]
     if found is None or not styles:
         return []
-    data, proxies = found
+    data, proxies, parts_of = found
     rows = [f"nver\t{e.item.drawable}" + "".join(f"\t{d}" for d in e.neck[1:]) for e in styles]
-    sold = {d for e in styles for d in e.neck}
-    sets = {frozenset(): 0}
+    sold_drawables = {d for e in styles for d in e.neck}
+    sold_colours = defaultdict(set)
+    for e in entries:
+        if e.neck:
+            for d in e.neck:
+                sold_colours[d].add(e.item.texture)
+    sets, swaps, maps = {frozenset(): 0}, {}, {(): 0}
 
-    def set_id(raw: list) -> int:
-        return sets.setdefault(frozenset(neck_offered(raw, proxies) & sold), len(sets))
+    def set_id(raw_id: int) -> int:
+        parts = frozenset(p for p in neck_parts(found, raw_id) if p[0] in sold_drawables and p[1] in sold_colours[p[0]])
+        return sets.setdefault(parts, len(sets))
 
-    for d in sorted({e.item.drawable for e in entries if e.item.slot == "c11" and not e.layer}):
-        chosen = set_id(data["tops"].get(str(d), []))
-        if chosen:
-            rows.append(f"ntop\t{d}\t{chosen}")
-    unders = sorted({f[1] for e in entries for f in e.forms or ()} | {none_under[0]})
-    asked = {none_under[0]: data.get("none", none_under[0])}       # the file may know "nothing" by another drawable
-    matrix = {}
-    for d in sorted({e.item.drawable for e in entries if e.layer}):
-        answers = data["jackets"].get(str(d), {})
-        matrix[d] = tuple(set_id(answers.get(str(asked.get(u, u)), [])) for u in unders)
+    def swap_map(raw: dict) -> int:
+        if not raw:
+            return 0
+        by_swap = defaultdict(set)
+        for cls, v in raw.items():
+            key = (tuple(v["free"]) if v["free"] else None, bool(v["fallback"]), tuple(tuple(p) for p in v["owned"]))
+            swap = swaps.setdefault(key, len(swaps) + 1)
+            parts = {p for p in parts_of[int(cls)] if p[0] in sold_drawables}
+            parts |= {(base, t) for base, dlc in proxies.items() for d, t in list(parts) if d == dlc}
+            by_swap[swap] |= parts
+        entries_ = tuple(sorted((sets.setdefault(frozenset(parts), len(sets)), swap) for swap, parts in by_swap.items()))
+        return maps.setdefault(entries_, len(maps))
+
+    sold_tops = {(e.item.drawable, e.item.texture) for e in entries if e.item.slot == "c11"}
+    for e in data["tops"]:
+        offered, kept, smap = set_id(e["offered"]), set_id(e["strict"]), swap_map(e.get("swap"))
+        for d, t in e["top"]:
+            if (d, t) in sold_tops and (offered or kept):
+                rows.append(f"ntop\t{d}\t{t}\t{offered}\t{kept}\t{smap}")
+    # Jacket colour classes x under-layer classes -> (offered, kept, swaps); grouped by identical rows/columns.
+    cells = {}
+    jackets, unders = {}, {}
+    for e in data["jackets"]:
+        j, u = tuple(map(tuple, e["top"])), tuple(map(tuple, e["under"]))
+        jackets[j[0]], unders[u[0]] = j, u
+        cells[(j[0], u[0])] = (set_id(e["offered"]), set_id(e["strict"]), swap_map(e.get("swap")))
+        stats["neck_swaps"] += len(e.get("swap", {}))
+    u_order = sorted(unders)
     jacket_groups, under_groups = {}, {}
-    for d, row in matrix.items():
-        rows.append(f"njacket\t{d}\t{jacket_groups.setdefault(row, len(jacket_groups))}")
-    for index, u in enumerate(unders):
+    j_group = {}
+    for j in sorted(jackets):
+        row = tuple(cells.get((j, u), (0, 0, 0)) for u in u_order)
+        j_group[j] = jacket_groups.setdefault(row, len(jacket_groups))
+    u_group = {}
+    for index, u in enumerate(u_order):
         column = tuple(row[index] for row in jacket_groups)
-        rows.append(f"nunder\t{u}\t{under_groups.setdefault(column, len(under_groups))}")
-    for row, j in jacket_groups.items():
+        u_group[u] = under_groups.setdefault(column, len(under_groups))
+    for j, members in sorted(jackets.items()):
+        for d, t in members:
+            if (d, t) in sold_tops:
+                rows.append(f"njacket\t{d}\t{t}\t{j_group[j]}")
+    for u, members in sorted(unders.items()):
+        for d, t in members:
+            rows.append(f"nunder\t{d}\t{t}\t{u_group[u]}")
+    for row, jg in jacket_groups.items():
         seen = set()
-        for index, u in enumerate(unders):
-            g = under_groups[tuple(r[index] for r in jacket_groups)]
-            if row[index] and g not in seen:
-                seen.add(g)
-                rows.append(f"npair\t{j}\t{g}\t{row[index]}")
+        for index, u in enumerate(u_order):
+            ug = u_group[u]
+            if ug in seen or row[index] == (0, 0, 0):
+                continue
+            seen.add(ug)
+            rows.append(f"npair\t{jg}\t{ug}\t" + "\t".join(str(x) for x in row[index]))
+    for key, index in sorted(swaps.items(), key=lambda kv: kv[1]):
+        free, fallback, owned = key
+        rows.append(f"nswap\t{index}\t{'%d:%d' % free if free else '-'}\t{int(fallback)}" + pairs_text(owned))
+    for entries_, index in sorted(maps.items(), key=lambda kv: kv[1]):
+        if index:
+            rows.append(f"nsmap\t{index}" + "".join(f"\t{s}:{w}" for s, w in entries_))
     for members, index in sorted(sets.items(), key=lambda kv: kv[1]):
         if index:
-            rows.append(f"nset\t{index}" + "".join(f"\t{d}" for d in sorted(members)))
+            rows.append(f"nset\t{index}" + pairs_text(members))
+    stats["neck_sets"], stats["neck_swap_kinds"] = len(sets) - 1, len(swaps)
     return rows
+
+
+def mix_rows(sex: Sex, entries: list, stats: Counter) -> list:
+    """nomix  worn slot  put-on slot  worn parts  |  put-on parts
+    Pairs Rockstar's equip check (CAN_PED_COMPONENT_ITEM_MIX_WITH_ITEM_MP, rockstar.py mix) refuses,
+    where at least one side is an accessory (neckwear, hats, glasses, earrings, watches, bracelets).
+    The first is what is already worn: their equip code takes it off (an accessory) or swaps it (a
+    garment) when the second goes on. Parts are drawable:colour, as the menu can put them on."""
+    path = ROOT / "tools" / "clothing" / f"mix_{sex.sex}.json"
+    if not path.exists():
+        return []
+    rows = []
+    for slot_a, parts_a, slot_b, parts_b in json.loads(path.read_text(encoding="utf-8"))["refused"]:
+        # Neck items against the top, the under-layer and the arms are the neck tables' business
+        # (neck_rows): asked there with the whole outfit on, which their tie check reads (a tucked shirt
+        # lets any tie go on). Asked pair by pair, they would refuse more than their shop does.
+        if {slot_a, slot_b} & {"c7"} and {slot_a, slot_b} & {"c11", "c8", "c3"}:
+            continue
+        rows.append(f"nomix\t{slot_a}\t{slot_b}" + pairs_text(map(tuple, parts_a)) + "\t|" + pairs_text(map(tuple, parts_b)))
+        stats[f"nomix {slot_a}/{slot_b}"] += len(parts_a) * len(parts_b)
+    return rows
+
+
+def mix_audit(sex: Sex) -> Counter:
+    """Pairs of garments (tops, under-layers, arms, trousers, shoes) Rockstar's equip check refuses:
+    our own rules decide those, so these only go into the report."""
+    path = ROOT / "tools" / "clothing" / f"mix_{sex.sex}.json"
+    if not path.exists():
+        return Counter()
+    return Counter({tuple(key.split("/")): n for key, n in json.loads(path.read_text(encoding="utf-8"))["audit"].items()})
 
 
 def estimate_prices(entries: list) -> None:
@@ -936,6 +1037,23 @@ def report_sex(lines: list, sex_name: str, entries, stats, excluded, unknown_tag
     lines.append("")
 
 
+def report_equip(lines: list, sex: Sex, counts: Counter) -> None:
+    """What Rockstar's equip code adds on top of their shop's menus (rockstar.py neck and mix)."""
+    lines.append("### Rockstar's equip code\n")
+    lines.append(f"- Neck: {counts['neck_sets']} sets of neck parts; {counts['neck_swaps']} outfit and neck-item "
+                 f"pairs where their shop offers the item but their equip code changes the shirt under the "
+                 f"jacket for it ({counts['neck_swap_kinds']} different swaps).")
+    pairs = sorted((k[6:], v) for k, v in counts.items() if k.startswith("nomix "))
+    if pairs:
+        lines.append("- Refused pairs with an accessory (worn/put on: part pairs): " +
+                     ", ".join(f"{k} {v:,}" for k, v in pairs) + ".")
+    audit = mix_audit(sex)
+    if audit:
+        lines.append("- Garment pairs their check refuses, which our own rules decide (worn/put on: part pairs): " +
+                     ", ".join(f"{a}/{b} {n:,}" for (a, b), n in sorted(audit.items())) + ".")
+    lines.append("")
+
+
 def main() -> None:
     build = load_meta()["build"]
     lines = ["# Clothing catalogue report", "",
@@ -948,6 +1066,7 @@ def main() -> None:
         rules += leg_rows
         version = write_catalog(sex_name, entries, build, rules)
         report_sex(lines, sex_name, entries, stats, excluded, unknown_tags, none_under)
+        report_equip(lines, sex, neck)
         print(f"{sex_name}: {stats['sellable']} sellable of {stats['seen']} (version {version}); "
               f"excluded {sum(excluded.values())}; neck {dict(neck)}; unchecked arms {dict(stats['unaudited_arms'])}")
     with open(REPORT, "w", encoding="utf-8", newline="\n") as f:

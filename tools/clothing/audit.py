@@ -239,18 +239,22 @@ def cmd_jackets(sex_name: str) -> list:
 
 
 def neck_rules(sex_name: str) -> dict:
-    """The neck tables of data/rules_<sex>.tsv, read the way the menu reads them."""
+    """The neck tables of data/rules_<sex>.tsv, read the way the menu reads them: parts are
+    (drawable, colour); ntop/npair give (offered set, kept set, swap map)."""
     rules = {"nver": {}, "ntop": {}, "njacket": {}, "nunder": {}, "npair": {}, "nset": {}}
+    pair = lambda text: tuple(int(x) for x in text.split(":"))
     for line in (DATA_DIR / f"rules_{sex_name}.tsv").read_text(encoding="utf-8").splitlines():
         f = line.split("\t")
         if f[0] == "nver":
             rules["nver"][int(f[1])] = [int(f[1])] + [int(x) for x in f[2:]]
-        elif f[0] in ("ntop", "njacket", "nunder"):
-            rules[f[0]][int(f[1])] = int(f[2])
+        elif f[0] == "ntop":
+            rules["ntop"][(int(f[1]), int(f[2]))] = tuple(int(x) for x in f[3:6])
+        elif f[0] in ("njacket", "nunder"):
+            rules[f[0]][(int(f[1]), int(f[2]))] = int(f[3])
         elif f[0] == "npair":
-            rules["npair"][(int(f[1]), int(f[2]))] = int(f[3])
+            rules["npair"][(int(f[1]), int(f[2]))] = tuple(int(x) for x in f[3:6])
         elif f[0] == "nset":
-            rules["nset"][int(f[1])] = {int(x) for x in f[2:]}
+            rules["nset"][int(f[1])] = {pair(x) for x in f[2:]}
     return rules
 
 
@@ -277,19 +281,22 @@ def cmd_neck(sex_name: str, per_style: int) -> list:
         versions = rules["nver"].get(int(f[3]), [int(f[3])])
 
         def cut(allowed: set):
-            return next((d for d in versions if d in allowed), None)
+            return next((d for d in versions if (d, int(f[4])) in allowed), None)
+
+        def kept(rule):
+            return rules["nset"].get(rule[1], set()) if rule else set()
 
         picks = []
-        fits = [t for t in closed if cut(rules["nset"].get(rules["ntop"].get(int(t[3]), 0), set())) is not None]
+        fits = [t for t in closed if cut(kept(rules["ntop"].get((int(t[3]), int(t[4]))))) is not None]
         for t in fits[::max(1, len(fits) // per_style)][:per_style]:
-            d = cut(rules["nset"][rules["ntop"][int(t[3])]])
+            d = cut(kept(rules["ntop"][(int(t[3]), int(t[4]))]))
             picks.append((t, d, [("c", 11, int(t[3]), int(t[4])), ("c", 3, *pair(t[12]))] + ([("c", 8, *pair(t[14]))] if t[14] else [])))
         over = []
         for j in jackets:
             if not j[14]:
                 continue
-            group = (rules["njacket"].get(int(j[3])), rules["nunder"].get(pair(j[14])[0]))
-            d = cut(rules["nset"].get(rules["npair"].get(group, 0), set()))
+            group = (rules["njacket"].get((int(j[3]), int(j[4]))), rules["nunder"].get(pair(j[14])))
+            d = cut(kept(rules["npair"].get(group)))
             if d is not None:
                 over.append((j, d))
         for j, d in over[::max(1, len(over) // per_style)][:per_style]:

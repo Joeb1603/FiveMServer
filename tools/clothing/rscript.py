@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "stuff-for-claude" / "GTAV Source" / "script" / "dev_ng"
 # Preprocessor switches: the shipped PC game. FEATURE_* (content packs) count as present.
-DEFINES = {"USE_TU_CHANGES": True, "IS_DEBUG_BUILD": False, "USE_CLF_DLC": False, "USE_NRM_DLC": False,
+DEFINES = {"USE_TU_CHANGES": True, "USE_SP_DLC": False, "IS_DEBUG_BUILD": False, "USE_CLF_DLC": False, "USE_NRM_DLC": False,
            "IS_NEXTGEN_BUILD": True, "IS_JAPANESE_BUILD": False}
 
 TOKEN = re.compile(r'''
@@ -59,6 +59,18 @@ class Vec(Struct):
 
     def __repr__(self):
         return f"<<{self['x']}, {self['y']}, {self['z']}>>"
+
+
+def copied(value):
+    """A value as the script language passes it: structs, arrays and vectors are values, so storing
+    one (assigning it, returning it into a variable, passing it to a parameter that isn't `&`) makes
+    a copy. Without this, two variables filled from the same global (GET_PED_COMP_DATA_FOR_ITEM_MP
+    returns g_sTempCompData[0] for every item) would be one struct."""
+    if isinstance(value, Vec):
+        return value.copy()
+    if isinstance(value, Struct):
+        return type(value)({k: copied(v) for k, v in value.items()})
+    return value
 
 
 def as_vec(value):
@@ -440,6 +452,7 @@ class Script:
                     self.where.setdefault(start[0], (rel, start[1], number))
                     start = None
         self.enums = {}
+        self.const_names = {}            # CONST_INT X HASH("name") -> "name" (restriction tags)
         self.hash_names = {}             # hash -> the game name an enum entry was the HASH() of
         for rel in enum_files:
             self.read_enums((SOURCE / rel).read_text(encoding="latin-1"))
@@ -454,6 +467,8 @@ class Script:
         CONST_INT."""
         for name, value in re.findall(r"^\s*CONST_INT\s+(\w+)\s+(-?\d+)", text, re.M):
             self.enums.setdefault(name, int(value))
+        for name, value in re.findall(r'^\s*CONST_INT\s+(\w+)\s+HASH\s*\(\s*"([^"]*)"\s*\)', text, re.M):
+            self.const_names.setdefault(name, value)     # a tag constant: the tag's own name
         blocks = re.findall(r"^\s*((?:STRICT_|HASH_)?ENUM)\s+\w+(.*?)^\s*ENDENUM", preprocess(text.splitlines()), re.S | re.M)
         for kind, block in blocks:
             value = 0
@@ -512,7 +527,7 @@ class Script:
                 value = self.value(default, env)
             else:
                 value = 0
-            env[pname] = Cell({0: value.copy() if isinstance(value, Vec) else value}, 0)
+            env[pname] = Cell({0: copied(value)}, 0)
         try:
             self.run(body, env)
         except _Return as r:
@@ -537,7 +552,7 @@ class Script:
                 if s[2] == "+=" and (isinstance(value, str) or isinstance(cell.get(), str)):
                     cell.set(f"{cell.get() or ''}{value}")
                 elif s[2] == "=":
-                    cell.set(value.copy() if isinstance(value, Vec) else value)
+                    cell.set(copied(value))
                 else:
                     cell.set(self.arith("+" if s[2] == "+=" else "-", cell.get(), value))
             elif kind == "return":
@@ -548,7 +563,7 @@ class Script:
                 for name, init, is_struct in s[1]:
                     start = self.value(init, env) if init is not None else Vec() if is_struct == "vec" else \
                         Struct() if is_struct else 0
-                    env[name] = Cell({0: start.copy() if isinstance(start, Vec) else start}, 0)
+                    env[name] = Cell({0: copied(start)}, 0)
             elif kind == "switch":
                 subject = self.value(s[1], env)
                 running = False
