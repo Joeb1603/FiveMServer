@@ -146,4 +146,8 @@ Each milestone ends with a commit after its checks pass.
 - Checked: `shopcheck.py 35..45`; `pd_guns` greets and idles on the shared clerk and its wall still opens; forced `gives armed`: till emptied, hands up, $3,666 in the bag, shotgun out 4 s after the aim dropped; forced `fights`: shotgun at once; `pd_guns:enter` answered "There is nobody to serve you." meanwhile. The stores' 19 refusal checks still pass.
 - Found on the way: natives answer `1`, not `true`, in this runtime (an `== true` test on one silently failed); a bag whose registration reached the server before the object did was never removed, so every client now also clears a taken bag, and anything left of a scene once the post is idle.
 
-**Not built yet:** M6 (docs).
+**M6 done (docs and tests).** `CLAUDE.md` has the `pd_robbery` section, the edits to stock files and the known limits. `snippets/robbery_refusals_extras.lua` adds 21 checks on the safe code and the search (none failing; the search also paid a $119 wallet): no code while idle or emptying, none for somebody not aiming or unarmed, one note only, "already" on asking again, no search from the customer side, none ended at once, none twice.
+
+**Left for a person at the keyboard:** real aiming, shots, dry-fire, the E prompts and the mic (everything was driven through the dev hooks, which send what those would); opening a safe with a note; and anything with two players (control of the clerk changing hands mid-scene, two robbers, what a client that walks in half way sees).
+
+**Numbers worth a second look** (all in `robrules.py`, rebuilt with `build.py`): the 10-minute cooldown (Rockstar's is 2), 70% of clerks knowing the code and 40% of those lying, the clothes (x0.5) and gun shop (x3) cash, the gun clerk's 50% / 80% odds.
