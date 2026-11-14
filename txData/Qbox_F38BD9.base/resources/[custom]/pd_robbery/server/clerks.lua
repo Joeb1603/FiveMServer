@@ -10,8 +10,9 @@
 --   attack    he is fighting back
 --   flee      he ran for the back room
 --   dead      he was killed; the body stays until the store reopens
--- From the moment a hold-up starts (or he dies) the store is on its cooldown: at `reopenAt` everything
--- is cleared away and a new clerk turns up. Only `idle` stores serve customers.
+-- From the moment a hold-up starts (or he dies) the store waits to be put back: as soon as every player
+-- is away from it (the robbers died or left), or at `reopenAt` at the latest, everything is cleared away
+-- and a new clerk turns up. Only `idle` stores serve customers.
 
 Clerks = { posts = {} }
 
@@ -94,18 +95,25 @@ end
 function Clerks.reopen(post)
     remove(post)
     if Clerks.onReopen then Clerks.onReopen(post) end
-    post.reopenAt = nil
+    post.reopenAt, post.emptySince = nil, nil
     Clerks.setState(post, 'idle')
 end
 
 --- Called for each post once a second with the distance of the nearest player.
 local function tick(post, nearest)
     local now = GetGameTimer()
-    if post.reopenAt and now >= post.reopenAt then
-        -- Not under the eyes of somebody standing in the store: wait until they have left (a few minutes at most).
-        if nearest > 25.0 or now >= post.reopenAt + R.cooldownMs * 0.5 then
-            Clerks.reopen(post)
+    if post.reopenAt then
+        -- Nobody about any more (the robbers died or left): the store is put back straight away.
+        if nearest > R.resetRange then
+            post.emptySince = post.emptySince or now
+            if now - post.emptySince >= R.resetAfterMs then Clerks.reopen(post) end
+        else
+            post.emptySince = nil
         end
+    end
+    if post.reopenAt and now >= post.reopenAt then
+        -- Somebody is still standing in it: at the latest a few minutes after its time.
+        if now >= post.reopenAt + R.cooldownMs * 0.5 then Clerks.reopen(post) end
     end
     local ped = Clerks.ped(post)
     if post.ped and not ped then                 -- the entity went away under us (deleted by something else)

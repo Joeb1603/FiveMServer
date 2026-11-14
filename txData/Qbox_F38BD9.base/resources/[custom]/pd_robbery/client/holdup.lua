@@ -288,6 +288,15 @@ end
 
 -- ---- every client -------------------------------------------------------------------------------------------
 
+local CASH_BANK = 'SCRIPT\\MARKET_CASH_REGISTER'
+local bankLoaded = false
+
+--- Called when the player is no longer near any post: the sound bank can go.
+function Rob.leftPosts()
+    if bankLoaded then ReleaseNamedScriptAudioBank(CASH_BANK) end
+    bankLoaded = false
+end
+
 --- Deletes the scene's bag or till drawer at a post, if this client is the one that can.
 local function removeProp(post, name)
     local prop = Rob.prop(post, name)
@@ -302,6 +311,10 @@ end
 --- clears up when the store is back to normal.
 Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
     local id = post.id
+
+    -- The till's own sounds (the drawer, the cash) are in a sound bank the game only loads on request, as
+    -- Rockstar's hold-up script does while a player is at a store. Asked for until it is there.
+    if not bankLoaded then bankLoaded = RequestScriptAudioBank(CASH_BANK, false) and true or false end
 
     -- The map's till and the scene's till drawer are the same model: only one of them at a time.
     local till = state.state ~= 'idle' and Rob.prop(post, 'till')

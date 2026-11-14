@@ -22,15 +22,33 @@ THEIRS = {
     "tillShare": 0.75, "tillGrabs": 4,
     # Stores robbed in quick succession: the counter forgets after this long.
     "successionMs": 720000,
-    # Wanted stars: when the hold-up starts, from the third store in a row, from the fifth; clerk killed; a brawl.
-    "wantedFirst": 2, "wantedThird": 3, "wantedFifth": 4, "wantedKill": 3, "wantedMelee": 1,
+    # Online holds the police back this many seconds after the crime is reported (a random time in between).
+    "copDelayMin": 18, "copDelayMax": 28,
+    "wantedKill": 3,            # stars for killing the clerk
     "successionAttackMax": 4,   # the most the succession counter adds to the clerk's attack roll (out of 10)
     "clerkHealth": 200,
 }
 
 # ---- ours ----------------------------------------------------------------------------------------------------
 OURS = {
-    # How long a robbed store stays shut before a new clerk turns up. Theirs is two minutes
+    # ---- the police ----
+    # Stars for a hold-up: the first two stores in a row, from the third, from the fifth. Online gives 2 / 3 / 4
+    # the moment a gun is aimed; story mode gives 1, once the bag is on the counter. Ours start at story mode's
+    # and grow the way Online's do; unsilenced shots add one.
+    "wantedFirst": 1, "wantedThird": 2, "wantedFifth": 3, "wantedLoud": 1,
+    # When the police hear of it. A quiet hold-up in an empty store is only reported once the robbers have left
+    # (leaveRange metres from the counter) or have hung about for lingerMs after the register was done.
+    "leaveRange": 15.0, "lingerMs": 60000,
+    # Reported at once: an unsilenced shot, a bystander in the store, a clerk who fights or has run, and a clerk
+    # who was already suspicious: somebody stood in his store with a weapon out for suspiciousMs before aiming.
+    # For him the police also come quicker (their delay times copDelayQuick). A clerk who ran calls after fleeAlarmMs.
+    "suspiciousMs": 4000, "copDelayQuick": 0.5, "fleeAlarmMs": 5000,
+    # ---- putting the store back ----
+    # With every player further than resetRange for resetAfterMs (the robbers died or left), the store is put
+    # back at once: new clerk, nothing lying about. The till fills up again over cooldownMs.
+    "resetRange": 30.0, "resetAfterMs": 5000,
+    # How long a till takes to fill up again after its cash was taken (robbed again sooner, it holds that much
+    # less), and the longest a robbed store stays as it is with players still in it. Theirs is two minutes
     # (igb_smashandgrab_store_cooldown); a store pays $1,000-2,000, so ours is longer.
     "cooldownMs": 600000,
     # The safe code. Out of 100 clerks: this many know it; of those, this many lie about it; a liar
@@ -53,7 +71,7 @@ OURS.update({
     "simpleEmptyMs": 10000,     # how long their clerk takes to empty the till (at speed 1.0)
     "clothesCash": 0.5,         # a clothes shop's till against a store's
     "gunsCash": 3.0,            # a gun shop's
-    "gunsWanted": 3,            # stars for holding up a gun shop, at least
+    "gunsWanted": 2,            # stars for holding up a gun shop, at least
     "gunsFight": 50,            # out of 100 gun shop clerks, how many go for their gun the moment they are aimed at
     "gunsArmed": 80,            # of the rest, how many draw once nobody is aiming at them
     "gunsAccuracy": 40,

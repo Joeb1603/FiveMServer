@@ -27,6 +27,20 @@ local function showPrompt()
     EndTextCommandDisplayHelp(0, false, true, -1)
 end
 
+--- Is the shop's assistant serving? She is pd_robbery's while that resource runs, and doesn't while she is
+--- being robbed, has run off or is dead (the server refuses the same). Asked a few times a second.
+local servingShop, servingValue, servingAt = nil, true, 0
+local function serving(shop)
+    local now = GetGameTimer()
+    if servingShop ~= shop or now - servingAt >= 400 then
+        servingShop, servingAt, servingValue = shop, now, true
+        if GetResourceState('pd_robbery') == 'started' then
+            servingValue = exports.pd_robbery:servingAt(shop.circle, 15.0) and true or false
+        end
+    end
+    return servingValue
+end
+
 for _, shop in ipairs(Clothing.shops) do
     local point = lib.points.new({ coords = shop.circle, distance = MARKER_DRAW_RANGE, shop = shop })
 
@@ -34,7 +48,7 @@ for _, shop in ipairs(Clothing.shops) do
         if Clothing.inSession() then return end
         local near = self.currentDistance <= Clothing.CIRCLE_RADIUS
         drawCircle(self.shop, near)
-        if near and not IsPedInAnyVehicle(cache.ped, false) then
+        if near and not IsPedInAnyVehicle(cache.ped, false) and serving(self.shop) then
             showPrompt()
             if IsControlJustReleased(0, 38) then Clothing.enter(self.shop) end
         end

@@ -143,6 +143,9 @@ local function search(post, clerk)
         RequestAnimDict(SEARCH_DICT)
         local deadline = GetGameTimer() + 2000
         while not HasAnimDictLoaded(SEARCH_DICT) and GetGameTimer() < deadline do Wait(0) end
+        -- Both hands are needed: the weapon is put away for the search and taken out again after.
+        local inHand = GetSelectedPedWeapon(ped)
+        SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
         TaskTurnPedToFaceEntity(ped, clerk, 500)
         Wait(300)
         TaskPlayAnim(ped, SEARCH_DICT, SEARCH_ANIM, 4.0, -4.0, -1, 1 | 16, 0.0, false, false, false)
@@ -159,6 +162,7 @@ local function search(post, clerk)
             Wait(0)
         end
         StopAnimTask(ped, SEARCH_DICT, SEARCH_ANIM, -4.0)
+        if not IsEntityDead(ped) and inHand ~= joaat('WEAPON_UNARMED') then SetCurrentPedWeapon(ped, inHand, true) end
         local found = not aborted and lib.callback.await('pd_robbery:searchEnd', false, post.id)
         if found then
             searched[post.id] = true

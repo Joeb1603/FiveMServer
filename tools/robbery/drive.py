@@ -11,7 +11,8 @@ Commands, chained with `+`:
     unarm                put it away
     armed                report "a weapon is out"
     aim <ms>             report "aiming at the clerk" for that long (in the background)
-    shot [far]           report a shot (near the clerk unless `far`)
+    shot [far|quiet]     report a shot: loud and near the clerk; `far` = loud but not near; `quiet` = near, silenced
+    leave                walk out of the store (20 m)      cops    police within 150 m and the wanted level
     shout <level>        report shouting (0-1)
     take                 ask for the cash bag
     till                 run the till-by-hand scene
@@ -132,8 +133,19 @@ def run(command: list):
     if name == "aim":
         return live.lua(f"return exports.pd_robbery:devAim({int(args[0])})")
     if name == "shot":
-        near = "false" if args and args[0] == "far" else "true"
-        return live.lua(f"return exports.pd_robbery:devClaim('shot', {near})")
+        # bit 1 = near the clerk, bit 2 = loud (no silencer)
+        what = {"far": 2, "quiet": 1}.get(args[0], 3) if args else 3
+        return live.lua(f"return exports.pd_robbery:devClaim('shot', {what})")
+    if name == "leave":
+        # Walk out of the store: 20 m in front of the counter (further than the police rules' leaveRange).
+        return live.lua(CLERK + """local s2 = exports.pd_robbery:devState() local me = PlayerPedId()
+            local at = GetOffsetFromEntityInWorldCoords(ped, 0.0, 20.0, 0.0)
+            SetEntityCoordsNoOffset(me, at.x, at.y, at.z + 1.0, false, false, false) Wait(1500)
+            return #(GetEntityCoords(me) - GetEntityCoords(ped))""")
+    if name == "cops":
+        return live.lua("local me, n = GetEntityCoords(PlayerPedId()), 0 for _, p in ipairs(GetGamePool('CPed')) do local t = GetPedType(p) "
+                        "if (t == 6 or t == 27 or t == 29) and not IsEntityDead(p) and #(GetEntityCoords(p) - me) < 150.0 then n = n + 1 end end "
+                        "return ('%d cops within 150 m, wanted %d'):format(n, GetPlayerWantedLevel(PlayerId()))")
     if name == "shout":
         return live.lua(f"return exports.pd_robbery:devClaim('shout', {float(args[0])})")
     if name == "take":

@@ -63,6 +63,7 @@ local function attack(post)
     arm(post)
     U.cue(post, 'brave')
     Clerks.setState(post, 'attack')
+    Rob.alarm(post, 'fight')        -- a gunfight in a shop doesn't go unnoticed
 end
 
 --- A gun pointed at a gun shop clerk: about half the time he goes for his own at once.

@@ -1,4 +1,4 @@
-version	431815b335
+version	09e6627193
 rule	aimAngle	45
 rule	aimRange	5
 rule	bagRange	3
@@ -10,24 +10,32 @@ rule	cashMin	1000
 rule	clerkHealth	200
 rule	clothesCash	0.5
 rule	cooldownMs	600000
+rule	copDelayMax	28
+rule	copDelayMin	18
+rule	copDelayQuick	0.5
 rule	demandRange	8
 rule	despawnRange	120
 rule	fillFrom	0.5
 rule	fillFull	0.8
+rule	fleeAlarmMs	5000
 rule	gunsAccuracy	40
 rule	gunsArmed	80
 rule	gunsCash	3
 rule	gunsFight	50
-rule	gunsWanted	3
+rule	gunsWanted	2
 rule	knowsCode	70
+rule	leaveRange	15
 rule	liar	40
 rule	liarFalseNote	50
+rule	lingerMs	60000
 rule	micGain	4
 rule	micQuiet	0.3
 rule	rateAimed	0.25
 rule	rateBase	0.6
 rule	rateMax	1.75
 rule	rateMin	0.75
+rule	resetAfterMs	5000
+rule	resetRange	30
 rule	sceneDone	0.92
 rule	sceneMs	24133
 rule	searchMs	3000
@@ -40,6 +48,7 @@ rule	simpleEmptyMs	10000
 rule	spawnRange	80
 rule	successionAttackMax	4
 rule	successionMs	720000
+rule	suspiciousMs	4000
 rule	takenGunAmmo	24
 rule	theirCooldownMs	120000
 rule	tillEnterMs	867
@@ -51,11 +60,11 @@ rule	tillShare	0.75
 rule	walletChance	50
 rule	walletMax	120
 rule	walletMin	20
-rule	wantedFifth	4
-rule	wantedFirst	2
+rule	wantedFifth	3
+rule	wantedFirst	1
 rule	wantedKill	3
-rule	wantedMelee	1
-rule	wantedThird	3
+rule	wantedLoud	1
+rule	wantedThird	2
 rule	writeMs	6000
 model	bag	p_poly_bag_01_s
 model	staff	mp_m_shopkeep_01

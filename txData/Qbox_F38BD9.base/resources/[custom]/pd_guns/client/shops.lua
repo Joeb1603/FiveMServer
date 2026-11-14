@@ -54,6 +54,21 @@ local function showPrompt(locate)
     EndTextCommandDisplayHelp(0, false, true, -1)
 end
 
+--- Is the shop's clerk serving? He is pd_robbery's while that resource runs, and doesn't while he is being
+--- robbed, is fighting, has run off or is dead (the server refuses the same). Asked a few times a second.
+local servingShop, servingValue, servingAt = nil, true, 0
+local function serving(shop)
+    local now = GetGameTimer()
+    if servingShop ~= shop or now - servingAt >= 400 then
+        servingShop, servingAt, servingValue = shop, now, true
+        if GetResourceState('pd_robbery') == 'started' then
+            local at = shop.clerk.pos
+            servingValue = exports.pd_robbery:servingAt(vec3(at.x, at.y, at.z + 1.0), 4.0) and true or false
+        end
+    end
+    return servingValue
+end
+
 for _, shop in ipairs(Guns.shops) do
     local point = lib.points.new({ coords = shop.locates[0].pos, distance = NEAR_RANGE, shop = shop })
 
@@ -69,6 +84,7 @@ for _, shop in ipairs(Guns.shops) do
         if Guns.inSession() then return end
         local ped = cache.ped
         if IsPedInAnyVehicle(ped, false) then return end
+        if not serving(self.shop) then return end      -- no prompt for a shop that can't be used right now
         local locate = locateAt(self.shop, GetEntityCoords(ped))
         if not locate then return end
         showPrompt(locate)

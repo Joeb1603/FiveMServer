@@ -77,7 +77,7 @@ check('handsup: no till while there is a bag', ask('tillStart', id) == false)
 
 local before = cash()
 local got = ask('takeBag', id)
-check('the bag pays', type(got) == 'number' and got >= 1000 and got <= 2500)
+check('the bag pays', type(got) == 'number' and got > 0 and got <= 2500)   -- less than $1,000 if the till was emptied lately
 check('the bag pays once', ask('takeBag', id) == false)
 Wait(800)
 check('the cash arrived', type(got) == 'number' and cash() - before == got)

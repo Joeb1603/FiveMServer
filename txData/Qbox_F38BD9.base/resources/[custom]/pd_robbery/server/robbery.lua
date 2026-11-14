@@ -60,13 +60,16 @@ end
 
 --- The robbery's own record of a post, made the first time something happens there.
 local function begin(post, src)
+    local now = GetGameTimer()
     local factor = R[post.def.kind .. 'Cash'] or 1.0    -- clothes shops hold less than a store, gun shops more
+    -- A till that was emptied a moment ago has not filled up again yet.
+    local refill = post.takenAt and math.min(1.0, (now - post.takenAt) / R.cooldownMs) or 1.0
     local rob = {
-        startedAt = GetGameTimer(), by = src, factor = factor,
-        cash = math.floor(math.random(R.cashMin, R.cashMax) * factor),   -- what the till holds
+        startedAt = now, by = src, factor = factor,
+        cash = math.floor(math.random(R.cashMin, R.cashMax) * factor * refill),   -- what the till holds
         phase = 0.0, shout = 0.0, fill = 0.0,
         aim = {},       -- src -> time of their last "aiming at him" report
-        wanted = {},    -- src -> true once they got their stars for this robbery
+        wanted = {},    -- src -> what each player who took part has had from the police: { streak, stars }
         grabs = 0,      -- handfuls taken from the till by hand
     }
     post.rob = rob
@@ -74,21 +77,72 @@ local function begin(post, src)
     return rob
 end
 
---- Wanted stars for taking part in this robbery, once per player: more for stores robbed in quick succession.
+-- ---- the police -------------------------------------------------------------------------------------------
+-- Nobody is wanted for pointing a gun at a clerk in an empty store: the police have to hear of it first.
+-- `raiseAlarm` is that moment (see tools/robbery/robrules.py for what sets it off). From then on everybody
+-- who took part gets their stars, and the police set off after Rockstar's law response delay.
+
+--- The stars this robbery is worth to somebody on their `streak`-th store in a row, as things stand.
+local function starsFor(post, streak)
+    local rob = post.rob
+    local stars = streak <= 2 and R.wantedFirst or streak >= 5 and R.wantedFifth or R.wantedThird
+    if rob.loud then stars = stars + R.wantedLoud end
+    if rob.killed then stars = math.max(stars, R.wantedKill) end
+    if post.def.kind == 'guns' then stars = math.max(stars, R.gunsWanted) end
+    return math.floor(math.min(5, stars))
+end
+
+--- Gives one player who took part the stars they are due (again, if things have got worse since).
+local function sendStars(src, post)
+    local rob = post.rob
+    local part = rob.wanted[src]
+    if not part or part.gone then return end
+    local player = exports.qbx_core:GetPlayer(src)
+    local ped = GetPlayerPed(src)
+    if not player or ped == 0 then return end
+    -- Not for somebody who died over it (they are back at the PD with a clean sheet) or is long gone.
+    if player.PlayerData.metadata.isdead or GetEntityHealth(ped) <= 0 or #(GetEntityCoords(ped) - post.def.clerk.xyz) > 150.0 then
+        part.gone = true
+        return
+    end
+    if not part.streak then     -- this store counts once towards their run of stores
+        local cid, now = player.PlayerData.citizenid, GetGameTimer()
+        local streak = succession[cid]
+        if not streak or now - streak.last > R.successionMs then streak = { count = 0 } end
+        streak.count, streak.last = streak.count + 1, now
+        succession[cid] = streak
+        part.streak = streak.count
+    end
+    local stars = starsFor(post, part.streak)
+    if stars > (part.stars or 0) then
+        local delay = part.stars and 0 or rob.alarm.delay   -- the police are held back the first time only
+        part.stars = stars
+        TriggerClientEvent('pd_robbery:client:wanted', src, stars, delay)
+    end
+end
+
+--- The police hear of the robbery. `quick`: the clerk had his finger on the button already.
+local function raiseAlarm(post, reason, quick)
+    local rob = post.rob
+    if not rob then return end
+    if not rob.alarm then
+        local delay = math.random(math.floor(R.copDelayMin), math.floor(R.copDelayMax))
+        if quick then delay = math.floor(delay * R.copDelayQuick) end
+        rob.alarm = { at = GetGameTimer(), reason = reason, delay = delay }
+        if rob.by then
+            TriggerEvent('police:server:policeAlert', ('Store robbery: %s'):format(Rob.name(post.def)), nil, rob.by)
+        end
+    end
+    for src in pairs(rob.wanted) do sendStars(src, post) end
+end
+Rob.alarm = raiseAlarm
+
+--- This player is taking part in the robbery: they get their stars when (or if) the police hear of it.
 local function wanted(src, post)
     local rob = post.rob
-    if not rob or rob.wanted[src] then return end
-    rob.wanted[src] = true
-    local player = exports.qbx_core:GetPlayer(src)
-    if not player then return end
-    local cid, now = player.PlayerData.citizenid, GetGameTimer()
-    local streak = succession[cid]
-    if not streak or now - streak.last > R.successionMs then streak = { count = 0 } end
-    streak.count, streak.last = streak.count + 1, now
-    succession[cid] = streak
-    local stars = streak.count <= 2 and R.wantedFirst or streak.count >= 5 and R.wantedFifth or R.wantedThird
-    if post.def.kind == 'guns' then stars = math.max(stars, R.gunsWanted) end
-    TriggerClientEvent('pd_robbery:client:wanted', src, math.floor(stars))
+    if not rob then return end
+    if not rob.wanted[src] then rob.wanted[src] = {} end
+    if rob.alarm then sendStars(src, post) end
 end
 
 --- How many stores this player robbed in a row before this one (for the clerk's attack roll).
@@ -122,23 +176,29 @@ Rob.stopEmptying = stopEmptying
 
 -- ---- state changes ------------------------------------------------------------------------------------------
 
-local function startHoldUp(post, src)
+local function startHoldUp(post, src, witnesses)
+    local now = GetGameTimer()
     local rob = post.rob or begin(post, src)
-    rob.by, rob.aim[src] = src, GetGameTimer()
+    rob.by, rob.aim[src] = src, now
     post.robber = src
+    wanted(src, post)
     if Rob.onHoldUp and Rob.onHoldUp(post, src) then    -- he fights instead of giving in
-        wanted(src, post)
         return
     end
     post.rate = R.rateMin
     cue(post, 'begin')
     Clerks.setState(post, 'emptying')
-    wanted(src, post)
-    TriggerEvent('police:server:policeAlert', ('Store robbery in progress: %s'):format(Rob.name(post.def)), nil, src)
+    -- Somebody who stood about with a weapon out had him worried already: his finger was on the button.
+    if post.waryAt and now - post.waryAt >= R.suspiciousMs then
+        raiseAlarm(post, 'suspicious', true)
+    elseif type(witnesses) == 'number' and witnesses > 0 then
+        raiseAlarm(post, 'witness')     -- somebody else in the store saw it
+    end
 end
 
 local function finishEmptying(post)
     post.rob.phase = 1.0
+    post.rob.lingerAt = GetGameTimer() + R.lingerMs
     stopEmptying(post)
     cue(post, 'done')
     Clerks.setState(post, 'handsup')
@@ -155,6 +215,7 @@ local function flee(post, src)
         post.till = 'full'
     end
     post.robber = src or post.robber
+    post.rob.alarmDue = GetGameTimer() + R.fleeAlarmMs      -- out of reach, he calls the police
     cue(post, 'panic')
     if Rob.onFlee then Rob.onFlee(post) end
     Clerks.setState(post, 'flee')
@@ -169,7 +230,7 @@ end
 function Clerks.onReopen(post)
     deleteProp(post, 'bag')
     deleteProp(post, 'till')
-    post.rob, post.props, post.health, post.waryUntil = nil, nil, nil, nil
+    post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.cue, post.arms = nil, nil, nil, nil, nil, nil
     post.scene, post.act = nil, nil
 end
@@ -183,16 +244,17 @@ AddEventHandler('pd_robbery:server:clerkDied', function(id, was)
     elseif not post.bag and not post.till then
         post.till = 'full'      -- he never got round to it: the till is there for the taking
     end
-    -- Whoever killed him is wanted for it.
+    -- Whoever killed him is part of it, and it is murder now: more stars once the police hear of it.
+    local rob = post.rob
+    rob.killed = true
     local ped = Clerks.ped(post)
     local killer = ped and GetPedSourceOfDeath(ped) or 0
     if killer ~= 0 then
         for _, src in ipairs(GetPlayers()) do
-            if GetPlayerPed(src) == killer then
-                TriggerClientEvent('pd_robbery:client:wanted', tonumber(src), math.floor(R.wantedKill))
-            end
+            if GetPlayerPed(src) == killer then wanted(tonumber(src), post) end
         end
     end
+    if rob.alarm then raiseAlarm(post, 'killed') end
     Clerks.publish(post)
 end)
 
@@ -204,7 +266,7 @@ local claims = {}
 function claims.armed(post, src, ped)
     if not armed(ped) then return end
     if post.state == 'idle' then
-        post.robber, post.waryUntil = src, GetGameTimer() + WARY_MS
+        post.robber, post.waryUntil, post.waryAt = src, GetGameTimer() + WARY_MS, GetGameTimer()
         cue(post, 'scared')
         Clerks.setState(post, 'wary')
     elseif post.state == 'wary' then
@@ -215,23 +277,32 @@ function claims.armed(post, src, ped)
 end
 
 --- Somebody is aiming at him: that is the demand. Keeps coming while they keep aiming.
-function claims.aim(post, src, ped)
+--- `witnesses` = how many bystanders the client counts in the store.
+function claims.aim(post, src, ped, witnesses)
     if not armed(ped) then return end
     if post.state == 'idle' or post.state == 'wary' then
-        startHoldUp(post, src)
+        startHoldUp(post, src, witnesses)
     elseif post.rob and (post.state == 'emptying' or post.state == 'handsup') then
         post.rob.aim[src] = GetGameTimer()
         wanted(src, post)
     end
 end
 
---- A shot in the store. `near` = it went off within shotRange of him.
-function claims.shot(post, src, ped, near)
+--- A shot in the store. `what`: bit 1 = it went off within shotRange of him, bit 2 = it was loud (no
+--- silencer). `true` stands for both.
+function claims.shot(post, src, ped, what)
     if not armed(ped) then return end
+    local near = what == true or (type(what) == 'number' and what & 1 ~= 0)
+    local loud = what == true or (type(what) == 'number' and what & 2 ~= 0)
     if post.state == 'idle' or post.state == 'wary' then
         flee(post, src)                 -- shooting before he was told what to do: he runs
-        wanted(src, post)
-    elseif post.state == 'emptying' and near then
+    end
+    if post.rob then wanted(src, post) end
+    if loud and post.rob then           -- a shot the street can hear: the police are called
+        post.rob.loud = true
+        raiseAlarm(post, 'shots')
+    end
+    if post.state == 'emptying' and near then
         local rob = post.rob
         rob.shout = math.min(MAX_SHOUT, rob.shout + R.shotShout)
         rob.intimidated = true          -- he won't dare lie about the safe code later
@@ -264,7 +335,7 @@ RegisterNetEvent('pd_robbery:server:claim', function(id, kind, arg)
     local post = Clerks.posts[tonumber(id) or 0]
     local handler = type(kind) == 'string' and claims[kind]
     if not post or not handler or not LIMITS[kind] or limited(src, kind) then return end
-    if post.state == 'dead' or not Clerks.ped(post) then return end
+    if (post.state == 'dead' and kind ~= 'shot') or not Clerks.ped(post) then return end
     local player, ped = robber(src, post)
     if not player then return end
     handler(post, src, ped, arg)
@@ -296,6 +367,27 @@ end)
 -- What server/extras.lua shares with this file.
 Rob.util = { limited = limited, robber = robber, armed = armed, cue = cue, wanted = wanted, begin = begin }
 
+--- The police hear of a quiet robbery when the robbers have left, when they hang about too long after the
+--- register was done, or a few seconds after the clerk got away from them.
+local function alarmChecks(post, now)
+    local rob = post.rob
+    if rob.alarm then return end
+    if rob.alarmDue and now >= rob.alarmDue then return raiseAlarm(post, 'clerk') end
+    if rob.lingerAt and now >= rob.lingerAt and post.state == 'handsup' then return raiseAlarm(post, 'linger') end
+    for src, part in pairs(rob.wanted) do
+        local ped = GetPlayerPed(src)
+        if ped == 0 then
+            part.gone = true
+        elseif not part.gone then
+            if GetEntityHealth(ped) <= 0 then
+                part.gone = true                            -- died over it: nothing more to answer for
+            elseif #(GetEntityCoords(ped) - post.def.clerk.xyz) > R.leaveRange then
+                return raiseAlarm(post, 'left')
+            end
+        end
+    end
+end
+
 -- ---- the clock ----------------------------------------------------------------------------------------------
 
 local function aimedAt(rob, now)
@@ -325,6 +417,7 @@ local function tickPost(post, now, dt)
 
     local rob = post.rob
     if not rob then return end
+    alarmChecks(post, now)
     if post.state == 'emptying' then
         -- Their speed rule: base plus how loud the robbers are, a bit more while he is aimed at.
         rob.shout = math.max(0.0, rob.shout - R.shoutDecay * dt / R.shoutDecayMs)
@@ -351,7 +444,11 @@ CreateThread(function()
         local dt = now - last
         last = now
         for _, post in pairs(Clerks.posts) do
-            if post.state ~= 'dead' and (post.state ~= 'idle' or post.ped) then tickPost(post, now, dt) end
+            if post.state == 'dead' then
+                if post.rob then alarmChecks(post, now) end
+            elseif post.state ~= 'idle' or post.ped then
+                tickPost(post, now, dt)
+            end
         end
     end
 end)
@@ -374,6 +471,7 @@ lib.callback.register('pd_robbery:takeBag', function(src, id)
     local player, ped = robber(src, post)
     if not player or #(GetEntityCoords(ped) - post.def.scene.xyz) > R.bagRange then return false end
     post.bag = 'taken'      -- before anything can yield: nobody takes it twice
+    post.takenAt = GetGameTimer()
     deleteProp(post, 'bag')
     Clerks.publish(post)
     wanted(src, post)
@@ -404,6 +502,7 @@ lib.callback.register('pd_robbery:tillGrab', function(src, id)
     local player, ped = robber(src, post)
     if not player or #(GetEntityCoords(ped) - post.def.till.xyz) > R.tillRange then return false end
     rob.grabs, rob.lastGrab = rob.grabs + 1, now
+    post.takenAt = now
     local low = math.floor(R.cashMin * rob.factor * R.tillShare / R.tillGrabs + 0.5)
     local high = math.floor(R.cashMax * rob.factor * R.tillShare / R.tillGrabs + 0.5)
     local amount = math.min(math.random(low, high), math.floor(R.cashCap * rob.factor / R.tillGrabs))
@@ -456,6 +555,8 @@ exports('devPost', function(id)
     local rob, now = post.rob, GetGameTimer()
     return {
         state = post.state, bag = post.bag, till = post.till, rate = post.rate, robber = post.robber,
+        alarm = rob and rob.alarm and rob.alarm.reason or nil, copDelay = rob and rob.alarm and rob.alarm.delay or nil,
+        loud = rob and rob.loud or nil, stars = rob and rob.wanted or nil,
         reopenIn = post.reopenAt and math.ceil((post.reopenAt - now) / 1000) or nil,
         cash = rob and rob.cash, phase = rob and rob.phase, fill = rob and rob.fill, shout = rob and rob.shout,
         grabs = rob and rob.grabs, aimed = rob and aimedAt(rob, now) or false,

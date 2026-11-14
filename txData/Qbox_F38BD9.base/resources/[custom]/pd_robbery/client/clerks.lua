@@ -124,6 +124,7 @@ CreateThread(function()
         local pos = GetEntityCoords(player)
         local post = nearestPost(pos)
         if post ~= near then
+            if near and not post and Rob.leftPosts then Rob.leftPosts() end
             near, clerk = post, nil
         end
         if near then
@@ -166,6 +167,15 @@ exports('clerkAt', function(coords, range)
     local post, ped = Rob.near()
     if not post or not ped or IsEntityDead(ped) or #(coords - post.clerk.xyz) > (range or 3.0) then return nil, false, false end
     return ped, Rob.state(post).state == 'idle', NetworkHasControlOfEntity(ped)
+end)
+
+--- For a shop's own "press E" prompt (pd_guns, pd_clothing): is somebody serving at the counter within
+--- `range` of a point? True where there is no post of ours.
+exports('servingAt', function(coords, range)
+    for _, post in pairs(Rob.posts) do
+        if #(coords - post.clerk.xyz) <= (range or 8.0) then return Rob.state(post).state == 'idle' end
+    end
+    return true
 end)
 
 exports('devState', function()

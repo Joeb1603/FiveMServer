@@ -99,14 +99,41 @@ local function stopHeadAnim(ped)
     end
 end
 
-RegisterNetEvent('pd_robbery:client:wanted', function(level)
+-- Three natives FiveM's Lua only has under their hash: SET_LAW_RESPONSE_DELAY_OVERRIDE(seconds),
+-- RESET_LAW_RESPONSE_DELAY_OVERRIDE() and SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME(player).
+local function setLawDelay(seconds) Citizen.InvokeNative(0xB45EFF719D8427A6, seconds + 0.0) end
+local function resetLawDelay() Citizen.InvokeNative(0x0032A6DBA562C518) end
+local function keepWantedThisFrame(player) Citizen.InvokeNative(0x4669B3ED80F24B4E, player) end
+
+--- The police have heard of it. `delay`: seconds they are held back before they set off (Rockstar's law
+--- response delay, as their hold-up script uses it); 0 when they are on their way already.
+RegisterNetEvent('pd_robbery:client:wanted', function(level, delay)
     local id = cache.playerId
     level = math.min(tonumber(level) or 0, GetMaxWantedLevel())
-    if level > GetPlayerWantedLevel(id) then
-        SetPlayerWantedLevel(id, level, false)
-        SetPlayerWantedLevelNow(id, false)
+    delay = tonumber(delay) or 0
+    if level <= GetPlayerWantedLevel(id) then return end
+    if delay > 0 then setLawDelay(delay) end
+    SetPlayerWantedLevel(id, level, delay > 0)
+    SetPlayerWantedLevelNow(id, delay > 0)
+    if delay > 0 then
+        SetTimeout((delay + 5) * 1000, resetLawDelay)
     end
 end)
+
+--- Bystanders in the store: living people who are neither a player nor the clerk.
+local witnessCount, witnessAt = 0, 0
+local function witnesses(post, clerk)
+    local now = GetGameTimer()
+    if now - witnessAt < 1000 then return witnessCount end
+    witnessAt, witnessCount = now, 0
+    for _, other in ipairs(GetGamePool('CPed')) do
+        if other ~= clerk and not IsPedAPlayer(other) and IsPedHuman(other) and not IsEntityDead(other)
+            and #(GetEntityCoords(other) - post.clerk.xyz) < 20.0 and (Rob.inMainRoom(post, other) or Rob.inStore(post, GetEntityCoords(other))) then
+            witnessCount = witnessCount + 1
+        end
+    end
+    return witnessCount
+end
 
 -- ---- the cash bag -------------------------------------------------------------------------------------------
 
@@ -247,22 +274,22 @@ CreateThread(function()
             local state = Rob.state(post)
             local now = GetGameTimer()
             local alive = clerk and not IsEntityDead(clerk)
-            local weapon = alive and weaponInHand(ped)
+            local weapon = clerk and weaponInHand(ped)      -- shots count with a dead clerk too: the one that killed him
             local aiming = false
 
             if weapon and (Rob.inMainRoom(post, ped) or Rob.inStore(post, pos)) then
-                if now - last.armed >= 1500 then
+                if alive and now - last.armed >= 1500 then
                     last.armed = now
                     claim(post, 'armed')
                 end
 
-                aiming = aimingAt(ped, clerk) and not IsPauseMenuActive()
+                aiming = alive and aimingAt(ped, clerk) and not IsPauseMenuActive()
                 if aiming and now - last.aim >= 400 then
                     -- The first time it is the demand, and he has to see the gun (or hear the player) for that.
                     local demanding = state.state == 'idle' or state.state == 'wary'
                     if not demanding or inFrontOf(ped, clerk) or talking() then
                         last.aim = now
-                        claim(post, 'aim')
+                        claim(post, 'aim', demanding and witnesses(post, clerk) or nil)
                     end
                 end
 
@@ -273,7 +300,8 @@ CreateThread(function()
                         or HasBulletImpactedInArea(c.x, c.y, c.z, R.shotRange, true, true)
                     if nearClerk or now >= shotUntil - 50 then
                         last.shot, shotUntil = now, 0
-                        claim(post, 'shot', nearClerk)
+                        -- bit 1: it landed near him; bit 2: it was loud (no silencer)
+                        claim(post, 'shot', (nearClerk and 1 or 0) + (IsPedCurrentWeaponSilenced(ped) and 0 or 2))
                     end
                 end
             end
@@ -322,6 +350,11 @@ CreateThread(function()
                 end
             end
             if not handled then prompts(post, state, ped, pos) end
+
+            -- As theirs: the stars don't fade while the robber is still standing in the store.
+            if state.state ~= 'idle' and GetPlayerWantedLevel(cache.playerId) > 0 and Rob.inMainRoom(post, ped) then
+                keepWantedThisFrame(cache.playerId)
+            end
             Wait(0)
         end
     end
