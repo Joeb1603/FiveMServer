@@ -3,7 +3,7 @@
 -- of him makes him look and behave the way the post's state says. Control moves between players, so
 -- this runs on every client and is applied again whenever control arrives here.
 
-local NEAR_RANGE = 60.0    -- look for the clerk of a post within this range of it
+local NEAR_RANGE = 60.0     -- look for the clerk of a post within this range of it
 local SPEECH = 'SPEECH_PARAMS_FORCE'
 
 -- Ped components the looks are written for: head, hair, torso, legs, "special" (Rockstar's order).
@@ -15,13 +15,19 @@ local clerk         -- its clerk's ped handle, or nil
 local dressed = {}  -- ped -> the look this client last put on him
 local greeted = {}  -- post id -> true once he has greeted this player on this visit
 
+--- What the clerk does in each state when this client simulates him: state -> function(ped, post, state).
+--- client/holdup.lua adds the hold-up states.
+Rob.behaviours = {}
+--- Run on every client near a post, a few times a second: function(post, clerk or nil, state, owner).
+Rob.watchers = {}
+
 --- The post this client is near and its clerk (nil, nil when not near one; post, nil while he isn't there).
 function Rob.near()
     if clerk and not DoesEntityExist(clerk) then clerk = nil end
     return near, clerk
 end
 
---- A post's public state: { state, net, look }.
+--- A post's public state (see `publish` in server/clerks.lua).
 function Rob.state(post)
     return GlobalState[Rob.stateKey(post.id)] or { state = 'idle' }
 end
@@ -61,21 +67,23 @@ local function setUp(ped, post, lookName)
     dressed[ped] = lookName
 end
 
+local function voice(post)
+    local look = post.looks[Rob.state(post).look or 'day'] or post.looks.day
+    return look.voice
+end
+
 --- A line of his, heard only by this player (greetings and the like).
 function Rob.sayLocal(ped, post, context)
-    local state = Rob.state(post)
-    local look = post.looks[state.look or 'day'] or post.looks.day
-    PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, false)
+    PlayPedAmbientSpeechWithVoiceNative(ped, context, voice(post), SPEECH, false)
 end
 
 --- A line of his that everybody near hears. Only the client simulating him can send it.
 function Rob.say(ped, post, context)
-    local state = Rob.state(post)
-    local look = post.looks[state.look or 'day'] or post.looks.day
-    PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, true)
+    PlayPedAmbientSpeechWithVoiceNative(ped, context, voice(post), SPEECH, true)
 end
 
-local function inMainRoom(post, ped)
+--- Is a ped in the store's main room (where the counter is)?
+function Rob.inMainRoom(post, ped)
     local room = GetRoomKeyFromEntity(ped) & 0xFFFFFFFF
     return room == post.rooms.main or (post.rooms.main2 ~= 0 and room == post.rooms.main2)
 end
@@ -83,9 +91,9 @@ end
 local lastTurn = 0
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
-local function idle(ped, post)
+function Rob.behaviours.idle(ped, post)
     local player = cache.ped
-    if not inMainRoom(post, player) then return end
+    if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()
     if now - lastTurn >= 5000 and GetScriptTaskStatus(ped, joaat('SCRIPT_TASK_TURN_PED_TO_FACE_ENTITY')) ~= 1 then
         lastTurn = now
@@ -93,9 +101,6 @@ local function idle(ped, post)
         TaskLookAtEntity(ped, player, -1, 2048, 3)
     end
 end
-
---- What the clerk does in each state when this client simulates him. Later files add the hold-up states.
-Rob.behaviours = { idle = idle }
 
 CreateThread(function()
     while true do
@@ -107,27 +112,31 @@ CreateThread(function()
         end
         if near then
             if not clerk or not DoesEntityExist(clerk) then clerk = findClerk(near) end
+            local state = Rob.state(near)
+            local owner = false
             if clerk then
-                local state = Rob.state(near)
-                local bag = Entity(clerk).state.pdClerk
-                local lookName = bag and bag.look or 'day'
-                if NetworkHasControlOfEntity(clerk) and not IsEntityDead(clerk) then
-                    if dressed[clerk] ~= lookName then setUp(clerk, near, lookName) end
+                local dead = IsEntityDead(clerk)
+                owner = NetworkHasControlOfEntity(clerk)
+                if owner then
+                    local bag = Entity(clerk).state.pdClerk
+                    local lookName = bag and bag.look or 'day'
+                    if not dead and dressed[clerk] ~= lookName then setUp(clerk, near, lookName) end
                     local behave = Rob.behaviours[state.state]
-                    if behave then behave(clerk, near, state) end
+                    if behave and (not dead or state.state == 'dead') then behave(clerk, near, state) end
                 else
                     dressed[clerk] = nil        -- set him up again if control comes (back) to us
                 end
 
                 -- His greeting, once per visit, for this player alone.
-                local inside = inMainRoom(near, player)
-                if inside and not greeted[near.id] and state.state == 'idle' and not IsEntityDead(clerk) then
+                local inside = Rob.inMainRoom(near, player)
+                if inside and not greeted[near.id] and state.state == 'idle' and not dead then
                     greeted[near.id] = true
                     Rob.sayLocal(clerk, near, GetPlayerWantedLevel(cache.playerId) > 0 and 'SHOP_NO_COPS' or 'SHOP_GREET')
                 elseif not inside and greeted[near.id] and #(pos - near.clerk.xyz) > 25.0 then
                     greeted[near.id] = nil
                 end
             end
+            for i = 1, #Rob.watchers do Rob.watchers[i](near, clerk, state, owner) end
             Wait(250)
         else
             Wait(1000)
@@ -139,10 +148,17 @@ exports('devState', function()
     local post, ped = Rob.near()
     if not post then return false end
     local state = Rob.state(post)
+    local scene = state.scene and NetworkGetLocalSceneFromNetworkId(state.scene) or -1
+    local bag = Rob.prop and Rob.prop(post, 'bag')
     return {
         post = post.id, key = post.key, state = state.state, look = state.look, clerk = ped and true or false,
         control = ped and NetworkHasControlOfEntity(ped) or false, dead = ped and IsEntityDead(ped) or false,
         coords = ped and GetEntityCoords(ped) or nil, heading = ped and GetEntityHeading(ped) or nil,
         health = ped and GetEntityHealth(ped) or nil,
+        rate = state.rate, bag = state.bag, till = state.till, robber = state.robber, cue = state.cue,
+        scenePhase = scene ~= -1 and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) or nil,
+        bagCoords = bag and GetEntityCoords(bag) or nil, bagVisible = bag and IsEntityVisible(bag) or nil,
+        tillProp = Rob.prop and Rob.prop(post, 'till') ~= nil or false,
+        wanted = GetPlayerWantedLevel(cache.playerId),
     }
 end)

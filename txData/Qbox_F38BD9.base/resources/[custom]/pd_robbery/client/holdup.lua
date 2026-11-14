@@ -1,0 +1,275 @@
+-- What the clerk does during a hold-up, on the client that simulates him (Rockstar's PROCESS_STAFF_BODY):
+-- wary when a weapon is out, their till scene with the cash bag and the till drawer, hands up, running
+-- for the back room. The server decides the state (server/robbery.lua); this only acts it out, and is
+-- written so that another client can take over half way (control of the clerk moves between players).
+
+local R = Rob.rules
+local DICT = 'mp_am_hold_up'
+local SCENE_ANIM = 'holdup_victim_20s'
+-- Their flags for the scene: the clerk can't be interrupted except by weapon damage; everything uses physics,
+-- stops the scene when it aborts and keeps its velocity (so the bag drops where it was let go).
+local PED_SCENE_FLAGS = 4 | 1 | 8 | 128 | 16
+local PROP_SCENE_FLAGS = 1 | 8 | 128
+local RBF_PLAYER_IMPACT = 16
+local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY = 1, 16, 32
+local AF_EXIT_AFTER_INTERRUPTED, AF_USE_KINEMATIC_PHYSICS = 8192, 262144
+local TASK_WAITING, TASK_PERFORMING = 0, 1
+
+-- What he says when the server raises a cue (all three clerk voices have these lines).
+local LINES = {
+    scared = 'SHOP_SCARED', begin = 'APOLOGY_NO_TROUBLE', hurry = 'SHOP_HURRYING', shout = 'SHOP_REACT_TO_SHOUT',
+    done = 'GUN_BEG', panic = 'GENERIC_FRIGHTENED_HIGH', brave = 'SHOP_BRAVE',
+}
+
+local said = {}       -- post id -> { cue -> how many times this client has heard it raised }
+local hidden = {}     -- post id -> true while the map's own till is hidden here
+local lastState = {}  -- post id -> the state this client last saw
+
+local function loadDict(dict)
+    if HasAnimDictLoaded(dict) then return true end
+    RequestAnimDict(dict)
+    return false
+end
+
+local function loadModel(name)
+    local hash = joaat(name)
+    if HasModelLoaded(hash) then return hash end
+    RequestModel(hash)
+    return nil
+end
+
+--- The player the clerk is dealing with (who drew on him), as a ped.
+local function robberPed(state)
+    if state.robber then
+        local player = GetPlayerFromServerId(state.robber)
+        if player ~= -1 then
+            local ped = GetPlayerPed(player)
+            if ped ~= 0 then return ped end
+        end
+    end
+    return cache.ped
+end
+
+--- The scene's cash bag or till drawer, if there is one at this post.
+function Rob.prop(post, name)
+    local s = post.scene
+    local entity = GetClosestObjectOfType(s.x, s.y, s.z, 3.0, joaat(Rob.models[name]), false, false, false)
+    return entity ~= 0 and entity or nil
+end
+
+--- The local handle of the post's till scene, or nil when it isn't running here.
+local function runningScene(state)
+    if not state.scene then return nil end
+    local scene = NetworkGetLocalSceneFromNetworkId(state.scene)
+    if scene == -1 or not IsSynchronizedSceneRunning(scene) then return nil end
+    return scene
+end
+
+local function taskActive(ped, name)
+    local status = GetScriptTaskStatus(ped, joaat(name))
+    return status == TASK_WAITING or status == TASK_PERFORMING
+end
+
+-- ---- the till scene -----------------------------------------------------------------------------------------
+
+--- Makes the bag and the till drawer for the scene (or finds the ones already there). Returns bag, till once
+--- both exist and this client controls them; nil while still waiting.
+local function sceneProps(post)
+    local bagModel, tillModel = loadModel(Rob.models.bag), loadModel(Rob.models.till)
+    if not bagModel or not tillModel then return nil end
+    local bag, till = Rob.prop(post, 'bag'), Rob.prop(post, 'till')
+    if not till then
+        till = CreateObject(tillModel, post.till.x, post.till.y, post.till.z - 0.12, true, true, false)
+        SetEntityHeading(till, post.till.w)
+        FreezeEntityPosition(till, true)
+    end
+    if not bag then
+        bag = CreateObject(bagModel, post.bag.x, post.bag.y, post.bag.z, true, true, false)
+        SetEntityHeading(bag, post.bag.w)
+        SetEntityCollision(bag, false, false)
+        SetEntityInvincible(bag, true)
+        SetEntityVisible(bag, false, false)     -- he takes it out from under the counter part way through
+    end
+    if not DoesEntityExist(bag) or not DoesEntityExist(till) then return nil end
+    for _, prop in ipairs({ bag, till }) do
+        if not NetworkHasControlOfEntity(prop) then
+            NetworkRequestControlOfEntity(prop)
+            return nil
+        end
+    end
+    return bag, till
+end
+
+local starting = {}   -- post id -> time this client started the scene (until the server's state shows it)
+
+local function startScene(ped, post, state)
+    if not loadDict(DICT) then return end
+    local bag, till = sceneProps(post)
+    if not bag then return end
+    StopAnimTask(ped, DICT, 'wary_loop', -4.0)
+    ClearPedSecondaryTask(ped)
+    TaskLookAtEntity(ped, robberPed(state), 30000, 2048, 3)
+    SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
+    local s = post.scene
+    local scene = NetworkCreateSynchronisedScene(s.x, s.y, s.z, 0.0, 0.0, s.w, 2, true, false, 1.0, 0.0, 1.0)
+    NetworkAddPedToSynchronisedScene(ped, scene, DICT, SCENE_ANIM, 4.0, -1.5, PED_SCENE_FLAGS, RBF_PLAYER_IMPACT, 1000.0, 0)
+    SetEntityDynamic(bag, true)
+    NetworkAddEntityToSynchronisedScene(bag, scene, DICT, SCENE_ANIM .. '_bag', 4.0, -4.0, PROP_SCENE_FLAGS)
+    NetworkAddEntityToSynchronisedScene(till, scene, DICT, SCENE_ANIM .. '_till', 4.0, -4.0, PROP_SCENE_FLAGS)
+    NetworkStartSynchronisedScene(scene)
+    starting[post.id] = GetGameTimer()
+    TriggerServerEvent('pd_robbery:server:props', post.id, NetworkGetNetworkIdFromEntity(bag), NetworkGetNetworkIdFromEntity(till), scene)
+end
+
+local function stopScene(post, state)
+    if runningScene(state) then NetworkStopSynchronisedScene(state.scene) end
+    starting[post.id] = nil
+    -- The bag stays where it was let go: on the counter when he was done, wherever his hand was otherwise.
+    local bag = Rob.prop(post, 'bag')
+    if bag and NetworkHasControlOfEntity(bag) and IsEntityVisible(bag) then
+        SetEntityCollision(bag, true, true)
+    end
+end
+
+-- ---- what he does in each state -----------------------------------------------------------------------------
+
+local behaviours = Rob.behaviours
+local baseIdle = behaviours.idle
+
+function behaviours.idle(ped, post, state)
+    if IsEntityPlayingAnim(ped, DICT, 'wary_loop', 3) then
+        StopAnimTask(ped, DICT, 'wary_loop', -4.0)
+        ClearFacialIdleAnimOverride(ped)
+    end
+    baseIdle(ped, post, state)
+end
+
+--- A weapon is out: he watches whoever holds it.
+function behaviours.wary(ped, _, state)
+    if not loadDict(DICT) then return end
+    if not IsEntityPlayingAnim(ped, DICT, 'wary_loop', 3) then
+        TaskPlayAnim(ped, DICT, 'wary_loop', 4.0, -4.0, -1, AF_LOOPING | AF_UPPERBODY | AF_SECONDARY, 0.0, false, false, false)
+        TaskLookAtEntity(ped, robberPed(state), -1, 2048, 3)
+    end
+end
+
+--- Filling the bag: their scene, at the speed the server gives.
+function behaviours.emptying(ped, post, state)
+    local scene = runningScene(state)
+    if scene then
+        SetSynchronizedSceneRate(scene, (state.rate or R.rateMin) + 0.0)
+        local bag = Rob.prop(post, 'bag')
+        if bag and not IsEntityVisible(bag) and GetSynchronizedScenePhase(scene) > R.bagShown and NetworkHasControlOfEntity(bag) then
+            SetEntityVisible(bag, true, false)
+            SetEntityCollision(bag, true, true)
+        end
+        return
+    end
+    -- Not running here. Started a moment ago (by us or the client before us)? Then wait for it to show up.
+    if IsEntityPlayingAnim(ped, DICT, SCENE_ANIM, 3) then return end
+    if starting[post.id] and GetGameTimer() - starting[post.id] < 3000 then return end
+    if not IsPedRagdoll(ped) then startScene(ped, post, state) end
+end
+
+--- The register is done: hands up, facing whoever robbed him.
+function behaviours.handsup(ped, post, state)
+    local scene = runningScene(state)
+    if scene and GetSynchronizedScenePhase(scene) < 0.95 then
+        SetSynchronizedSceneRate(scene, R.rateMax + 0.0)    -- the server's clock is ahead of the scene here: catch up
+        local bag = Rob.prop(post, 'bag')
+        if bag and not IsEntityVisible(bag) and NetworkHasControlOfEntity(bag) then
+            SetEntityVisible(bag, true, false)
+            SetEntityCollision(bag, true, true)
+        end
+        return
+    end
+    if scene or starting[post.id] then stopScene(post, state) end
+    if IsPedRagdoll(ped) or taskActive(ped, 'SCRIPT_TASK_HANDS_UP') then return end
+    TaskHandsUp(ped, -1, robberPed(state), -1, false)
+    SetRagdollBlockingFlags(ped, RBF_PLAYER_IMPACT)
+    SetPedKeepTask(ped, true)
+end
+
+--- He runs for the back room and cowers there (their sequence).
+function behaviours.flee(ped, post, state)
+    if runningScene(state) or starting[post.id] then stopScene(post, state) end
+    if not loadDict(DICT) then return end
+    if taskActive(ped, 'SCRIPT_TASK_PERFORM_SEQUENCE') or IsPedRagdoll(ped) then return end
+    if IsEntityPlayingAnim(ped, DICT, 'cower_loop', 3) or IsEntityPlayingAnim(ped, DICT, 'cower_intro', 3) then return end
+    ClearPedSecondaryTask(ped)
+    ClearFacialIdleAnimOverride(ped)
+    local c = post.cower
+    local there = #(GetEntityCoords(ped) - c.xyz) < 1.5
+    local sequence = OpenSequenceTask()
+    if not there then
+        TaskFollowNavMeshToCoord(0, c.x, c.y, c.z, 2.0, -1, 0.25, 0, c.w)
+    end
+    TaskPlayAnim(0, DICT, 'cower_intro', 8.0, -4.0, -1, AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
+    TaskPlayAnim(0, DICT, 'cower_loop', 8.0, -4.0, -1, AF_LOOPING | AF_EXIT_AFTER_INTERRUPTED | AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
+    CloseSequenceTask(sequence)
+    TaskPerformSequence(ped, sequence)
+    ClearSequenceTask(sequence)
+    SetPedKeepTask(ped, true)
+end
+
+--- Dead: the scene, if it was running, ends where it was.
+function behaviours.dead(_, post, state)
+    if runningScene(state) or starting[post.id] then stopScene(post, state) end
+end
+
+-- ---- every client -------------------------------------------------------------------------------------------
+
+--- Runs on every client near the post, a few times a second: hides the map's own till while the scene's
+--- drawer stands in for it, has the clerk say his lines (on the client simulating him, heard by all) and
+--- clears up when the store is back to normal.
+Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
+    local id = post.id
+
+    -- The map's till and the scene's till drawer are the same model: only one of them at a time.
+    local till = state.state ~= 'idle' and Rob.prop(post, 'till')
+    if till and not hidden[id] then
+        for _, hide in ipairs(post.hides) do
+            CreateModelHide(hide.pos.x, hide.pos.y, hide.pos.z, hide.radius, joaat(hide.model), true)
+        end
+        hidden[id] = true
+    elseif not till and hidden[id] then
+        for _, hide in ipairs(post.hides) do
+            RemoveModelHide(hide.pos.x, hide.pos.y, hide.pos.z, hide.radius, joaat(hide.model), false)
+        end
+        hidden[id] = nil
+    end
+
+    -- His lines. A client that walks in half way doesn't repeat what was said before it came.
+    local heard = said[id]
+    local cues = state.cue or {}
+    if not heard then
+        heard = {}
+        for name, count in pairs(cues) do heard[name] = count end
+        said[id] = heard
+    end
+    for name, count in pairs(cues) do
+        if count > (heard[name] or 0) then
+            heard[name] = count
+            if owner and clerk and not IsEntityDead(clerk) and LINES[name] then Rob.say(clerk, post, LINES[name]) end
+        end
+    end
+
+    if state.state == 'idle' and lastState[id] ~= 'idle' then
+        -- Back to normal: anything of the scene the server didn't know about goes.
+        said[id], starting[id] = {}, nil
+        for _, name in ipairs({ 'bag', 'till' }) do
+            local prop = Rob.prop(post, name)
+            if prop and NetworkHasControlOfEntity(prop) then DeleteEntity(prop) end
+        end
+    end
+    lastState[id] = state.state
+end
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for id in pairs(hidden) do
+        for _, hide in ipairs(Rob.posts[id].hides) do
+            RemoveModelHide(hide.pos.x, hide.pos.y, hide.pos.z, hide.radius, joaat(hide.model), false)
+        end
+    end
+end)

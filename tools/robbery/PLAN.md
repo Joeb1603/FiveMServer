@@ -119,4 +119,11 @@ Each milestone ends with a commit after its checks pass.
 
 **M1 done (clerks in the 20 stores).** `server/clerks.lua` makes and removes them by player distance, `client/clerks.lua` dresses them (their look for the time of day) on whichever client simulates them and has them greet. A dead clerk shuts the store (`server/exports.lua`: `canServe`, `canServeAt`, and an ox_inventory `openShop` hook) until the cooldown ends; `pd_robbery_reopen <post>` (console, dev) ends it early. Checked: `shopcheck.py` photographed all 20 behind their counters; `snippets/robbery_shop_ask.lua` was allowed while the clerk lived and refused once he was dead.
 
-**Not built yet:** M2 (the hold-up), M3 (safe code, lying, hidden gun, search), M4 (clothes shops), M5 (gun shops), M6 (docs and refusal tests).
+**M2 done (the hold-up).** `server/robbery.lua` holds the state machine, the clock and the money; `client/holdup.lua` acts the states out on the client simulating the clerk (wary, their till scene with bag and till drawer, hands up, the run to the back room); `client/player.lua` reports what the player does, shows the prompts (the game's own `FHU_*` texts), runs the till-by-hand scene and applies the stars. Driven with `tools/robbery/drive.py` through the dev hooks:
+- weapon out: wary; aiming: the scene starts at 1.0x (0.75 + 0.25 aimed), 2 stars, 3 from the third store in a row; a shout claim pushed it to 1.55x; at the end hands up, "Press E to take cash", the bag paid its full roll ($1,738 of a $1,000-2,000 range).
+- killed before the bag had anything in it: no bag, the till opens for emptying by hand (four grabs, $1,117; their camera). Hurt at 61% of the scene: he runs, the bag holds 36% ($364 of $1,005). A shot in the store before any demand: he runs to their back-room spot and cowers; the till can be emptied meanwhile. Shot dead by the player: 3 stars.
+- `snippets/robbery_refusals.lua`: 19 checks, none failing (unarmed reports, a store far away, junk values, bag early / twice, till while a bag exists; a client claiming to shout flat out still took 13.9 s, their top speed being 12.6 s).
+- Their "shout" drains fast (0.4 a second), so a single shot is a boost of under a second; only steady shouting keeps him quick. That is their tuning, kept.
+- Not checkable from here: real aiming, real shots landing near him, the E key and the mic (the dev hooks stand in), and anything with a second player.
+
+**Not built yet:** M3 (safe code, lying, hidden gun, search), M4 (clothes shops), M5 (gun shops), M6 (docs).

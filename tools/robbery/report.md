@@ -82,6 +82,7 @@ Their roll, one row per value (0-11):
 | shotRange | 3 | theirs |
 | shotShout | 0.35 | theirs |
 | shoutDecay | 0.02 | theirs |
+| shoutDecayMs | 50 | theirs |
 | spawnRange | 80 | ours |
 | successionAttackMax | 4 | theirs |
 | successionMs | 720000 | theirs |

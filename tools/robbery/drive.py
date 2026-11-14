@@ -1,0 +1,205 @@
+"""Drive a hold-up from the terminal (needs a connected client; GTA ignores synthetic input, so the
+player's actions go through pd_robbery's dev hooks, which the server checks like the real thing).
+
+    python tools/robbery/drive.py goto 9 + arm + armed + aim 30000 + until handsup + take + state
+
+Commands, chained with `+`:
+    goto <post> [back]   stand the player in front of the post's counter (metres back, default 2.7)
+    behind <post>        stand the player at the till, behind the counter
+    cower <post>         stand the player near the clerk's spot in the back room
+    arm [WEAPON] [ammo]  put a weapon in the player's hand (default WEAPON_PISTOL, 60 rounds)
+    unarm                put it away
+    armed                report "a weapon is out"
+    aim <ms>             report "aiming at the clerk" for that long (in the background)
+    shot [far]           report a shot (near the clerk unless `far`)
+    shout <level>        report shouting (0-1)
+    take                 ask for the cash bag
+    till                 run the till-by-hand scene
+    kill | hurt          kill the clerk / take 40 health off him (from the client simulating him)
+    wait <ms>            wait
+    until <state> [s]    wait until the post is in that state (default 40 s)
+    state                what the client sees         server      what the server knows
+    reopen               end the post's cooldown      cash        the player's cash
+    money <n>            set the player's cash        wanted [n]  show / set the wanted level
+    safe | unsafe        the police ignore the player and nothing hurts them (a wanted player standing still
+                         in a store gets shot by the cops who turn up), or back to normal
+    shot!  (--shot)      print the path of a screenshot taken after the last command
+"""
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path[:0] = [str(HERE), str(HERE.parent / "clothing"), str(HERE.parent / "fivem")]
+
+import live  # noqa: E402
+from rcon import rcon  # noqa: E402
+
+TSV = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_robbery" / "data" / "stores.tsv"
+SHOTS = HERE / "audit"
+
+GOTO = """
+local spot = vec4(%f, %f, %f, %f)
+local ped = PlayerPedId()
+FreezeEntityPosition(ped, true)
+SetEntityCoordsNoOffset(ped, spot.x, spot.y, spot.z, false, false, false)
+SetEntityHeading(ped, spot.w)
+local deadline = GetGameTimer() + 8000
+while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < deadline do
+    RequestCollisionAtCoord(spot.x, spot.y, spot.z)
+    Wait(50)
+end
+Wait(300)
+FreezeEntityPosition(ped, false)
+SetGameplayCamRelativeHeading(0.0)
+SetGameplayCamRelativePitch(0.0, 1.0)
+local state
+deadline = GetGameTimer() + 9000
+repeat
+    Wait(250)
+    state = exports.pd_robbery:devState()
+until (state and state.clerk) or GetGameTimer() > deadline
+Wait(800)
+return exports.pd_robbery:devState()
+"""
+CLERK = "local s = GlobalState['pdRob:' .. exports.pd_robbery:devState().post] local ped = NetworkGetEntityFromNetworkId(s.net) "
+
+
+def posts() -> dict:
+    found = {}
+    for line in TSV.read_text(encoding="utf-8").splitlines():
+        f = line.split("\t")
+        if f[0] == "post":
+            found[int(f[1])] = {"clerk": [float(v) for v in f[10:14]], "till": [float(v) for v in f[18:22]],
+                                "cower": [float(v) for v in f[22:26]]}
+    return found
+
+
+def state():
+    return live.lua("return exports.pd_robbery:devState()")
+
+
+def current_post() -> int:
+    s = state()
+    if not s:
+        raise SystemExit("the player isn't near a post: goto <post> first")
+    return int(s["post"])
+
+
+def brief(s) -> str:
+    if not s:
+        return "not near a post"
+    keys = ("post", "state", "clerk", "dead", "control", "rate", "bag", "till", "scenePhase", "bagVisible", "tillProp", "wanted", "health")
+    return " ".join(f"{k}={round(s[k], 3) if isinstance(s[k], float) else s[k]}" for k in keys if s.get(k) is not None)
+
+
+def run(command: list):
+    name, args = command[0], command[1:]
+    if name in ("goto", "behind", "cower"):
+        post = posts()[int(args[0])]
+        if name == "goto":
+            x, y, z, heading = post["clerk"]
+            back = float(args[1]) if len(args) > 1 else 2.7
+            rad = math.radians(heading)
+            spot = (x - math.sin(rad) * back, y + math.cos(rad) * back, z, (heading + 180.0) % 360.0)
+        elif name == "behind":
+            x, y, z, heading = post["till"]
+            rad = math.radians(heading)
+            spot = (x + 0.5 * math.sin(rad), y - 0.5 * math.cos(rad), post["clerk"][2], heading)
+        else:
+            x, y, z, heading = post["cower"]
+            spot = (x, y, z + 1.0, heading)
+        return brief(live.lua(GOTO % spot, timeout=30.0))
+    if name == "arm":
+        weapon = args[0] if args else "WEAPON_PISTOL"
+        ammo = int(args[1]) if len(args) > 1 else 60
+        return live.lua(f"local p = PlayerPedId() GiveWeaponToPed(p, joaat('{weapon}'), {ammo}, false, true) "
+                        f"SetCurrentPedWeapon(p, joaat('{weapon}'), true) SetPedAmmo(p, joaat('{weapon}'), {ammo}) Wait(600) "
+                        "return GetSelectedPedWeapon(p) == joaat('" + weapon + "')")
+    if name == "unarm":
+        return live.lua("SetCurrentPedWeapon(PlayerPedId(), joaat('WEAPON_UNARMED'), true) Wait(400) return true")
+    if name == "armed":
+        return live.lua("return exports.pd_robbery:devClaim('armed')")
+    if name == "aim":
+        return live.lua(f"return exports.pd_robbery:devAim({int(args[0])})")
+    if name == "shot":
+        near = "false" if args and args[0] == "far" else "true"
+        return live.lua(f"return exports.pd_robbery:devClaim('shot', {near})")
+    if name == "shout":
+        return live.lua(f"return exports.pd_robbery:devClaim('shout', {float(args[0])})")
+    if name == "take":
+        return live.lua("return exports.pd_robbery:devTake()", timeout=20.0)
+    if name == "till":
+        return live.lua("return exports.pd_robbery:devTill()")
+    if name == "kill":
+        return live.lua(CLERK + "SetEntityHealth(ped, 0) Wait(2500) return exports.pd_robbery:devState().state")
+    if name == "hurt":
+        return live.lua(CLERK + "SetEntityHealth(ped, GetEntityHealth(ped) - 40) Wait(1500) return exports.pd_robbery:devState().state")
+    if name == "wait":
+        time.sleep(int(args[0]) / 1000.0)
+        return None
+    if name == "until":
+        deadline = time.time() + (float(args[1]) if len(args) > 1 else 40.0)
+        while time.time() < deadline:
+            s = state()
+            if s and s.get("state") == args[0]:
+                return brief(s)
+            time.sleep(0.5)
+        return f"TIMED OUT waiting for {args[0]}: {brief(state())}"
+    if name == "state":
+        return brief(state())
+    if name == "raw":
+        return json.dumps(state())
+    if name == "server":
+        info = live.lua(f"return exports.pd_robbery:devPost({current_post()})", target="server")
+        return " ".join(f"{k}={round(v, 3) if isinstance(v, float) else v}" for k, v in sorted(info.items())) if info else info
+    if name == "reopen":
+        rcon(f"pd_robbery_reopen {args[0] if args else current_post()}")
+        time.sleep(3.0)
+        return brief(state())
+    if name == "cash":
+        return live.lua("local p = exports.qbx_core:GetPlayer(tonumber(GetPlayers()[1])) return p.PlayerData.money.cash", target="server")
+    if name == "money":
+        return live.lua(f"local p = exports.qbx_core:GetPlayer(tonumber(GetPlayers()[1])) p.Functions.SetMoney('cash', {int(args[0])}, 'dev') "
+                        "return p.PlayerData.money.cash", target="server")
+    if name == "wanted":
+        if args:
+            live.lua(f"local id = PlayerId() if {int(args[0])} == 0 then ClearPlayerWantedLevel(id) else SetPlayerWantedLevel(id, {int(args[0])}, false) "
+                     "SetPlayerWantedLevelNow(id, false) end Wait(300) return true")
+        return live.lua("return GetPlayerWantedLevel(PlayerId())")
+    if name in ("safe", "unsafe"):
+        on = "true" if name == "safe" else "false"
+        return live.lua(f"local id, p = PlayerId(), PlayerPedId() SetEntityInvincible(p, {on}) SetPoliceIgnorePlayer(id, {on}) "
+                        f"SetEveryoneIgnorePlayer(id, {on}) return {on}")
+    if name == "shot!":
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        path = SHOTS / f"drive_{int(time.time() * 1000) % 100000000}.jpg"
+        live.screenshot().save(path, quality=90)
+        return str(path)
+    raise SystemExit(f"unknown command: {name}\n{__doc__}")
+
+
+def main(argv):
+    shot = "--shot" in argv
+    argv = [a for a in argv if a != "--shot"]
+    if not argv:
+        raise SystemExit(__doc__)
+    live.keep_fed()
+    command = []
+    for word in argv + ["+"]:
+        if word == "+":
+            if command:
+                result = run(command)
+                print(f"{' '.join(command)}: {result}")
+                command = []
+        else:
+            command.append(word)
+    if shot:
+        print(run(["shot!"]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

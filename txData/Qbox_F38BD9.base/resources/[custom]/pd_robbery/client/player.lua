@@ -1,0 +1,341 @@
+-- The player's side of a hold-up (Rockstar's PLAYER_ACTION_CHECKS): notices what the local player does in
+-- a store (weapon out, aiming at the clerk, shooting, shouting) and reports it; shows the prompts for the
+-- cash bag and the till; runs the till-by-hand scene; applies the wanted level the server hands out.
+-- Everything reported is checked again by the server (server/robbery.lua).
+
+local R = Rob.rules
+local DICT = 'mp_am_hold_up'
+local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
+local ACT_RANGE = 15.0          -- how near the clerk's post the player has to be for any of this
+local E = 38                    -- INPUT_CONTEXT
+local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY, AF_ADDITIVE, AF_USE_KINEMATIC_PHYSICS = 1, 16, 32, 256, 262144
+
+-- Things in the hand that don't make a hold-up (their list).
+local NOT_WEAPONS = {
+    [joaat('WEAPON_UNARMED')] = true, [joaat('WEAPON_FLASHLIGHT')] = true, [joaat('WEAPON_SNOWBALL')] = true,
+    [joaat('WEAPON_FLARE')] = true, [joaat('WEAPON_BALL')] = true, [joaat('OBJECT')] = true,
+}
+-- Their head-and-shoulders aiming pose, by the kind of gun.
+local HEAD_ANIM = {
+    [joaat('GROUP_PISTOL')] = 'hold_up_head_additive_pistol',
+    [joaat('GROUP_MG')] = 'hold_up_head_additive_rifle', [joaat('GROUP_RIFLE')] = 'hold_up_head_additive_rifle',
+    [joaat('GROUP_SHOTGUN')] = 'hold_up_head_additive_rifle', [joaat('GROUP_SNIPER')] = 'hold_up_head_additive_rifle',
+    [joaat('GROUP_SMG')] = 'hold_up_head_additive_rifle',
+}
+
+local last = { armed = 0, aim = 0, shot = 0, shout = 0 }
+local headAnim              -- the aiming pose now playing, or nil
+local shotUntil = 0         -- a shot was fired: watch for it landing near the clerk until then
+local busy = false          -- a request to the server is on its way, or the till scene is running
+local shownHelp = {}        -- help texts shown this session
+local devAimUntil = 0       -- dev: pretend to be aiming until then
+
+local function claim(post, kind, arg)
+    TriggerServerEvent('pd_robbery:server:claim', post.id, kind, arg)
+end
+
+local function weaponInHand(ped)
+    local has, weapon = GetCurrentPedWeapon(ped, true)
+    if not has or NOT_WEAPONS[weapon] then return nil end
+    if not IsPedArmed(ped, 7) then return nil end
+    return weapon
+end
+
+--- Their "player is in front of the ped": he has to see the gun for it to be a demand.
+local function inFrontOf(ped, clerk)
+    local toClerk = GetEntityCoords(clerk) - GetEntityCoords(ped)
+    local facing = GetEntityForwardVector(clerk)
+    return toClerk.x * facing.x + toClerk.y * facing.y < -0.1
+end
+
+local function aimingAt(ped, clerk)
+    local id = cache.playerId
+    if IsPlayerFreeAimingAtEntity(id, clerk) or IsPlayerTargettingEntity(id, clerk) then return true end
+    if not IsPlayerFreeAiming(id) then return false end
+    local offset = GetEntityCoords(clerk) - GetEntityCoords(ped)
+    return math.abs(offset.x) <= R.aimRange and math.abs(offset.y) <= R.aimRange and math.abs(offset.z) <= 2.0
+        and IsPedFacingPed(ped, clerk, R.aimAngle)
+end
+
+local function talking()
+    local id = cache.playerId
+    return NetworkIsPlayerTalking(id) or MumbleIsPlayerTalking(id)
+end
+
+--- How loud the player is, as their script measures it (0 = quiet, 1 = shouting).
+local function shoutLevel()
+    local level = (NetworkGetPlayerLoudness(cache.playerId) - R.micQuiet) * R.micGain
+    if level <= 0.0 and talking() then level = 0.6 end   -- voice chat that reports no loudness: talking counts
+    return math.max(0.0, level)
+end
+
+local function help(label)
+    BeginTextCommandDisplayHelp(label)
+    EndTextCommandDisplayHelp(0, false, true, -1)
+end
+
+local function helpOnce(label)
+    if shownHelp[label] then return end
+    shownHelp[label] = true
+    help(label)
+end
+
+local function stopHeadAnim(ped)
+    if headAnim then
+        StopAnimTask(ped, DICT, headAnim, -8.0)
+        headAnim = nil
+    end
+end
+
+RegisterNetEvent('pd_robbery:client:wanted', function(level)
+    local id = cache.playerId
+    level = math.min(tonumber(level) or 0, GetMaxWantedLevel())
+    if level > GetPlayerWantedLevel(id) then
+        SetPlayerWantedLevel(id, level, false)
+        SetPlayerWantedLevelNow(id, false)
+    end
+end)
+
+-- ---- the cash bag -------------------------------------------------------------------------------------------
+
+local function takeBag(post)
+    if busy then return end
+    busy = true
+    CreateThread(function()
+        local amount = lib.callback.await('pd_robbery:takeBag', false, post.id)
+        if amount and amount > 0 then
+            PlaySoundFrontend(-1, 'ROBBERY_MONEY_TOTAL', 'HUD_FRONTEND_CUSTOM_SOUNDSET', true)
+            lib.notify({ id = 'pd_robbery_cash', type = 'success', description = ('You took $%d.'):format(amount) })
+        elseif amount == 0 then
+            lib.notify({ id = 'pd_robbery_cash', type = 'inform', description = 'The bag is empty.' })
+        end
+        busy = false
+    end)
+end
+
+-- ---- the till, by hand --------------------------------------------------------------------------------------
+
+--- Where the player stands to empty the till: half a metre behind it, on the clerk's side (their offset).
+local function tillSpot(post)
+    local h = math.rad(post.till.w)
+    return vec3(post.till.x + 0.5 * math.sin(h), post.till.y - 0.5 * math.cos(h), post.till.z)
+end
+
+local function grabTill(post)
+    if busy then return end
+    busy = true
+    CreateThread(function()
+        if not lib.callback.await('pd_robbery:tillStart', false, post.id) then
+            busy = false
+            return
+        end
+        local ped = cache.ped
+        RequestAnimDict(TILL_DICT)
+        local deadline = GetGameTimer() + 3000
+        while not HasAnimDictLoaded(TILL_DICT) and GetGameTimer() < deadline do Wait(0) end
+
+        -- Their scene: stand at the till facing it, weapon away, enter / loop / exit, a hand-held camera
+        -- drifting round for six seconds; money on two beats of every loop.
+        local spot = tillSpot(post)
+        local weapon = GetSelectedPedWeapon(ped)
+        SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
+        SetEntityCoords(ped, spot.x, spot.y, GetEntityCoords(ped).z - 1.0, false, false, false, false)
+        SetEntityHeading(ped, GetHeadingFromVector_2d(post.till.x - spot.x, post.till.y - spot.y))
+        local sequence = OpenSequenceTask()
+        TaskPlayAnim(0, TILL_DICT, 'enter', 8.0, -8.0, 4000, AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
+        TaskPlayAnim(0, TILL_DICT, 'loop', 8.0, -8.0, 4000, AF_LOOPING | AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
+        TaskPlayAnim(0, TILL_DICT, 'exit', 8.0, -8.0, 4000, AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
+        CloseSequenceTask(sequence)
+        TaskPerformSequence(ped, sequence)
+        ClearSequenceTask(sequence)
+        SetPedUsingActionMode(ped, false, -1, 0)
+
+        local camFrom = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
+        AttachCamToEntity(camFrom, ped, -0.1878, 3.0635, 0.68, true)
+        PointCamAtEntity(camFrom, ped, -0.0129, 0.0927, 0.3008, true)
+        SetCamFov(camFrom, 35.0)
+        ShakeCam(camFrom, 'HAND_SHAKE', 0.1)
+        local camTo = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
+        AttachCamToEntity(camTo, ped, -1.0346, 2.9183, 0.68, true)
+        PointCamAtEntity(camTo, ped, -0.0574, 0.1074, 0.3008, true)
+        SetCamFov(camTo, 35.0)
+        ShakeCam(camTo, 'HAND_SHAKE', 0.1)
+        SetCamActive(camFrom, true)
+        RenderScriptCams(true, false, 0, true, false)
+        SetCamActiveWithInterp(camTo, camFrom, 6000, 1, 1)
+
+        local started, grabbing, inBeat = GetGameTimer(), false, false
+        while GetGameTimer() - started < 6000 and not IsEntityDead(ped) do
+            DisableAllControlActions(0)
+            if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then
+                local t = GetEntityAnimCurrentTime(ped, TILL_DICT, 'loop')
+                local beat = (t > 0.374 and t <= 0.484) or (t > 0.824 and t <= 0.92)
+                if beat and not inBeat and not grabbing then
+                    grabbing = true
+                    CreateThread(function()
+                        local amount = lib.callback.await('pd_robbery:tillGrab', false, post.id)
+                        if amount and amount > 0 then
+                            PlaySoundFrontend(-1, 'ROBBERY_MONEY_TOTAL', 'HUD_FRONTEND_CUSTOM_SOUNDSET', true)
+                            lib.notify({ id = 'pd_robbery_cash', type = 'success', description = ('You grabbed $%d.'):format(amount) })
+                        end
+                        grabbing = false
+                    end)
+                end
+                inBeat = beat
+            end
+            Wait(0)
+        end
+
+        RenderScriptCams(false, false, 0, true, false)
+        DestroyCam(camFrom, false)
+        DestroyCam(camTo, false)
+        SetGameplayCamRelativeHeading(0.0)
+        SetGameplayCamRelativePitch(0.0, 1.0)
+        if not IsEntityDead(ped) then
+            ClearPedTasks(ped)
+            if weapon ~= joaat('WEAPON_UNARMED') then SetCurrentPedWeapon(ped, weapon, true) end
+            SetPedUsingActionMode(ped, true, -1, 0)
+        end
+        TriggerServerEvent('pd_robbery:server:tillEnd', post.id)
+        RemoveAnimDict(TILL_DICT)
+        busy = false
+    end)
+end
+
+-- ---- every frame near a clerk -------------------------------------------------------------------------------
+
+local function prompts(post, state, ped, pos)
+    if busy then return end
+    -- The bag on the counter.
+    if state.bag == 'ready' and state.state ~= 'emptying' then
+        local bag = Rob.prop(post, 'bag')
+        local at = bag and GetEntityCoords(bag) or post.scene.xyz
+        if #(pos - at) <= 1.9 then
+            help('FHU_MANR')    -- "Press E to take cash."
+            if IsControlJustPressed(0, E) then takeBag(post) end
+        end
+        return
+    end
+    -- The till, when the clerk can't empty it any more.
+    if state.till == 'full' and (state.state == 'dead' or state.state == 'flee') then
+        local spot = tillSpot(post)
+        if math.abs(pos.x - spot.x) <= 0.6 and math.abs(pos.y - spot.y) <= 0.6 and math.abs(pos.z - spot.z) <= 1.2 then
+            help('FHU_MANR')
+            if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post) end
+        elseif Rob.inMainRoom(post, ped) then
+            helpOnce('FHU_HELPM')   -- "The store clerk is no longer able to empty the register..."
+        end
+    end
+end
+
+CreateThread(function()
+    RequestAnimDict(DICT)
+    while true do
+        local post, clerk = Rob.near()
+        local ped = cache.ped
+        local pos = GetEntityCoords(ped)
+        if not post or #(pos - post.clerk.xyz) > ACT_RANGE or IsEntityDead(ped) then
+            stopHeadAnim(ped)
+            Wait(400)
+        else
+            local state = Rob.state(post)
+            local now = GetGameTimer()
+            local alive = clerk and not IsEntityDead(clerk)
+            local weapon = alive and weaponInHand(ped)
+            local aiming = false
+
+            if weapon and (Rob.inMainRoom(post, ped) or Rob.inStore(post, pos)) then
+                if now - last.armed >= 1500 then
+                    last.armed = now
+                    claim(post, 'armed')
+                end
+
+                aiming = aimingAt(ped, clerk) and not IsPauseMenuActive()
+                if aiming and now - last.aim >= 400 then
+                    -- The first time it is the demand, and he has to see the gun (or hear the player) for that.
+                    local demanding = state.state == 'idle' or state.state == 'wary'
+                    if not demanding or inFrontOf(ped, clerk) or talking() then
+                        last.aim = now
+                        claim(post, 'aim')
+                    end
+                end
+
+                if IsPedShooting(ped) then shotUntil = now + 300 end
+                if now < shotUntil and now - last.shot >= 300 then
+                    local c = post.clerk
+                    local nearClerk = IsBulletInArea(c.x, c.y, c.z, R.shotRange, true)
+                        or HasBulletImpactedInArea(c.x, c.y, c.z, R.shotRange, true, true)
+                    if nearClerk or now >= shotUntil - 50 then
+                        last.shot, shotUntil = now, 0
+                        claim(post, 'shot', nearClerk)
+                    end
+                end
+            end
+
+            if now < devAimUntil and alive and now - last.aim >= 400 then
+                last.aim = now
+                claim(post, 'aim')
+            end
+
+            -- Shouting hurries him up.
+            if alive and (state.state == 'emptying' or state.state == 'handsup') and now - last.shout >= 450 then
+                local level = shoutLevel()
+                if level > 0.05 then
+                    last.shout = now
+                    claim(post, 'shout', level)
+                end
+            end
+
+            -- Their aiming pose.
+            if aiming and not IsPedShooting(ped) and HasAnimDictLoaded(DICT) then
+                local wanted = HEAD_ANIM[GetWeapontypeGroup(weapon)]
+                if wanted and headAnim ~= wanted then
+                    stopHeadAnim(ped)
+                    headAnim = wanted
+                    TaskPlayAnim(ped, DICT, wanted, 8.0, -8.0, -1, AF_LOOPING | AF_UPPERBODY | AF_SECONDARY | AF_ADDITIVE, 0.0, false, false, false)
+                end
+            elseif headAnim then
+                stopHeadAnim(ped)
+            end
+
+            -- What the game tells a first-time robber.
+            if state.state == 'emptying' and state.robber == cache.serverId then
+                if not shownHelp.FHU_HELP3 then
+                    helpOnce('FHU_HELP3')       -- "Shout through your headset to make the store clerk fill the bag..."
+                elseif not shownHelp.FHU_HELP4 and not IsHelpMessageBeingDisplayed() then
+                    helpOnce('FHU_HELP4')       -- "Wait for the store clerk to empty the register..."
+                end
+            end
+
+            prompts(post, state, ped, pos)
+            Wait(0)
+        end
+    end
+end)
+
+-- ---- dev hooks (the server checks everything these send, as it does for the real thing) ------------------------
+
+exports('devClaim', function(kind, arg)
+    local post = Rob.near()
+    if not post then return false end
+    claim(post, kind, arg)
+    return true
+end)
+exports('devAim', function(ms)
+    devAimUntil = GetGameTimer() + (ms or 1000)
+    return true
+end)
+exports('devTake', function()
+    local post = Rob.near()
+    return post and lib.callback.await('pd_robbery:takeBag', false, post.id) or false
+end)
+exports('devTill', function()
+    local post = Rob.near()
+    if not post then return false end
+    grabTill(post)
+    return true
+end)
+exports('devTillSpot', function()
+    local post = Rob.near()
+    return post and tillSpot(post) or false
+end)

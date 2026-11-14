@@ -1,4 +1,4 @@
-version	ed46029bce
+version	91ab533998
 rule	aimAngle	45
 rule	aimRange	5
 rule	bagRange	3
@@ -29,6 +29,7 @@ rule	searchRange	1.6
 rule	shotRange	3
 rule	shotShout	0.35
 rule	shoutDecay	0.02
+rule	shoutDecayMs	50
 rule	spawnRange	80
 rule	successionAttackMax	4
 rule	successionMs	720000

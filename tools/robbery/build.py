@@ -51,6 +51,7 @@ def main():
     merged = {**rules.THEIRS, **rules.OURS,
               "cashMin": int(tun["fearnings_Low_Hold_Ups_modifier"]), "cashMax": int(tun["fearnings_High_Hold_Ups_modifier"]),
               "cashCap": int(tun["iHoldUpCashRewardCap"]), "theirCooldownMs": int(tun["igb_smashandgrab_store_cooldown"]),
+              "shoutDecayMs": int(data["constants"]["SHOUT_DECREASE_DELAY"]),
               "sceneMs": int(round(dump["durations"]["mp_am_hold_up"]["holdup_victim_20s"] * 1000)),
               "tillEnterMs": int(round(dump["durations"]["oddjobs@shop_robbery@rob_till"]["enter"] * 1000)),
               "tillLoopMs": int(round(dump["durations"]["oddjobs@shop_robbery@rob_till"]["loop"] * 1000)),
