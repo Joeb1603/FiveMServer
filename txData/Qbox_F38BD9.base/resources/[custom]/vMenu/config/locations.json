@@ -166,18 +166,18 @@
       "heading": 200.0
     },
     {
-      "name": "[Test] Store robbery: register",
+      "name": "[Test] Store robbery: hold up the clerk",
       "coordinates": {
-        "X": 24.47,
-        "Y": -1344.99,
-        "Z": 29.49,
+        "X": 26.82,
+        "Y": -1345.52,
+        "Z": 29.5,
         "IsNormalized": false,
         "IsZero": false
       },
-      "heading": 270.0
+      "heading": 92.9
     },
     {
-      "name": "[Test] Store robbery: keypad safe",
+      "name": "[Test] Store robbery: safe code and keypad safe",
       "coordinates": {
         "X": 31.19,
         "Y": -1339.27,

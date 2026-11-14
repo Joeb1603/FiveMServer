@@ -10,7 +10,7 @@ local CLAIM_RANGE = 15.0        -- a player has to be this near the clerk's post
 local WARY_MS = 10000           -- he relaxes this long after the last drawn weapon
 local MAX_SHOUT = 1.15          -- the most "shout" there can be (their rate tops out at rateMax anyway)
 local UNARMED = joaat('WEAPON_UNARMED')
-local LIMITS = { armed = 1000, aim = 300, shot = 250, shout = 400, props = 1000 }   -- ms between reports of a kind
+local LIMITS = { armed = 1000, aim = 300, shot = 250, shout = 400, dry = 500, props = 1000 }   -- ms between reports of a kind
 
 local succession = {}   -- citizenid -> { count, last }: stores robbed in quick succession
 local lastClaim = {}    -- src -> { kind -> time of the last report }
@@ -116,6 +116,7 @@ local function stopEmptying(post)
     end
     post.rate = nil
 end
+Rob.stopEmptying = stopEmptying
 
 -- ---- state changes ------------------------------------------------------------------------------------------
 
@@ -148,6 +149,7 @@ local function flee(post, src)
     end
     post.robber = src or post.robber
     cue(post, 'panic')
+    if Rob.onFlee then Rob.onFlee(post) end
     Clerks.setState(post, 'flee')
 end
 Rob.flee = flee
@@ -162,7 +164,7 @@ function Clerks.onReopen(post)
     deleteProp(post, 'till')
     post.rob, post.props, post.health, post.waryUntil = nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.cue, post.arms = nil, nil, nil, nil, nil, nil
-    post.scene = nil
+    post.scene, post.act = nil, nil
 end
 
 AddEventHandler('pd_robbery:server:clerkDied', function(id, was)
@@ -225,12 +227,11 @@ function claims.shot(post, src, ped, near)
     elseif post.state == 'emptying' and near then
         local rob = post.rob
         rob.shout = math.min(MAX_SHOUT, rob.shout + R.shotShout)
-        rob.shotAt = GetGameTimer()
+        rob.intimidated = true          -- he won't dare lie about the safe code later
         cue(post, 'hurry')
         Clerks.publish(post)
     elseif post.state == 'handsup' and near then
-        post.rob.shotAt = GetGameTimer()
-        if Rob.onIntimidated then Rob.onIntimidated(post, src) end
+        if Rob.onIntimidated then Rob.onIntimidated(post, src, 'shot') end
     end
 end
 
@@ -246,7 +247,7 @@ function claims.shout(post, src, _, level)
             rob.shout = level
         end
     elseif post.state == 'handsup' and level >= 0.5 then
-        if Rob.onIntimidated then Rob.onIntimidated(post, src) end
+        if Rob.onIntimidated then Rob.onIntimidated(post, src, 'shout') end
     end
 end
 Rob.claims = claims
@@ -284,6 +285,9 @@ RegisterNetEvent('pd_robbery:server:props', function(id, bagNet, tillNet, scene)
         Clerks.publish(post)
     end
 end)
+
+-- What server/extras.lua shares with this file.
+Rob.util = { limited = limited, robber = robber, armed = armed, cue = cue, wanted = wanted, begin = begin }
 
 -- ---- the clock ----------------------------------------------------------------------------------------------
 
@@ -353,6 +357,7 @@ local function pay(src, amount, reason)
     exports.qbx_core:AddMoney(src, 'cash', amount, reason)
     return amount
 end
+Rob.util.pay = pay
 
 --- The bag on the counter: whoever picks it up gets what is in it.
 lib.callback.register('pd_robbery:takeBag', function(src, id)

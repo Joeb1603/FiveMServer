@@ -30,6 +30,18 @@ local busy = false          -- a request to the server is on its way, or the til
 local shownHelp = {}        -- help texts shown this session
 local devAimUntil = 0       -- dev: pretend to be aiming until then
 
+--- Extra things to do every frame near a clerk (client/extras.lua): function(ctx) with ctx = { post, state,
+--- ped, pos, clerk, alive, weapon, aiming, now }. One that returns true has shown its own prompt.
+Rob.frame = {}
+
+--- Is a request to the server on its way, or a scene of the player's running? Prompts wait while it is.
+function Rob.busy() return busy end
+function Rob.setBusy(value) busy = value end
+Rob.help = function(label)
+    BeginTextCommandDisplayHelp(label)
+    EndTextCommandDisplayHelp(0, false, true, -1)
+end
+
 local function claim(post, kind, arg)
     TriggerServerEvent('pd_robbery:server:claim', post.id, kind, arg)
 end
@@ -307,7 +319,15 @@ CreateThread(function()
                 end
             end
 
-            prompts(post, state, ped, pos)
+            local handled = false
+            if not busy then
+                local ctx = { post = post, state = state, ped = ped, pos = pos, clerk = clerk, alive = alive,
+                    weapon = weapon, aiming = aiming or now < devAimUntil, now = now }
+                for i = 1, #Rob.frame do
+                    if Rob.frame[i](ctx) then handled = true end
+                end
+            end
+            if not handled then prompts(post, state, ped, pos) end
             Wait(0)
         end
     end

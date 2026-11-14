@@ -19,7 +19,7 @@
 
 PD = PD or {}
 
-local robberyRestart = { 'qbx_bankrobbery', 'qbx_jewelery', 'qbx_houserobbery', 'qbx_storerobbery', 'qbx_truckrobbery' }
+local robberyRestart = { 'qbx_bankrobbery', 'qbx_jewelery', 'qbx_houserobbery', 'qbx_storerobbery', 'qbx_truckrobbery', 'pd_robbery' }
 PD.testRestartable = robberyRestart
 
 PD.testCategories = { 'Jobs', 'Robberies', 'Drugs', 'Property', 'Vehicles', 'Economy & misc' }
@@ -175,26 +175,34 @@ PD.testFeatures = {
 
     ---------------------------------------------------------------- Robberies
     {
-        id = 'store_register', cat = 'Robberies', label = 'Store robbery: register',
-        setup = { items = { lockpick = 5, advancedlockpick = 2 } },
-        tp = vec4(24.47, -1344.99, 29.49, 270.0),
+        id = 'store_holdup', cat = 'Robberies', label = 'Store robbery: hold up the clerk',
+        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
+        tp = vec4(26.82, -1345.52, 29.5, 92.9),
         steps = {
-            'ox_target on the register > Open Register, then the lockpick minigame and a progress bar.',
-            'There is a chance (30%) of a sticky note with the safe code.',
-            'Registers refresh after a few minutes; Tools > Reset robbery cooldowns resets everything.',
+            'Aim at the clerk: he fills a bag from the till. Shouting into your mic or a shot near him hurries him up.',
+            'When his hands go up, E by the bag takes the cash. 2 stars, more for stores robbed in a row.',
+            'Kill him or scare him off before the bag has anything in it, then go behind the counter: E at the till empties it by hand.',
+            'Stop aiming and a clerk with a hidden gun draws it. Stand next to him while his hands are up and E searches him: that takes the gun.',
+            'The store is shut for 10 minutes afterwards; Tools > Reset robbery cooldowns reopens everything.',
         },
     },
     {
-        id = 'store_safe_keypad', cat = 'Robberies', label = 'Store robbery: keypad safe',
+        id = 'store_safe_keypad', cat = 'Robberies', label = 'Store robbery: safe code and keypad safe',
+        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
         tp = vec4(31.19, -1339.27, 29.5, 270.0),
-        steps = { 'Rob this store\'s register first until you get a sticky note (code).', 'E at the safe, type the code. Codes change every 20 minutes.' },
+        extraTp = { { label = 'The clerk', coords = vec4(26.82, -1345.52, 29.5, 92.9) } },
+        steps = {
+            'Hold up the clerk. Once the register is done, keep aiming and press E: he writes the safe code on a note (Sticky Note in your inventory).',
+            'He may say he does not know, or write a wrong code. Fire a shot near him (or shout at him once he has answered) and ask again: a liar then gives the real one. A clerk who really does not know may run.',
+            'E at the safe, type the code. Codes change every 20 minutes.',
+        },
     },
     {
         id = 'store_safe_padlock', cat = 'Robberies', label = 'Store robbery: padlock safe',
-        setup = { items = { lockpick = 5 } },
+        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
         tp = vec4(-1220.85, -916.05, 11.33, 120.0),
-        extraTp = { { label = 'Matching register', coords = vec4(-1222.03, -908.32, 12.32, 30.0) } },
-        steps = { 'Rob the matching register for a sticky note (combination).', 'E at the safe: safecracker minigame (rotate to each number).' },
+        extraTp = { { label = 'The clerk', coords = vec4(-1222.83, -906.01, 12.33, 215.9) } },
+        steps = { 'Hold up the clerk of this store and make him write the combination down.', 'E at the safe: safecracker minigame (rotate to each number).' },
     },
     {
         id = 'fleeca', cat = 'Robberies', label = 'Fleeca bank',

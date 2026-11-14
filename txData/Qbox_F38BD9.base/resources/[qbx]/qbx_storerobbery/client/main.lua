@@ -211,12 +211,16 @@ end
 
 AddEventHandler('onClientResourceStart', function(resource)
     if resource ~= cache.resource then return end
+    -- pd_core: the registers are robbed through the clerk now (pd_robbery): no lockpick targets on them.
+    if GetResourceState('pd_robbery') ~= 'missing' then return end
     createRegisters()
 end)
 
 -- Update so that the target doesnt show also
 CreateThread(function()
     local hasShownText
+    -- pd_core: no "register empty" text either (see above).
+    if GetResourceState('pd_robbery') ~= 'missing' then return end
     while true do
         local coords = GetEntityCoords(cache.ped)
         local time = 800

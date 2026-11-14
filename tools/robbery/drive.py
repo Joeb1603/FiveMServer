@@ -21,8 +21,14 @@ Commands, chained with `+`:
     state                what the client sees         server      what the server knows
     reopen               end the post's cooldown      cash        the player's cash
     money <n>            set the player's cash        wanted [n]  show / set the wanted level
+    demand               ask for the safe code (needs `aim` running)        search    search the clerk (stand `near` first)
+    dry                  report pulling the trigger on an empty gun         near      stand within reach of the clerk
+    roll <post> <what>   fix the post's next rolls: honest liar falsenote clueless armed unarmed clear
+    rolls                the rolls of this robbery   notes   the safe-code notes the player holds
+    safecode <safe>      the real note text of a qbx safe      weapons | disarm   the player's guns / take them all away
     safe | unsafe        the police ignore the player and nothing hurts them (a wanted player standing still
                          in a store gets shot by the cops who turn up), or back to normal
+    view [fwd side up]   a fixed camera on the clerk for screenshots (metres from him)   unview   back to the game's camera
     shot!  (--shot)      print the path of a screenshot taken after the last command
 """
 import json
@@ -170,10 +176,53 @@ def run(command: list):
             live.lua(f"local id = PlayerId() if {int(args[0])} == 0 then ClearPlayerWantedLevel(id) else SetPlayerWantedLevel(id, {int(args[0])}, false) "
                      "SetPlayerWantedLevelNow(id, false) end Wait(300) return true")
         return live.lua("return GetPlayerWantedLevel(PlayerId())")
+    if name == "demand":
+        return live.lua("return exports.pd_robbery:devDemand()", timeout=20.0)
+    if name == "search":
+        live.lua("return exports.pd_robbery:devSearch()")
+        time.sleep(5.0)
+        return "done"
+    if name == "dry":
+        return live.lua("return exports.pd_robbery:devClaim('dry')")
+    if name == "roll":
+        rcon(f"pd_robbery_roll {args[0]} {' '.join(args[1:])}")
+        return "set"
+    if name == "rolls":
+        info = live.lua(f"return exports.pd_robbery:devRolls({current_post()})", target="server")
+        return " ".join(f"{k}={v}" for k, v in sorted(info.items())) if info else info
+    if name == "notes":
+        return live.lua("local out = {} for _, slot in pairs(exports.ox_inventory:Search(tonumber(GetPlayers()[1]), 'slots', 'stickynote') or {}) do "
+                        "out[#out + 1] = (slot.metadata and slot.metadata.label or '?') .. ' / ' .. (slot.metadata and slot.metadata.description or '?') end "
+                        "return out", target="server")
+    if name == "safecode":
+        return live.lua(f"local post = exports.pd_robbery:devPost({current_post()}) return exports.qbx_storerobbery:PdSafeNote({args[0]})", target="server")
+    if name == "weapons":
+        return live.lua("local p, out = PlayerPedId(), {} for _, w in ipairs({'PISTOL','COMBATPISTOL','MICROSMG','COMBATMG','BAT','ASSAULTRIFLE','SAWNOFFSHOTGUN','PUMPSHOTGUN'}) do "
+                        "if HasPedGotWeapon(p, joaat('WEAPON_' .. w), false) then out[#out + 1] = w end end return table.concat(out, ' ')")
+    if name == "disarm":
+        return live.lua("RemoveAllPedWeapons(PlayerPedId(), true) Wait(300) return true")
+    if name == "near":
+        # Stand within arm's reach of the clerk, behind the counter beside him.
+        return live.lua(CLERK + """local at = GetOffsetFromEntityInWorldCoords(ped, -0.9, 0.0, 0.0) local me = PlayerPedId()
+            SetEntityCoordsNoOffset(me, at.x, at.y, at.z, false, false, false) TaskTurnPedToFaceEntity(me, ped, 600) Wait(900)
+            return #(GetEntityCoords(me) - GetEntityCoords(ped))""")
+    if name == "view":
+        # A fixed camera on the clerk, for screenshots: in front of the counter, a little to one side.
+        forward, side, up = (float(a) for a in args[:3]) if len(args) >= 3 else (2.2, 1.0, 0.7)
+        return live.lua(CLERK + f"""
+            if DRIVE_CAM then DestroyCam(DRIVE_CAM, false) end
+            local at = GetOffsetFromEntityInWorldCoords(ped, {side}, {forward}, {up})
+            DRIVE_CAM = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', at.x, at.y, at.z, 0.0, 0.0, 0.0, 55.0, true, 2)
+            PointCamAtCoord(DRIVE_CAM, {{CLERKPOS}})
+            RenderScriptCams(true, false, 0, true, false)
+            Wait(400)
+            return true""".replace("{CLERKPOS}", "GetEntityCoords(ped).x, GetEntityCoords(ped).y, GetEntityCoords(ped).z + 0.3"))
+    if name == "unview":
+        return live.lua("if DRIVE_CAM then RenderScriptCams(false, false, 0, true, false) DestroyCam(DRIVE_CAM, false) DRIVE_CAM = nil end return true")
     if name in ("safe", "unsafe"):
         on = "true" if name == "safe" else "false"
-        return live.lua(f"local id, p = PlayerId(), PlayerPedId() SetEntityInvincible(p, {on}) SetPoliceIgnorePlayer(id, {on}) "
-                        f"SetEveryoneIgnorePlayer(id, {on}) return {on}")
+        return live.lua(f"local id, p = PlayerId(), PlayerPedId() SetEntityProofs(p, {on}, {on}, {on}, {on}, {on}, {on}, {on}, {on}) "
+                        f"SetPoliceIgnorePlayer(id, {on}) SetEveryoneIgnorePlayer(id, false) return {on}")
     if name == "shot!":
         SHOTS.mkdir(parents=True, exist_ok=True)
         path = SHOTS / f"drive_{int(time.time() * 1000) % 100000000}.jpg"

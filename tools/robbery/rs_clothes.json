@@ -1,0 +1,242 @@
+{
+ "shops": [
+  {
+   "coords": [
+    80.665,
+    -1391.6694,
+    28.3761
+   ],
+   "heading": 270.78,
+   "key": "CLOTHES_SHOP_L_01_SC",
+   "kind": "low",
+   "model": "S_F_Y_Shop_LOW",
+   "pos": [
+    73.6779,
+    -1393.129,
+    28.3761
+   ],
+   "room": 1775212446
+  },
+  {
+   "coords": [
+    1687.8812,
+    4820.5498,
+    41.0096
+   ],
+   "heading": 98.32,
+   "key": "CLOTHES_SHOP_L_02_GS",
+   "kind": "low",
+   "model": "S_F_Y_Shop_LOW",
+   "pos": [
+    1695.6478,
+    4823.261,
+    41.0661
+   ],
+   "room": 1775212446
+  },
+  {
+   "coords": [
+    419.531,
+    -807.5787,
+    28.4896
+   ],
+   "heading": 90.871,
+   "key": "CLOTHES_SHOP_L_03_DT",
+   "kind": "low",
+   "model": "S_F_Y_Shop_LOW",
+   "pos": [
+    427.2704,
+    -806.0795,
+    28.4961
+   ],
+   "room": 1775212446
+  },
+  {
+   "coords": [
+    -1094.0487,
+    2704.1707,
+    18.0873
+   ],
+   "heading": 222.651,
+   "key": "CLOTHES_SHOP_L_04_CS",
+   "kind": "low",
+   "model": "S_F_Y_Shop_LOW",
+   "pos": [
+    -1102.7992,
+    2711.7431,
+    18.1061
+   ],
+   "room": 1775212446
+  },
+  {
+   "coords": [
+    1197.9722,
+    2704.2205,
+    37.1572
+   ],
+   "heading": 180.826,
+   "key": "CLOTHES_SHOP_L_05_GSD",
+   "kind": "low",
+   "model": "S_F_Y_Shop_LOW",
+   "pos": [
+    1196.4503,
+    2711.9213,
+    37.2261
+   ],
+   "room": 1775212446
+  },
+  {
+   "coords": [
+    -818.6218,
+    -1077.533,
+    10.3282
+   ],
+   "heading": 210.619,
+   "key": "CLOTHES_SHOP_L_06_VC",
+   "kind": "low",
+   "model": "S_F_Y_Shop_LOW",
+   "pos": [
+    -823.4601,
+    -1072.1571,
+    10.3261
+   ],
+   "room": 1775212446
+  },
+  {
+   "coords": [
+    -0.2361,
+    6516.0454,
+    30.8684
+   ],
+   "heading": 43.316,
+   "key": "CLOTHES_SHOP_L_07_PB",
+   "kind": "low",
+   "model": "S_F_Y_Shop_LOW",
+   "pos": [
+    6.139,
+    6511.323,
+    30.8761
+   ],
+   "room": 1775212446
+  },
+  {
+   "coords": [
+    -1199.8092,
+    -776.6886,
+    16.3237
+   ],
+   "heading": 210.974,
+   "key": "CLOTHES_SHOP_M_01_SM",
+   "kind": "mid",
+   "model": "S_F_Y_SHOP_MID",
+   "pos": [
+    -1194.0979,
+    -766.6453,
+    16.3156
+   ],
+   "room": 411598567
+  },
+  {
+   "coords": [
+    618.1857,
+    2752.5667,
+    41.0881
+   ],
+   "heading": 268.27,
+   "key": "CLOTHES_SHOP_M_03_H",
+   "kind": "mid",
+   "model": "S_F_Y_SHOP_MID",
+   "pos": [
+    612.5884,
+    2762.7109,
+    41.0856
+   ],
+   "room": 411598567
+  },
+  {
+   "coords": [
+    126.6853,
+    -212.5027,
+    53.5578
+   ],
+   "heading": 64.115,
+   "key": "CLOTHES_SHOP_M_04_HW",
+   "kind": "mid",
+   "model": "S_F_Y_SHOP_MID",
+   "pos": [
+    127.3031,
+    -224.3992,
+    53.5556
+   ],
+   "room": 411598567
+  },
+  {
+   "coords": [
+    -3168.9663,
+    1055.2869,
+    19.8632
+   ],
+   "heading": 60.677,
+   "key": "CLOTHES_SHOP_M_05_GOH",
+   "kind": "mid",
+   "model": "S_F_Y_SHOP_MID",
+   "pos": [
+    -3169.0807,
+    1043.025,
+    19.8556
+   ],
+   "room": 411598567
+  },
+  {
+   "coords": [
+    -715.3598,
+    -155.7742,
+    36.4105
+   ],
+   "heading": 118.86,
+   "key": "CLOTHES_SHOP_H_01_BH",
+   "kind": "high",
+   "model": "S_F_M_SHOP_HIGH",
+   "pos": [
+    -708.2932,
+    -152.3941,
+    36.4152
+   ],
+   "room": 199779901
+  },
+  {
+   "coords": [
+    -158.2199,
+    -304.9663,
+    38.735
+   ],
+   "heading": 250.067,
+   "key": "CLOTHES_SHOP_H_02_B",
+   "kind": "high",
+   "model": "S_F_M_SHOP_HIGH",
+   "pos": [
+    -164.877,
+    -302.1054,
+    38.7352
+   ],
+   "room": 199779901
+  },
+  {
+   "coords": [
+    -1455.0045,
+    -233.1862,
+    48.7936
+   ],
+   "heading": 47.24,
+   "key": "CLOTHES_SHOP_H_03_MW",
+   "kind": "high",
+   "model": "S_F_M_SHOP_HIGH",
+   "pos": [
+    -1449.3111,
+    -238.8297,
+    48.8152
+   ],
+   "room": 199779901
+  }
+ ]
+}

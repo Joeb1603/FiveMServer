@@ -19,6 +19,7 @@ local TASK_WAITING, TASK_PERFORMING = 0, 1
 local LINES = {
     scared = 'SHOP_SCARED', begin = 'APOLOGY_NO_TROUBLE', hurry = 'SHOP_HURRYING', shout = 'SHOP_REACT_TO_SHOUT',
     done = 'GUN_BEG', panic = 'GENERIC_FRIGHTENED_HIGH', brave = 'SHOP_BRAVE',
+    threat = 'SHOP_THREATENED', dunno = 'GUN_BEG',
 }
 
 local said = {}       -- post id -> { cue -> how many times this client has heard it raised }
@@ -69,6 +70,7 @@ local function taskActive(ped, name)
     local status = GetScriptTaskStatus(ped, joaat(name))
     return status == TASK_WAITING or status == TASK_PERFORMING
 end
+Rob.taskActive = taskActive
 
 -- ---- the till scene -----------------------------------------------------------------------------------------
 
@@ -129,6 +131,16 @@ local function stopScene(post, state)
     if bag and NetworkHasControlOfEntity(bag) and IsEntityVisible(bag) then
         SetEntityCollision(bag, true, true)
     end
+end
+
+--- Ends the till scene here if it is (or may be) running. For the states that cut it short.
+function Rob.endScene(post, state)
+    if runningScene(state) or starting[post.id] then stopScene(post, state) end
+end
+
+--- Is the till scene still running on this client?
+function Rob.sceneRunning(state)
+    return runningScene(state) ~= nil
 end
 
 -- ---- what he does in each state -----------------------------------------------------------------------------
@@ -255,8 +267,9 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
     end
 
     if state.state == 'idle' and lastState[id] ~= 'idle' then
-        -- Back to normal: anything of the scene the server didn't know about goes.
+        -- Back to normal: anything of the scene the server didn't know about goes, and so does the blood.
         said[id], starting[id] = {}, nil
+        RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         for _, name in ipairs({ 'bag', 'till' }) do
             local prop = Rob.prop(post, name)
             if prop and NetworkHasControlOfEntity(prop) then DeleteEntity(prop) end

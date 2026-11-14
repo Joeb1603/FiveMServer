@@ -19,6 +19,7 @@ shared_scripts {
 server_scripts {
     'server/clerks.lua',
     'server/robbery.lua',
+    'server/extras.lua',
     'server/exports.lua',
 }
 
@@ -26,6 +27,7 @@ client_scripts {
     'client/clerks.lua',
     'client/holdup.lua',
     'client/player.lua',
+    'client/extras.lua',
 }
 
 files {

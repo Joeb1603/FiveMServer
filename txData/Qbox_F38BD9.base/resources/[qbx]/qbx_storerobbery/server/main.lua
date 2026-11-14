@@ -63,6 +63,8 @@ local function hasEnoughPolice(source)
 end
 
 RegisterNetEvent('qbx_storerobbery:server:checkStatus', function()
+    -- pd_core: the registers are robbed through the clerk now (pd_robbery), not with a lockpick.
+    if GetResourceState('pd_robbery') == 'started' then return end
     local src = source
     local player = exports.qbx_core:GetPlayer(src)
     if not player or startedRegister[src] or not hasEnoughPolice(src) then return end
@@ -223,6 +225,27 @@ end)
 
 lib.callback.register('qbx_storerobbery:server:trySafeCombination', function(source, combination)
     return completeSafe(source, combination)
+end)
+
+-- pd_core: what a note with a safe's code says, for pd_robbery (a clerk writes it down when told to).
+-- `fake` gives a note that looks the same with a wrong code (a clerk who lies).
+exports('PdSafeNote', function(safeIndex, fake)
+    local safe = sharedConfig.safes[safeIndex]
+    local code = safeCodes[safeIndex]
+    if not safe or not code then return nil end
+    if safe.type == 'keypad' then
+        if fake then
+            local wrong
+            repeat wrong = math.random(1000, 9999) until wrong ~= code
+            code = wrong
+        end
+        return locale('text.safe_code') .. tostring(code)
+    end
+    local parts = {}
+    for i = 1, 5 do
+        parts[i] = fake and tostring(math.random(0, 99)) or tostring(math.floor((code[i] % 360) / 3.60))
+    end
+    return locale('text.safe_code') .. table.concat(parts, '-')
 end)
 
 AddEventHandler('playerJoining', function()

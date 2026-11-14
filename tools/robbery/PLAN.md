@@ -126,4 +126,14 @@ Each milestone ends with a commit after its checks pass.
 - Their "shout" drains fast (0.4 a second), so a single shot is a boost of under a second; only steady shouting keeps him quick. That is their tuning, kept.
 - Not checkable from here: real aiming, real shots landing near him, the E key and the mic (the dev hooks stand in), and anything with a second player.
 
-**Not built yet:** M3 (safe code, lying, hidden gun, search), M4 (clothes shops), M5 (gun shops), M6 (docs).
+**M3 done (safe code, lying, hidden gun, search).** `server/extras.lua` rolls once per robbery whether he is armed (their roll) and whether he knows the safe code and will lie about it (ours); `client/extras.lua` has the prompts, the note-writing (a notepad scenario), the clerk drawing, and the search. `qbx_storerobbery` keeps the safes: its register lockpicking is switched off while `pd_robbery` runs and it gained the export `PdSafeNote(safe, fake)`. Each branch was forced with `pd_robbery_roll <post> ...` and driven with `drive.py`:
+- honest: aiming + E (dev: `demand`) → he writes, a Sticky Note "Safe Code: 5062 / 24/7, Strawberry" arrives (the real code of that safe); asked again: "already gave it".
+- liar: "doesn't know" → a shot near him → asked again he writes the real code. False-note liar: a note with a wrong code → shouted at after answering → the real one.
+- clueless: "doesn't know"; intimidated, he bolted on the second shot (25% a time).
+- armed: he drew within a few seconds of the aim dropping (pistol), and fights from the back room if he ran with it. Dry-firing makes any clerk fight. Searched first (stand next to him, E; dev: `near` + `search`), the gun is the player's and he stays put.
+- A fighting clerk is in a group that hates players and likes cops (as theirs): in the game's plain "hates player" group the police who came for the robbery shot him.
+- Refused as they should be: search from the customer side, a second search, ending a search never started, demanding from a dead clerk.
+- The test menu's three store entries describe the new flow (`pd_core/shared/testfeatures.lua`), "Reset robbery cooldowns" restarts `pd_robbery` too, and the vMenu `[Test]` teleports were renamed to match.
+- Not checked: opening a safe with the note (qbx's own keypad, unchanged), the wallet cash of a search (a 50% roll that missed both times), real key presses.
+
+**Not built yet:** M4 (clothes shops), M5 (gun shops), M6 (docs).
