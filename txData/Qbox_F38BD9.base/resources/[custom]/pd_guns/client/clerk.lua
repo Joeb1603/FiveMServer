@@ -1,7 +1,11 @@
--- The clerk behind the counter. A local ped on every client (each player sees their own copy at the
--- same spot), invincible and deaf to threats: he can't be robbed or shot. He idles, greets you when
--- you walk in, comments on what you look at, reacts to a purchase and says goodbye. Position,
--- animations and speech contexts are the ones Rockstar's shop script uses.
+-- The clerk behind the counter: his manner as a shopkeeper. He idles, greets you when you walk in,
+-- comments on what you look at, reacts to a purchase and says goodbye. Position, animations and speech
+-- contexts are the ones Rockstar's shop script uses.
+--
+-- The ped itself is pd_robbery's while that resource runs: one clerk everybody sees, who can be held
+-- up, shot and searched. This file then only gives him his manner, and only while he is serving (not
+-- during a robbery); animations and looks are applied by the client simulating him, speech is each
+-- player's own. Without pd_robbery every client makes its own clerk here, invincible and deaf to threats.
 
 local SPAWN_RANGE = 40.0
 local DICT = 'random@shop_gunstore'
@@ -18,7 +22,8 @@ local BIG = {
     WEAPON_RAYMINIGUN = true, WEAPON_RAYCARBINE = true, WEAPON_COMPACTLAUNCHER = true, WEAPON_RAILGUNXM3 = true,
 }
 
-local clerk       -- { ped, shop } for the shop the player is near
+local clerk       -- { ped, shop, shared, owner } for the shop the player is near
+local nearShop    -- the shop whose clerk range the player is in
 local browsing    -- the shop being browsed, or nil
 local inside = false
 local greeted, saidGoodbye = false, true
@@ -46,8 +51,13 @@ local function say(context)
     PlayPedAmbientSpeechNative(clerk.ped, context, SPEECH)
 end
 
+--- May this client move him? Always for a clerk of its own; a shared one only while it simulates him.
+local function mine()
+    return clerk ~= nil and (not clerk.shared or (clerk.owner and true or false))   -- natives answer 1 for true here
+end
+
 local function play(name, loop)
-    if not alive() then return 0 end
+    if not alive() or not mine() then return 0 end
     TaskPlayAnim(clerk.ped, DICT, name, 4.0, -4.0, -1, loop and 1 or 0, 0.0, false, false, false)
     return math.floor(GetAnimDuration(DICT, name) * 1000)
 end
@@ -71,7 +81,7 @@ end
 function Guns.clerkBrowsing(shop)
     browsing = shop
     focusPos, focusClass = nil, nil
-    if alive() and not shop then TaskLookAtEntity(clerk.ped, cache.ped, -1, 2048, 3) end
+    if alive() and mine() and not shop then TaskLookAtEntity(clerk.ped, cache.ped, -1, 2048, 3) end
 end
 
 local function classOf(key, group)
@@ -125,20 +135,48 @@ local function spawn(shop)
 end
 
 local function despawn()
-    if clerk and DoesEntityExist(clerk.ped) then DeleteEntity(clerk.ped) end
+    if clerk and not clerk.shared and DoesEntityExist(clerk.ped) then DeleteEntity(clerk.ped) end
     clerk = nil
+end
+
+local function robberyRuns()
+    return GetResourceState('pd_robbery') == 'started'
+end
+
+--- With pd_robbery running, the clerk is its ped: take him on while he is serving, let go of him otherwise.
+local function followShared()
+    if not nearShop or not robberyRuns() then
+        if clerk and clerk.shared then clerk = nil end
+        return
+    end
+    if clerk and not clerk.shared then despawn() end    -- our own stand-in makes way
+    local at = nearShop.clerk.pos
+    local ped, serving, owner = exports.pd_robbery:clerkAt(vec3(at.x, at.y, at.z + 1.0), 3.0)
+    if not ped or not serving then
+        clerk = nil
+        return
+    end
+    if not clerk or clerk.ped ~= ped then
+        RequestAnimDict(DICT)
+        clerk = { ped = ped, shop = nearShop, shared = true }
+        inside, greeted, saidGoodbye = false, false, true
+        busyUntil, nextIdleVariation = 0, GetGameTimer() + math.random(8000, 16000)
+    end
+    clerk.owner = owner
 end
 
 for _, shop in ipairs(Guns.shops) do
     local point = lib.points.new({ coords = shop.clerk.pos.xyz, distance = SPAWN_RANGE, shop = shop })
     function point:onEnter()
         local s = self.shop
+        nearShop = s
         CreateThread(function()
             despawn()
-            spawn(s)
+            if not robberyRuns() then spawn(s) end
         end)
     end
     function point:onExit()
+        if nearShop == self.shop then nearShop = nil end
         if clerk and clerk.shop == self.shop then despawn() end
     end
 end
@@ -147,7 +185,8 @@ end
 CreateThread(function()
     while true do
         Wait(250)
-        if alive() then
+        followShared()
+        if alive() and HasAnimDictLoaded(DICT) then
             local ped, player = clerk.ped, cache.ped
             local now = GetGameTimer()
             local wasInside = inside
@@ -163,7 +202,7 @@ CreateThread(function()
             end
 
             if inside and not wasInside then
-                TaskLookAtEntity(ped, player, -1, 2048, 3)
+                if mine() then TaskLookAtEntity(ped, player, -1, 2048, 3) end
                 if not greeted then
                     greeted, saidGoodbye = true, false
                     if GetPlayerWantedLevel(PlayerId()) > 0 then
@@ -175,7 +214,7 @@ CreateThread(function()
                     nextBanter = now + between(BANTER_GAP_MS)
                 end
             elseif wasInside and not inside then
-                TaskClearLookAt(ped)
+                if mine() then TaskClearLookAt(ped) end
                 if greeted and not saidGoodbye then
                     saidGoodbye = true
                     say('SHOP_GOODBYE')
@@ -197,7 +236,7 @@ CreateThread(function()
 
             if browsing == clerk.shop then
                 -- He looks at the gun you picked, then back at you (the camera), in turns.
-                if now >= nextLook then
+                if now >= nextLook and mine() then
                     local hold = between(LOOK_MS)
                     nextLook = now + hold
                     if lookStage > 0 and focusPos then

@@ -288,6 +288,15 @@ end
 
 -- ---- every client -------------------------------------------------------------------------------------------
 
+--- Deletes the scene's bag or till drawer at a post, if this client is the one that can.
+local function removeProp(post, name)
+    local prop = Rob.prop(post, name)
+    if prop and NetworkHasControlOfEntity(prop) then
+        SetEntityAsMissionEntity(prop, true, true)
+        DeleteEntity(prop)
+    end
+end
+
 --- Runs on every client near the post, a few times a second: hides the map's own till while the scene's
 --- drawer stands in for it, has the clerk say his lines (on the client simulating him, heard by all) and
 --- clears up when the store is back to normal.
@@ -308,6 +317,9 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         hidden[id] = nil
     end
 
+    -- A bag that has been taken goes, also when the server never learned which object it was.
+    if state.bag == 'taken' then removeProp(post, 'bag') end
+
     -- His lines. A client that walks in half way doesn't repeat what was said before it came.
     local heard = said[id]
     local cues = state.cue or {}
@@ -323,13 +335,14 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         end
     end
 
-    if state.state == 'idle' and lastState[id] ~= 'idle' then
-        -- Back to normal: anything of the scene the server didn't know about goes, and so does the blood.
-        said[id], starting[id] = {}, nil
-        RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
-        for _, name in ipairs({ 'bag', 'till' }) do
-            local prop = Rob.prop(post, name)
-            if prop and NetworkHasControlOfEntity(prop) then DeleteEntity(prop) end
+    if state.state == 'idle' then
+        -- Back to normal: anything of the scene the server didn't know about goes (also what an earlier run of
+        -- this resource left behind), and so does the blood.
+        removeProp(post, 'bag')
+        removeProp(post, 'till')
+        if lastState[id] ~= 'idle' then
+            said[id], starting[id] = {}, nil
+            RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end
     end
     lastState[id] = state.state

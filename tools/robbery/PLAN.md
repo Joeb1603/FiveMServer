@@ -141,4 +141,9 @@ Each milestone ends with a commit after its checks pass.
 - Checked: `shopcheck.py 21..34` (all 14 behind their counters); a hold-up in each kind of shop with the bag on the counter (Discount Store, Suburban, Ponsonbys); the bag paid $810 (half a store's roll); a shot before any demand made her cower and the till gave $460 by hand; never armed (`rolls`: armed=False even on a streak); `pd_clothing:enter` answered "There is nobody to serve you." during the hold-up and let the player in again after the reopen.
 - The Ponsonbys desk has a terminal instead of a till; she goes to that.
 
-**Not built yet:** M5 (gun shops), M6 (docs).
+**M5 done (gun shops).** Posts 35-45 are the 11 Ammu-Nations: the clerk's model and spot come from `pd_guns/data/shops.tsv` (Rockstar's, via `tools/guns`), the till and a place for the bag were measured once (`GUNS_LAYOUT`; both interiors measure alike). The clerk is now `pd_robbery`'s shared ped; `pd_guns/client/clerk.lua` only gives him his manner (idle animations, greeting, remarks) while he is serving, through the client export `clerkAt`, and still makes its own invincible clerk when `pd_robbery` isn't running.
+- Higher risk, as asked: half the time he goes for his assault shotgun the moment he is aimed at (their gun clerk's combat set-up); of the rest, 80% draw once nobody is aiming. Three times a store's cash, 3 stars at least.
+- Checked: `shopcheck.py 35..45`; `pd_guns` greets and idles on the shared clerk and its wall still opens; forced `gives armed`: till emptied, hands up, $3,666 in the bag, shotgun out 4 s after the aim dropped; forced `fights`: shotgun at once; `pd_guns:enter` answered "There is nobody to serve you." meanwhile. The stores' 19 refusal checks still pass.
+- Found on the way: natives answer `1`, not `true`, in this runtime (an `== true` test on one silently failed); a bag whose registration reached the server before the object did was never removed, so every client now also clears a taken bag, and anything left of a scene once the post is idle.
+
+**Not built yet:** M6 (docs).

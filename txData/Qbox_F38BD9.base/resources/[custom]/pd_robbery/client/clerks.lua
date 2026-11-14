@@ -107,6 +107,7 @@ local lastTurn = 0
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
 function Rob.behaviours.idle(ped, post)
+    if post.kind == 'guns' then return end      -- the gun shop clerk has his own manner (pd_guns/client/clerk.lua)
     local player = cache.ped
     if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()
@@ -157,6 +158,14 @@ CreateThread(function()
             Wait(1000)
         end
     end
+end)
+
+--- For a resource with one of our clerks behind its counter (pd_guns): the clerk standing within `range` of
+--- a point. Returns his ped, whether he is serving (nothing going on), and whether this client simulates him.
+exports('clerkAt', function(coords, range)
+    local post, ped = Rob.near()
+    if not post or not ped or IsEntityDead(ped) or #(coords - post.clerk.xyz) > (range or 3.0) then return nil, false, false end
+    return ped, Rob.state(post).state == 'idle', NetworkHasControlOfEntity(ped)
 end)
 
 exports('devState', function()

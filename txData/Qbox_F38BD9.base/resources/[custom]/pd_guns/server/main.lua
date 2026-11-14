@@ -299,6 +299,10 @@ lib.callback.register('pd_guns:enter', function(src, shopId, locateIndex)
     if GetVehiclePedIsIn(ped, false) ~= 0 then return false, 'Get out of the vehicle first.' end
     if GetEntityHealth(ped) <= 0 then return false, 'You are dead.' end
     if GetPlayerWantedLevel(src) > 0 then return false, "The clerk won't serve you while the police are after you.", 'cops' end
+    -- The clerk is pd_robbery's: no browsing while he is being robbed, is fighting, has run off or is dead.
+    if GetResourceState('pd_robbery') == 'started' and not exports.pd_robbery:canServeAt(shop.clerk.pos.xyz + vec3(0.0, 0.0, 1.0), 4.0) then
+        return false, 'There is nobody to serve you.'
+    end
     local player = exports.qbx_core:GetPlayer(src)
     if player.PlayerData.metadata.ishandcuffed or Player(src).state.invBusy then return false, 'You cannot shop right now.' end
 

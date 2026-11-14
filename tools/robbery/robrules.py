@@ -69,5 +69,9 @@ CLOTHES_LAYOUT = {
     "high": {"till": (0.8, 0.9, 0.85), "bag": (-0.4, 0.9, 0.94)},
 }
 
+# The same for the gun shops (both of their interiors measure alike): the till stands at an angle to the
+# clerk, so it also has a heading, in degrees left of the way he faces.
+GUNS_LAYOUT = {"till": (-0.94, 0.68, 1.12), "tillTurn": 16.0, "bag": (0.4, 1.2, 1.02)}
+
 # Stores Rockstar calls by number, by the name on the sign.
 KIND_LABELS = {"247": "24/7", "liquor": "Rob's Liquor", "gas": "LTD Gasoline"}

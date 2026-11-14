@@ -24,6 +24,7 @@ OUT = RESOURCES / "[custom]" / "pd_robbery" / "data" / "stores.tsv"
 SAFES = RESOURCES / "[qbx]" / "qbx_storerobbery" / "config" / "shared.lua"
 SAFE_RANGE = 16.0        # a store's safe is in its back room, within this many metres of the till
 CLOTHING_SHOPS = RESOURCES / "[custom]" / "pd_clothing" / "shared" / "shops.lua"
+GUNS_SHOPS = RESOURCES / "[custom]" / "pd_guns" / "data" / "shops.tsv"
 
 
 def num(value) -> str:
@@ -136,6 +137,29 @@ def main():
             "0", "24", "0", "-", sign,
         ])
         report.append(f"| {post} | `{shop['key']}` | {sign}, {area} | {shop['model']} |")
+    # Gun shops: pd_guns already has Rockstar's spot for the clerk (tools/guns); the till and bag are measured.
+    report += ["", "## Gun shops", "", "| id | key | area | clerk |", "|---|---|---|---|"]
+    layout = rules.GUNS_LAYOUT
+    for line in GUNS_SHOPS.read_text(encoding="utf-8").splitlines():
+        f = line.split("	")
+        if f[0] != "shop":
+            continue
+        post += 1
+        pos, facing = [float(f[10]), float(f[11]), float(f[12])], float(f[13]) % 360.0
+        till, bag = in_frame(pos, facing, layout["till"]), in_frame(pos, facing, layout["bag"])
+        clerk = [pos[0], pos[1], pos[2] + 1.0]
+        rows.append([
+            "post", str(post), "guns", f[2], f[4], f[9].lower(),
+            *map(num, bag), "0",
+            *map(num, clerk), num(facing),
+            *map(num, bag), "0",
+            *map(num, till), num((facing + layout["tillTurn"]) % 360.0),
+            *map(num, clerk), num(facing),
+            "0", f[8], "0", "0", f[5], f[6], f[7],
+            "0", "24", "0", "-", "Ammu-Nation",
+        ])
+        report.append(f"| {post} | `{f[2]}` | {f[4]} | {f[9]} |")
+    rules.KIND_LABELS.setdefault("guns", "Ammu-Nation")
     rules.KIND_LABELS.setdefault("clothes", "Clothes shop")
     for kind, label in rules.KIND_LABELS.items():
         rows.append(["label", kind, label])
