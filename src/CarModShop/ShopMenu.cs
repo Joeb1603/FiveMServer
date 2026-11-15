@@ -136,7 +136,7 @@ namespace CarModShop
             if (menu.Subtitle != null) menu.Subtitle.Caption = Catalog.Text(page.Title).ToUpperInvariant();
             menu.MouseControlsEnabled = false;
             menu.MouseEdgeEnabled = false;
-            menu.ResetCursorOnOpen = true;
+            menu.ResetCursorOnOpen = false;  // backing out lands on the row that opened the page, as theirs
             menu.AddInstructionalButton(new InstructionalButton(Control.FrontendLb, "Rotate"));
             var entry = new Shown { Page = page, Menu = menu, Rows = page.Rows.ToList() };
             foreach (var row in entry.Rows) menu.AddItem(new UIMenuItem(RowText(row), ""));
@@ -151,9 +151,11 @@ namespace CarModShop
             shown.Add(entry);
             menu.Visible = true;
             // Open on the row that is on the car now, as theirs does.
+            // Only this page: MenuPool.RefreshIndex would put every open page's highlight back on its first
+            // row, and backing out has to land on the row that opened this one.
+            menu.RefreshIndex();
             int fitted = entry.Rows.FindIndex(r => r.Opens == null && CarState.Has(veh, r.Effect, backup));
             if (fitted >= 0) menu.CurrentSelection = fitted;
-            pool.RefreshIndex();
             return entry;
         }
 
@@ -186,6 +188,12 @@ namespace CarModShop
             {
                 Page next;
                 if (!Catalog.Pages.TryGetValue(row.Opens, out next)) return;
+                if (Catalog.IsNeonColourPage(next) && !CarState.HasNeon(veh, backup))
+                {
+                    Notify(Catalog.Text("CMOD_NOKIT"));      // theirs: no colour without a neon kit
+                    PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+                    return;
+                }
                 Unpreview();
                 // Their submenu replaces the one it was opened from; anything deeper is gone.
                 int at = shown.IndexOf(entry);

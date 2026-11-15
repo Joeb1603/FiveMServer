@@ -71,6 +71,11 @@ local function make(name)
             local labels = {}
             for i = 0, n - 1 do labels[#labels + 1] = GetModTextLabel(v, s, i) or '' end
             e.slots['s' .. s] = { n = n, name = GetModSlotName(v, s) or '', labels = labels }
+            if s == 14 then           -- horns: their menu sorts them by the mod's identifier hash
+                local ids = {}
+                for i = 0, n - 1 do ids[#ids + 1] = GetVehicleModIdentifierHash(v, s, i) end
+                e.slots['s' .. s].ids = ids
+            end
         end
     end
     if e.livery > 0 then
@@ -183,7 +188,8 @@ def cmd_cars() -> None:
     names = live.lua("local out = {} for i, n in ipairs(GetAllVehicleModels()) do out[i] = n end return out")
     names = sorted(set(names.values() if isinstance(names, dict) else names), key=str.lower)
     cars = data.get("cars", {})
-    todo = [n for n in names if n.lower() not in cars or "colourBits" not in cars[n.lower()]]
+    todo = [n for n in names if n.lower() not in cars or "colourBits" not in cars[n.lower()]
+            or ("s14" in (cars[n.lower()].get("slots") or {}) and "ids" not in cars[n.lower()]["slots"]["s14"])]
     print(f"{len(names)} models, {len(todo)} to read")
     start = time.time()
     for i in range(0, len(todo), BATCH):

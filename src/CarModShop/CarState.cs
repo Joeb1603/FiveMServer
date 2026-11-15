@@ -43,7 +43,8 @@ namespace CarModShop
                     if (!GetIsVehicleSecondaryColourCustom(veh)) return new int[0];
                     GetVehicleCustomSecondaryColour(veh, ref a, ref b, ref c); return new[] { a, b, c };
                 case "tint": return new[] { GetVehicleWindowTint(veh) };
-                case "nc": GetVehicleNeonLightsColour(veh, ref a, ref b, ref c); return new[] { a, b, c };
+                case "nc":
+                case "nd": GetVehicleNeonLightsColour(veh, ref a, ref b, ref c); return new[] { a, b, c };
                 case "sm": GetVehicleTyreSmokeColor(veh, ref a, ref b, ref c); return new[] { a, b, c };
                 case "pl": return new[] { GetVehicleNumberPlateTextIndex(veh) };
                 case "wt": return new[] { GetVehicleWheelType(veh) };
@@ -76,6 +77,18 @@ namespace CarModShop
             var colour = new OutputArgument();
             Function.Call((Hash)hash, veh, colour);
             return colour.GetResult<int>();
+        }
+
+        /// <summary>Is any neon strip fitted (what is bought: a preview's backup counts first)?</summary>
+        public static bool HasNeon(int veh, Dictionary<string, int[]> bought)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int[] v;
+                if (bought == null || !bought.TryGetValue("n" + i, out v)) v = Read(veh, "n" + i);
+                if (v.Length > 0 && v[0] == 1) return true;
+            }
+            return false;
         }
 
         public static Dictionary<string, int[]> Snapshot(int veh, IEnumerable<string> keys)
@@ -111,6 +124,12 @@ namespace CarModShop
                     return;
                 case "tint": if (v.Length > 0) SetVehicleWindowTint(veh, v[0]); return;
                 case "nc": if (v.Length >= 3) SetVehicleNeonLightsColour(veh, v[0], v[1], v[2]); return;
+                case "nd":   // a layout row: their first colour, unless the car already has one of the shop's
+                    if (v.Length < 3) return;
+                    int r = 0, g = 0, bl = 0;
+                    GetVehicleNeonLightsColour(veh, ref r, ref g, ref bl);
+                    if (!Catalog.NeonColours.Contains(r + "," + g + "," + bl)) SetVehicleNeonLightsColour(veh, v[0], v[1], v[2]);
+                    return;
                 case "sm": if (v.Length >= 3) SetVehicleTyreSmokeColor(veh, v[0], v[1], v[2]); return;
                 case "pl": if (v.Length > 0) SetVehicleNumberPlateTextIndex(veh, v[0]); return;
                 case "wt": if (v.Length > 0) SetVehicleWheelType(veh, v[0]); return;
@@ -145,7 +164,7 @@ namespace CarModShop
             if (effect.Count == 0) return false;
             foreach (var pair in effect)
             {
-                if (pair.Key == "nc") continue;                          // comes with the neon layout rows
+                if (pair.Key == "nd") continue;                          // a layout row only keeps the colour
                 // A paint row: its colour index says it (a car painted the ordinary way has no paint-list place).
                 if (pair.Key == "p1" && effect.ContainsKey("c0")) continue;
                 if (pair.Key == "p2" && effect.ContainsKey("c1")) continue;

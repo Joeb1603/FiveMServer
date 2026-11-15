@@ -44,7 +44,7 @@ class Car:
         colours = row.get("colours") or [0, 0]
         self.s = {
             "mods": {}, "var": {}, "toggles": {}, "colours": list(colours[:2]), "extra": [0, 0],
-            "mod1": [0, 0, 0], "mod2": [0, 0], "tint": -1, "neon": [False, False, False, False],
+            "mod1": [0, 0, 0], "mod2": [0, 0], "tint": max(0, row.get("windowTint", 0)), "neon": [False, False, False, False],
             "neonColour": [255, 0, 255], "smoke": [255, 255, 255], "plate": row.get("plateType", 0),
             "wheelType": row.get("wheelType", 0), "livery": -1, "livery2": -1, "xenon": 255,
             "interior": 0, "dashboard": 0, "burst": True, "extras": {x: True for x in row.get("extras", [])},
@@ -93,6 +93,10 @@ class Crawler:
         self.install()
         g = self.cm.script.globals
         g["iTransactionState"] = self.enums.get("VEHICLE_MOD_TRANSACTION_INVALID", 0)
+        # The car comes in with one neon strip (the left) fitted: their neon colour page only opens on a car
+        # that has a neon kit (CMOD_NOKIT), and with no full layout fitted every layout row gets bought
+        # (a fitted row is never bought, so its price would be missing). build.py knows this (NEON_START).
+        self.car.s["neon"] = [True, False, False, False]
         self.cm.call("STORE_DEFAULT_VEHICLE_STATE", VEH)
         self.initial = self.car.snapshot()     # the car as it drove in: every effect is measured against it
         sd = g["sData"]
@@ -368,6 +372,10 @@ class Crawler:
         if sign in self.cache:
             return self.cache[sign]
         self.cache[sign] = None                       # being walked: a loop back to it stays unresolved
+        # What their menu priced each row at when it built the page (sData.iOptionCost), fitted rows too:
+        # a row that is already on the car is never bought by the walk, so this is its price.
+        costs = self.sd["iOptionCost"]
+        page["costs"] = {str(k): v for k, v in costs.items() if isinstance(k, int) and isinstance(v, int)}             if isinstance(costs, Struct) else {}
         self.frame()                                  # their preview loads a part one frame and fits it the next
         page["camera"] = self.camera()
         current = self.sd["sBrowseInfo"]["iCurrentItem"]

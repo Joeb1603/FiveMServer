@@ -108,6 +108,9 @@ local function applyToProps(props, effect)
             props.neonEnabled[neon + 1] = value == 1
         elseif key == 'nc' and type(value) == 'table' then
             props.neonColor = value
+        elseif key == 'nd' and type(value) == 'table' then
+            local now = type(props.neonColor) == 'table' and table.concat(props.neonColor, ',') or nil
+            if not (now and Carmod.neonColours[now]) then props.neonColor = value end
         elseif key == 'sm' and type(value) == 'table' then
             props.tyreSmokeColor = value
         elseif key == 'bp' then

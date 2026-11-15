@@ -38,7 +38,12 @@ namespace CarModShop
         public static readonly Dictionary<string, string> CarRoots = new Dictionary<string, string>();
         public static readonly Dictionary<string, Page> Pages = new Dictionary<string, Page>();
         public static readonly Dictionary<string, string> Labels = new Dictionary<string, string>();
+        /// <summary>The shop's neon colours (the rows of their neon colour page), as "r,g,b".</summary>
+        public static readonly HashSet<string> NeonColours = new HashSet<string>();
         public static bool Loaded;
+
+        /// <summary>Their neon colour page (it only opens on a car with a neon kit: CMOD_NOKIT).</summary>
+        public static bool IsNeonColourPage(Page page) => page.Menu == "CMM_LIGHTS_NEON" && page.Control == 2;
 
         private static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
         private static int I(string s) => int.Parse(s, CultureInfo.InvariantCulture);
@@ -75,6 +80,15 @@ namespace CarModShop
                         row.Effect = ParseEffect(f[11]);
                         page.Rows.Add(row);
                         break;
+                }
+            }
+            foreach (var page in Pages.Values)
+            {
+                if (!IsNeonColourPage(page)) continue;
+                foreach (var row in page.Rows)
+                {
+                    int[] colour;
+                    if (row.Effect.TryGetValue("nc", out colour)) NeonColours.Add(string.Join(",", colour));
                 }
             }
             foreach (var f in Lines(LoadResourceFile(resource, "data/labels.tsv")))

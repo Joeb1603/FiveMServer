@@ -26,7 +26,8 @@ end
 
 local function holdCar(veh, held)
     FreezeEntityPosition(veh, held)
-    SetVehicleEngineOn(veh, not held, true, true)
+    -- The engine keeps running, as in theirs: neons (and lights) only show on a running car.
+    SetVehicleEngineOn(veh, true, true, true)
     SetVehicleDoorsLocked(veh, held and 4 or 1)
     LocalPlayer.state:set('invBusy', held, false)
 end

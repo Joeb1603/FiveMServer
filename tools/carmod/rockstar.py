@@ -39,6 +39,7 @@ rscript.DEFINES.update({"FEATURE_COPS_N_CROOKS": False, "FEATURE_GEN9_EXCLUSIVE"
 FILES = ["singleplayer/scripts/shops/carmod_shop_core.sch",
          "singleplayer/include/private/shops/carmod_shop_private.sch",
          "multiplayer/include/public/net_mod_value.sch",
+         "multiplayer/include/public/net_vehicle_setup.sch",
          "shared/include/public/vehicle_public.sch",
          "singleplayer/include/public/shop_public.sch",
          "singleplayer/include/private/shops/shop_private.sch",
@@ -265,6 +266,10 @@ class CarMod:
             labels = self.slot(v[1]).get("labels", [])
             return labels[v[2]] if 0 <= v[2] < len(labels) else ""
 
+        def mod_id(script, v, c):             # the game's hash for a mod (only horns are dumped: their menu sorts them by it)
+            ids = self.slot(v[1]).get("ids", [])
+            return ids[v[2]] if 0 <= v[2] < len(ids) else 0
+
         def slot_name(script, v, c):
             return self.slot(v[1]).get("name", "")
 
@@ -328,6 +333,7 @@ class CarMod:
             "GET_VEHICLE_MOD_KIT_TYPE": lambda script, v, c: self.car.get("kitType", 0),
             "GET_VEHICLE_WHEEL_TYPE": lambda script, v, c: self.car.get("wheelType", 0),
             "GET_NUM_VEHICLE_MODS": num_mods, "GET_MOD_TEXT_LABEL": mod_label, "GET_MOD_SLOT_NAME": slot_name,
+            "GET_VEHICLE_MOD_IDENTIFIER_HASH": mod_id,
             "GET_VEHICLE_MOD": const(-1), "GET_VEHICLE_MOD_VARIATION": const(False), "IS_TOGGLE_MOD_ON": const(False),
             "GET_VEHICLE_LIVERY_COUNT": lambda script, v, c: self.car.get("livery", -1),
             "GET_VEHICLE_LIVERY2_COUNT": lambda script, v, c: self.car.get("livery2", 0),

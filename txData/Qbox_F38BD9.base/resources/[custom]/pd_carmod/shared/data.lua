@@ -96,6 +96,18 @@ for f in rows('menus') do
     end
 end
 
+-- The shop's neon colours (the rows of their neon colour page), as "r,g,b": a neon layout row keeps the
+-- car's colour when it is one of these, else it gives their first (white): the `nd` key.
+Carmod.neonColours = {}
+for _, page in pairs(Carmod.pages) do
+    if page.menu == 'CMM_LIGHTS_NEON' and page.control == 2 then
+        for _, row in pairs(page.rows) do
+            local nc = row.effect and row.effect:match('nc=([%d,]+)')
+            if nc then Carmod.neonColours[nc] = true end
+        end
+    end
+end
+
 for f in rows('labels') do
     if f[1] == 'label' then Carmod.labels[f[2]] = f[3] end
 end

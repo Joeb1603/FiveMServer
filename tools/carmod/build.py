@@ -24,6 +24,7 @@ custom tyres), t<slot>=0|1 (toggle mods: turbo, tyre smoke, xenon), c0/c1=<colou
 secondary), x0/x1 (pearlescent, wheel colour), p1=<type>,<base>,<spec> and p2=<type>,<base> (paint
 types), tint, n0..n3=0|1 (neons), nc=r,g,b (neon colour), sm=r,g,b (tyre smoke), pl (plate style), wt
 (wheel type), lv / lv2 (livery, roof livery), xe (xenon colour), in / da (interior, dashboard colour),
+nd=r,g,b (neon layout rows: this colour only when the car's own isn't one of the shop's neon colours),
 bp=0|1 (tyres can burst), e<n>=0|1 (extras on), cp / cs=r,g,b|- (custom primary / secondary colour).
 """
 import gzip
@@ -40,6 +41,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "clothing")]
 import carrules as rules  # noqa: E402
 
 OUT = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_carmod" / "data"
+NEON_START = (True, False, False, False)     # crawl.py's car comes in with the left neon strip fitted
 
 
 def num(value) -> str:
@@ -77,8 +79,8 @@ def effect_text(effect: dict) -> str:
             parts.append("p2=" + ",".join(num(value.get(str(i), -1)) for i in range(2)))
         elif key == "neon":
             parts += [f"n{i}={num(bool(v))}" for i, v in value.items()]
-        elif key in ("neonColour", "smoke", "customPrimary", "customSecondary"):
-            short = {"neonColour": "nc", "smoke": "sm", "customPrimary": "cp", "customSecondary": "cs"}[key]
+        elif key in ("neonColour", "neonDefault", "smoke", "customPrimary", "customSecondary"):
+            short = {"neonColour": "nc", "neonDefault": "nd", "smoke": "sm", "customPrimary": "cp", "customSecondary": "cs"}[key]
             parts.append(f"{short}=" + (",".join(num(x) for x in value) if value else "-"))
         elif key == "extras":
             parts += [f"e{n}={num(bool(v))}" for n, v in value.items()]
@@ -141,18 +143,33 @@ def main() -> None:
         # A row that leaves part of what the page changes untouched means "as the car came in" for that
         # part: the crawl's car came in stock, so for mods, toggles and neons that is "none" (the stock
         # row of a mod list has no effect of its own in the crawl). Written out so it undoes a bought part.
+        # Neon strips the same way, from how the crawl's car came in (NEON_START): a
+        # layout row sets all four. Their layout rows also set the colour, but only to keep it: the car's
+        # own colour when it is one of the shop's, else their first (white). That is `nd`, applied by the
+        # menu and the server only when the car's colour isn't a shop colour.
         touched = set()
         for row in page["rows"].values():
             for key, value in (row.get("effect") or {}).items():
-                if key in ("mods", "var", "toggles"):
+                if key in ("mods", "var", "toggles", "neon"):
                     touched.update((key, slot) for slot in value)
+        layout = page["menu"] == "CMM_LIGHTS_NEON" and page["control"] == 1
+        # Their menu lists rows by index; the walk reached them starting from whatever was highlighted.
+        page["order"] = sorted(page["order"])
         for index in page["order"]:
             row = page["rows"][str(index)]
             if not row.get("opens") and not row.get("locked"):
                 effect = row.setdefault("effect", {})
                 for key, slot in touched:
-                    effect.setdefault(key, {}).setdefault(slot, {"mods": -1, "var": False, "toggles": False}[key])
+                    start = NEON_START[int(slot)] if key == "neon" else {"mods": -1, "var": False, "toggles": False}[key]
+                    effect.setdefault(key, {}).setdefault(slot, start)
+                if layout and "neonColour" in effect:
+                    effect["neonDefault"] = effect.pop("neonColour")
+            # What their menu charged when the row was bought; a row that was already on the car (never
+            # bought by the walk) takes the price their menu gave it when it built the page.
             price = row["bought"][0]["cost"] if row.get("bought") else 0
+            if not price and not row.get("opens") and not row.get("locked"):
+                listed = page.get("costs", {}).get(str(index), 0)
+                price = listed if isinstance(listed, int) and listed > 0 else 0
             opens = row.get("opens") or "-"
             if opens != "-" and opens not in pages:
                 missing[opens] += 1
