@@ -248,7 +248,6 @@ def main(argv):
     argv = [a for a in argv if a != "--shot"]
     if not argv:
         raise SystemExit(__doc__)
-    live.keep_fed()
     command = []
     for word in argv + ["+"]:
         if word == "+":

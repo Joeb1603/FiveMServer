@@ -122,8 +122,6 @@ class Grid:
     def __init__(self, sex: str):
         self.sex = sex
         self.code = live.snippet("clothing_grid.lua")
-        self.photos = 0
-        live.keep_fed()
         live.lua(f"GRID_CMD='setup' GRID_SEX='{sex}' " + self.code, timeout=40)
         time.sleep(2.0)   # let the new peds settle
         self.cells = None
@@ -135,9 +133,6 @@ class Grid:
 
     def photo(self, outfits: list) -> np.ndarray:
         table = "{" + ",".join(live.lua_parts(parts) for parts in outfits) + "}"
-        self.photos += 1
-        if self.photos % 150 == 0:
-            live.keep_fed()     # a starving player dies and respawns in the middle of a run
         for _ in range(5):
             live.lua(f"GRID_CMD='dress' GRID_OUTFITS={table} " + self.code, timeout=40)
             pixels = np.asarray(live.photo()).astype(np.int16)

@@ -15,30 +15,7 @@ local playerOptions = {
         TriggerServerEvent('qbx_admin:server:changePlayerData', 'name', selectedPlayer, input)
         GeneratePlayersMenu()
     end,
-    function()
-        local input = lib.inputDialog('Food', {
-            {type = 'number', label = 'Percentage', min = 0, max = 100}
-        })
-        if not input then GeneratePlayersMenu() return end
-        TriggerServerEvent('qbx_admin:server:changePlayerData', 'food', selectedPlayer, input)
-        GeneratePlayersMenu()
-    end,
-    function()
-        local input = lib.inputDialog('Thirst', {
-            {type = 'number', label = 'Percentage', min = 0, max = 100}
-        })
-        if not input then GeneratePlayersMenu() return end
-        TriggerServerEvent('qbx_admin:server:changePlayerData', 'thirst', selectedPlayer, input)
-        GeneratePlayersMenu()
-    end,
-    function()
-        local input = lib.inputDialog('Stress', {
-            {type = 'number', label = 'Percentage', min = 0, max = 100}
-        })
-        if not input then GeneratePlayersMenu() return end
-        TriggerServerEvent('qbx_admin:server:changePlayerData', 'stress', selectedPlayer, input)
-        GeneratePlayersMenu()
-    end,
+    -- pd_core: Food, Thirst and Stress options removed (no needs or stress); the labels below match
     function()
         local input = lib.inputDialog('Armor', {
             {type = 'number', label = 'Percentage', min = 0, max = 100}
@@ -170,9 +147,7 @@ function GeneratePlayersMenu()
                 {label = locale('player_options.label2'), description = locale('player_options.desc2'), icon = 'fas fa-file-invoice'},
                 {label = locale('player_options.label3'), description = locale('player_options.desc3'), icon = 'fas fa-gamepad'},
                 {label = string.format('Name: %s', player.name)},
-                {label = string.format('Food: %s', player.food)},
-                {label = string.format('Water: %s', player.water)},
-                {label = string.format('Stress: %s', player.stress)},
+                -- pd_core: Food, Water and Stress rows removed (no needs or stress)
                 {label = string.format('Armor: %s', player.armor)},
                 {label = string.format('Phone: %s', player.phone)},
                 {label = string.format('Crafting Rep: %s', player.craftingrep)},

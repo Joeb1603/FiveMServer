@@ -23,6 +23,7 @@ shared_scripts {
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/testmode.lua',
+    'server/needs.lua',
 }
 
 client_scripts {

@@ -56,6 +56,5 @@ def check(shop: int) -> Path:
 
 if __name__ == "__main__":
     ids = [int(a) for a in sys.argv[1:]] or list(range(1, 12))
-    live.keep_fed()
     for shop_id in ids:
         print(check(shop_id), flush=True)

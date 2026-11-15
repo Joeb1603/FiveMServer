@@ -68,15 +68,6 @@ def lua(code: str, timeout: float = 30.0, retries: int = 2, target: str = "first
     raise LiveError(str(result.get("error")))
 
 
-def keep_fed() -> None:
-    """Fill up every connected player's hunger and thirst. Over a long run they reach zero, and Qbox
-    then kills the player however invincible: the screen fades, pd_core respawns them, and a
-    "died" line sits in the corner of the next photos."""
-    lua("for _, id in ipairs(GetPlayers()) do local p = exports.qbx_core:GetPlayer(tonumber(id)) "
-        "if p then p.Functions.SetMetaData('hunger', 100) p.Functions.SetMetaData('thirst', 100) end end return true",
-        target="server")
-
-
 def snippet(name: str) -> str:
     return (SNIPPETS / name).read_text(encoding="utf-8")
 

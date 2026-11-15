@@ -1,6 +1,6 @@
 return {
     stress = {
-        enableStress = true, -- If false, it will disable stress for everyone
+        enableStress = false, -- pd_core: no stress (was true). If false, it will disable stress for everyone
     },
 
     menu = { -- Don't touch

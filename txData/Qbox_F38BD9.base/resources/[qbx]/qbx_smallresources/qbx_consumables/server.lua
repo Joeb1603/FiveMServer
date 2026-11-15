@@ -66,6 +66,8 @@ end
 ---@param min number lower limit for random generation
 ---@param max number upper limit for rancom generation
 local function relieveStress(source, min, max)
+    -- pd_core: there is no stress, so no stress change and no "Feeling More Relaxed!" on every bite
+    do return end
     local playerState = Player(source).state
     local verifiedMin = (type(min) == "number" and min) or config.defaultStressRelief.min
     local verifiedMax = max or config.defaultStressRelief.max

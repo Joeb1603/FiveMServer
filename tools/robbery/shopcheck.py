@@ -73,7 +73,6 @@ def visit(post_id: int, post: dict):
 def main(argv):
     all_posts = posts()
     ids = [int(a) for a in argv] or sorted(all_posts)
-    live.keep_fed()
     OUT.mkdir(parents=True, exist_ok=True)
     shots = []
     for post_id in ids:

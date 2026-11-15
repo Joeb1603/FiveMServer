@@ -51,13 +51,7 @@ def studio(cmd: str, **globals_):
         raise SystemExit(f"studio {cmd} failed: {e}")
 
 
-SHOTS = [0]
-
-
 def shoot(parts, view: str, orbit: float = 0.0) -> Image.Image:
-    SHOTS[0] += 1
-    if SHOTS[0] % 60 == 1:
-        live.keep_fed()     # a starving player dies and respawns in the middle of a long sheet
     studio("dress", parts=live.lua_parts(parts), view=json.dumps(view), orbit=orbit, settle=350)
     return live.photo().crop(CROPS[view])
 

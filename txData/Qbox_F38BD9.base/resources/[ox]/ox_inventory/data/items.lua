@@ -5,7 +5,7 @@ return {
         degrade = 60,
         client = {
             image = 'burger_chicken.png',
-            status = { hunger = 200000 },
+            -- pd_core: no hunger/thirst/stress effect
             anim = 'eating',
             prop = 'burger',
             usetime = 2500,
@@ -62,7 +62,7 @@ return {
         label = 'Burger',
         weight = 220,
         client = {
-            status = { hunger = 200000 },
+            -- pd_core: no hunger/thirst/stress effect
             anim = 'eating',
             prop = 'burger',
             usetime = 2500,
@@ -74,11 +74,11 @@ return {
         label = 'Sprunk',
         weight = 350,
         client = {
-            status = { thirst = 200000 },
+            -- pd_core: no hunger/thirst/stress effect
             anim = { dict = 'mp_player_intdrink', clip = 'loop_bottle' },
             prop = { model = `prop_ld_can_01`, pos = vec3(0.01, 0.01, 0.06), rot = vec3(5.0, 5.0, -180.5) },
             usetime = 2500,
-            notification = 'You quenched your thirst with a sprunk'
+            notification = 'You drank a sprunk' -- pd_core: was 'You quenched your thirst with a sprunk'
         }
     },
 
@@ -109,7 +109,7 @@ return {
         weight = 10,
         consume = 0,
         client = {
-            status = { thirst = -100000, stress = -25000 },
+            -- pd_core: no hunger/thirst/stress effect
             anim = { dict = 'mp_player_intdrink', clip = 'loop_bottle' },
             prop = { model = `prop_cs_panties_02`, pos = vec3(0.03, 0.0, 0.02), rot = vec3(0.0, -13.5, -1.5) },
             usetime = 2500,
@@ -145,7 +145,7 @@ return {
         label = 'Mustard',
         weight = 500,
         client = {
-            status = { hunger = 25000, thirst = 25000 },
+            -- pd_core: no hunger/thirst/stress effect
             anim = { dict = 'mp_player_intdrink', clip = 'loop_bottle' },
             prop = { model = `prop_food_mustard`, pos = vec3(0.01, 0.0, -0.07), rot = vec3(1.0, 1.0, -1.5) },
             usetime = 2500,
@@ -157,7 +157,7 @@ return {
         label = 'Water',
         weight = 500,
         client = {
-            status = { thirst = 200000 },
+            -- pd_core: no hunger/thirst/stress effect
             anim = { dict = 'mp_player_intdrink', clip = 'loop_bottle' },
             prop = { model = `prop_ld_flow_bottle`, pos = vec3(0.03, 0.03, 0.02), rot = vec3(0.0, 0.0, -1.5) },
             usetime = 2500,

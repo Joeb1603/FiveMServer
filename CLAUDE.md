@@ -6,7 +6,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 - Normal GTA police. You can get a wanted level, but nothing on screen or in audio ever tells you.
 - Shops have clerks who can be held up, GTA Online style (`pd_robbery`).
 - Dying respawns you at the PD instantly: no downed state, no hospital, nothing lost.
-- Vanilla-feeling gameplay: no vehicle keys or hotwiring, no bleeding or injuries, the normal weapon wheel, weapon pickups, and vMenu.
+- Vanilla-feeling gameplay: no vehicle keys or hotwiring, no bleeding or injuries, no hunger, thirst or stress, the normal weapon wheel, weapon pickups, and vMenu.
 
 ## Layout
 
@@ -80,6 +80,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `client/wanted.lua` | Every frame: hides wanted stars (HUD 1) and police radar blips, recolours the minimap wanted flash, disables wanted music, the police scanner and police reports |
 | `client/death.lua` | `pd_core:client:localPlayerDied` (from patched `qbx_medical`) does an instant black fade, resurrects at the PD, full health, clears the wanted level, then fires `pd_core:client:respawned` (pd_guns puts the bought weapons back on it). Also catches `qbx_medical` laststand/died events and has a dead-ped fallback loop |
 | `client/police.lua` | Cops (ped types 6/27/29) in a vehicle can't drive-by (combat attribute 2) unless the player they're in combat with is at `copDrivebyMinWanted`+. Every client handles the cops it has network control of. Each client shares its wanted level as the player state bag `pdWanted` |
+| `server/needs.lua` | No hunger, thirst or stress: whenever anything writes the `hunger` / `thirst` / `stress` player state bags (food, drugs, the admin menu, qbx_medical, values saved earlier), puts them back to 100 / 100 / 0 through `SetMetaData`. So qbx_core's starvation damage and qbx_hud's stress blur never run |
 | `client/gta.lua` | Re-enables random cops and distant sirens and sets max wanted 5 (re-applied every 10s, because `qbx_ignore` hard-codes them off). Calls `exports.ox_inventory:weaponWheel(true)` so the GTA weapon wheel works, and disables GTA's number-key weapon select on 1-5 (controls 157/158/160/164/165) so those keys only use the ox_inventory hotbar. It only disables them on frames where one of those keys is held: disabling any weapon-select control makes GTA disable the whole group (16/17 scroll, 37 TAB wheel, 157-165), which broke the wheel |
 | `shared/testfeatures.lua` | **Test menu catalogue** (data only): every Qbox feature with its setup (job/items/money/licences/time/ped weapons/special), teleports, steps and a 2-player flag. Add new features here |
 | `server/testmode.lua` | Test menu server side. Every callback checks the `admin` ace + `exports.qbx_core:IsOptin`. The client sends only a feature id or tool name; the server grants from its own copy of the catalogue (items/money are topped up, not stacked). Specials: `jail` (xt-prison `PdJailPlayer`), `apartment` (qbx_properties `PdGrantApartment`), `dealer` (qbx_drugs `PdEnsureDealer`, dealer `PDTest`). Tools: heal, time, unemployed, jail release, restart robbery resources (needs `add_ace resource.pd_core` for `command.restart`, `command.stop` and `command.start`: restart runs stop + start internally), downed toggle, weed fast-grow |
@@ -170,7 +171,6 @@ The plan is `tools/clothing/PLAN.md` (milestones M0-M5; its "Status" section say
     - Putting a drawable on again re-streams it, so only the parts that change are set.
     - The wall doesn't quite meet a ped's outline, and the sliver of sky there changes colour: `holes.changed` ignores the outline pixels.
     - Shoes lift the whole ped by their sole or heel: photos without shoes are moved up to match (`Grid.lift`).
-    - A starving player dies mid-run (Qbox hunger), which fades the screen and puts a "died" line in the corner of the photos: `live.keep_fed` tops hunger and thirst up.
     - The game runs in a window, and with the monitor off (or a remote session) Windows falls back to a small desktop and the window shrinks with it. Every pixel limit assumes a 1920x1080 frame, so `live.photo` refuses anything else; `tools/fivem/gamewindow.ps1 -Width 1920 -Height 1080` gives the window that client area even on a smaller desktop.
     - The per-frame thread of a devexec snippet keeps running its old code after the snippet file changes: each setup starts a new thread and retires the old one (a generation number).
     - A base-game garment lists 16 colours whatever it has. The ones without a name draw as a black and white check, which is no use as a "very different colour": only named colours are used for colour swaps, and plain ones are preferred over patterns (a striped shirt only changes colour in its stripes).
@@ -311,7 +311,7 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
   - `inventory:suppresspickups 0`.
 - **`qbx_core/config`:**
   - `client.lua`: `useExternalCharacters = true`, `startingApartment = false`.
-  - `server.lua`: `defaultNumberOfCharacters = 1`.
+  - `server.lua`: `defaultNumberOfCharacters = 1`, `hungerRate = 0`, `thirstRate = 0`.
   - `shared.lua`: `defaultSpawn` = PD, `starterItems = {}`.
 - **`qbx_smallresources`:**
   - `qbx_disableservices/config.lua`: max wanted 5, police/SWAT/heli/boat dispatch on.
@@ -320,6 +320,13 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
   - `qbx_ignore/client.lua`: the `populationPedCreating` "don't drop weapons" handler is commented out.
   - `qbx_hudcomponents/config.lua`: weapon wheel, weapon icon and reticle shown, control 37 (TAB) no longer disabled. Wanted stars are still hidden.
   - `qbx_itempickup/config.json`: `disabledPickups` emptied.
+- **No hunger, thirst or stress** (with `pd_core/server/needs.lua`):
+  - `qbx_hud/config/shared.lua`: `enableStress = false` (the server ignores `hud:server:GainStress` / `RelieveStress`).
+  - `qbx_hud/html/index.html`: the hunger, thirst and stress circles and their "Show ... always" menu toggles removed.
+  - `qbx_smallresources/qbx_consumables/server.lua`: `relieveStress` does nothing (it said "Feeling More Relaxed!" on every bite).
+  - `qbx_adminmenu/client/player.lua`: the Food / Thirst / Stress options and rows removed (the option functions and menu rows are matched by index: remove both together).
+  - `ox_inventory/data/items.lua`: the items' `status` effects removed, the Sprunk text no longer mentions thirst.
+  - Food and drink are still items you can eat and drink (animation only). Stock code that still reads or writes the values (qbx_medical's revive, robbery stress events) is left alone: the pin above undoes it.
 - **`qbx_medical`:**
   - `fxmanifest.lua`: `client/damage/*.lua` and `client/wounding.lua` unloaded, so there's no bleeding, limping, injuries or injury alerts.
   - `client/pd_stubs.lua` (new): no-op versions of `EnableDamageEffects`, `DisableDamageEffects`, `EnableBleeding`, `DisableBleeding`, `MakePlayerBlackout`, `MakePlayerFadeOut` and `RemoveBleed`, because `qbx_ambulancejob` calls them.
@@ -376,7 +383,6 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
 - **pd_clothing, limits of the checks:** the photos see front and back only, in one pose (nothing from the side, nothing that only shows in motion). Trousers with a single (or only dark) colours can't be told from boots by colour swap, so for about a fifth of them only see-through gaps are measured and Rockstar's boot rules are taken on trust (on the rest the photos agree with those rules for over 99% of pairs). Hats over hair follow Rockstar exactly, which means a cap *can* be worn over a ponytail in the clothes shop (as in GTA Online) and only the barber takes it off; their rules know no hairstyle newer than their source (2022).
 - **pd_guns, not verified live:** real key presses (the shop was driven through its dev hook: arrow keys, holding right mouse to turn a gun and the pad's right stick are untested), two players browsing at once, and what others see of a browsing player (they should see them standing frozen at the counter). The wanted-level refusal was never tested (wanted levels were dead at the time, see `pd_robbery`).
 - **pd_guns, by design:** the clerk's remarks are each player's own (the ped is shared, see `pd_robbery`). Ammo counts are the client's own report, clamped to the game's maximum: a modified client could claim full ammo for a gun it owns (vMenu hands ammo out anyway). Parachutes and body armour are not saved, and neither are weapons that weren't bought in the shop. Restarting `pd_guns` re-reads the data on the clients; a `build.py` run without it leaves clients on the old version and the server refuses their purchases ("The shop stock changed").
-- **Hunger and thirst kill through invincibility:** at 0 hunger/thirst Qbox sets health directly, which `SetEntityInvincible` doesn't stop. A starving tester dies (and respawns at the PD) mid-test; top them up with `Functions.SetMetaData('hunger'/'thirst', 100)`.
 - **pd_robbery, not verified live:** everything a real player does with keys and mic: aiming being noticed (`IsPlayerFreeAiming...`), shots landing near the clerk, dry-firing, the E prompts actually being pressed, shouting (the mic natives answer, loudness was never non-zero in a test). The dev hooks send the same claims and requests those would. With one client, nothing about a second player could be checked: control of the clerk moving between players mid-scene, the scene's speed as another client sees it, two robbers, the model hide and props on a client that walks in half way. Opening a safe with the note was not tried (qbx's own keypad, unchanged).
 - **pd_robbery, by design:** "aiming at him" is the client's word; the server checks position, weapon and its own clock, so the gain for a modified client is one shop's cash per cooldown, never faster than their top speed. The bag goes to whoever picks it up (Rockstar splits it). Wanted stars are applied by the client (as GTA's own are). The Sandy Shores 24/7 (post 1) has no qbx safe, so no code to demand. Safe codes change every 20 minutes (qbx), so an old note goes stale. Bystanders and silencers are the client's word too (they only ever make it worse or better for the player reporting them). Whether the law response delay really holds the police back was measured once by counting cop peds, not by playing.
 - **Pawnshop ban trap:** `qbx_pawnshop` server events permanently ban a player who fires them more than 5m from the shop. Never trigger them remotely (the test menu only teleports you there).
