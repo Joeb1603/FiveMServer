@@ -24,7 +24,7 @@ namespace ClothingShop
     /// </summary>
     public class ShopMenu : BaseScript
     {
-        private enum Special { None, NoProp, NoJacket, NoShirt, NoGloves, NoNeck, Empty }
+        private enum Special { None, NoProp, NoJacket, NoShirt, NoGloves, NoNeck, NoMask, Empty }
 
         private class Row
         {
@@ -122,6 +122,10 @@ namespace ClothingShop
                 // off. The session saves the look when they leave, so it stays fixed.
                 var walkedIn = Look.Capture(Ped);
                 committed = walkedIn.Normalized(catalog);
+                // Rockstar's last top / under-jacket note lasts the whole session: kept here between
+                // visits, and taken afresh when the top changed elsewhere (wardrobe, vMenu, a job).
+                if (noteTop != null && System.Linq.Enumerable.SequenceEqual(noteTop, committed.TopPart)) committed.Last = note;
+                else committed.NoteNow(catalog);
                 var lost = walkedIn.Lost(committed, catalog);
                 bool changed = !committed.Same(walkedIn);
                 if (changed) committed.Apply(Ped);
@@ -197,6 +201,7 @@ namespace ClothingShop
                 case "Pants": return ShopCamera.Shot.Lower;
                 case "Shoes": return ShopCamera.Shot.Feet;
                 case "Hats":
+                case "Masks":
                 case "Glasses": return ShopCamera.Shot.Head;
                 case "Accessories":
                     if (group == null) return ShopCamera.Shot.Full;
@@ -325,6 +330,9 @@ namespace ClothingShop
                 AddSpecial(list, Special.NoGloves, "None", "Take your gloves off.");
             if (!list.Wardrobe && list.MenuName == "Accessories" && IsNeckGroup(list.Group))
                 AddSpecial(list, Special.NoNeck, "None", "Wear nothing at your neck.");
+            // Rockstar's mask menu has a "No Mask" row.
+            if (list.MenuName == "Masks" && (!list.Wardrobe || (committed != null && committed.MaskOn(catalog))))
+                AddSpecial(list, Special.NoMask, "None", "Take your mask off.");
             if (list.Wardrobe && list.MenuName == "Accessories" && committed != null)
             {
                 // One list for every kind of accessory: a way to take off each kind you have on.
@@ -337,11 +345,16 @@ namespace ClothingShop
             if (list.MenuName == "Tops" && committed != null)
             {
                 var top = committed.Top(catalog);
-                var shirt = committed.UnderForm(catalog)?.Owner;
                 int arms;
-                // Only a shirt you own: the one a jacket came with stays under that jacket.
-                if (rows.Any(r => r.Items[0].IsJacket) && shirt != null && shirt.Slot == 11 && owned.Contains(shirt.Key))
-                    AddSpecial(list, Special.NoJacket, "No Jacket", "Take your jacket off and keep the " + shirt.Name + " on.");
+                // Rockstar's jacket lists have "No Jacket" whenever a jacket is worn: it brings out the last
+                // top you wore, or the shirt under the jacket, or their plain top (Look.WithoutJacket).
+                if (rows.Any(r => catalog.IsRockstarJacket(r.Items[0])) && catalog.IsRockstarJacket(top))
+                {
+                    var after = committed.WithoutJacket(catalog)?.Top(catalog);
+                    AddSpecial(list, Special.NoJacket, "No Jacket", after != null
+                        ? "Take your jacket off and wear the " + after.Name + "."
+                        : "Take your jacket off.");
+                }
                 if (rows.Any(r => !r.Items[0].IsJacket && (r.Items[0].IsUnderOnly || catalog.HasForms(r.Items[0]))) &&
                     catalog.TakesBare(top, out arms))
                     AddSpecial(list, Special.NoShirt, "Nothing Under It", "Wear your jacket over a bare chest.");
@@ -370,11 +383,12 @@ namespace ClothingShop
         {
             switch (row.Special)
             {
-                case Special.NoProp: return committed.WithoutProp(row.PropSlot);
+                case Special.NoProp: return committed.WithoutProp(row.PropSlot, catalog);
                 case Special.NoJacket: return committed.WithoutJacket(catalog);
                 case Special.NoShirt: return committed.BareUnderJacket(catalog) ? committed : committed.WithoutShirt(catalog);
                 case Special.NoGloves: return committed.WithoutGloves(catalog) ?? committed;
                 case Special.NoNeck: return committed.WithoutNeck(catalog) ?? committed;
+                case Special.NoMask: return committed.WithoutMask(catalog) ?? committed;
                 case Special.Empty: return null;
             }
             var item = row.Items[Math.Max(0, Math.Min(row.List.Index, row.Items.Count - 1))];
@@ -382,46 +396,7 @@ namespace ClothingShop
         }
 
         /// <summary>Why an item can't go on right now, or null.</summary>
-        private string LockReason(Item item)
-        {
-            if (!item.IsProp && item.Slot == 6 && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
-                return "These don't go with the trousers you are wearing.";
-            // Trousers normally win over the shoes (which go back to the plain pair). A few go with neither
-            // your shoes nor the plain pair: trousers cut for one kind of boot.
-            if (!item.IsProp && item.Slot == 4 && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
-                return "These need the boots that go with them. Put those on first.";
-            if (item.IsProp && item.Slot == 0 && !catalog.HatSuitsHair(item, committed.Hair))
-                return "This doesn't fit over your hairstyle.";
-            // Rockstar's equip check: a prop that a garment you wear refuses (their code would swap the garment).
-            if (item.IsProp && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
-                return committed.Why ?? "This doesn't go with what you are wearing.";
-            if (item.IsProp && (item.Slot == 6 || item.Slot == 7) && committed.WristsCovered(catalog))
-                return committed.Gloved(catalog)
-                    ? "Your gloves cover your wrists. Take them off first."
-                    : "Your sleeves cover your wrists. Wear a top with shorter sleeves first.";
-            if (item.IsGloves && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
-                return "These gloves aren't made for the top you are wearing.";
-            if (item.IsNeck && !committed.Wears(item, catalog) && committed.With(item, catalog) == null)
-                return committed.Why ?? "This doesn't go with the top you are wearing.";
-            if (item.IsUnderOnly && !committed.Wears(item, catalog) && catalog.FormFor(item, committed.Top(catalog)) == null)
-            {
-                var top = committed.Top(catalog);
-                return top != null && top.IsJacket
-                    ? "This doesn't fit under the jacket you are wearing."
-                    : "This is worn under a jacket. Put on a jacket that takes it first.";
-            }
-            // A top and trousers that aren't worn together (a tux jacket over jeans). Only a choice that
-            // makes such a pair is refused: one you walked in with doesn't lock everything else.
-            if (!item.IsProp && (item.Slot == 11 || item.Slot == 4) && !committed.Wears(item, catalog) && committed.TopSuitsLegs(catalog))
-            {
-                var after = committed.With(item, catalog);
-                if (after != null && !after.TopSuitsLegs(catalog))
-                    return item.Slot == 4
-                        ? "These don't go with the top you are wearing."
-                        : "This doesn't go with the trousers you are wearing.";
-            }
-            return null;
-        }
+        private string LockReason(Item item) => committed.LockReason(item, catalog);
 
         /// <summary>Row text = the highlighted colour's name; badge if you're wearing it; price or "Owned".</summary>
         private void RefreshRow(Row row)
@@ -431,7 +406,8 @@ namespace ClothingShop
                 bool on = (row.Special == Special.NoProp && committed.PropEmpty(row.PropSlot)) ||
                           (row.Special == Special.NoShirt && committed.BareUnderJacket(catalog)) ||
                           (row.Special == Special.NoGloves && !committed.Gloved(catalog)) ||
-                          (row.Special == Special.NoNeck && !committed.NeckOn(catalog));
+                          (row.Special == Special.NoNeck && !committed.NeckOn(catalog)) ||
+                          (row.Special == Special.NoMask && !committed.MaskOn(catalog));
                 row.Plain.SetLeftBadge(on ? UIMenuItem.BadgeStyle.Clothes : UIMenuItem.BadgeStyle.None);
                 return;
             }
@@ -502,6 +478,7 @@ namespace ClothingShop
                 if (row.Special == Special.NoProp && committed.PropEmpty(row.PropSlot)) { selection = r; break; }
                 if (row.Special == Special.NoGloves && !committed.Gloved(catalog)) { selection = r; break; }
                 if (row.Special == Special.NoNeck && !committed.NeckOn(catalog)) { selection = r; break; }
+                if (row.Special == Special.NoMask && !committed.MaskOn(catalog)) { selection = r; break; }
                 if (row.Garment == null) continue;
                 var worn = committed.WornOf(row.Garment, catalog);
                 int index = worn == null ? -1 : row.Items.IndexOf(worn);
@@ -676,9 +653,13 @@ namespace ClothingShop
         }
 
         /// <summary>A look becomes "what you're wearing"; Lua saves it when you leave.</summary>
+        private static int[] note, noteTop;
+
         private void Commit(Look look, ListMenu list, Item worn)
         {
             committed = look;
+            note = committed.Last;
+            noteTop = committed.TopPart;
             committed.Apply(Ped);
             TriggerEvent("pd_clothing:lua:dirty");
             if (list != null) Rebuild(list, worn);

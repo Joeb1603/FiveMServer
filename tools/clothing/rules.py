@@ -3,21 +3,23 @@ grouped into menus, and which words mark formal wear. build_catalog.py applies t
 anything these rules don't cover yet (unknown tags, items in the catch-all groups).
 """
 
-# Slots sold in this version. Neckwear (c7) joins with the layering step; masks have their own shop later.
+# Slots sold in this version. Neckwear (c7) joins with the layering step; masks (c1) are sold at the
+# mask shop only, as Rockstar's mask shop lists them (masks_<sex>.json, build_catalog.mask_entries).
 SOLD_SLOTS = ("c11", "c4", "c6", "p0", "p1", "p2", "p6", "p7")
 
 MENUS = {
     "c11": "Tops", "c8": "Tops", "c4": "Pants", "c6": "Shoes", "p0": "Hats", "p1": "Glasses",
-    "p2": "Accessories", "p6": "Accessories", "p7": "Accessories", "c3": "Accessories",
+    "p2": "Accessories", "p6": "Accessories", "p7": "Accessories", "c3": "Accessories", "c1": "Masks",
 }
 
-TIER_NAMES = ("Cheap (Discount Store, Binco)", "Mid (Suburban)", "Expensive (Ponsonbys)")
+TIER_NAMES = ("Cheap (Discount Store, Binco)", "Mid (Suburban)", "Expensive (Ponsonbys)", "Masks (Vespucci Movie Masks)")
+MASK_TIER = 3
 TIER_SPLIT = (0.40, 0.35)  # share of each menu group's garments that goes to cheap and mid; the rest is expensive
 
 # Shop price bands (low, high) per tier. Inside a band a garment's price follows its rank in its menu
 # group (the game's price, or an estimate, only decides the ranking), scaled by GROUP_PRICE_FACTOR and
 # kept inside the band. Every colour of a garment costs the same.
-TIER_BANDS = ((20, 300), (150, 1500), (800, 8000))
+TIER_BANDS = ((20, 300), (150, 1500), (800, 8000), (40, 2000))
 GROUP_PRICE_FACTOR = {
     "Coats": 1.6, "Suit Jackets": 1.5, "Jackets": 1.3, "Sweaters": 1.1, "Hoodies": 1.0, "Vests": 0.9,
     "Dress Shirts": 0.9, "Suit Vests": 1.0,
@@ -27,6 +29,8 @@ GROUP_PRICE_FACTOR = {
     "Sneakers": 1.0, "Heels & Flats": 1.0, "Sandals": 0.5, "Other Shoes": 0.9, "Helmets": 1.2, "Hats": 0.8,
     "Caps": 0.6, "Beanies": 0.5, "Glasses": 0.8, "Watches": 1.6, "Earrings": 0.9, "Bracelets": 0.8,
     "Gloves": 0.5, "Chains": 1.4, "Necklaces": 1.2, "Scarves": 0.7, "Ties": 0.6,
+    "Animals": 1.0, "Horror": 1.0, "Festive": 0.9, "Bandanas & Balaclavas": 0.5, "Tactical": 1.2,
+    "Characters": 1.1, "Other Masks": 0.9,
 }
 
 # The six outfits the character creator hands out (src/CharacterCreator Main.cs): free and always owned.
@@ -225,6 +229,23 @@ GROUPS = {
     "p2": [("Earrings", ())],
     "p6": [("Watches", ())],
     "p7": [("Bracelets", ())],
+    "c1": [
+        ("Animals", (" pig", " monkey", " ape", " bear", " horse", " owl", " eagle", " raven", " crow", " cat ",
+                     " dog", " wolf", " fox", " boar", " bull", " lion", " tiger", " panda", " rat", " bunny",
+                     " rabbit", " hen", " chicken", " frog", " toad", " shark", " croc", " lizard", " deer",
+                     " stag", " moose", " mouse", " pug", " poodle", " unicorn", " dino", " t-rex", " parrot")),
+        ("Horror", (" zombie", " skull", " skeleton", " demon", " devil", " ghost", " ghoul", " mummy",
+                    " vampire", " witch", " monster", " alien", " clown", " psycho", " creep", " corpse",
+                    " hockey", " slasher", " evil", " scarecrow", " pumpkin")),
+        ("Festive", (" santa", " elf", " reindeer", " snowman", " xmas", " christmas", " festive", " gingerbread",
+                     " pudding", " turkey", " valentine", " heart")),
+        ("Bandanas & Balaclavas", (" bandana", " balaclava", " ski ", " knit", " scarf", " tied", " face mask",
+                                   " neck gaiter", " snood", " wrap")),
+        ("Tactical", (" gas mask", " respirator", " filter", " tactical", " combat", " military", " breather")),
+        ("Characters", (" impotent rage", " pogo", " space ranger", " robot", " cyborg", " android", " ninja",
+                        " luchador", " president", " celebrity", " character", " hero", " villain")),
+        ("Other Masks", ()),
+    ],
 }
 
 # Garments with one of these words always go to the expensive shops, whatever their price.

@@ -35,6 +35,8 @@ local NATIVE = {
     queryOutfit = 0x6D793F03A631FE56,
     outfitComponent = 0x19F2A026EDF0013F,
     outfitProp = 0xA9F9C2E0FDE11CBB,
+    propQuery = 0x50F457823CE6EB5F,   -- SETUP_SHOP_PED_APPAREL_QUERY_TU
+    queryProp = 0xDE44A00999B2837D,   -- GET_SHOP_PED_QUERY_PROP
 }
 
 -- Base-game items have no shop data; their labels follow <prefix>_FMM|FMF_<drawable>_<colour>.
@@ -158,6 +160,24 @@ local function dumpSlot(ped, sex, slot, isProp, tagHashes)
         key, items, named
 end
 
+--- The order the game's shop query lists DLC props in (pack by pack, every anchor mixed). Rockstar's
+--- shop scripts number DLC props by their place in it and count on from one to the next, so
+--- tools/clothing/rockstar.py numbers them the same way (prop_order_<sex>).
+local function dumpPropOrder(sex)
+    -- (character, shop, locate, apparel type, anchor, component): 11 is CLO_SHOP_NONE on build 3258
+    -- (the script source's enum is one shorter), 1 = SHOP_PED_PROP, -1 = any.
+    local total = Citizen.InvokeNative(NATIVE.propQuery, CHARACTER[sex], 11, -1, 1, -1, -1,
+        Citizen.ReturnResultAnyway(), Citizen.ResultAsInteger()) or 0
+    local hashes = {}
+    for index = 0, total - 1 do
+        local buf = string.rep('\0', 256)
+        Citizen.InvokeNative(NATIVE.queryProp, index, buf)
+        hashes[#hashes + 1] = unsigned(int(buf, 8))
+        if index % 200 == 199 then breathe() end
+    end
+    return { sex = sex, build = GetGameBuildNumber(), hashes = hashes }
+end
+
 --- Rockstar's own ready-made outfits: known-good combinations to learn the compatibility rules from.
 local function dumpOutfits(sex)
     local total = Citizen.InvokeNative(NATIVE.outfitQuery, CHARACTER[sex], false,
@@ -227,7 +247,8 @@ dev.jobs.dump = function(token, arg)
             for _, number in ipairs(PROPS) do slot(number, true) end
         end)
         dev.send(token, ('dump_%s_outfits.json'):format(sex), json.encode(dumpOutfits(sex)))
-        files = files + 1
+        dev.send(token, ('prop_order_%s.json'):format(sex), json.encode(dumpPropOrder(sex)))
+        files = files + 2
         summary[#summary + 1] = ('%s: %d items, %d with a name'):format(sex, items, named)
     end
 

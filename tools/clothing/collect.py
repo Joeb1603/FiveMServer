@@ -14,7 +14,7 @@ from dumpdata import DEV_OUT, RAW, SEXES, SLOTS
 def main() -> None:
     expected = ["dump_meta"]
     for sex in SEXES:
-        expected += [f"dump_{sex}_{slot}" for slot in SLOTS] + [f"dump_{sex}_outfits"]
+        expected += [f"dump_{sex}_{slot}" for slot in SLOTS] + [f"dump_{sex}_outfits", f"prop_order_{sex}"]
 
     missing = [name for name in expected if not (DEV_OUT / f"{name}.json").exists()]
     if missing:

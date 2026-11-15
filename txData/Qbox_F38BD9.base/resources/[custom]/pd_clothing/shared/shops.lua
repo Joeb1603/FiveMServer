@@ -1,4 +1,5 @@
--- The 14 clothing shops. Each brand uses one of three interior layouts; positions inside a layout are
+-- The 14 clothing shops and the mask shop. Each brand uses one of three interior layouts (the mask shop,
+-- an open-air stall, has its own); positions inside a layout are
 -- stored once in the layout's own frame (measured in-game, see CLAUDE.md > pd_clothing) and turned into
 -- world coordinates here, so the server can distance-check with the same numbers as the client.
 
@@ -20,6 +21,13 @@ Clothing.layouts = {
         circle = vec3(0.87, -1.45, 1.67),
         spots = { vec4(5.18, 3.03, 1.67, 352.5) }, -- the fitting-room corridor behind the counter
     },
+    -- Vespucci Movie Masks, in world coordinates (the shop's origin is 0,0,0): Rockstar's mask stand
+    -- (their GET_CLOTHES_SHOP_LOCATE_DATA, tools/clothing/maskshop.json), the customer facing out of the
+    -- stall the way their assistant faces, so the camera has the open side. Not checked in game yet.
+    mask = {
+        circle = vec3(-1335.80, -1278.68, 4.85),
+        spots = { vec4(-1337.04, -1279.69, 4.85, 129.3) }, -- in front of the mask table
+    },
 }
 
 Clothing.brands = {
@@ -27,6 +35,8 @@ Clothing.brands = {
     binco = { label = 'Binco', tier = 0, layout = 'low', banner = 'shopui_title_lowendfashion2' },
     suburban = { label = 'Suburban', tier = 1, layout = 'mid', banner = 'shopui_title_midfashion' },
     ponsonbys = { label = 'Ponsonbys', tier = 2, layout = 'high', banner = 'shopui_title_highendfashion' },
+    -- Rockstar's mask shop sells masks and nothing else (tier 3 in the catalogue: masks only).
+    masks = { label = 'Vespucci Movie Masks', tier = 3, layout = 'mask', banner = 'shopui_title_movie_masks', masks = true },
 }
 
 -- brand, interior origin, interior yaw (degrees), area
@@ -45,6 +55,7 @@ local SHOPS = {
     { 'suburban', vec3(-3171.5544, 1048.2784, 20.0418), 156.3, 'Chumash' },
     { 'discount', vec3(-1101.9066, 2709.7075, 17.9285), 41.8, 'Lago Zancudo' },
     { 'suburban', vec3(124.4974, -219.3176, 53.7365), 160.0, 'Hawick' },
+    { 'masks', vec3(0.0, 0.0, 0.0), 0.0, 'Vespucci Beach' },
 }
 
 local function toWorld(origin, yaw, offset)
@@ -64,6 +75,7 @@ for id, def in ipairs(SHOPS) do
     end
     Clothing.shops[id] = {
         id = id, brandId = def[1], brand = brand.label, tier = brand.tier, banner = brand.banner, area = def[4],
+        masks = brand.masks or false,
         circle = toWorld(def[2], def[3], layout.circle), spots = spots,
     }
 end

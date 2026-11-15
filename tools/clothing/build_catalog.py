@@ -17,6 +17,7 @@ under-jacket versions, and under-layers that only exist as such (dress shirts, s
 as garments of their own.
 """
 import hashlib
+import gzip
 import json
 import statistics
 import zlib
@@ -27,7 +28,7 @@ from dumpdata import HASH_OF_ZERO, ROOT, SEXES, load_all, load_meta, load_outfit
 from rules import (ALT_VERSION_TAGS, BASE_TOP_OVERRIDES, BENIGN_TAG_PREFIXES, BENIGN_TAGS, BLOCKING_TAGS,
                    FORMAL_WORDS, GROUP_PRICE_FACTOR, GROUPS, HANDLED_TAGS, MENUS, NECK_CHAIN_TAGS,
                    NECK_CHAIN_WORDS, NECK_NONE, NECK_SCARF_TAGS, NECK_SCARF_WORDS, PENDING_TAGS,
-                   SLOT_ALLOWED_TAGS, SOLD_SLOTS, STARTER_ITEMS, TIER_BANDS, TIER_NAMES, TIER_SPLIT,
+                   SLOT_ALLOWED_TAGS, SOLD_SLOTS, STARTER_ITEMS, TIER_BANDS, MASK_TIER, TIER_NAMES, TIER_SPLIT,
                    UNDER_BLANKS, WRISTS_BARE_ARMS, WRISTS_COVERED_ARMS)
 
 DATA_DIR = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_clothing" / "data"
@@ -44,6 +45,7 @@ FLAG_BLOCKS_CHAINS = 2   # a top (or its under-layer) that a chain would clip th
 FLAG_BLOCKS_SCARVES = 4
 FLAG_COVERS_WRISTS = 8   # sleeves cover the wrists: no watch or bracelet
 FLAG_JACKET = 16         # takes an under-layer: the `under` column is only its default
+FLAG_NO_WRIST_ITEMS = 32 # Rockstar's shop greys out watches and bracelets under this top (wrist_<sex>.json)
 FLAG_CLOSED_COLLAR = 64  # (under-layer forms) buttoned to the neck
 FLAG_OPEN_COLLAR = 128
 COLUMNS = ("key", "kind", "slot", "drawable", "texture", "gxt", "name", "menu", "group", "tier", "price",
@@ -301,7 +303,11 @@ def rules_rows(sex: Sex, entries: list, none_under: tuple) -> tuple:
       nolegs top drawable  trousers drawables...       trousers Rockstar's rules don't let this top be worn with
       nohat, bhat, shrink, shrinker                   hats and hair: see hat_rows
       nver, nset, nswap, nsmap, ntop, njacket, nunder, npair   neckwear: see neck_rows
-      nomix  worn slot  put-on slot  parts | parts     pairs Rockstar's equip check refuses: see mix_rows"""
+      nomix  worn slot  put-on slot  parts | parts     pairs Rockstar's equip check refuses: see mix_rows
+      lastmode top drawable texture under|keep|top|clear   what Rockstar's shop controller notes as the last top /
+                                                      under-jacket item while this top is worn (last_<sex>.json)
+      lastskip under d:t...  lastforget slot d:t...    under-layers it never notes / parts it won't keep
+      notop  plain|bare  top d:t  arms d:t  under d:t   their "no top" item (and men's bare chest) with its arms"""
     rows = [f"none\tneck\t{NECK_NONE[sex.sex]}", f"none\tunder\t{none_under[0]}"]
     rows += [f"blank\tunder\t{d}" for d in sorted(UNDER_BLANKS[sex.sex] - {none_under[0]})]
     for d in sorted({i.drawable for i in sex.slots["c3"]}):
@@ -328,10 +334,13 @@ def rules_rows(sex: Sex, entries: list, none_under: tuple) -> tuple:
             for arms, glove in sorted(e.gloves.items()):
                 rows.append(f"glove\t{e.item.drawable}\t{arms}\t{glove}")
     rows += toplegs_rows(sex, entries)
+    rows += last_rows(sex)
     rows += hat_rows(sex, entries)
     rows += under_rows(sex, entries)
     rows += neck_rows(sex, entries, none_under, counts)
     rows += mix_rows(sex, entries, counts)
+    rows += swap_rows(sex, counts)
+    rows += none_rows(sex, counts)
     return rows, counts
 
 
@@ -351,6 +360,28 @@ def toplegs_rows(sex: Sex, entries: list) -> list:
         bad = sorted(refused.get(top, set()) & legs)
         if bad:
             rows.append(f"nolegs\t{top}" + "".join(f"\t{d}" for d in bad))
+    return rows
+
+
+def last_rows(sex: Sex) -> list:
+    """Rockstar's last top / under-jacket note (rockstar.py last): what each top makes it note, and
+    the parts it skips or won't keep."""
+    path = ROOT / "tools" / "clothing" / f"last_{sex.sex}.json"
+    if not path.exists():
+        print(f"warning: {path.name} missing (python tools/clothing/rockstar.py last {sex.sex})")
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = [f"lastmode	{k.replace(':', chr(9))}	{v}" for k, v in sorted(data["tops"].items(), key=lambda kv: tuple(map(int, kv[0].split(":"))))]
+    if data["skip"]:
+        rows.append("lastskip	" + "	".join(f"{d}:{t}" for d, t in data["skip"]))
+    for name in ("plain", "bare"):
+        if data.get(name):
+            v = data[name]
+            rows.append(f"notop	{name}	{v['top'][0]}:{v['top'][1]}	{v['arms'][0]}:{v['arms'][1]}	{v['under'][0]}:{v['under'][1]}")
+    for slot in ("c11", "c8"):
+        parts = [f"{d}:{t}" for s, d, t in data["forget"] if s == slot]
+        if parts:
+            rows.append(f"lastforget	{slot[1:]}	" + "	".join(parts))
     return rows
 
 
@@ -635,7 +666,7 @@ def neck_rows(sex: Sex, entries: list, none_under: tuple, stats: Counter) -> lis
 
 
 def mix_rows(sex: Sex, entries: list, stats: Counter) -> list:
-    """nomix  worn slot  put-on slot  worn parts  |  put-on parts
+    """nomix  worn slot  put-on slot  worn parts  put-on parts     (parts as ranges: "12:0-3,7 15:2")
     Pairs Rockstar's equip check (CAN_PED_COMPONENT_ITEM_MIX_WITH_ITEM_MP, rockstar.py mix) refuses,
     where at least one side is an accessory (neckwear, hats, glasses, earrings, watches, bracelets).
     The first is what is already worn: their equip code takes it off (an accessory) or swaps it (a
@@ -643,16 +674,122 @@ def mix_rows(sex: Sex, entries: list, stats: Counter) -> list:
     path = ROOT / "tools" / "clothing" / f"mix_{sex.sex}.json"
     if not path.exists():
         return []
-    rows = []
-    for slot_a, parts_a, slot_b, parts_b in json.loads(path.read_text(encoding="utf-8"))["refused"]:
+    merged = defaultdict(set)      # entries with the same worn parts share one row
+    mix = json.loads(path.read_text(encoding="utf-8"))
+    for slot_a, parts_a, slot_b, parts_b in mix["refused"] + mix.get("garments", []):
         # Neck items against the top, the under-layer and the arms are the neck tables' business
         # (neck_rows): asked there with the whole outfit on, which their tie check reads (a tucked shirt
         # lets any tie go on). Asked pair by pair, they would refuse more than their shop does.
         if {slot_a, slot_b} & {"c7"} and {slot_a, slot_b} & {"c11", "c8", "c3"}:
             continue
-        rows.append(f"nomix\t{slot_a}\t{slot_b}" + pairs_text(map(tuple, parts_a)) + "\t|" + pairs_text(map(tuple, parts_b)))
+        merged[(slot_a, slot_b, part_ranges(parts_a))] |= set(map(tuple, parts_b))
         stats[f"nomix {slot_a}/{slot_b}"] += len(parts_a) * len(parts_b)
+    return [f"nomix\t{slot_a}\t{slot_b}\t{worn}\t{part_ranges(puts)}" for (slot_a, slot_b, worn), puts in sorted(merged.items())]
+
+
+def part_ranges(parts) -> str:
+    """Parts as "12:0-3,7 15:2": each drawable once, its colours as numbers and runs."""
+    by = defaultdict(list)
+    for d, t in sorted(set(map(tuple, parts))):
+        by[d].append(t)
+    out = []
+    for d, ts in sorted(by.items()):
+        runs, start, prev = [], ts[0], ts[0]
+        for t in ts[1:] + [None]:
+            if t is not None and t == prev + 1:
+                prev = t
+                continue
+            runs.append(f"{start}" if start == prev else f"{start}-{prev}")
+            if t is not None:
+                start = prev = t
+        out.append(f"{d}:{','.join(runs)}")
+    return " ".join(out)
+
+
+def swap_rows(sex: Sex, stats: Counter) -> list:
+    """What Rockstar's equip code puts on in place of a worn item that refuses the one going on
+    (rockstar.py swaps), and what the menu needs to finish their search through the player's clothes:
+      cswap  worn slot  put-on slot  worn parts  put-on parts  sets  altered
+             the parts are ranges ("12:0-3,7 15:2"); sets is their own swap, space-separated
+             (slot:d:t, or slot:- for the slot emptied; several slots at times), altered the part their
+             combo check goes on to re-check against (or -). Pairs not listed: the player's first
+             owned item that fits, in the cslot order, else the slot's default. Worn parts with the
+             same answer to the same put-on parts share a row (2.6 million worn parts fit in a few
+             hundred rows).
+      cslot  slot  dummy d:t|-  default d:t|-  order d:t...   the "none" item tried first, the default
+             outfit's item, and the order their search goes through owned clothes in."""
+    path = ROOT / "tools" / "clothing" / f"swaps_{sex.sex}.json.gz"
+    if not path.exists():
+        print(f"warning: {path.name} missing (python tools/clothing/rockstar.py swaps {sex.sex})")
+        return []
+    data = json.loads(gzip.decompress(path.read_bytes()))
+    part = lambda p: f"{p[0]}:{p[1]}" if p else "-"
+    grouped = defaultdict(set)
+    for slot_a, a, slot_b, parts_b, sets, altered in data["swaps"]:
+        if not sets:
+            continue
+        key = (slot_a, tuple(a), slot_b, " ".join(f"{s}:{part(p)}" for s, p in sets),
+               f"{altered[0]}:{part(altered[1])}" if altered else "-")
+        grouped[key] |= {tuple(p) for p in parts_b}
+    rows_by = defaultdict(list)
+    for (slot_a, a, slot_b, sets, altered), parts_b in grouped.items():
+        rows_by[(slot_a, slot_b, part_ranges(parts_b), sets, altered)].append(a)
+    rows = []
+    for (slot_a, slot_b, puts, sets, altered), worn in sorted(rows_by.items()):
+        rows.append(f"cswap	{slot_a}	{slot_b}	{part_ranges(worn)}	{puts}	{sets}	{altered}")
+        stats[f"cswap {slot_a}/{slot_b}"] += len(worn)
+    for slot, info in sorted(data.get("slots", {}).items()):
+        rows.append(f"cslot	{slot}	{part(info['dummy'])}	{part(info['default'])}" + "".join(f"	{d}:{t}" for d, t in info["order"]))
     return rows
+
+
+def none_rows(sex: Sex, stats: Counter) -> list:
+    """cnone  worn slot  emptied slot  worn parts (ranges)  sets  altered
+    Their "none" rows (no hat... no mask) go through their combo check like anything put on: the worn
+    parts their equip check refuses with that slot emptied, and what their equip code then puts on
+    (sets as in cswap; empty: the player's first owned item that fits, by the cslot order)."""
+    path = ROOT / "tools" / "clothing" / f"nones_{sex.sex}.json"
+    if not path.exists():
+        print(f"warning: {path.name} missing (python tools/clothing/rockstar.py nones {sex.sex})")
+        return []
+    part = lambda p: f"{p[0]}:{p[1]}" if p else "-"
+    grouped = defaultdict(list)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    # isa  test  slot  parts: what their try-on's extras for "none" rows pick out (hat: comes off with
+    # No Hat in any slot; bikermask: the half-masks No Hat takes off; earrings: neck-slot earrings No
+    # Earrings takes off).
+    flags = [f"isa\t{flag}\t{slot}\t{part_ranges(parts)}" for flag, by in sorted(data.get("flags", {}).items())
+             for slot, parts in sorted(by.items()) if parts]
+    for slot_a, slot_b, out in data["refused"]:
+        for a, sets, altered in out:
+            key = (slot_a, slot_b, " ".join(f"{s}:{part(p)}" for s, p in sets), f"{altered[0]}:{part(altered[1])}" if altered else "-")
+            grouped[key].append(tuple(a))
+            stats[f"cnone {slot_a}/{slot_b}"] += 1
+    # fprop  masks (ranges)  props...: what their try-on puts on with a mask whose data forces props
+    # (equip.py fprops: a neck gaiter's cap, a bandana's cap and glasses).
+    forced = defaultdict(list)
+    fpath = ROOT / "tools" / "clothing" / f"fprops_{sex.sex}.json"
+    if fpath.exists():
+        for key, props in json.loads(fpath.read_text(encoding="utf-8"))["masks"].items():
+            d, t = map(int, key.split(":"))
+            forced["\t".join(f"{s}:{pd}:{pt}" for s, pd, pt in props)].append((d, t))
+    else:
+        print(f"warning: {fpath.name} missing (python tools/clothing/equip.py fprops {sex.sex})")
+    stats["fprop masks"] = sum(len(v) for v in forced.values())
+    # req  slot  parts (ranges)  slot:d:t...: what their equip code puts on with an item whose data
+    # forces other components (equip.py reqs: trousers that come with their own boots).
+    rpath = ROOT / "tools" / "clothing" / f"reqs_{sex.sex}.json"
+    if rpath.exists():
+        reqs = defaultdict(list)
+        for key, parts in json.loads(rpath.read_text(encoding="utf-8"))["items"].items():
+            slot, d, t = key.split(":")
+            reqs[(slot, "\t".join(f"{s}:{pd}:{pt}" for s, pd, pt in parts))].append((int(d), int(t)))
+        flags += [f"req\t{slot}\t{part_ranges(items)}\t{parts}" for (slot, parts), items in sorted(reqs.items())]
+        stats["req items"] = sum(len(v) for v in reqs.values())
+    else:
+        print(f"warning: {rpath.name} missing (python tools/clothing/equip.py reqs {sex.sex})")
+    return flags + [f"fprop\t{part_ranges(masks)}\t{props}" for props, masks in sorted(forced.items())] + \
+        [f"cnone\t{a}\t{b}\t{part_ranges(worn)}\t{sets}\t{altered}" for (a, b, sets, altered), worn in sorted(grouped.items())]
 
 
 def mix_audit(sex: Sex) -> Counter:
@@ -710,7 +847,7 @@ def assign_tiers(entries: list) -> None:
             tier = 0 if rank < low_cut else 1 if rank < mid_cut else 2
             formal = any(any(word in f" {m.name.lower()} " for word in FORMAL_WORDS) for m in styles[style])
             for m in styles[style]:
-                m.tier = 2 if formal else tier
+                m.tier = MASK_TIER if m.item.slot == "c1" else 2 if formal else tier
 
     # Shop price: position inside the tier's band follows the garment's rank among the group's
     # garments in the same tier.
@@ -888,6 +1025,16 @@ def build_sex(sex_name: str) -> tuple:
     import legdata
     legs = legdata.LegPlan(sex, eligible, refused)
 
+    # What Rockstar's menus list in the slots where that doesn't depend on what is worn
+    # (equipcheck.py writes it from their menu builders).
+    listed_path = ROOT / "tools" / "clothing" / f"listed_{sex_name}.json"
+    listed = None
+    if listed_path.exists():
+        data = json.loads(listed_path.read_text(encoding="utf-8"))
+        listed = {"slots": set(data["slots"]), "parts": {tuple(p) for p in data["listed"]}}
+    else:
+        print(f"warning: {listed_path.name} missing (python tools/clothing/equipcheck.py {sex_name})")
+
     entries = []
     for slot in SOLD_SLOTS:
         for item in sex.slots[slot]:
@@ -904,6 +1051,10 @@ def build_sex(sex_name: str) -> tuple:
                 continue
             if ALT_VERSION_TAGS.get(slot) in item.tags:
                 continue    # the second version of a garment sold in its first: not an item of its own
+            if item.is_base and not starter and listed and slot in listed["slots"] and \
+                    (slot, item.drawable, item.texture) not in listed["parts"]:
+                excluded["base-game item no menu of Rockstar's lists (moved to DLC: the DLC copy is sold)"] += 1
+                continue
             if slot in ("c4", "c6"):
                 reason = legs.unmeasured(slot, item.drawable)
                 if reason:
@@ -916,6 +1067,15 @@ def build_sex(sex_name: str) -> tuple:
                 # A jacket whose under-layer the game leaves open: sold with what was measured to fit.
                 if "HOOD_UP" in item.tags:
                     excluded["hood-up version (layering step)"] += 1
+                    continue
+                # Rockstar's shop lists a jacket in the state of the one you wear (open or closed, hood
+                # down or tucked: GTA Online's interaction menu switches them) and skips the other
+                # version. Nobody here wears them open, so only the closed, hood-down one is sold.
+                if "OPEN_JACKET" in item.tags and any((sex.decode(link) or ("",))[0] == "c11" for link in item.variants):
+                    excluded["open version of a jacket (Rockstar lists the closed one)"] += 1
+                    continue
+                if "HOOD_TUCKED" in item.tags:
+                    excluded["hood-tucked version of a parka (Rockstar lists the hood-down one)"] += 1
                     continue
                 entry.layer = plan.jacket(item.drawable)
                 if entry.layer is None:
@@ -939,6 +1099,15 @@ def build_sex(sex_name: str) -> tuple:
                 if "HOOD_UP" in item.tags:
                     excluded["hood-up version (layering step)"] += 1
                     continue
+                # Rockstar's shop lists a jacket in the state of the one you wear (open or closed, hood
+                # down or tucked: GTA Online's interaction menu switches them) and skips the other
+                # version. Nobody here wears them open, so only the closed, hood-down one is sold.
+                if "OPEN_JACKET" in item.tags and any((sex.decode(link) or ("",))[0] == "c11" for link in item.variants):
+                    excluded["open version of a jacket (Rockstar lists the closed one)"] += 1
+                    continue
+                if "HOOD_TUCKED" in item.tags:
+                    excluded["hood-tucked version of a parka (Rockstar lists the hood-down one)"] += 1
+                    continue
                 entry.flags |= top_rules(sex, entry, under_tags, unaudited)
                 # Its under-jacket versions, if the game has any (each colour has its own).
                 entry.forms = plan.top_forms.get((item.drawable, item.texture)) or None
@@ -948,6 +1117,12 @@ def build_sex(sex_name: str) -> tuple:
     layer_entries(sex, plan, entries, excluded, refused, none_under, stats, unaudited)
     glove_entries(sex, entries, excluded, refused, stats)
     neck_entries(sex, entries, excluded, refused, none_under, stats)
+    mask_entries(sex, entries, excluded, refused, stats)
+    wrist_blocked = rockstar_wrist(sex_name)
+    for e in entries:
+        if e.item.slot == "c11" and (e.item.drawable, e.item.texture) in wrist_blocked:
+            e.flags |= FLAG_NO_WRIST_ITEMS
+            stats["no_wrist_items"] += 1
     estimate_prices(entries)
     assign_tiers(entries)
     stats["sellable"] = len(entries)
@@ -955,6 +1130,43 @@ def build_sex(sex_name: str) -> tuple:
     stats["unaudited_arms"] = unaudited
     stats["legs"] = legs
     return sex, entries, stats, excluded, unknown_tags, none_under
+
+
+def mask_entries(sex: Sex, entries: list, excluded: Counter, refused: dict, stats: Counter) -> None:
+    """Masks: what Rockstar's mask shop lists (equip.py masks -> masks_<sex>.json), named and
+    wearable, sold at the mask shop only (MASK_TIER)."""
+    path = ROOT / "tools" / "clothing" / f"masks_{sex.sex}.json"
+    if not path.exists():
+        print(f"warning: {path.name} missing (python tools/clothing/equip.py masks {sex.sex})")
+        return
+    at = {(i.drawable, i.texture): i for i in sex.slots["c1"]}
+    seen = set()
+    for rows in json.loads(path.read_text(encoding="utf-8"))["menus"].values():
+        for d, t in rows:
+            item = at.get((d, t))
+            if item is None or (d, t) in seen or d == 0:
+                continue
+            seen.add((d, t))
+            name, gxt = display_name(item)
+            if not name or name in ("NULL", "None"):
+                excluded["mask without an official name"] += 1
+                continue
+            if (d, t) in refused.get("c1", ()):
+                excluded["the game refuses to put it on"] += 1
+                continue
+            entry = Entry(item=item, key=item_key(item), name=name, gxt=gxt, flags=0)
+            entry.menu, entry.group = classify("c1", name)
+            entries.append(entry)
+            stats["masks"] += 1
+
+
+def rockstar_wrist(sex_name: str) -> set:
+    """The tops Rockstar's shop greys out wrist items under (rockstar.py wrist): {(drawable, colour)}."""
+    path = ROOT / "tools" / "clothing" / f"wrist_{sex_name}.json"
+    if not path.exists():
+        print(f"warning: {path.name} missing (python tools/clothing/rockstar.py wrist {sex_name})")
+        return set()
+    return {tuple(x) for x in json.loads(path.read_text(encoding="utf-8"))["blocked"]}
 
 
 def write_catalog(sex_name: str, entries: list, build: int, rules: list) -> str:
@@ -1005,18 +1217,18 @@ def report_sex(lines: list, sex_name: str, entries, stats, excluded, unknown_tag
     lines.append("")
 
     lines.append("### Stock by shop tier\n")
-    lines.append("| Menu | Group | Cheap | Mid | Expensive | Price range |")
-    lines.append("|---|---|---|---|---|---|")
-    table = defaultdict(lambda: [0, 0, 0, []])
+    lines.append("| Menu | Group | Cheap | Mid | Expensive | Masks | Price range |")
+    lines.append("|---|---|---|---|---|---|---|")
+    table = defaultdict(lambda: [0, 0, 0, 0, []])
     for e in entries:
         row = table[(e.menu, e.group)]
         row[e.tier] += 1
-        row[3].append(e.price)
+        row[4].append(e.price)
     for (menu, group), row in sorted(table.items()):
-        prices = [p for p in row[3] if p > 0] or [0]
-        lines.append(f"| {menu} | {group} | {row[0]} | {row[1]} | {row[2]} | ${min(prices):,} to ${max(prices):,} |")
+        prices = [p for p in row[4] if p > 0] or [0]
+        lines.append(f"| {menu} | {group} | {row[0]} | {row[1]} | {row[2]} | {row[3]} | ${min(prices):,} to ${max(prices):,} |")
     totals = Counter(e.tier for e in entries)
-    lines.append(f"| **All** | | **{totals[0]}** | **{totals[1]}** | **{totals[2]}** | |\n")
+    lines.append(f"| **All** | | **{totals[0]}** | **{totals[1]}** | **{totals[2]}** | **{totals[3]}** | |\n")
 
     lines.append("### Left out, and why\n")
     lines.append("| Reason | Items |")

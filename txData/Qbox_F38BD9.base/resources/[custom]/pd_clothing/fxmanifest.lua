@@ -32,6 +32,7 @@ client_scripts {
     'client/shops.lua',
     'client/fix.lua',
     'client/barber.lua', -- a hat that doesn't go over the new hairstyle stays off after the barber
+    'client/maskclerk.lua', -- the mask shop's assistant (local to each client)
     'ClothingShop.net.dll', -- the menu (C#, source in src/ClothingShop)
     'dev/dev_client.lua',
     'dev/tags.lua',

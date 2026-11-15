@@ -71,10 +71,27 @@ namespace ClothingShop
         public HashSet<long> Worn;
     }
 
+    /// <summary>What Rockstar's equip code puts on in place of a worn item that refuses the new one:
+    /// Sets {isProp, slot, drawable (-1 off), texture}, and the part its check goes on with (or null).</summary>
+    public class ClashSwap
+    {
+        public readonly List<int[]> Sets = new List<int[]>();
+        public int[] Altered;
+        internal HashSet<long> Puts;     // the parts going on that this answer is for
+    }
+
+    /// <summary>A slot's "none" item, default outfit item, and the order their search goes through owned clothes in.</summary>
+    public class SlotSearch
+    {
+        public int[] Dummy, Default;
+        public readonly List<int[]> Order = new List<int[]>();
+    }
+
     public class Catalog
     {
         // Item.Flags bits (tools/clothing/build_catalog.py)
-        public const int FlagStarter = 1, FlagBlocksChains = 2, FlagBlocksScarves = 4, FlagCoversWrists = 8, FlagJacket = 16;
+        public const int FlagStarter = 1, FlagBlocksChains = 2, FlagBlocksScarves = 4, FlagCoversWrists = 8, FlagJacket = 16,
+            FlagNoWristItems = 32; // Rockstar's shop greys out watches and bracelets under this top
         // Form.Flags bits
         public const int FlagClosedCollar = 64, FlagOpenCollar = 128;
 
@@ -151,6 +168,160 @@ namespace ClothingShop
         // ---- jackets and under-layers -------------------------------------------------------------------
 
         /// <summary>The garment cut that an under-layer drawable and texture is, or null.</summary>
+        private readonly Dictionary<long, List<ClashSwap>> clashSwaps = new Dictionary<long, List<ClashSwap>>();
+        // Their "none" rows (no hat... no mask) as the part going on: emptied slot (prop slots + 100) ->
+        // worn part -> what their equip code does (no Sets: the player's own clothes, as for a clash).
+        private readonly Dictionary<int, Dictionary<long, ClashSwap>> noneSwaps = new Dictionary<int, Dictionary<long, ClashSwap>>();
+        private readonly Dictionary<string, HashSet<long>> isA = new Dictionary<string, HashSet<long>>();
+
+        private readonly Dictionary<long, List<int[]>> maskProps = new Dictionary<long, List<int[]>>();
+        private static readonly List<int[]> NoProps = new List<int[]>();
+
+        private readonly Dictionary<long, List<int[]>> requisites = new Dictionary<long, List<int[]>>();
+
+        /// <summary>What else their equip code puts on with this component: [slot, drawable, texture] ("req" rows).</summary>
+        public List<int[]> Requisites(int slot, int d, int t)
+        {
+            List<int[]> parts;
+            return requisites.TryGetValue(PartKey(false, slot, d, t), out parts) ? parts : NoProps;
+        }
+
+        /// <summary>The props a mask's data forces on with it: [anchor, drawable, texture] ("fprop" rows).</summary>
+        public List<int[]> ForcedProps(int d, int t)
+        {
+            List<int[]> props;
+            return maskProps.TryGetValue(PartKey(false, 1, d, t), out props) ? props : NoProps;
+        }
+
+        /// <summary>Does their test (hat, bikermask, earrings) pick out this part? See "isa" rows.</summary>
+        public bool IsA(string test, bool isProp, int slot, int d, int t)
+        {
+            HashSet<long> parts;
+            return d >= 0 && isA.TryGetValue(test, out parts) && parts.Contains(PartKey(isProp, slot, d, t));
+        }
+
+        /// <summary>The "none" of a slot as a part going on: a prop slot left empty, the bare mask slot.</summary>
+        private static bool IsNonePart(bool isProp, int slot, int d, int t) => isProp ? d < 0 : slot == 1 && d == 0 && t == 0;
+
+        private ClashSwap NoneSwap(bool wornProp, int wornSlot, int wd, int wt, bool putProp, int putSlot)
+        {
+            Dictionary<long, ClashSwap> byWorn;
+            ClashSwap swap;
+            return noneSwaps.TryGetValue((putProp ? 100 : 0) + putSlot, out byWorn) &&
+                   byWorn.TryGetValue(PartKey(wornProp, wornSlot, wd, wt), out swap) ? swap : null;
+        }
+
+        /// <summary>"12:0-3,7 15:2" (drawable: colours and colour ranges) -> part keys.</summary>
+        private static List<long> Ranges(string text, bool isProp, int slot)
+        {
+            var keys = new List<long>();
+            foreach (var token in text.Split(' '))
+            {
+                if (token.Length == 0) continue;
+                int colon = token.IndexOf(':');
+                int d = Int(token.Substring(0, colon));
+                foreach (var run in token.Substring(colon + 1).Split(','))
+                {
+                    int dash = run.IndexOf('-');
+                    int from = Int(dash < 0 ? run : run.Substring(0, dash)), to = dash < 0 ? from : Int(run.Substring(dash + 1));
+                    for (int t = from; t <= to; t++) keys.Add(PartKey(isProp, slot, d, t));
+                }
+            }
+            return keys;
+        }
+        private readonly Dictionary<int, SlotSearch> slotSearch = new Dictionary<int, SlotSearch>();
+
+        /// <summary>"c8:11:0" / "p6:-" -> {isProp 0|1, slot, drawable (-1: off), texture}.</summary>
+        private static int[] SlotPart(string text)
+        {
+            var p = text.Split(':');
+            bool isProp = p[0][0] == 'p';
+            int slot = Int(p[0].Substring(1));
+            if (p[1] == "-") return new[] { isProp ? 1 : 0, slot, -1, 0 };
+            return new[] { isProp ? 1 : 0, slot, Int(p[1]), Int(p[2]) };
+        }
+
+        /// <summary>Does Rockstar's equip check refuse the worn part when the other one goes on?</summary>
+        public bool Refuses(bool wornProp, int wornSlot, int wd, int wt, bool putProp, int putSlot, int pd, int pt)
+        {
+            if (wd < 0) return false;
+            if (IsNonePart(putProp, putSlot, pd, pt) && NoneSwap(wornProp, wornSlot, wd, wt, putProp, putSlot) != null) return true;
+            if (pd < 0) return false;
+            List<MixRefusal> list;
+            if (!mixRefused.TryGetValue(PartKey(putProp, putSlot, pd, pt), out list)) return false;
+            long worn = PartKey(wornProp, wornSlot, wd, wt);
+            foreach (var r in list)
+                if (r.WornProp == wornProp && r.WornSlot == wornSlot && r.Worn.Contains(worn)) return true;
+            return false;
+        }
+
+        /// <summary>Their own swap for that clash, or null (then: the "none" item, owned clothes, the default).</summary>
+        public ClashSwap SwapOf(bool wornProp, int wornSlot, int wd, int wt, bool putProp, int putSlot, int pd, int pt)
+        {
+            if (IsNonePart(putProp, putSlot, pd, pt))
+            {
+                var none = NoneSwap(wornProp, wornSlot, wd, wt, putProp, putSlot);
+                if (none != null) return none.Sets.Count > 0 ? none : null;
+            }
+            List<ClashSwap> answers;
+            if (!clashSwaps.TryGetValue(PartKey(wornProp, wornSlot, wd, wt), out answers)) return null;
+            long put = PartKey(putProp, putSlot, pd, pt);
+            foreach (var swap in answers)
+                if (swap.Puts.Contains(put)) return swap;
+            return null;
+        }
+
+        public SlotSearch Search(int slot)
+        {
+            SlotSearch s;
+            return slotSearch.TryGetValue(slot, out s) ? s : null;
+        }
+
+        /// <summary>Does the player own this part, as their equip code's search asks (arms are everyone's;
+        /// an under-jacket cut is the shirt's; a neck cut is its style's)?</summary>
+        public bool OwnsPart(int slot, int d, int t)
+        {
+            if (slot == 3 && Find(false, 3, d, t) == null) return true;
+            if (slot == 8)
+            {
+                var form = FormAt(d, t);
+                if (form != null) return form.Owner != null && IsOwned(form.Owner);
+            }
+            var item = Find(false, slot, d, t);
+            return item != null && IsOwned(item);
+        }
+
+        /// <summary>Rockstar's "no top" item {top, arms, under-layer} (what their No Jacket row puts on with
+        /// no shirt to bring out), and men's bare chest (when the trousers refuse that). Null if missing.</summary>
+        public int[][] NoTop, BareTop;
+
+        private readonly Dictionary<long, string> lastModes = new Dictionary<long, string>();
+        private readonly HashSet<long> lastSkip = new HashSet<long>(), lastForget = new HashSet<long>();
+
+        /// <summary>
+        /// What Rockstar's shop controller notes as the last top or under-jacket item while this top is
+        /// worn: "under" (the under-layer under this jacket), "keep" (nothing new), "top" (this top) or
+        /// "clear". A top not in the table counts as "top".
+        /// </summary>
+        public string LastMode(int drawable, int texture)
+        {
+            string mode;
+            return lastModes.TryGetValue(PartKey(false, 11, drawable, texture), out mode) ? mode : "top";
+        }
+
+        /// <summary>A jacket as Rockstar's shop sees it (IS_JBIB_COMPONENT_A_JACKET, kept as the last-item
+        /// note mode): ours shows the under-layer; theirs also counts closed jackets and bombers. Their
+        /// "No Jacket" row goes with it.</summary>
+        public bool IsRockstarJacket(Item top)
+        {
+            if (top == null || top.IsProp || top.Slot != 11) return false;
+            var mode = LastMode(top.Drawable, top.Texture);
+            return top.IsJacket || mode == "under" || mode == "keep";
+        }
+
+        public bool LastSkips(int drawable, int texture) => lastSkip.Contains(PartKey(false, 8, drawable, texture));
+        public bool LastForgets(int slot, int drawable, int texture) => lastForget.Contains(PartKey(false, slot, drawable, texture));
+
         public Form FormAt(int drawable, int texture)
         {
             Form form;
@@ -205,7 +376,10 @@ namespace ClothingShop
                 int[] fit;
                 if (!fits.TryGetValue(form.Class, out fit)) continue;
                 if (checkCut && !cuts.Contains(form.Drawable)) continue;
-                long rank = form.Drawable == theirs ? -1 : fit[1] > 0 ? fit[1] : int.MaxValue;
+                // Their pick first: the cut their rules name for a shirt, or for an under-layer sold on its
+                // own the very cut chosen (their menu lists the one that suits the jacket and wears it as is).
+                bool own = garment.IsUnderOnly && form.Drawable == garment.Drawable && form.Texture == garment.Texture;
+                long rank = form.Drawable == theirs || own ? -1 : fit[1] > 0 ? fit[1] : int.MaxValue;
                 if (rank >= bestRank) continue;
                 best = form;
                 bestRank = rank;
@@ -249,6 +423,12 @@ namespace ClothingShop
         {
             HashSet<int> bad;
             return top == null || legs == null || !noLegs.TryGetValue(top.Drawable, out bad) || !bad.Contains(legs.Drawable);
+        }
+
+        public bool TopDrawableSuitsLegs(int top, int legs)
+        {
+            HashSet<int> bad;
+            return !noLegs.TryGetValue(top, out bad) || !bad.Contains(legs);
         }
 
         /// <summary>False for a hat Rockstar's clothes shop greys out with this hairstyle (old helmets over braids).</summary>
@@ -359,7 +539,7 @@ namespace ClothingShop
         private static readonly Dictionary<string, Catalog> cache = new Dictionary<string, Catalog>();
 
         /// <summary>The menus in shop order, and the groups inside each in display order.</summary>
-        public static readonly string[] MenuOrder = { "Tops", "Pants", "Shoes", "Hats", "Glasses", "Accessories" };
+        public static readonly string[] MenuOrder = { "Tops", "Pants", "Shoes", "Hats", "Glasses", "Accessories", "Masks" };
 
         public static Catalog Get(string sex)
         {
@@ -450,6 +630,7 @@ namespace ClothingShop
 
         private void LoadRules(string text)
         {
+            var putLists = new Dictionary<string, HashSet<long>>();   // cswap rows share their put-on lists
             foreach (var raw in text.Split('\n'))
             {
                 var line = raw.TrimEnd('\r');
@@ -508,21 +689,96 @@ namespace ClothingShop
                     case "shrink": // hat drawable, texture
                         shrinkHats.Add(PartKey(true, 0, Int(f[1]), Int(f[2])));
                         break;
-                    case "nomix": // worn slot, put-on slot, worn parts..., |, put-on parts...
+                    case "nomix": // worn slot, put-on slot, worn parts, put-on parts (ranges: "12:0-3,7 15:2")
                     {
-                        var refusal = new MixRefusal { WornProp = f[1][0] == 'p', WornSlot = Int(f[1].Substring(1)), Worn = new HashSet<long>() };
+                        var refusal = new MixRefusal { WornProp = f[1][0] == 'p', WornSlot = Int(f[1].Substring(1)) };
+                        refusal.Worn = new HashSet<long>(Ranges(f[3], refusal.WornProp, refusal.WornSlot));
                         bool putOnProp = f[2][0] == 'p';
                         int putOnSlot = Int(f[2].Substring(1));
-                        int i = 3;
-                        for (; i < f.Length && f[i] != "|"; i++) { var w = Pair(f[i]); refusal.Worn.Add(PartKey(refusal.WornProp, refusal.WornSlot, w[0], w[1])); }
-                        for (i++; i < f.Length; i++)
+                        foreach (long key in Ranges(f[4], putOnProp, putOnSlot))
                         {
-                            var o = Pair(f[i]);
-                            long key = PartKey(putOnProp, putOnSlot, o[0], o[1]);
                             List<MixRefusal> list;
                             if (!mixRefused.TryGetValue(key, out list)) mixRefused[key] = list = new List<MixRefusal>();
                             list.Add(refusal);
                         }
+                        break;
+                    }
+                    case "lastmode": // top drawable, texture, under|keep|top|clear
+                        lastModes[PartKey(false, 11, Int(f[1]), Int(f[2]))] = f[3];
+                        break;
+                    case "cswap": // worn slot, put-on slot, worn parts, put-on parts (ranges), sets, altered or -
+                    {
+                        bool wornProp = f[1][0] == 'p', putProp = f[2][0] == 'p';
+                        int wornSlot = Int(f[1].Substring(1)), putSlot = Int(f[2].Substring(1));
+                        HashSet<long> puts;
+                        if (!putLists.TryGetValue(f[2] + "|" + f[4], out puts))
+                            putLists[f[2] + "|" + f[4]] = puts = new HashSet<long>(Ranges(f[4], putProp, putSlot));
+                        var swap = new ClashSwap { Puts = puts };
+                        foreach (var set in f[5].Split(' ')) if (set.Length > 0) swap.Sets.Add(SlotPart(set));
+                        if (f[6] != "-") swap.Altered = SlotPart(f[6]);
+                        foreach (var worn in Ranges(f[3], wornProp, wornSlot))
+                        {
+                            List<ClashSwap> answers;
+                            if (!clashSwaps.TryGetValue(worn, out answers)) clashSwaps[worn] = answers = new List<ClashSwap>();
+                            answers.Add(swap);
+                        }
+                        break;
+                    }
+                    case "req": // slot, parts (ranges), slot:d:t...
+                    {
+                        var parts = new List<int[]>();
+                        for (int i = 3; i < f.Length; i++) { var sp = SlotPart(f[i]); parts.Add(new[] { sp[1], sp[2], sp[3] }); }
+                        foreach (var key in Ranges(f[2], false, Int(f[1].Substring(1)))) requisites[key] = parts;
+                        break;
+                    }
+                    case "fprop": // masks (ranges), props slot:d:t...
+                    {
+                        var props = new List<int[]>();
+                        for (int i = 2; i < f.Length; i++) { var sp = SlotPart(f[i]); props.Add(new[] { sp[1], sp[2], sp[3] }); }
+                        foreach (var key in Ranges(f[1], false, 1)) maskProps[key] = props;
+                        break;
+                    }
+                    case "isa": // test, slot, parts (ranges)
+                    {
+                        HashSet<long> parts;
+                        if (!isA.TryGetValue(f[1], out parts)) isA[f[1]] = parts = new HashSet<long>();
+                        foreach (var key in Ranges(f[3], f[2][0] == 'p', Int(f[2].Substring(1)))) parts.Add(key);
+                        break;
+                    }
+                    case "cnone": // worn slot, emptied slot, worn parts (ranges), sets, altered or -
+                    {
+                        bool wornProp = f[1][0] == 'p', putProp = f[2][0] == 'p';
+                        int wornSlot = Int(f[1].Substring(1)), putSlot = Int(f[2].Substring(1));
+                        var swap = new ClashSwap();
+                        foreach (var set in f[4].Split(' ')) if (set.Length > 0) swap.Sets.Add(SlotPart(set));
+                        if (f[5] != "-") swap.Altered = SlotPart(f[5]);
+                        Dictionary<long, ClashSwap> byWorn;
+                        int key = (putProp ? 100 : 0) + putSlot;
+                        if (!noneSwaps.TryGetValue(key, out byWorn)) noneSwaps[key] = byWorn = new Dictionary<long, ClashSwap>();
+                        foreach (var worn in Ranges(f[3], wornProp, wornSlot)) byWorn[worn] = swap;
+                        break;
+                    }
+                    case "cslot": // slot, dummy part or -, default part or -, order parts...
+                    {
+                        int slot = Int(f[1].Substring(1));
+                        var info = new SlotSearch { Dummy = f[2] == "-" ? null : Pair(f[2]), Default = f[3] == "-" ? null : Pair(f[3]) };
+                        for (int i = 4; i < f.Length; i++) info.Order.Add(Pair(f[i]));
+                        slotSearch[slot] = info;
+                        break;
+                    }
+                    case "notop": // plain|bare, top part, arms part, under-layer part
+                    {
+                        var parts = new[] { Pair(f[2]), Pair(f[3]), Pair(f[4]) };
+                        if (f[1] == "plain") NoTop = parts; else BareTop = parts;
+                        break;
+                    }
+                    case "lastskip": // under-layer parts...
+                        for (int i = 1; i < f.Length; i++) { var h = Pair(f[i]); lastSkip.Add(PartKey(false, 8, h[0], h[1])); }
+                        break;
+                    case "lastforget": // slot, parts...
+                    {
+                        int slot = Int(f[1]);
+                        for (int i = 2; i < f.Length; i++) { var h = Pair(f[i]); lastForget.Add(PartKey(false, slot, h[0], h[1])); }
                         break;
                     }
                     case "nolegs": // top drawable, trousers drawables...

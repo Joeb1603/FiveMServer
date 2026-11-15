@@ -51,6 +51,10 @@ Desktop.ini
 # Clothing audit contact sheets (tools/clothing/audit.py)
 /tools/clothing/audit/
 
+# The menu-rules harness build (tools/clothing/lookcheck)
+/tools/clothing/lookcheck/bin/
+/tools/clothing/lookcheck/obj/
+
 # Gun shop screenshots (tools/guns/menu.py, shopcheck.py)
 /tools/guns/audit/
 

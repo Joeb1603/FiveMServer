@@ -10,6 +10,14 @@
                                                     (tux jackets, tailcoats, tucked shirts...): toplegs_<sex>.json
     python tools/clothing/rockstar.py hats f        the hats their clothes shop greys out per hairstyle, and
                                                     the ones their barber takes off: hats_<sex>.json
+    python tools/clothing/rockstar.py swaps m       what their equip code swaps in for a worn item that refuses
+                                                    the one going on, every pair in mix_<sex>.json: swaps_<sex>.json.gz
+    python tools/clothing/rockstar.py nones m       the same for their "none" rows (no hat, no glasses... no mask):
+                                                    what refuses the slot emptied, and what goes on instead: nones_<sex>.json
+    python tools/clothing/rockstar.py last m        what their shop controller notes as the last top / under-jacket
+                                                    item for every top worn: last_<sex>.json
+    python tools/clothing/rockstar.py wrist m       the tops their shop greys out watches and bracelets
+                                                    under: wrist_<sex>.json
     python tools/clothing/rockstar.py gloves m      which glove drawable is which bare arms' gloved version
                                                     by their table: gloves_<sex>.json
     python tools/clothing/rockstar.py neck m        which neck items (chains, scarves, ties) their shop
@@ -36,6 +44,7 @@ their data has "moved to DLC" (outfit-only, refused by every check) is asked abo
 the same shape (stand_in). Ownership stats read as "owns everything"; where their equip code only
 takes an item the player owns, the candidates are returned in order and the menu picks at run time.
 """
+import gzip
 import json
 import re
 import sys
@@ -59,7 +68,8 @@ SLOT_NAMES = {"c1": "BERD", "c3": "TORSO", "c4": "LEGS", "c5": "HAND", "c6": "FE
 MODELS = {"m": ("MP_M_FREEMODE_01", "FMM"), "f": ("MP_F_FREEMODE_01", "FMF")}
 DUMMY = -99
 # Constants their item data and shop code compare with, defined in files we don't read.
-CONSTANTS = {"NUM_OF_PLAYABLE_PEDS": 3, "PED_COMPONENTS_PER_TYPE": 320}
+CONSTANTS = {"NUM_OF_PLAYABLE_PEDS": 3, "PED_COMPONENTS_PER_TYPE": 320,
+             "ciCHARACTER_CREATOR_MAX_MICRO_MORPH": 20}     # screens_header_private.sch (not read)
 # Our prop slots, and the scripts' anchor numbers (PED_PROP_POSITION) for them.
 PROP_SLOTS = ("p0", "p1", "p2", "p6", "p7")
 ANCHOR_SLOTS = {0: "p0", 1: "p1", 2: "p2", 6: "p6", 7: "p7"}
@@ -123,6 +133,45 @@ class Rules:
         self.acquired = None    # SET_PED_COMP_ITEM_CURRENT_MP with "must be acquired": None = nothing is
         self.set_log = []       # what their equip code put on, in order: [(slot, (drawable, colour) or None)]
         self.number_props(sex_name)
+        self.guard_owned_search()
+
+    def guard_owned_search(self) -> None:
+        """Their equip code (DO_VALIDATION_CHECKS_FOR_ITEM_MP), when nothing it has in mind fits, walks
+        every item of the slot looking for one the player owns that fits: a full mix check on each, then
+        SET_PED_COMP_ITEM_CURRENT_MP "must be acquired". With nothing owned (self.acquired is None) the
+        second refuses every item, so the mix check can't change the outcome: it is skipped then (the
+        walk itself still runs, so it ends where theirs does), which makes the swap tables several times
+        quicker. With something owned (equip.py) it runs in full."""
+        script = self.script
+        script.natives["PD_SEARCH_OWNED"] = lambda s, v, c: self.acquired is not None
+        guard = ("call", "PD_SEARCH_OWNED", [])
+        found = []
+
+        def guard_mix(statements):
+            for s in statements:
+                if s[0] != "if":
+                    continue
+                for n, (condition, body) in enumerate(s[1]):
+                    if condition[0] == "call" and condition[1] == "CAN_PED_COMPONENT_ITEM_MIX_WITH_ITEM_MP"                             and "SET_PED_COMP_ITEM_CURRENT_MP" in repr(body):
+                        s[1][n] = (("and", guard, condition), body)
+                        found.append(condition)
+                    guard_mix(body)
+                guard_mix(s[2])
+
+        def walk(statements):
+            for s in statements:
+                kind = s[0]
+                if kind == "while" and "bItemFound" in repr(s[1]) and "SET_PED_COMP_ITEM_CURRENT_MP" in repr(s[2]):
+                    guard_mix(s[2])
+                elif kind == "if":
+                    for _, body in s[1]:
+                        walk(body)
+                    walk(s[2])
+                elif kind in ("repeat", "for", "while"):
+                    walk(s[3] if kind == "repeat" else s[4] if kind == "for" else s[2])
+        walk(script.function("DO_VALIDATION_CHECKS_FOR_ITEM_MP")[2])
+        if len(found) != 1:
+            raise rscript.ScriptError(f"DO_VALIDATION_CHECKS_FOR_ITEM_MP: expected one owned-item search, found {len(found)}")
 
     def number_props(self, sex_name: str) -> None:
         """Props as the scripts' enum values. DLC props are numbered on from PROPS_<sex>_DLC in the
@@ -132,6 +181,20 @@ class Rules:
         marker = enums[f"PROPS_{tag}_DLC"]
         self.marker["props"] = marker
         self.prop_query = [i for slot in PROP_SLOTS for i in self.sex.slots.get(slot, []) if i.hash]
+        # The game's query lists DLC props pack by pack, every anchor mixed (raw/prop_order_<sex>,
+        # read from the game by snippets/clothing_query_order.lua): their scripts count on from one
+        # prop to the next in that order (the earrings menu does), so it has to be this one.
+        order_file = HERE / "raw" / f"prop_order_{sex_name}.json.gz"
+        if order_file.exists():
+            import gzip
+            with gzip.open(order_file, "rt", encoding="utf-8") as f:
+                order = json.load(f)["hashes"]
+            by_hash = {i.hash & 0xFFFFFFFF: i for i in self.prop_query}
+            if set(order) == set(by_hash):
+                self.prop_query = [by_hash[h] for h in order]
+            else:
+                print(f"warning: raw/prop_order_{sex_name} doesn't list the dump's props; numbering them slot by slot",
+                      file=sys.stderr)
         for index, item in enumerate(self.prop_query):
             self.value_of[(item.slot, item.drawable, item.texture)] = marker + index
             self.prop_items[marker + index] = item
@@ -165,6 +228,9 @@ class Rules:
 
         def item_from_hash(script, v, c):
             item = self.by_hash.get(v[1])
+            if item is not None and v[2] == self.props_type:
+                # Props: any anchor (their DLC prop numbering is one list over every anchor).
+                return self.value_of.get((item.slot, item.drawable, item.texture), DUMMY) if item.slot[0] == "p" else DUMMY
             slot = self.type_slot.get(v[2])
             if item is None or item.slot != slot:
                 return DUMMY
@@ -249,12 +315,19 @@ class Rules:
             item = self.at.get((ANCHOR_SLOTS.get(v[1], "?"), v[2], v[3]))
             return signed(item.hash) if item and item.hash else 0
 
+        def prop_current(anchor):
+            # What their GET_PED_PROP_CURRENT_FROM_LOOKUP answers: the prop worn on the anchor, else the
+            # anchor's own "none" entry (theirs works the value out from the game's variation counts,
+            # which aren't modelled here: worn glasses came out as 12, a hat).
+            part = self.worn_props.get(anchor)
+            if part and anchor in ANCHOR_SLOTS:
+                return self.value(ANCHOR_SLOTS[anchor], *part)
+            return self.script.call("GET_DUMMY_PROP_FOR_ANCHOR", anchor)
+
         def current_item(script, v, c):
             # GET_PED_COMP_ITEM_CURRENT_MP(ped, type[, anchor])
             if v[1] == self.props_type:
-                part = self.worn_props.get(v[2] if len(v) > 2 and isinstance(v[2], int) else 0)
-                return self.value(ANCHOR_SLOTS.get(v[2] if len(v) > 2 and isinstance(v[2], int) else 0, "p0"), *part) \
-                    if part else self.script.enums.get("PROPS_HEAD_NONE", 0)
+                return prop_current(v[2] if len(v) > 2 and isinstance(v[2], int) else 0)
             return worn_item(script, [None, v[1]], c)
 
         def set_current(script, v, c):
@@ -268,7 +341,16 @@ class Rules:
                     return False
                 if item is not None:
                     self.worn_props[int(item.slot[1:])] = (item.drawable, item.texture)
-                self.set_log.append(("p", (item.drawable, item.texture) if item else value))
+                    self.set_log.append((item.slot, (item.drawable, item.texture)))
+                else:
+                    # An anchor's "none" entry: the prop comes off.
+                    none = {self.script.enums.get(n): a for a, n in ((0, "PROPS_HEAD_NONE"), (1, "PROPS_EYES_NONE"),
+                                                                     (2, "PROPS_EARS_NONE"), (6, "PROPS_LWRIST_NONE"),
+                                                                     (7, "PROPS_RWRIST_NONE"))}
+                    anchor = none.get(value)
+                    if anchor is not None:
+                        self.worn_props.pop(anchor, None)
+                    self.set_log.append((f"p{anchor}" if anchor is not None else "p", None if anchor is not None else value))
                 return True
             if slot is None:
                 return True
@@ -313,6 +395,9 @@ class Rules:
 
         forced_count, forced_get = links("forced")
         variant_count, variant_get = links("variants")
+        # Props an item forces or has versions of (masks forcing a hat, say): (hash, value, anchor).
+        forced_prop_count, forced_prop_get = links("forced_props")
+        variant_prop_count, variant_prop_get = links("variant_props")
 
         def guess(value):
             def answer(script, v, c):
@@ -332,6 +417,10 @@ class Rules:
             "GET_FORCED_COMPONENT": forced_get,
             "GET_SHOP_PED_APPAREL_VARIANT_COMPONENT_COUNT": variant_count,
             "GET_VARIANT_COMPONENT": variant_get,
+            "GET_SHOP_PED_APPAREL_FORCED_PROP_COUNT": forced_prop_count,
+            "GET_FORCED_PROP": forced_prop_get,
+            "GET_SHOP_PED_APPAREL_VARIANT_PROP_COUNT": variant_prop_count,
+            "GET_VARIANT_PROP": variant_prop_get,
             "IS_MP_BUSINESS_PACK_PRESENT": guess(True),
             "IS_MP_HIPSTER_PACK_PRESENT": guess(True),
             "IS_MP_VALENTINES_PACK_PRESENT": guess(True),
@@ -345,6 +434,7 @@ class Rules:
             "GET_PED_TEXTURE_VARIATION": worn(1),
             "GET_HASH_NAME_FOR_COMPONENT": worn_hash,
             "GET_PED_COMPONENT_ITEM_CURRENT_FROM_LOOKUP": worn_item,
+            "GET_PED_PROP_CURRENT_FROM_LOOKUP": lambda script, v, c: prop_current(v[1]),
             "GET_PED_PROP_INDEX": worn_prop(0),
             "GET_PED_PROP_TEXTURE_INDEX": worn_prop(1),
             "GET_HASH_NAME_FOR_PROP": worn_prop_hash,
@@ -669,6 +759,29 @@ def hats_file(sex_name: str) -> Path:
     return HERE / f"hats_{sex_name}.json"
 
 
+def wrist_file(sex_name: str) -> Path:
+    return HERE / f"wrist_{sex_name}.json"
+
+
+def cmd_wrist(sex_name: str) -> None:
+    """The tops their shop greys out watches and bracelets under: their DLC and accessories menus
+    allow wrist items only when DO_WATCH_CHECK_MP passes for the top worn (asked with the first
+    base watch), whatever is under it. wrist_<sex>.json: {"blocked": [[drawable, colour], ...]}."""
+    rules = Rules(sex_name)
+    watch = rules.script.enums[f"PROPS_{MODELS[sex_name][1]}_WATCH_0_0"]
+    tops = sorted(menu_parts(sex_name)["c11"])
+    blocked = []
+    for top in tops:
+        value = rules.value("c11", *top)
+        if value == DUMMY:
+            continue
+        rules.wear(c11=top)
+        if not rules.ask("DO_WATCH_CHECK_MP", rules.model, rules.slot_type["c11"], value, watch):
+            blocked.append(list(top))
+    wrist_file(sex_name).write_text(json.dumps({"blocked": blocked}), encoding="utf-8")
+    print(f"{len(tops)} tops: wrist items greyed out under {len(blocked)}")
+
+
 def cmd_hats(sex_name: str) -> None:
     """Two tables, both Rockstar's (hats_<sex>.json):
       "shop":   {hair drawable: [[hat drawable, colour], ...]} the hats their clothes shop greys out for
@@ -840,6 +953,205 @@ def under_swap(rules: Rules, worn: dict, neck: tuple) -> dict:
     return {"free": free, "owned": owned, "fallback": free is None and not owned}
 
 
+def clash_swap(rules: Rules, worn: dict, slot_a: str, part_a: tuple, slot_b: str, part_b, b_value: int = None) -> dict:
+    """What their equip code (DO_VALIDATION_CHECKS_FOR_ITEM_MP) does when the item in slot_b goes on
+    and the one worn in slot_a refuses it, before it falls back on the player's own clothes:
+    {"sets": [(slot, part), ...] what it put on, in order (its own swaps: an open collar for a
+    closed one, the tailcoat's trousers, the "none" item...), "altered": the (slot, part) its
+    combo check goes on to re-check against, or None}. With nothing owned, its search through the
+    player's clothes finds nothing, so what is left is what it does for anyone; an empty "sets"
+    means it would take the first owned item that fits, else the default outfit's. b_value: the
+    script value going on, for a "none" row (part_b None: a prop slot left empty)."""
+    enums = rules.script.enums
+    a_in = rules.stand_in(slot_a, part_a) or part_a
+    b_in = (rules.stand_in(slot_b, part_b) or part_b) if part_b is not None else None
+    kind_a, kind_b = rules.kind(slot_a), rules.kind(slot_b)
+    anchor = int(slot_a[1:]) if slot_a[0] == "p" else -1
+    rules.wear(**dict(worn, **{slot_a: part_a}, **({slot_b: part_b} if part_b is not None else {})))
+    rules.acquired, rules.set_log = None, []
+    altered, prop_altered, returned = (rscript.Cell(rscript.Struct(v=-1), "v"), rscript.Cell(rscript.Struct(v=-1), "v"),
+                                       rscript.Cell(rscript.Struct(v=DUMMY), "v"))
+    rules.script.invoke("DO_VALIDATION_CHECKS_FOR_ITEM_MP",
+                        [(1, None), (kind_a, None), (anchor, None), (rules.value(slot_a, *a_in), None), (kind_b, None),
+                         (b_value if b_value is not None else rules.value(slot_b, *b_in), None), (-1, altered),
+                         (-1, prop_altered), (DUMMY, returned), (True, None)])
+    default = rules.ask("GET_PED_COMPONENT_DATA_FOR_OUTFIT", rules.model, enums["OUTFIT_DEFAULT"])
+    default_a = rules.part(slot_a, default["eItems"][kind_a]) if slot_a[0] == "c" else None
+    sets = [(slot, part) for slot, part in rules.set_log if isinstance(part, tuple) or (part is None and slot[0] == "p" and len(slot) > 1)]
+    # The default outfit's item, put on last when nothing else fitted: what the player owns decides that.
+    if slot_a[0] == "c" and sets and sets[-1] == (slot_a, default_a) and len([s for s in sets if s[0] == slot_a]) == 1:
+        sets = sets[:-1]
+    changed = None
+    if altered.get() != -1:
+        slot = "p" if altered.get() == rules.props_type else rules.type_slot.get(altered.get())
+        part = rules.part(slot if slot != "p" else ANCHOR_SLOTS.get(prop_altered.get(), "p0"), returned.get())
+        changed = (slot if slot != "p" else ANCHOR_SLOTS.get(prop_altered.get(), "p0"), part)
+    rules.wear(**worn)
+    return {"sets": sets, "altered": changed}
+
+
+def cmd_last(sex_name: str) -> None:
+    """Their shop controller's note of the last top or under-jacket item (re-used when a jacket goes on
+    or comes off): last_<sex>.json {"tops": {"d:t": "under" | "keep" | "top" | "clear"}, what a top
+    being worn makes it note (the under-layer under a jacket, nothing new under a jacket-only one,
+    the top itself, or nothing at all for a vest), "skip": under-layers it never notes (the women's
+    placeholder ones), "forget": parts it won't keep ([slot, d, t]: no name, or an overcoat's or gorka
+    suit's own under-layer)}."""
+    rules = Rules(sex_name)
+    enums = rules.script.enums
+    parts = menu_parts(sex_name)
+    tops = {}
+    for top in sorted(parts["c11"]):
+        item = rules.at.get(("c11", *top))
+        value = rules.value("c11", *top)
+        if item is None or value == DUMMY:
+            continue
+        rules.wear(c11=top)
+        tags = item.tags
+        jacket = rules.ask("IS_JBIB_COMPONENT_A_JACKET", rules.model, value, signed(item.hash) if item.hash else -1)
+        if jacket:
+            tops[f"{top[0]}:{top[1]}"] = "under" if ("JACKET_ONLY" not in tags or "BIKER_VEST" in tags) else "keep"
+        else:
+            tops[f"{top[0]}:{top[1]}"] = "clear" if ("SWEAT_VEST" in tags or "BASIC_VEST" in tags) else "top"
+    forget = []
+    g = rules.script.globals
+    for slot in ("c11", "c8"):
+        kind = rules.slot_type[slot]
+        for part in sorted(parts[slot]):
+            value = rules.value(slot, *part)
+            if value == DUMMY:
+                forget.append([slot, *part])
+                continue
+            rules.wear(**{slot: part})
+            g["g_eLastStoredCompName"] = DUMMY
+            rules.script.call("SET_LAST_UNDER_JACKET_ITEM", kind, value, part[1], 0)
+            if g["g_eLastStoredCompName"] == DUMMY:
+                forget.append([slot, *part])
+    skip = [[2, 0], [3, 0], [14, 0]] if sex_name == "f" else []
+    # What their "no jacket" row puts on when there is no shirt to bring out: the slot's "no top" item
+    # (men: also the bare chest, when the trousers refuse that), each with the arms and under-layer
+    # their item data forces with it.
+    jbib = rules.slot_type["c11"]
+
+    def with_requisites(value):
+        top = rules.part("c11", value)
+        req = lambda kind: rules.part(rules.type_slot[kind], rules.ask("GET_PED_COMPONENT_ITEM_REQUISITE_MP", 1, rules.model, jbib, value, kind))
+        return {"top": list(top), "arms": list(req(enums["COMP_TYPE_TORSO"]) or (0, 0)),
+                "under": list(req(enums["COMP_TYPE_SPECIAL"]) or (0, 0))}
+    plain = with_requisites(rules.ask("GET_DUMMY_COMPONENT_FOR_SLOT", rules.model, jbib, -1))
+    bare = with_requisites(enums["JBIB_FMM_15_0"]) if sex_name == "m" else None
+    (HERE / f"last_{sex_name}.json").write_text(json.dumps({"tops": tops, "skip": skip, "forget": forget,
+                                                            "plain": plain, "bare": bare}), encoding="utf-8")
+    print(f"{len(tops)} tops: {dict(Counter(tops.values()))}; {len(forget)} parts it won't keep")
+
+
+def swaps_file(sex_name: str) -> Path:
+    return HERE / f"swaps_{sex_name}.json.gz"
+
+
+def _swap_task(task: tuple) -> list:
+    sex_name, slot_a, parts_a, slot_b, part_b = task
+    rules = _WORKER.get(sex_name)
+    if rules is None:
+        rules = _WORKER[sex_name] = Rules(sex_name)
+    def ask(a):
+        found = clash_swap(rules, {}, slot_a, tuple(a), slot_b, tuple(part_b))
+        return ([[s, list(p) if p else None] for s, p in found["sets"]],
+                [found["altered"][0], list(found["altered"][1])] if found["altered"] and found["altered"][1] else None)
+
+    # Their code treats the colours of one garment alike: an answer either stays the same or carries the
+    # worn colour over (an open collar of the same shirt). So each garment is asked in its first two
+    # colours, which say which colours in the answer follow the worn one, and that is checked on its
+    # last colour; a garment whose answers don't fit that pattern is asked in every colour.
+    def colours(answer):
+        sets, altered = answer
+        return [p[1] for _, p in sets if p] + ([altered[1][1]] if altered else [])
+
+    def shape(answer):
+        sets, altered = answer
+        return [(s, p[0] if p else None) for s, p in sets], (altered[0], altered[1][0]) if altered else None
+
+    def predict(answer, worn, follows):
+        it = iter(follows)
+        sets, altered = answer
+        new_sets = [[s, [p[0], worn if next(it) else p[1]] if p else None] for s, p in sets]
+        new_alt = [altered[0], [altered[1][0], worn if next(it) else altered[1][1]]] if altered else None
+        return new_sets, new_alt
+
+    by_drawable = {}
+    for a in parts_a:
+        by_drawable.setdefault(a[0], []).append(tuple(a))
+    out = []
+    for group in by_drawable.values():
+        if len(group) <= 3:
+            out += [(a, *ask(a)) for a in group]
+            continue
+        first, second, last = ask(group[0]), ask(group[1]), ask(group[-1])
+        known = {group[0]: first, group[1]: second, group[-1]: last}
+        follows = None
+        if shape(first) == shape(second):
+            follows = []
+            for x, y in zip(colours(first), colours(second)):
+                if x == y:
+                    follows.append(False)
+                elif x == group[0][1] and y == group[1][1]:
+                    follows.append(True)
+                else:
+                    follows = None
+                    break
+        if follows is not None and predict(first, group[-1][1], follows) == last:
+            out += [(a, *(known.get(a) or predict(first, a[1], follows))) for a in group]
+        else:
+            out += [(a, *(known.get(a) or ask(a))) for a in group]
+    return slot_a, slot_b, tuple(part_b), out
+
+
+def cmd_swaps(sex_name: str) -> None:
+    """What their equip code puts on in place of a worn item that refuses the one going on, for every
+    refused pair in mix_<sex>.json (run mix first): swaps_<sex>.json.gz {"swaps": [[slot worn, [d, t],
+    slot put on, [[d, t]...], [[slot, [d, t]]...] put on, [slot, [d, t]] re-checked or null], ...]}.
+    An empty list means: the player's first owned item that fits, else the default outfit's (the
+    menu does that, it knows what is owned). Asked with nothing else worn."""
+    import multiprocessing
+    mix = json.loads(mix_file(sex_name).read_text(encoding="utf-8"))
+    entries = mix["refused"] + mix.get("garments", [])
+    tasks = [(sex_name, slot_a, parts_a, slot_b, parts_b[0]) for slot_a, parts_a, slot_b, parts_b in entries]
+    members = {(slot_a, slot_b, tuple(parts_b[0])): parts_b for slot_a, parts_a, slot_b, parts_b in entries}
+    started = time.time()
+    result = []
+    with multiprocessing.Pool(max(1, min(8, multiprocessing.cpu_count() - 1))) as pool:
+        for count, (slot_a, slot_b, rep_b, out) in enumerate(pool.imap_unordered(_swap_task, tasks, chunksize=2), 1):
+            for a, sets, altered in out:
+                result.append([slot_a, list(a), slot_b, members[(slot_a, slot_b, rep_b)], sets, altered])
+            if count % 500 == 0:
+                print(f"  {count}/{len(tasks)}  {time.time() - started:.0f}s", flush=True)
+    result.sort()
+    # What the menu needs to finish their search itself: per component slot, the "none" item (tried
+    # first), the default outfit's item (put on when nothing fits), and the order their search goes
+    # through the player's clothes in (base-game items in enum order; menu parts only).
+    rules = Rules(sex_name)
+    enums = rules.script.enums
+    parts = menu_parts(sex_name)
+    default = rules.ask("GET_PED_COMPONENT_DATA_FOR_OUTFIT", rules.model, enums["OUTFIT_DEFAULT"])
+    slots = {}
+    for slot in ("c1", "c3", "c4", "c6", "c7", "c8", "c10", "c11"):
+        kind = rules.slot_type[slot]
+        dummy = rules.part(slot, rules.ask("GET_DUMMY_COMPONENT_FOR_SLOT", rules.model, kind, -1))
+        order = []
+        for value in range(enums["PED_COMPONENTS_PER_TYPE"]):
+            data = rules.ask("GET_PED_COMP_DATA_FOR_ITEM_MP", rules.model, kind, value)
+            if data["iItemBit"] == enums["DUMMY_PED_COMP"]:
+                break
+            part = rules.part(slot, value)
+            if part is not None and part in parts.get(slot, ()):
+                order.append(list(part))
+        fallback = rules.part(slot, default["eItems"][kind])
+        slots[slot] = {"dummy": list(dummy) if dummy else None, "default": list(fallback) if fallback else None, "order": order}
+    swaps_file(sex_name).write_bytes(gzip.compress(json.dumps({"swaps": result, "slots": slots}).encode("utf-8")))   # 200 MB as text
+    kinds = Counter((r[0], r[2], "own" if not r[4] else "set") for r in result)
+    print(f"done in {time.time() - started:.0f}s: {len(result)} worn parts; {dict(kinds.most_common(20))}")
+
+
 def _neck_context(task: tuple) -> list:
     """One top (and, for a jacket, each under-layer the menu can put under it) -> for each: the neck
     classes their shop offers (its menu builder lets a tie show over an open collar), the ones their
@@ -969,7 +1281,7 @@ DATA = HERE.parents[1] / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]
 # Slots our menu puts on and Rockstar's equip check is asked about. Accessories (neck, props) are
 # checked against everything; tops, under-layers, arms, trousers and shoes against each other only
 # for the report: their own rules (measured fits, Rockstar's under/legs/toplegs answers) decide those.
-ACCESSORY_SLOTS = ("c7", "p0", "p1", "p2", "p6", "p7")
+ACCESSORY_SLOTS = ("c1", "c7", "p0", "p1", "p2", "p6", "p7")
 CORE_SLOTS = ("c3", "c4", "c6", "c8", "c10", "c11")
 
 
@@ -1039,6 +1351,115 @@ def colour_classes(rules: Rules, slot: str, parts: set) -> dict:
     return {members[0]: members for members in groups.values()}
 
 
+NONE_PROPS = {"p0": "PROPS_HEAD_NONE", "p1": "PROPS_EYES_NONE", "p2": "PROPS_EARS_NONE", "p6": "PROPS_LWRIST_NONE",
+              "p7": "PROPS_RWRIST_NONE"}
+
+
+def none_value(rules: Rules, slot: str) -> int:
+    """The script value of a slot's "none" row: a prop anchor's NONE entry, the mask slot's dummy."""
+    if slot in NONE_PROPS:
+        return rules.script.enums[NONE_PROPS[slot]]
+    return rules.ask("GET_DUMMY_COMPONENT_FOR_SLOT", rules.model, rules.slot_type[slot], -1)
+
+
+def _none_task(task: tuple) -> list:
+    sex_name, slot_a, classes_a, slot_b = task
+    rules = _WORKER.get(sex_name)
+    if rules is None:
+        rules = _WORKER[sex_name] = Rules(sex_name)
+    value_b = none_value(rules, slot_b)
+    part_b = None if slot_b[0] == "p" else rules.part(slot_b, value_b)
+    out = []
+    for rep_a, members in classes_a:
+        rep_a = tuple(rep_a)
+        asked = rules.stand_in(slot_a, rep_a)        # a base item moved to DLC: asked as the DLC one
+        if asked is None:
+            continue
+        rules.wear(**{slot_a: rep_a, **({slot_b: part_b} if part_b else {})})
+        if rules.ask("CAN_PED_COMPONENT_ITEM_MIX_WITH_ITEM_MP", rules.model, rules.kind(slot_a), rules.value(slot_a, *asked),
+                     rules.kind(slot_b), value_b, 1):
+            continue
+        for a in members:
+            found = clash_swap(rules, {}, slot_a, tuple(a), slot_b, part_b, b_value=value_b)
+            out.append([list(a), [[s, list(p) if p else None] for s, p in found["sets"]],
+                        [found["altered"][0], list(found["altered"][1])] if found["altered"] and found["altered"][1] else None])
+    return [slot_a, slot_b, out]
+
+
+def _fallback_task(task: tuple) -> list:
+    sex_name, slot_a, parts_a, slot_b, reps_b = task
+    rules = _WORKER.get(sex_name)
+    if rules is None:
+        rules = _WORKER[sex_name] = Rules(sex_name)
+    out = []
+    for rep_b, members in reps_b:
+        bad = [list(a) for a in parts_a if not rules.mix(slot_a, tuple(a), slot_b, tuple(rep_b))]
+        if bad:
+            out.append([slot_a, bad, slot_b, members])
+    return out
+
+
+def cmd_nones(sex_name: str) -> None:
+    """Their "none" rows (no hat, no glasses, no earrings, no watch, no bracelet, no mask) go through the
+    same try-on and combo check as anything else: nones_<sex>.json {"refused": [[slot worn, slot emptied,
+    [[[d, t], sets, altered]...]]...]}, the worn parts their equip check refuses with the slot emptied
+    and what their equip code then puts on (as in swaps_<sex>.json; empty sets: the player's own clothes)."""
+    import multiprocessing
+    rules = Rules(sex_name)
+    parts = menu_parts(sex_name)
+    classes = {slot: colour_classes(rules, slot, parts[slot]) for slot in ACCESSORY_SLOTS + CORE_SLOTS if parts.get(slot)}
+    tasks = [(sex_name, slot_a, sorted((list(r), [list(m) for m in ms]) for r, ms in classes[slot_a].items()), slot_b)
+             for slot_b in (*NONE_PROPS, "c1") for slot_a in classes if slot_a != slot_b]
+    started = time.time()
+    result = []
+    with multiprocessing.Pool(max(1, min(8, multiprocessing.cpu_count() - 1))) as pool:
+        for slot_a, slot_b, out in pool.imap_unordered(_none_task, tasks):
+            if out:
+                result.append([slot_a, slot_b, sorted(out)])
+    result.sort()
+    # Their try-on's own extras for some "none" rows (TRY_ON_SELECTED_CLOTHING_ITEM): no hat takes off
+    # everything IS_ITEM_A_HAT says is a hat, in any slot, and a biker half-mask; no earrings also the
+    # earrings worn in the neck slot. Which parts those tests pick out: {test: {slot: [[d, t]...]}}.
+    flags = {"hat": {}, "bikermask": {}, "earrings": {}}
+    tests = {"hat": ("IS_ITEM_A_HAT", [s for s in parts if s != "p0"]), "bikermask": ("IS_ITEM_A_BIKER_MASK", ["c1"]),
+             "earrings": ("IS_ITEM_EARRINGS", ["c7"])}
+    for flag, (func, slots) in tests.items():
+        for slot in slots:
+            hits = []
+            for part in sorted(parts.get(slot, ())):
+                asked = rules.stand_in(slot, part)
+                if asked is None:
+                    continue
+                rules.wear(**{slot: part})
+                if rules.ask(func, rules.model, rules.kind(slot), rules.value(slot, *asked)):
+                    hits.append(list(part))
+            if hits:
+                flags[flag][slot] = hits
+    # Their search for a replacement starts with the slot's "none" item and ends with the default
+    # outfit's: neither is always a thing the shop sells, so the mix table may not have them. Which
+    # of those refuse what can go on (same shape as mix_<sex>.json "refused").
+    default = rules.ask("GET_PED_COMPONENT_DATA_FOR_OUTFIT", rules.model, rules.script.enums["OUTFIT_DEFAULT"])
+    tasks = []
+    for slot_a in ("c1", "c3", "c4", "c6", "c7", "c8", "c10", "c11"):
+        kind = rules.slot_type[slot_a]
+        extra = {rules.part(slot_a, rules.ask("GET_DUMMY_COMPONENT_FOR_SLOT", rules.model, kind, -1)),
+                 rules.part(slot_a, default["eItems"][kind])} - {None} - set(parts.get(slot_a, ()))
+        if not extra:
+            continue
+        for slot_b, reps in classes.items():
+            if slot_b != slot_a:
+                tasks.append((sex_name, slot_a, sorted(extra), slot_b, sorted((list(r), [list(m) for m in ms]) for r, ms in reps.items())))
+    fallbacks = []
+    with multiprocessing.Pool(max(1, min(8, multiprocessing.cpu_count() - 1))) as pool:
+        for out in pool.imap_unordered(_fallback_task, tasks):
+            fallbacks += out
+    fallbacks.sort()
+    (HERE / f"nones_{sex_name}.json").write_text(json.dumps({"refused": result, "flags": flags, "fallbacks": fallbacks}), encoding="utf-8")
+    print(f"fallback items refused: {len(fallbacks)} entries", dict(Counter((e[0], e[2]) for e in fallbacks)))
+    print({flag: {slot: len(v) for slot, v in by.items()} for flag, by in flags.items()})
+    print(f"done in {time.time() - started:.0f}s: " + ", ".join(f"{a} refuses no {b}: {len(o)}" for a, b, o in result))
+
+
 def _mix_task(task: tuple) -> tuple:
     sex_name, slot_a, reps_a, slot_b, rep_b = task
     rules = _WORKER.get(sex_name)
@@ -1078,10 +1499,12 @@ def cmd_mix(sex_name: str) -> None:
             if count % 2000 == 0:
                 print(f"  {count}/{len(tasks)}  {time.time() - started:.0f}s", flush=True)
     result["refused"].sort()
-    # The garment pairs only go into the report: kept as part-pair counts per (worn, put on) slot pair.
+    # The garment pairs too: their equip code swaps a garment the new one refuses, so the menu needs
+    # them all ("garments", same shape as "refused"); "audit" keeps the counts for the report.
     audit = Counter()
     for slot_a, parts_a, slot_b, parts_b in result["audit"]:
         audit[f"{slot_a}/{slot_b}"] += len(parts_a) * len(parts_b)
+    result["garments"] = sorted(result["audit"])
     result["audit"] = dict(sorted(audit.items()))
     mix_file(sex_name).write_text(json.dumps(result), encoding="utf-8")
     pairs = Counter((e[0], e[2]) for e in result["refused"])
@@ -1102,6 +1525,14 @@ def main() -> None:
         cmd_gloves(sex_name)
     elif cmd == "hats":
         cmd_hats(sex_name)
+    elif cmd == "wrist":
+        cmd_wrist(sex_name)
+    elif cmd == "nones":
+        cmd_nones(sex_name)
+    elif cmd == "swaps":
+        cmd_swaps(sex_name)
+    elif cmd == "last":
+        cmd_last(sex_name)
     elif cmd == "toplegs":
         cmd_toplegs(sex_name)
     elif cmd == "legs":

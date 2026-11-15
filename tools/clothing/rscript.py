@@ -307,9 +307,7 @@ class Parser:
             self.take()
             return ("break",)
         if value == "CALL":                  # CALL fp(args): through a function pointer held in a variable
-            self.take()
-            call = self.postfix()
-            return ("do", ("callptr", call[1], call[2]))
+            return ("do", self.postfix())
         nxt = self.peek(1)
         if nxt[0] == "id" and nxt[1] not in ("AND", "OR"):      # TYPE name [= expr] [, name ...]
             self.take()
@@ -410,6 +408,20 @@ class Parser:
             return ("vec", parts[0], parts[1], parts[2])
         if kind != "id":
             raise ScriptError(f"unexpected {value!r} in an expression")
+        if value == "CALL":
+            # CALL fp(args) / CALL sData.fpX(args): through a function pointer in a variable or a field
+            target = ("name", self.take()[1])
+            while self.at("."):
+                self.take()
+                target = ("field", target, self.take()[1])
+            self.expect("(")
+            args = []
+            while not self.at(")"):
+                args.append(self.expression())
+                if self.at(","):
+                    self.take()
+            self.take()
+            return ("callptr", target, args)
         if value == "TRUE":
             return ("num", True)
         if value == "FALSE":
@@ -435,6 +447,39 @@ class Parser:
         return node
 
 
+class Env(dict):
+    """A function's local variables. The script language ignores case in names, and their code
+    relies on it (eCurrentJBIB declared, eCurrentJbib read a few lines on)."""
+
+    def __getitem__(self, key):
+        return super().__getitem__(key.lower())
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key.lower(), value)
+
+    def __contains__(self, key):
+        return isinstance(key, str) and super().__contains__(key.lower())
+
+    def get(self, key, default=None):
+        return super().get(key.lower(), default)
+
+
+class Globals(Struct):
+    """Global variables, by name in any case (as Env)."""
+
+    def __getitem__(self, key):
+        return super().__getitem__(key.lower() if isinstance(key, str) else key)
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key.lower() if isinstance(key, str) else key, value)
+
+    def __contains__(self, key):
+        return super().__contains__(key.lower() if isinstance(key, str) else key)
+
+    def get(self, key, default=None):
+        return super().get(key.lower() if isinstance(key, str) else key, default)
+
+
 class Script:
     """The source files, their functions found by name, parsed on first use and run on demand."""
 
@@ -458,9 +503,10 @@ class Script:
             self.read_enums((SOURCE / rel).read_text(encoding="latin-1"))
         self.natives = natives
         self.parsed = {}
-        self.globals = Struct()
+        self.globals = Globals()
         self.script_globals = set()      # names of script-level variables (not g_...) kept between calls
         self.calls = 0
+        self.fallback = None             # (name, args) -> value for a call to nothing known (else an error)
 
     def read_enums(self, text: str) -> None:
         """Every ENUM block: names count up from 0, or from wherever an entry says `= n`. And every
@@ -514,9 +560,11 @@ class Script:
         if name in self.natives:
             return self.natives[name](self, [a[0] if a else 0 for a in args], [a[1] if a else None for a in args])
         if name not in self.where:
+            if self.fallback is not None:
+                return self.fallback(name, args)
             raise ScriptError(f"no function or native called {name}")
         _, params, body = self.function(name)
-        env = {}
+        env = Env()
         for index, (pname, by_ref, default) in enumerate(params):
             if index < len(args) and args[index] is not None:
                 value, cell = args[index]
@@ -682,8 +730,10 @@ class Script:
         if kind == "not":
             return not self.value(node[1], env)
         if kind == "callptr":
-            target = env[node[1]].get() if node[1] in env else None
-            if target is None:
+            target = self.value(node[1], env)
+            if node[1][0] == "name" and node[1][1] not in env and not node[1][1].startswith("g_"):
+                target = None                # an unknown name evaluates to itself: not a pointer
+            if not target or not isinstance(target, str):
                 raise ScriptError(f"CALL through {node[1]}, which holds nothing")
             return self.value(("call", str(target), node[2]), env)
         if kind == "call":

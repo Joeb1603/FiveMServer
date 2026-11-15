@@ -1,11 +1,12 @@
--- Blips, the floor circle at each till, and the "press E" prompt.
+-- Blips, the floor circle at each till, and the "press E" prompt (the mask shop's: Rockstar's blip and
+-- their CSHOP_TRY_MASK wording).
 
 local MARKER_DRAW_RANGE = 15.0
 
 CreateThread(function()
     for _, shop in ipairs(Clothing.shops) do
         local blip = AddBlipForCoord(shop.circle.x, shop.circle.y, shop.circle.z)
-        SetBlipSprite(blip, 73)
+        SetBlipSprite(blip, shop.masks and 362 or 73) -- RADAR_TRACE_MASK / RADAR_TRACE_CLOTHES_STORE
         SetBlipScale(blip, 0.8)
         SetBlipAsShortRange(blip, true)
         BeginTextCommandSetBlipName('STRING')
@@ -21,9 +22,9 @@ local function drawCircle(shop, near)
         false, false, 2, false, nil, nil, false)
 end
 
-local function showPrompt()
+local function showPrompt(shop)
     BeginTextCommandDisplayHelp('STRING')
-    AddTextComponentSubstringPlayerName('Press ~INPUT_CONTEXT~ to browse clothes.')
+    AddTextComponentSubstringPlayerName(shop.masks and 'Press ~INPUT_CONTEXT~ to browse masks.' or 'Press ~INPUT_CONTEXT~ to browse clothes.')
     EndTextCommandDisplayHelp(0, false, true, -1)
 end
 
@@ -49,7 +50,7 @@ for _, shop in ipairs(Clothing.shops) do
         local near = self.currentDistance <= Clothing.CIRCLE_RADIUS
         drawCircle(self.shop, near)
         if near and not IsPedInAnyVehicle(cache.ped, false) and serving(self.shop) then
-            showPrompt()
+            showPrompt(self.shop)
             if IsControlJustReleased(0, 38) then Clothing.enter(self.shop) end
         end
     end
