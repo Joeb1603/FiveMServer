@@ -276,15 +276,15 @@
       "heading": 70.0
     },
     {
-      "name": "[Test] Los Santos Customs",
+      "name": "[Test] Los Santos Customs (pd_carmod)",
       "coordinates": {
-        "X": -344.0,
-        "Y": -121.0,
-        "Z": 39.0,
+        "X": -370.0,
+        "Y": -131.0,
+        "Z": 38.7,
         "IsNormalized": false,
         "IsZero": false
       },
-      "heading": 160.0
+      "heading": 250.0
     },
     {
       "name": "[Test] Car wash",

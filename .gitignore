@@ -63,3 +63,6 @@ Desktop.ini
 
 # Local copies of stock resources we removed (their history is in git)
 /backups/removed-resources/
+
+# Car mod shop audit screenshots and crawl scratch (tools/carmod/shopcheck.py, menu.py, crawl.py)
+/tools/carmod/audit/

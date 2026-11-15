@@ -140,3 +140,19 @@ I start the server and the client myself and leave the client connected througho
 - Can't be verified with one client: two cars at one shop, what another player sees of a preview, control moving mid-session. These go under Known issues.
 
 Run this at **high** effort.
+
+## Status
+
+Built: M0 to M7 in one run. What turned out differently from the plan:
+
+- **Their whole menu is run, not just its tables.** The plan said to call the table-like functions one by one. Instead `crawl.py` runs their per-frame procedure (`UPDATE_CARMOD_SELECTION_AND_DRAW_HUD`) like a player: down and select answered by us, the car simulated, the menu and camera natives recorded, buying answered yes, and each select tried on a copy of their whole state. So every page, row, label, price and preview is theirs, for every land vehicle. Pages that look the same are stored once (4,188 different pages for 716 vehicles; 642 of them are modded, 74 refused by their script).
+- **The price modifier is a script function**, not a native: `GET_VEHICLE_MOD_PRICE_MODIFIER` scales performance parts by the mod kit type (special 5x, sport 3.25x, SUV 2.5x, others 1x). The game data gives the kit type, so newer cars are priced like the rest.
+- **The "Online extras" are already in their story-mode menu:** neon (layout and colour) and the newer cosmetic slots. Xenon colours are only offered in the Arena Workshop and the Car Meet in their script (`GET_MAX_NUM_LIGHTS_ALLOWED` is 1 elsewhere), and chameleon paints are a new-gen console feature, so neither is sold at LSC.
+- **Their intro and outro drive the car along the game's waypoint recordings** (`carmod_01/05/06_intro/outro`): the car starts where their cut data puts it and stops at the end of the route, on the shop floor. The country shops have no cutscene, so the car is worked on where it stopped.
+- **Their camera is an orbit**: the heading turned by the camera side (rear −180°, left +90°, right −90°) plus their angle, at their height above the ground and their distance.
+- **Refusals are theirs:** `CAN_WE_USE_THIS_VEHICLE` turns away cop cars, and also the vehicles story-mode LSC never took (taxis, limos, ambulances, work vehicles), and the Online-only property vehicles.
+- **Interpreter fixes** (shared): `^`, `*=`/`/=`, local `CONST_INT`, `#ENDIF )`, `# ENDIF`, and case-blind struct fields and script-level names (their code writes `sData` and `sdata`). The clothing answers are unchanged. The gun shop's Online prices for gilded finishes and some tints are now read (they used to be 0); the shop doesn't use them.
+
+Checked in game (one client): driving in and out at Burton (intro and outro along their routes), Beeker's (no cutscene, its own banner), the menu's own text (`MOD_MNU`), a sedan, an SUV and a bike, spoilers, engine, respray (75 metallic colours), sport rims with their side camera, buying from cash, saving on an owned car (`player_vehicles.mods`), every shop photographed (`shopcheck.py`), and 14 server refusals (`snippets/carmod_refusals.lua`: no visit, unknown shop, not a vehicle, wrong shop, wanted, police car, unknown page, another car's page, row out of range, category row, wrong and negative price, stale data, a non-number row) plus a purchase with no money.
+
+Not verified: see "Known issues" in `CLAUDE.md`.

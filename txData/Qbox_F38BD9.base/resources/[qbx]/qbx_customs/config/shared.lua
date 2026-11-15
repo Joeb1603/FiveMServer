@@ -1,7 +1,11 @@
 return {
     -- If you experience issues with your zones not working, please ensure the Z value of your vec3 points match. Using different heights may cause problems.
     ---@type ZoneOptions[]
-    zones = {
+    -- pd_core: no zones: pd_carmod runs Los Santos Customs (Rockstar's shops, menus and prices).
+    -- The original zones are kept below under another name, unused. The resource keeps running for
+    -- its streamed gen9 paint and mod colour files.
+    zones = {},
+    pdUnusedZones = {
         --  Benny's Example Zone
         --     {
         --         freeRepair = { 'police' }, -- Provides free repairs to specified job

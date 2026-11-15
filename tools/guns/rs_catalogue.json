@@ -101,7 +101,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 37750,
      "label": "WCT_VAR_GOLD",
      "desc": "WCD_VAR_MSMG",
      "storyCost": 37750
@@ -283,7 +283,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 48250,
      "label": "WCT_VAR_GOLD",
      "desc": "WCD_VAR_SMG",
      "storyCost": 48250
@@ -503,7 +503,7 @@
      "index": 2,
      "label": "WM_TINT2",
      "desc": "",
-     "cost": 0,
+     "cost": 10000,
      "type": "GUNSHOP_TINT_WEAPON",
      "storyCost": 1000
     },
@@ -915,7 +915,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 36000,
      "label": "WCT_VAR_GOLD",
      "desc": "WCD_VAR_AR",
      "storyCost": 36000
@@ -1098,7 +1098,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 44750,
      "label": "WCT_VAR_GOLD",
      "desc": "WCD_VAR_CR",
      "storyCost": 44750
@@ -1259,7 +1259,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 41250,
      "label": "WCT_VAR_METAL",
      "desc": "WCD_VAR_ADR",
      "storyCost": 41250
@@ -1409,7 +1409,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 32500,
      "label": "WCT_VAR_WOOD",
      "desc": "WCD_VAR_SNP",
      "storyCost": 32500
@@ -2897,7 +2897,7 @@
      "modType": "gun_root",
      "count": 2,
      "default": false,
-     "cost": 0,
+     "cost": 12250,
      "label": "WCT_KNUCK_02",
      "desc": "",
      "storyCost": 12250
@@ -2908,7 +2908,7 @@
      "modType": "gun_root",
      "count": 3,
      "default": false,
-     "cost": 0,
+     "cost": 14000,
      "label": "WCT_KNUCK_BG",
      "desc": "",
      "storyCost": 14000
@@ -2919,7 +2919,7 @@
      "modType": "gun_root",
      "count": 4,
      "default": false,
-     "cost": 0,
+     "cost": 13750,
      "label": "WCT_KNUCK_DLR",
      "desc": "",
      "storyCost": 13750
@@ -2930,7 +2930,7 @@
      "modType": "gun_root",
      "count": 5,
      "default": false,
-     "cost": 0,
+     "cost": 13000,
      "label": "WCT_KNUCK_DMD",
      "desc": "",
      "storyCost": 13000
@@ -2941,7 +2941,7 @@
      "modType": "gun_root",
      "count": 6,
      "default": false,
-     "cost": 0,
+     "cost": 11500,
      "label": "WCT_KNUCK_HT",
      "desc": "",
      "storyCost": 11500
@@ -2952,7 +2952,7 @@
      "modType": "gun_root",
      "count": 7,
      "default": false,
-     "cost": 0,
+     "cost": 11750,
      "label": "WCT_KNUCK_LV",
      "desc": "",
      "storyCost": 11750
@@ -2963,7 +2963,7 @@
      "modType": "gun_root",
      "count": 8,
      "default": false,
-     "cost": 0,
+     "cost": 12000,
      "label": "WCT_KNUCK_PC",
      "desc": "",
      "storyCost": 12000
@@ -2974,7 +2974,7 @@
      "modType": "gun_root",
      "count": 9,
      "default": false,
-     "cost": 0,
+     "cost": 10750,
      "label": "WCT_KNUCK_SLG",
      "desc": "",
      "storyCost": 10750
@@ -2985,7 +2985,7 @@
      "modType": "gun_root",
      "count": 10,
      "default": false,
-     "cost": 0,
+     "cost": 10000,
      "label": "WCT_KNUCK_VG",
      "desc": "",
      "storyCost": 10000
@@ -3062,7 +3062,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 39500,
      "label": "WCT_VAR_METAL",
      "desc": "WCD_VAR_AP",
      "storyCost": 39500
@@ -3372,7 +3372,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 46500,
      "label": "WCT_VAR_GOLD",
      "desc": "WCD_VAR_P",
      "storyCost": 46500
@@ -3489,7 +3489,7 @@
      "modType": "WAPClip",
      "count": 2,
      "default": false,
-     "cost": 0,
+     "cost": 9500,
      "label": "WCT_CLIP2",
      "desc": "WCD_P50_CLIP2",
      "storyCost": 23750
@@ -3500,7 +3500,7 @@
      "modType": "WAPFlshLasr",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 2000,
      "label": "WCT_FLASH",
      "desc": "WCD_FLASH",
      "storyCost": 5000
@@ -3511,7 +3511,7 @@
      "modType": "WAPSupp",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 12250,
      "label": "WCT_SUPP",
      "desc": "WCD_AR_SUPP2",
      "storyCost": 30625
@@ -3522,7 +3522,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 50000,
      "label": "WCT_VAR_SIL",
      "desc": "WCD_VAR_P50",
      "storyCost": 50000
@@ -3616,7 +3616,7 @@
     "ammo": 150
    },
    "online": {
-    "cost": 0,
+    "cost": 150,
     "ammo": 150
    },
    "inStory": true,
@@ -3775,7 +3775,7 @@
      "modType": "gun_root",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 34250,
      "label": "WCT_VAR_METAL",
      "desc": "WCD_VAR_SOF",
      "storyCost": 34250
@@ -3892,7 +3892,7 @@
      "modType": "WAPFlshLasr",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 2300,
      "label": "WCT_FLASH",
      "desc": "WCD_FLASH",
      "storyCost": 5750
@@ -3903,7 +3903,7 @@
      "modType": "WAPSupp",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 12450,
      "label": "WCT_SUPP",
      "desc": "WCD_AR_SUPP2",
      "storyCost": 31125
@@ -6456,7 +6456,7 @@
    },
    "online": {
     "cost": 2000,
-    "ammo": 0
+    "ammo": 2000
    },
    "inStory": true,
    "ammoCount": 1,
@@ -7422,7 +7422,7 @@
      "modType": "WAPClip",
      "count": 2,
      "default": false,
-     "cost": 0,
+     "cost": 9200,
      "label": "WCT_CLIP2",
      "desc": "",
      "storyCost": 9200
@@ -7444,7 +7444,7 @@
      "modType": "WAPSupp",
      "count": 1,
      "default": false,
-     "cost": 0,
+     "cost": 12100,
      "label": "WCT_SUPP",
      "desc": "",
      "storyCost": 12100

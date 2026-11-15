@@ -23,10 +23,10 @@ TOKEN = re.compile(r'''
   | (?P<str>"(?:[^"\\\n]|\\.)*")
   | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d*|\.\d+|\d+)
   | (?P<id>[A-Za-z_][A-Za-z0-9_]*)
-  | (?P<op><<|>>|<=|>=|!=|<>|\+=|-=|\+\+|--|[()\[\],=<>+\-*/&|.:%!])
+  | (?P<op><<|>>|<=|>=|!=|<>|\+=|-=|\*=|/=|\+\+|--|[()\[\],=<>+\-*/&|^.:%!])
   | (?P<ws>\s+)
 ''', re.S | re.X)
-ONE_LINE_IF = re.compile(r"#IF\s+(NOT\s+)?(\w+)(.*?)#ENDIF", re.I)
+ONE_LINE_IF = re.compile(r"#IF\s+(NOT\s+)?(\w+)(.*?)#\s*ENDIF", re.I)   # one typo writes `# ENDIF`
 SILENT = {"CPRINTLN", "PRINTLN", "PRINTSTRING", "PRINTINT", "PRINTNL", "CDEBUG1LN", "CDEBUG2LN", "CDEBUG3LN", "CERRORLN",
           "CWARNINGLN", "SCRIPT_ASSERT", "ASSERTLN", "CASSERTLN", "UNUSED_PARAMETER", "NET_PRINT", "NET_NL", "DEBUG_PRINTCALLSTACK"}
 KEYWORDS_END = {"ENDIF", "ELIF", "ELSE", "ENDSWITCH", "CASE", "DEFAULT", "ENDREPEAT", "ENDWHILE", "ENDFOR",
@@ -41,11 +41,46 @@ class Sym(str):
         return f"<{str(self)}>"
 
 
+def _fold(key):
+    return key.lower() if isinstance(key, str) else key
+
+
 class Struct(dict):
-    """A script struct or array: fields and elements spring into being as 0."""
+    """A script struct or array: fields and elements spring into being as 0. Field names ignore case,
+    as every name in their language does (their code writes sData.eMenu and sdata.eMenu)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__()
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
 
     def __missing__(self, key):
         return 0
+
+    def __getitem__(self, key):
+        return super().__getitem__(_fold(key))
+
+    def __setitem__(self, key, value):
+        super().__setitem__(_fold(key), value)
+
+    def __delitem__(self, key):
+        super().__delitem__(_fold(key))
+
+    def __contains__(self, key):
+        return super().__contains__(_fold(key))
+
+    def get(self, key, default=None):
+        return super().get(_fold(key), default)
+
+    def pop(self, key, *default):
+        return super().pop(_fold(key), *default)
+
+    def setdefault(self, key, default=None):
+        return super().setdefault(_fold(key), default)
+
+    def update(self, *args, **kwargs):
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
 
 
 class Vec(Struct):
@@ -161,7 +196,8 @@ def preprocess(lines: list) -> str:
         elif low.startswith("#endif"):
             if stack:                                    # an #ENDIF left over from a commented-out #IF
                 stack.pop()
-            out.append("")
+            rest = text[6:].split("//")[0]               # `#ENDIF )`: code after it still counts
+            out.append(rest if all(stack) else "")
         else:
             out.append(line if all(stack) else "")
     return "\n".join(out)
@@ -247,6 +283,10 @@ class Parser:
         kind, value = self.peek()
         if kind != "id":
             raise ScriptError(f"a statement can't start with {value!r}")
+        if value in ("CONST_INT", "CONST_FLOAT"):        # a local constant: a variable that is never written
+            self.take()
+            name = self.take()[1]
+            return ("declare", [(name, self.expression(), False)])
         if value == "IF":
             self.take()
             arms = [(self.expression(), self.block())]
@@ -331,7 +371,7 @@ class Parser:
                 self.take()
             return ("declare", declared)
         target = self.postfix()
-        if self.peek()[1] in ("=", "+=", "-="):
+        if self.peek()[1] in ("=", "+=", "-=", "*=", "/="):
             op = self.take()[1]
             return ("assign", target, op, self.expression())
         if self.peek()[1] in ("++", "--"):
@@ -369,7 +409,7 @@ class Parser:
 
     def sum(self):
         left = self.product()
-        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-", "|", "&"):
+        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-", "|", "&", "^"):
             op = self.take()[1]
             left = ("math", op, left, self.product())
         return left
@@ -464,6 +504,24 @@ class Env(dict):
         return super().get(key.lower(), default)
 
 
+class NameSet(set):
+    """A set of variable names that ignores case (their code declares sData and writes sdata)."""
+
+    def __init__(self, names=()):
+        super().__init__(n.lower() for n in names)
+
+    def add(self, name):
+        super().add(name.lower())
+
+    def update(self, *groups):
+        for group in groups:
+            for name in group:
+                self.add(name)
+
+    def __contains__(self, name):
+        return isinstance(name, str) and super().__contains__(name.lower())
+
+
 class Globals(Struct):
     """Global variables, by name in any case (as Env)."""
 
@@ -504,7 +562,7 @@ class Script:
         self.natives = natives
         self.parsed = {}
         self.globals = Globals()
-        self.script_globals = set()      # names of script-level variables (not g_...) kept between calls
+        self.script_globals = NameSet()  # names of script-level variables (not g_...) kept between calls
         self.calls = 0
         self.fallback = None             # (name, args) -> value for a call to nothing known (else an error)
 
@@ -602,7 +660,7 @@ class Script:
                 elif s[2] == "=":
                     cell.set(copied(value))
                 else:
-                    cell.set(self.arith("+" if s[2] == "+=" else "-", cell.get(), value))
+                    cell.set(self.arith(s[2][0], cell.get(), value))
             elif kind == "return":
                 raise _Return(self.value(s[1], env) if s[1] is not None else None)
             elif kind == "do":
@@ -653,7 +711,7 @@ class Script:
             name = node[1]
             if name in env:
                 return env[name]
-            if name.startswith("g_") or name in self.script_globals:
+            if name[:2].lower() == "g_" or name in self.script_globals:
                 return Cell(self.globals, name)
             env[name] = Cell({0: 0}, 0)      # used before being declared in a branch we skipped
             return env[name]
@@ -690,7 +748,7 @@ class Script:
         if op == "+" and (isinstance(a, str) or isinstance(b, str)):
             return f"{a}{b}"                 # text labels are built by appending numbers
         return a + b if op == "+" else a - b if op == "-" else a * b if op == "*" else a | b if op == "|" else \
-            a & b if op == "&" else a % b if op == "%" else (a // b if isinstance(a, int) and isinstance(b, int) else a / b)
+            a ^ b if op == "^" else a & b if op == "&" else a % b if op == "%" else (a // b if isinstance(a, int) and isinstance(b, int) else a / b)
 
     @staticmethod
     def same(a, b) -> bool:
@@ -708,7 +766,7 @@ class Script:
                 return env[name].get()
             if name in self.enums:
                 return self.enums[name]
-            if name.startswith("g_") or name in self.script_globals:
+            if name[:2].lower() == "g_" or name in self.script_globals:
                 return self.globals[name]
             return Sym(name)
         if kind == "vec":
@@ -748,7 +806,7 @@ class Script:
                 base = arg
                 while base[0] in ("field", "index"):
                     base = base[1]
-                if arg[0] in ("name", "field", "index") and base[0] == "name" and                         (base[1] in env or base[1].startswith("g_") or base[1] in self.script_globals):
+                if arg[0] in ("name", "field", "index") and base[0] == "name" and                         (base[1] in env or base[1][:2].lower() == "g_" or base[1] in self.script_globals):
                     cell = self.cell(arg, env)
                 args.append((cell.get() if cell else self.value(arg, env), cell))
             return self.invoke(node[1], args)

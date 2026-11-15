@@ -314,11 +314,22 @@ PD.testFeatures = {
         steps = { 'Owned cars only (buy one at PDM first).', 'E at the garage point to store / take out.', 'Destroyed or lost cars go to the impound (fee 2% of the price).' },
     },
     {
-        id = 'customs', cat = 'Vehicles', label = 'Los Santos Customs',
+        id = 'customs', cat = 'Vehicles', label = 'Los Santos Customs (pd_carmod)',
         setup = { money = { bank = 100000 } },
-        tp = vec4(-344.0, -121.0, 39.0, 160.0),
-        extraTp = { { label = 'Benny\'s', coords = vec4(-203.0, -1311.0, 31.3, 0.0) } },
-        steps = { 'Drive into the workshop zone and press E.', 'Repairs, cosmetics, performance, paint. Charged cash first, then bank.' },
+        tp = vec4(-370.0, -131.0, 38.7, 250.0),
+        extraTp = {
+            { label = 'LSC Airport', coords = vec4(-1130.0, -1985.0, 13.2, 230.0) },
+            { label = 'LSC La Mesa', coords = vec4(705.0, -1085.0, 22.4, 270.0) },
+            { label = "Beeker's (Paleto)", coords = vec4(105.0, 6610.0, 31.9, 315.0) },
+            { label = 'LSC Route 68', coords = vec4(1185.0, 2660.0, 37.8, 180.0) },
+        },
+        steps = {
+            'Bring a car (any car but an emergency vehicle) and drive into the garage door as the driver: their intro drives it in.',
+            "Rockstar's story-mode menu and prices: performance, body parts, respray, wheels, lights and neons, plates, windows, horns.",
+            'Highlighting a row shows it on the car; Enter buys (cash first, then bank); Backspace goes back; backing out of the first page drives out.',
+            'An owned car (bought at PDM) keeps what you buy in its garage record; a street car keeps it while it exists.',
+            'Wanted: refused. A police car: refused.',
+        },
     },
     {
         id = 'carwash', cat = 'Vehicles', label = 'Car wash',
