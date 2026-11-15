@@ -200,7 +200,6 @@ openCategory = function(cat)
 end
 
 openTools = function()
-    local downed = LocalPlayer.state.pdAllowDowned == true
     local options = {
         { label = 'Heal / revive me', icon = 'heart-pulse' },
         { label = 'Set time', icon = 'clock', values = { '08:00', '12:00', '18:00', '23:00', '03:00' }, defaultIndex = 2 },
@@ -208,7 +207,6 @@ openTools = function()
         { label = 'Release me from jail', icon = 'door-open' },
         { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts the bank, jewellery, house, store and truck robbery resources' },
         { label = 'Fast-grow my plants', icon = 'seedling', description = 'Weed plants within 15m go to the final stage' },
-        { label = 'Allow downed state (EMS testing)', icon = 'bed-pulse', checked = downed, close = false, description = 'Off = instant PD respawn (normal)' },
         { label = 'Clear all Tested ticks', icon = 'eraser' },
         { label = 'Show wanted stars and police blips', icon = 'star', checked = PD.debugHud.showWanted, close = false, description = 'Only for you, until you reconnect' },
         { label = 'Always show the minimap', icon = 'map', checked = PD.debugHud.showMinimap, close = false, description = 'Also on foot. Only for you, until you reconnect' },
@@ -220,9 +218,8 @@ openTools = function()
         position = 'top-left',
         options = options,
         onCheck = function(selected, checked)
-            if selected == 7 then tool('downed', checked)
-            elseif selected == 9 then PD.setShowWanted(checked)
-            elseif selected == 10 then PD.setShowMinimap(checked) end
+            if selected == 8 then PD.setShowWanted(checked)
+            elseif selected == 9 then PD.setShowMinimap(checked) end
         end,
         onClose = backOnBackspace(function() openMain() end),
     }, function(selected, scrollIndex)
@@ -232,7 +229,7 @@ openTools = function()
         elseif selected == 4 then tool('release')
         elseif selected == 5 then tool('restart')
         elseif selected == 6 then tool('fastgrow')
-        elseif selected == 8 then
+        elseif selected == 7 then
             for _, f in ipairs(PD.testFeatures) do setTested(f.id, false) end
             notify('All ticks cleared', 'success')
         end
@@ -242,7 +239,7 @@ openTools = function()
 end
 
 openMain = function()
-    local options = { { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, EMS downed toggle, wanted and minimap display' } }
+    local options = { { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, wanted and minimap display' } }
     for _, cat in ipairs(PD.testCategories) do
         local done, total = countTested(cat)
         options[#options + 1] = { label = ('%s  (%d/%d)'):format(cat, done, total), icon = 'folder' }

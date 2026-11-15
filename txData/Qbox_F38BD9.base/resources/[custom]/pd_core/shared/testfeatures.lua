@@ -27,68 +27,6 @@ PD.testCategories = { 'Jobs', 'Robberies', 'Drugs', 'Property', 'Vehicles', 'Eco
 PD.testFeatures = {
     ---------------------------------------------------------------- Jobs
     {
-        id = 'police', cat = 'Jobs', label = 'Police (LSPD)', needs2p = true,
-        setup = {
-            job = { 'police', 4, true },
-            items = { handcuffs = 2, empty_evidence_bag = 10 },
-            licences = { weapon = true },
-            pedWeapons = { 'WEAPON_FLASHLIGHT' },
-        },
-        tp = vec4(440.09, -974.92, 30.69, 90.0),
-        extraTp = {
-            { label = 'Armoury', coords = vec4(451.51, -979.44, 30.68, 270.0) },
-            { label = 'Garage', coords = vec4(452.0, -996.0, 26.0, 0.0) },
-            { label = 'Helipad (roof)', coords = vec4(449.17, -981.33, 43.69, 90.0) },
-            { label = 'Impound', coords = vec4(436.68, -1007.42, 27.32, 180.0) },
-            { label = 'Fingerprint scanner', coords = vec4(460.97, -989.18, 24.92, 90.0) },
-            { label = 'Evidence locker', coords = vec4(458.97, -982.79, 30.68, 90.0) },
-        },
-        steps = {
-            'You are Chief (grade 4), on duty, with a weapon licence, cuffs, evidence bags and a flashlight.',
-            'Duty point: E at the front desk. Armoury: ox_target on the counter (pistol needs the licence, carbine grade 3).',
-            'Garage / helipad / impound: E prompts. Radial (Z) has the police menu while on duty.',
-            'Evidence: aim the flashlight at casings after shooting, pick up with an empty bag.',
-            'Commands: /spikestrip, /pobject, /cam, /plateinfo, /fine, /callsign, /911p.',
-            'Needs 2 players: /cuff, /escort, putting someone in a car, /jail (xt-prison), /takedna.',
-        },
-    },
-    {
-        id = 'ems', cat = 'Jobs', label = 'EMS (ambulance)', needs2p = true,
-        setup = { job = { 'ambulance', 4, true }, items = { firstaid = 5, bandage = 10 } },
-        tp = vec4(311.18, -599.25, 43.29, 70.0),
-        extraTp = {
-            { label = 'Armory (free kit)', coords = vec4(309.93, -602.94, 43.29, 70.0) },
-            { label = 'Check-in desk', coords = vec4(308.19, -595.35, 43.29, 140.0) },
-            { label = 'Garage', coords = vec4(294.58, -574.76, 43.18, 35.0) },
-            { label = 'Helipad (roof)', coords = vec4(351.58, -587.45, 74.16, 160.0) },
-        },
-        steps = {
-            'You are Chief (grade 4), on duty, with first aid kits and bandages.',
-            'Tools > "Allow downed state" lets YOU go down instead of instant PD respawn, so a second player can revive you.',
-            'Revive / treat another player: radial (Z) > EMS, needs a first aid kit / bandage. Works on a healthy player too.',
-            'Check-in: E at the desk while hurt ($2000 bank, only when fewer than 2 EMS are on duty).',
-            'Commands: /status, /heal, /revivep, /911e.',
-        },
-    },
-    {
-        id = 'mechanic', cat = 'Jobs', label = 'Mechanic',
-        setup = {
-            job = { 'mechanic', 4, true },
-            items = { metalscrap = 30, plastic = 30, steel = 30, aluminum = 30, copper = 30 },
-        },
-        tp = vec4(-323.3, -128.79, 39.02, 70.0),
-        extraTp = {
-            { label = 'Vehicle spawner', coords = vec4(-370.51, -107.88, 38.35, 70.0) },
-            { label = 'Lift 1', coords = vec4(-340.95, -128.24, 39.0, 70.0) },
-        },
-        steps = {
-            'Mechanics are forced off duty on login: if needed press E at the duty point (where you land).',
-            'Spawn a work vehicle at the spawner, damage a car, drive it onto a lift.',
-            'On the lift: part status menu, repair parts with the materials you were given.',
-            'Radial > Tow vehicle with the flatbed.',
-        },
-    },
-    {
         id = 'bus', cat = 'Jobs', label = 'Bus driver',
         setup = { job = { 'bus', 0 } },
         tp = vec4(462.22, -641.15, 28.45, 175.0),
@@ -278,7 +216,7 @@ PD.testFeatures = {
         steps = {
             'Only works between 22:00 and 05:00 (Set me up sets 23:00).',
             'Use the lockpick (needs the screwdriver set) or advanced lockpick within 3m of the door.',
-            'Inside: E at search spots and on loose props. Police are alerted after ~20-30s.',
+            'Inside: E at search spots and on loose props. (Its police alert after ~20-30s went to player cops; there is no police job now.)',
             'A house stays robbed until the resource restarts.',
         },
     },
@@ -311,7 +249,7 @@ PD.testFeatures = {
         steps = {
             'Go somewhere with pedestrians (e.g. Grove Street).',
             'Radial (Z) > Corner Selling. NPCs walk up; accept or decline offers.',
-            'Stay within 10m of where you started. 15% police alert chance per sale.',
+            'Stay within 10m of where you started. (Its 15% police alert per sale went to player cops; there is no police job now.)',
         },
     },
     {

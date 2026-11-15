@@ -23,39 +23,6 @@
       "heading": 13.130209
     },
     {
-      "name": "[Test] Police (LSPD)",
-      "coordinates": {
-        "X": 440.09,
-        "Y": -974.92,
-        "Z": 30.69,
-        "IsNormalized": false,
-        "IsZero": false
-      },
-      "heading": 90.0
-    },
-    {
-      "name": "[Test] EMS (ambulance)",
-      "coordinates": {
-        "X": 311.18,
-        "Y": -599.25,
-        "Z": 43.29,
-        "IsNormalized": false,
-        "IsZero": false
-      },
-      "heading": 70.0
-    },
-    {
-      "name": "[Test] Mechanic",
-      "coordinates": {
-        "X": -323.3,
-        "Y": -128.79,
-        "Z": 39.02,
-        "IsNormalized": false,
-        "IsZero": false
-      },
-      "heading": 70.0
-    },
-    {
       "name": "[Test] Bus driver",
       "coordinates": {
         "X": 462.22,

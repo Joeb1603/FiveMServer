@@ -124,8 +124,7 @@ AddEventHandler('gameEventTriggered', function(event, data)
     local victim, attacker, victimDied, weapon = data[1], data[2], data[4], data[7]
     if not IsEntityAPed(victim) or not victimDied or NetworkGetPlayerIndexFromPed(victim) ~= cache.playerId or not IsEntityDead(cache.ped) then return end
     -- pd_core: no last stand / downed state; pd_core respawns the player at the PD instantly
-    -- pd_core: ...unless this player turned on "Allow downed state" in the pd_core test menu (EMS testing)
-    if GetResourceState('pd_core') == 'started' and not LocalPlayer.state.pdAllowDowned then
+    if GetResourceState('pd_core') == 'started' then
         TriggerEvent('pd_core:client:localPlayerDied', attacker, weapon)
         return
     end

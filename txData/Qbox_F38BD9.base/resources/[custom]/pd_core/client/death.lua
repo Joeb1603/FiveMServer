@@ -48,32 +48,20 @@ local function respawnAtPd()
     end)
 end
 
--- Test menu "Allow downed state" (EMS testing): the server sets this player state bag, and while
--- it's on, deaths go through stock qbx_medical last stand / downed / hospital instead of the PD.
-local function downedAllowed()
-    return LocalPlayer.state.pdAllowDowned == true
-end
-
 -- Normal deaths (from the patched qbx_medical handler).
 AddEventHandler('pd_core:client:localPlayerDied', respawnAtPd)
 
 -- Deaths that still go through qbx_medical (e.g. exports.qbx_medical:KillPlayer from admin tools).
-AddEventHandler('qbx_medical:client:onPlayerLaststand', function()
-    if downedAllowed() then return end
-    respawnAtPd()
-end)
-AddEventHandler('qbx_medical:client:onPlayerDied', function()
-    if downedAllowed() then return end
-    respawnAtPd()
-end)
+AddEventHandler('qbx_medical:client:onPlayerLaststand', respawnAtPd)
+AddEventHandler('qbx_medical:client:onPlayerDied', respawnAtPd)
 
 -- Fallback in case a death is missed (e.g. qbx_medical restarted mid-session).
 CreateThread(function()
     while true do
         Wait(250)
-        if not respawning and not PD.inCreator and not downedAllowed() and LocalPlayer.state.isLoggedIn and IsEntityDead(PlayerPedId()) then
+        if not respawning and not PD.inCreator and LocalPlayer.state.isLoggedIn and IsEntityDead(PlayerPedId()) then
             Wait(750)
-            if IsEntityDead(PlayerPedId()) and not downedAllowed() then
+            if IsEntityDead(PlayerPedId()) then
                 respawnAtPd()
             end
         end

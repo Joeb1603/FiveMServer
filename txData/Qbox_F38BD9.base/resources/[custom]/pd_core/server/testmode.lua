@@ -165,11 +165,6 @@ tools.restart = function()
     return true, 'Robbery resources restarted (cooldowns reset)'
 end
 
-tools.downed = function(src, on)
-    Player(src).state:set('pdAllowDowned', on == true, true)
-    return true, on and 'Downed state ON: you will go down instead of respawning at the PD' or 'Downed state OFF: instant PD respawn'
-end
-
 tools.fastgrow = fastGrow
 
 lib.callback.register('pd_core:test:tool', function(src, name, arg)

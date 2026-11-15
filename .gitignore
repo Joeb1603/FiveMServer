@@ -60,3 +60,6 @@ Desktop.ini
 
 # Robbery audit contact sheets (tools/robbery/shopcheck.py)
 /tools/robbery/audit/
+
+# Local copies of stock resources we removed (their history is in git)
+/backups/removed-resources/
