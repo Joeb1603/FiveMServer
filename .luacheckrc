@@ -24,6 +24,5 @@ read_globals = {
 globals = { "PD", "Config", "TestFeatures", "GlobalState", "LocalPlayer", "Clothing" } -- state bags are written through these
 
 exclude_files = {
-    "**/vMenu/**",            -- C# resource, Lua there is vendor
     "**/CharacterCreator/**",
 }

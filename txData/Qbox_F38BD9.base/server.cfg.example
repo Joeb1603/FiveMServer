@@ -93,7 +93,7 @@ ensure [assets]
 
 # Custom gamemode: police-station creator/spawn, hidden wanted level, instant respawn
 stop qbx_spawn
-exec resources/[custom]/vMenu/config/permissions.cfg # vMenu settings + permissions (must load before vMenu starts)
+# pd_core: vMenu removed. Its settings + permissions file (was exec'd here) is kept in backups/vmenu/resource/config/permissions.cfg
 ensure [custom]
 
 ensure [npwd-apps]

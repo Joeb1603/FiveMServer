@@ -18,7 +18,7 @@ from rcon import ROOT
 
 LUACHECK = ROOT / "tools" / "bin" / "luacheck.exe"
 DEFAULT = [ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]", ROOT / "tools" / "fivem" / "snippets"]
-SKIP = ("vMenu", "CharacterCreator")
+SKIP = ("CharacterCreator",)
 # `x += 1` anywhere on a line (also `if c then n += 1 end`). Only the target is repeated; precedence of the
 # right-hand side doesn't matter to luacheck.
 COMPOUND = re.compile(r"([\w.\[\]'\"]+)\s*(\.\.|[-+*/%^])=(?!=)")

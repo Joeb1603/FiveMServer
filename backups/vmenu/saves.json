@@ -1,0 +1,1350 @@
+{
+  "about": "Everything vMenu had saved in the game client's KVP on Joe's PC (resource 'vMenu'), dumped 2026-11-16 before vMenu was removed from the server. Keys are vMenu's own KVP keys. Values vMenu stored as JSON text are shown parsed: to put one back, write it as JSON text with SetResourceKvp(key, json) from inside a resource named vMenu. The same data also stays in the client's KVP store (%APPDATA%\\CitizenFX\\kvs) unless that is cleared.",
+  "mp_characters": {
+    "mp_ped_female": {
+      "PedHeadBlendData": {
+        "FirstFaceShape": 31,
+        "SecondFaceShape": 6,
+        "ThirdFaceShape": 0,
+        "FirstSkinTone": 31,
+        "SecondSkinTone": 6,
+        "ThirdSkinTone": 0,
+        "ParentFaceShapePercent": 0.2,
+        "ParentSkinTonePercent": 0.6,
+        "ParentThirdUnkPercent": 0.0,
+        "IsParentInheritance": false
+      },
+      "DrawableVariations": {
+        "clothes": {
+          "3": {
+            "Key": 15,
+            "Value": 0
+          },
+          "11": {
+            "Key": 35,
+            "Value": 0
+          },
+          "9": {
+            "Key": 0,
+            "Value": 0
+          },
+          "8": {
+            "Key": 3,
+            "Value": 0
+          },
+          "4": {
+            "Key": 43,
+            "Value": 0
+          },
+          "6": {
+            "Key": 20,
+            "Value": 0
+          }
+        }
+      },
+      "PropVariations": {
+        "props": {
+          "0": {
+            "Key": -1,
+            "Value": -1
+          },
+          "1": {
+            "Key": 12,
+            "Value": 0
+          },
+          "2": {
+            "Key": -1,
+            "Value": -1
+          },
+          "6": {
+            "Key": 3,
+            "Value": 0
+          },
+          "7": {
+            "Key": 0,
+            "Value": 0
+          }
+        }
+      },
+      "FaceShapeFeatures": {
+        "features": null
+      },
+      "PedAppearance": {
+        "hairStyle": 15,
+        "hairColor": 16,
+        "hairHighlightColor": 0,
+        "HairOverlay": {
+          "Key": "multiplayer_overlays",
+          "Value": "FM_M_Hair_long_a"
+        },
+        "blemishesStyle": 0,
+        "blemishesOpacity": 0.0,
+        "beardStyle": 0,
+        "beardColor": 0,
+        "beardOpacity": 0.0,
+        "eyebrowsStyle": 33,
+        "eyebrowsColor": 16,
+        "eyebrowsOpacity": 1.0,
+        "ageingStyle": 0,
+        "ageingOpacity": 0.0,
+        "makeupStyle": 0,
+        "makeupColor": 0,
+        "makeupOpacity": 0.0,
+        "blushStyle": 0,
+        "blushColor": 0,
+        "blushOpacity": 0.0,
+        "complexionStyle": 0,
+        "complexionOpacity": 0.0,
+        "sunDamageStyle": 0,
+        "sunDamageOpacity": 0.0,
+        "lipstickStyle": 0,
+        "lipstickColor": 0,
+        "lipstickOpacity": 0.0,
+        "molesFrecklesStyle": 0,
+        "molesFrecklesOpacity": 0.0,
+        "chestHairStyle": 0,
+        "chestHairColor": 0,
+        "chestHairOpacity": 0.0,
+        "bodyBlemishesStyle": 0,
+        "bodyBlemishesOpacity": 0.0,
+        "eyeColor": 0
+      },
+      "PedTatttoos": {
+        "TorsoTattoos": [],
+        "HeadTattoos": [],
+        "LeftArmTattoos": [],
+        "RightArmTattoos": [],
+        "LeftLegTattoos": [],
+        "RightLegTattoos": [],
+        "BadgeTattoos": []
+      },
+      "PedFacePaints": {},
+      "IsMale": false,
+      "ModelHash": 2627665880,
+      "SaveName": "mp_ped_female",
+      "Version": 1,
+      "WalkingStyle": null,
+      "FacialExpression": "mood_Happy_1"
+    },
+    "mp_ped_Joe": {
+      "PedHeadBlendData": {
+        "FirstFaceShape": 15,
+        "SecondFaceShape": 44,
+        "ThirdFaceShape": 0,
+        "FirstSkinTone": 15,
+        "SecondSkinTone": 44,
+        "ThirdSkinTone": 0,
+        "ParentFaceShapePercent": 0.8,
+        "ParentSkinTonePercent": 0.8,
+        "ParentThirdUnkPercent": 0.0,
+        "IsParentInheritance": false
+      },
+      "DrawableVariations": {
+        "clothes": {
+          "3": {
+            "Key": 15,
+            "Value": 0
+          },
+          "4": {
+            "Key": 1,
+            "Value": 0
+          },
+          "8": {
+            "Key": 303,
+            "Value": 0
+          },
+          "9": {
+            "Key": 0,
+            "Value": 0
+          },
+          "10": {
+            "Key": 0,
+            "Value": 0
+          },
+          "11": {
+            "Key": 429,
+            "Value": 0
+          },
+          "1": {
+            "Key": 0,
+            "Value": 0
+          },
+          "7": {
+            "Key": 79,
+            "Value": 0
+          },
+          "6": {
+            "Key": 7,
+            "Value": 0
+          }
+        }
+      },
+      "PropVariations": {
+        "props": {
+          "0": {
+            "Key": -1,
+            "Value": -1
+          },
+          "1": {
+            "Key": 5,
+            "Value": 0
+          },
+          "2": {
+            "Key": -1,
+            "Value": -1
+          },
+          "6": {
+            "Key": 3,
+            "Value": 0
+          },
+          "7": {
+            "Key": -1,
+            "Value": -1
+          }
+        }
+      },
+      "FaceShapeFeatures": {
+        "features": {
+          "0": -0.2,
+          "1": 0.6,
+          "2": 0.3,
+          "3": 0.6,
+          "4": 0.0,
+          "5": 0.0
+        }
+      },
+      "PedAppearance": {
+        "hairStyle": 3,
+        "hairColor": 9,
+        "hairHighlightColor": 55,
+        "HairOverlay": {
+          "Key": "multiplayer_overlays",
+          "Value": "FM_M_Hair_003_a"
+        },
+        "blemishesStyle": 23,
+        "blemishesOpacity": 0.0,
+        "beardStyle": 18,
+        "beardColor": 7,
+        "beardOpacity": 1.0,
+        "eyebrowsStyle": 33,
+        "eyebrowsColor": 5,
+        "eyebrowsOpacity": 1.0,
+        "ageingStyle": 1,
+        "ageingOpacity": 0.0,
+        "makeupStyle": 0,
+        "makeupColor": 0,
+        "makeupOpacity": 0.0,
+        "blushStyle": 0,
+        "blushColor": 0,
+        "blushOpacity": 0.0,
+        "complexionStyle": 0,
+        "complexionOpacity": 0.0,
+        "sunDamageStyle": 0,
+        "sunDamageOpacity": 0.0,
+        "lipstickStyle": 0,
+        "lipstickColor": 0,
+        "lipstickOpacity": 0.0,
+        "molesFrecklesStyle": 0,
+        "molesFrecklesOpacity": 0.0,
+        "chestHairStyle": 0,
+        "chestHairColor": 0,
+        "chestHairOpacity": 0.0,
+        "bodyBlemishesStyle": 0,
+        "bodyBlemishesOpacity": 0.0,
+        "eyeColor": 1
+      },
+      "PedTatttoos": {
+        "TorsoTattoos": [
+          {
+            "Key": "mpLowrider2_overlays",
+            "Value": "MP_LR_Tat_000_M"
+          },
+          {
+            "Key": "mpGunrunning_overlays",
+            "Value": "MP_Gunrunning_Tattoo_022_M"
+          },
+          {
+            "Key": "mpHipster_overlays",
+            "Value": "FM_Hip_M_Tat_011"
+          },
+          {
+            "Key": "mpGunrunning_overlays",
+            "Value": "MP_Gunrunning_Tattoo_020_M"
+          },
+          {
+            "Key": "multiplayer_overlays",
+            "Value": "FM_Tat_Award_M_004"
+          }
+        ],
+        "HeadTattoos": [
+          {
+            "Key": "mpBusiness_overlays",
+            "Value": "MP_Buis_M_Neck_000"
+          },
+          {
+            "Key": "mpBusiness_overlays",
+            "Value": "MP_Buis_M_Neck_001"
+          },
+          {
+            "Key": "mpStunt_overlays",
+            "Value": "MP_MP_Stunt_tat_004_M"
+          },
+          {
+            "Key": "mpBeach_overlays",
+            "Value": "MP_Bea_M_Head_001"
+          },
+          {
+            "Key": "mpBusiness_overlays",
+            "Value": "MP_Buis_M_Neck_002"
+          },
+          {
+            "Key": "mpBeach_overlays",
+            "Value": "MP_Bea_M_Head_002"
+          },
+          {
+            "Key": "mpBusiness_overlays",
+            "Value": "MP_Buis_M_Neck_003"
+          }
+        ],
+        "LeftArmTattoos": [
+          {
+            "Key": "mpLowrider_overlays",
+            "Value": "MP_LR_Tat_033_M"
+          },
+          {
+            "Key": "mpChristmas2_overlays",
+            "Value": "MP_Xmas2_M_Tat_020"
+          }
+        ],
+        "RightArmTattoos": [
+          {
+            "Key": "multiplayer_overlays",
+            "Value": "FM_Tat_M_001"
+          },
+          {
+            "Key": "mpGunrunning_overlays",
+            "Value": "MP_Gunrunning_Tattoo_002_M"
+          }
+        ],
+        "LeftLegTattoos": [],
+        "RightLegTattoos": [],
+        "BadgeTattoos": []
+      },
+      "PedFacePaints": {},
+      "IsMale": true,
+      "ModelHash": 1885233650,
+      "SaveName": "mp_ped_Joe",
+      "Version": 1,
+      "WalkingStyle": null,
+      "FacialExpression": "mood_Normal_1"
+    },
+    "mp_ped_Joe2": {
+      "PedHeadBlendData": {
+        "FirstFaceShape": 15,
+        "SecondFaceShape": 44,
+        "ThirdFaceShape": 0,
+        "FirstSkinTone": 15,
+        "SecondSkinTone": 44,
+        "ThirdSkinTone": 0,
+        "ParentFaceShapePercent": 0.8,
+        "ParentSkinTonePercent": 0.8,
+        "ParentThirdUnkPercent": 0.0,
+        "IsParentInheritance": false
+      },
+      "DrawableVariations": {
+        "clothes": {
+          "3": {
+            "Key": 0,
+            "Value": 0
+          },
+          "4": {
+            "Key": 1,
+            "Value": 0
+          },
+          "8": {
+            "Key": 59,
+            "Value": 0
+          },
+          "9": {
+            "Key": 0,
+            "Value": 0
+          },
+          "10": {
+            "Key": 2,
+            "Value": 0
+          },
+          "11": {
+            "Key": 146,
+            "Value": 0
+          },
+          "1": {
+            "Key": 0,
+            "Value": 0
+          },
+          "7": {
+            "Key": 72,
+            "Value": 0
+          },
+          "6": {
+            "Key": 7,
+            "Value": 0
+          },
+          "5": {
+            "Key": 0,
+            "Value": 0
+          }
+        }
+      },
+      "PropVariations": {
+        "props": {
+          "0": {
+            "Key": -1,
+            "Value": -1
+          },
+          "1": {
+            "Key": 6,
+            "Value": 0
+          },
+          "2": {
+            "Key": -1,
+            "Value": -1
+          },
+          "6": {
+            "Key": 2,
+            "Value": 0
+          },
+          "7": {
+            "Key": -1,
+            "Value": -1
+          }
+        }
+      },
+      "FaceShapeFeatures": {
+        "features": {
+          "0": -0.2,
+          "1": 0.6,
+          "2": 0.3,
+          "3": 0.6,
+          "4": 0.0,
+          "5": 0.0
+        }
+      },
+      "PedAppearance": {
+        "hairStyle": 45,
+        "hairColor": 3,
+        "hairHighlightColor": 55,
+        "HairOverlay": {
+          "Key": "",
+          "Value": ""
+        },
+        "blemishesStyle": 23,
+        "blemishesOpacity": 0.0,
+        "beardStyle": 18,
+        "beardColor": 7,
+        "beardOpacity": 1.0,
+        "eyebrowsStyle": 0,
+        "eyebrowsColor": 3,
+        "eyebrowsOpacity": 1.0,
+        "ageingStyle": 1,
+        "ageingOpacity": 0.0,
+        "makeupStyle": 0,
+        "makeupColor": 0,
+        "makeupOpacity": 0.0,
+        "blushStyle": 0,
+        "blushColor": 0,
+        "blushOpacity": 0.0,
+        "complexionStyle": 0,
+        "complexionOpacity": 0.0,
+        "sunDamageStyle": 0,
+        "sunDamageOpacity": 0.0,
+        "lipstickStyle": 0,
+        "lipstickColor": 0,
+        "lipstickOpacity": 0.0,
+        "molesFrecklesStyle": 0,
+        "molesFrecklesOpacity": 0.0,
+        "chestHairStyle": 0,
+        "chestHairColor": 0,
+        "chestHairOpacity": 0.0,
+        "bodyBlemishesStyle": 0,
+        "bodyBlemishesOpacity": 0.0,
+        "eyeColor": 1
+      },
+      "PedTatttoos": {
+        "TorsoTattoos": [],
+        "HeadTattoos": [],
+        "LeftArmTattoos": [],
+        "RightArmTattoos": [],
+        "LeftLegTattoos": [],
+        "RightLegTattoos": [],
+        "BadgeTattoos": []
+      },
+      "PedFacePaints": {},
+      "IsMale": true,
+      "ModelHash": 1885233650,
+      "SaveName": "mp_ped_Joe2",
+      "Version": 1,
+      "WalkingStyle": null,
+      "FacialExpression": "mood_Normal_1"
+    },
+    "mp_ped_Niko": {
+      "PedHeadBlendData": {
+        "FirstFaceShape": 31,
+        "SecondFaceShape": 43,
+        "ThirdFaceShape": 0,
+        "FirstSkinTone": 31,
+        "SecondSkinTone": 43,
+        "ThirdSkinTone": 0,
+        "ParentFaceShapePercent": 1.0,
+        "ParentSkinTonePercent": 1.0,
+        "ParentThirdUnkPercent": 0.0,
+        "IsParentInheritance": false
+      },
+      "DrawableVariations": {
+        "clothes": {
+          "8": {
+            "Key": 15,
+            "Value": 0
+          },
+          "3": {
+            "Key": 18,
+            "Value": 0
+          },
+          "9": {
+            "Key": 0,
+            "Value": 0
+          },
+          "11": {
+            "Key": 113,
+            "Value": 1
+          },
+          "4": {
+            "Key": 3,
+            "Value": 2
+          },
+          "6": {
+            "Key": 12,
+            "Value": 6
+          }
+        }
+      },
+      "PropVariations": {
+        "props": {}
+      },
+      "FaceShapeFeatures": {
+        "features": null
+      },
+      "PedAppearance": {
+        "hairStyle": 55,
+        "hairColor": 3,
+        "hairHighlightColor": 0,
+        "HairOverlay": {
+          "Key": "",
+          "Value": ""
+        },
+        "blemishesStyle": 0,
+        "blemishesOpacity": 0.0,
+        "beardStyle": 10,
+        "beardColor": 3,
+        "beardOpacity": 1.0,
+        "eyebrowsStyle": 12,
+        "eyebrowsColor": 3,
+        "eyebrowsOpacity": 1.0,
+        "ageingStyle": 14,
+        "ageingOpacity": 0.0,
+        "makeupStyle": 0,
+        "makeupColor": 0,
+        "makeupOpacity": 0.0,
+        "blushStyle": 0,
+        "blushColor": 0,
+        "blushOpacity": 0.0,
+        "complexionStyle": 0,
+        "complexionOpacity": 0.0,
+        "sunDamageStyle": 0,
+        "sunDamageOpacity": 0.0,
+        "lipstickStyle": 0,
+        "lipstickColor": 0,
+        "lipstickOpacity": 0.0,
+        "molesFrecklesStyle": 0,
+        "molesFrecklesOpacity": 0.0,
+        "chestHairStyle": 0,
+        "chestHairColor": 0,
+        "chestHairOpacity": 0.0,
+        "bodyBlemishesStyle": 0,
+        "bodyBlemishesOpacity": 0.0,
+        "eyeColor": 0
+      },
+      "PedTatttoos": {
+        "TorsoTattoos": null,
+        "HeadTattoos": null,
+        "LeftArmTattoos": null,
+        "RightArmTattoos": null,
+        "LeftLegTattoos": null,
+        "RightLegTattoos": null,
+        "BadgeTattoos": null
+      },
+      "PedFacePaints": {},
+      "IsMale": true,
+      "ModelHash": 1885233650,
+      "SaveName": "mp_ped_Niko",
+      "Version": 1,
+      "WalkingStyle": null,
+      "FacialExpression": "mood_Normal_1"
+    },
+    "mp_ped_old": {
+      "PedHeadBlendData": {
+        "FirstFaceShape": 34,
+        "SecondFaceShape": 13,
+        "ThirdFaceShape": 0,
+        "FirstSkinTone": 34,
+        "SecondSkinTone": 13,
+        "ThirdSkinTone": 0,
+        "ParentFaceShapePercent": 1.0,
+        "ParentSkinTonePercent": 0.6,
+        "ParentThirdUnkPercent": 0.0,
+        "IsParentInheritance": false
+      },
+      "DrawableVariations": {
+        "clothes": {
+          "1": {
+            "Key": 0,
+            "Value": 0
+          },
+          "3": {
+            "Key": 20,
+            "Value": 0
+          },
+          "4": {
+            "Key": 20,
+            "Value": 0
+          },
+          "8": {
+            "Key": 26,
+            "Value": 0
+          },
+          "11": {
+            "Key": 20,
+            "Value": 0
+          },
+          "9": {
+            "Key": 0,
+            "Value": 0
+          },
+          "7": {
+            "Key": 20,
+            "Value": 0
+          },
+          "6": {
+            "Key": 10,
+            "Value": 0
+          }
+        }
+      },
+      "PropVariations": {
+        "props": {
+          "2": {
+            "Key": -1,
+            "Value": -1
+          },
+          "1": {
+            "Key": 5,
+            "Value": 0
+          }
+        }
+      },
+      "FaceShapeFeatures": {
+        "features": {
+          "0": -0.5
+        }
+      },
+      "PedAppearance": {
+        "hairStyle": 5,
+        "hairColor": 28,
+        "hairHighlightColor": 0,
+        "HairOverlay": {
+          "Key": "multiplayer_overlays",
+          "Value": "FM_M_Hair_001_z"
+        },
+        "blemishesStyle": 23,
+        "blemishesOpacity": 0.0,
+        "beardStyle": 8,
+        "beardColor": 28,
+        "beardOpacity": 1.0,
+        "eyebrowsStyle": 19,
+        "eyebrowsColor": 28,
+        "eyebrowsOpacity": 1.0,
+        "ageingStyle": 11,
+        "ageingOpacity": 1.0,
+        "makeupStyle": 0,
+        "makeupColor": 0,
+        "makeupOpacity": 0.0,
+        "blushStyle": 0,
+        "blushColor": 0,
+        "blushOpacity": 0.0,
+        "complexionStyle": 6,
+        "complexionOpacity": 0.3,
+        "sunDamageStyle": 10,
+        "sunDamageOpacity": 0.5,
+        "lipstickStyle": 0,
+        "lipstickColor": 0,
+        "lipstickOpacity": 0.0,
+        "molesFrecklesStyle": 0,
+        "molesFrecklesOpacity": 0.0,
+        "chestHairStyle": 0,
+        "chestHairColor": 0,
+        "chestHairOpacity": 0.0,
+        "bodyBlemishesStyle": 0,
+        "bodyBlemishesOpacity": 0.0,
+        "eyeColor": 2
+      },
+      "PedTatttoos": {
+        "TorsoTattoos": [],
+        "HeadTattoos": [],
+        "LeftArmTattoos": [],
+        "RightArmTattoos": [],
+        "LeftLegTattoos": [],
+        "RightLegTattoos": [],
+        "BadgeTattoos": []
+      },
+      "PedFacePaints": {},
+      "IsMale": true,
+      "ModelHash": 1885233650,
+      "SaveName": "mp_ped_old",
+      "Version": 1,
+      "WalkingStyle": null,
+      "FacialExpression": "mood_Angry_1"
+    },
+    "mp_ped_online char": {
+      "PedHeadBlendData": {
+        "FirstFaceShape": 31,
+        "SecondFaceShape": 6,
+        "ThirdFaceShape": 0,
+        "FirstSkinTone": 31,
+        "SecondSkinTone": 6,
+        "ThirdSkinTone": 0,
+        "ParentFaceShapePercent": 0.7,
+        "ParentSkinTonePercent": 0.6,
+        "ParentThirdUnkPercent": 0.0,
+        "IsParentInheritance": false
+      },
+      "DrawableVariations": {
+        "clothes": {
+          "8": {
+            "Key": 15,
+            "Value": 0
+          },
+          "9": {
+            "Key": 13,
+            "Value": 0
+          },
+          "10": {
+            "Key": 0,
+            "Value": 0
+          },
+          "11": {
+            "Key": 80,
+            "Value": 0
+          },
+          "3": {
+            "Key": 0,
+            "Value": 0
+          },
+          "4": {
+            "Key": 8,
+            "Value": 0
+          },
+          "6": {
+            "Key": 7,
+            "Value": 0
+          },
+          "7": {
+            "Key": 87,
+            "Value": 0
+          }
+        }
+      },
+      "PropVariations": {
+        "props": {
+          "1": {
+            "Key": 7,
+            "Value": 0
+          },
+          "0": {
+            "Key": -1,
+            "Value": -1
+          },
+          "2": {
+            "Key": 0,
+            "Value": 0
+          },
+          "6": {
+            "Key": 3,
+            "Value": 0
+          },
+          "7": {
+            "Key": -1,
+            "Value": -1
+          }
+        }
+      },
+      "FaceShapeFeatures": {
+        "features": null
+      },
+      "PedAppearance": {
+        "hairStyle": 21,
+        "hairColor": 3,
+        "hairHighlightColor": 0,
+        "HairOverlay": {
+          "Key": "mphipster_overlays",
+          "Value": "FM_Hip_M_Hair_001_a"
+        },
+        "blemishesStyle": 23,
+        "blemishesOpacity": 0.0,
+        "beardStyle": 10,
+        "beardColor": 2,
+        "beardOpacity": 1.0,
+        "eyebrowsStyle": 0,
+        "eyebrowsColor": 0,
+        "eyebrowsOpacity": 0.0,
+        "ageingStyle": 0,
+        "ageingOpacity": 0.0,
+        "makeupStyle": 0,
+        "makeupColor": 0,
+        "makeupOpacity": 0.0,
+        "blushStyle": 0,
+        "blushColor": 0,
+        "blushOpacity": 0.0,
+        "complexionStyle": 0,
+        "complexionOpacity": 0.0,
+        "sunDamageStyle": 0,
+        "sunDamageOpacity": 0.0,
+        "lipstickStyle": 0,
+        "lipstickColor": 0,
+        "lipstickOpacity": 0.0,
+        "molesFrecklesStyle": 0,
+        "molesFrecklesOpacity": 0.0,
+        "chestHairStyle": 0,
+        "chestHairColor": 0,
+        "chestHairOpacity": 0.0,
+        "bodyBlemishesStyle": 0,
+        "bodyBlemishesOpacity": 0.0,
+        "eyeColor": 0
+      },
+      "PedTatttoos": {
+        "TorsoTattoos": [],
+        "HeadTattoos": [
+          {
+            "Key": "mpBusiness_overlays",
+            "Value": "MP_Buis_M_Neck_000"
+          }
+        ],
+        "LeftArmTattoos": [],
+        "RightArmTattoos": [],
+        "LeftLegTattoos": [],
+        "RightLegTattoos": [],
+        "BadgeTattoos": []
+      },
+      "PedFacePaints": {},
+      "IsMale": true,
+      "ModelHash": 1885233650,
+      "SaveName": "mp_ped_online char",
+      "Version": 1,
+      "WalkingStyle": null,
+      "FacialExpression": "mood_smug_1"
+    }
+  },
+  "saved_peds": {
+    "ped_me": {
+      "version": 1,
+      "model": 1885233650,
+      "isMpPed": true,
+      "props": {
+        "0": -1,
+        "1": 2,
+        "2": -1,
+        "3": -1,
+        "4": -1,
+        "5": -1,
+        "6": -1,
+        "7": -1,
+        "8": -1,
+        "9": -1,
+        "10": -1,
+        "11": -1,
+        "12": -1,
+        "13": -1,
+        "14": -1,
+        "15": -1,
+        "16": -1,
+        "17": -1,
+        "18": -1,
+        "19": -1,
+        "20": -1
+      },
+      "propTextures": {
+        "0": -1,
+        "1": 0,
+        "2": -1,
+        "3": -1,
+        "4": -1,
+        "5": -1,
+        "6": -1,
+        "7": -1,
+        "8": -1,
+        "9": -1,
+        "10": -1,
+        "11": -1,
+        "12": -1,
+        "13": -1,
+        "14": -1,
+        "15": -1,
+        "16": -1,
+        "17": -1,
+        "18": -1,
+        "19": -1,
+        "20": -1
+      },
+      "drawableVariations": {
+        "0": 0,
+        "1": 0,
+        "2": 21,
+        "3": 24,
+        "4": 71,
+        "5": 0,
+        "6": 61,
+        "7": 0,
+        "8": 106,
+        "9": 0,
+        "10": 0,
+        "11": 163,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0,
+        "16": 0,
+        "17": 0,
+        "18": 0,
+        "19": 0,
+        "20": 33554432
+      },
+      "drawableVariationTextures": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "10": 0,
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0,
+        "16": 0,
+        "17": 0,
+        "18": 0,
+        "19": 0,
+        "20": 0
+      }
+    }
+  },
+  "saved_vehicles": {
+    "veh_180SX": {
+      "colors": {
+        "primary": 38,
+        "secondary": 0,
+        "pearlescent": 2,
+        "wheels": 156,
+        "dash": 0,
+        "trim": 0,
+        "neonR": 255,
+        "neonG": 62,
+        "neonB": 0,
+        "tyresmokeR": 192,
+        "tyresmokeG": 24,
+        "tyresmokeB": 172
+      },
+      "customWheels": false,
+      "extras": {
+        "1": true,
+        "2": false
+      },
+      "livery": -1,
+      "model": 2827397900,
+      "mods": {
+        "0": 1,
+        "1": 1,
+        "2": 8,
+        "3": 5,
+        "4": 1,
+        "5": 3,
+        "7": -1,
+        "8": 1,
+        "9": 1,
+        "10": -1,
+        "11": 3,
+        "12": 2,
+        "13": 2,
+        "14": 5,
+        "15": 3,
+        "16": 4,
+        "23": 38,
+        "27": -1,
+        "29": 3,
+        "32": 6,
+        "33": 1,
+        "34": 0,
+        "39": -1,
+        "40": 1,
+        "41": 0,
+        "42": 2
+      },
+      "name": "Nissan 180SX TYPE-X",
+      "neonBack": false,
+      "neonFront": false,
+      "neonLeft": true,
+      "neonRight": true,
+      "plateText": "62RVQ624",
+      "plateStyle": 0,
+      "turbo": true,
+      "tyreSmoke": false,
+      "version": 1,
+      "wheelType": 5,
+      "windowTint": 1,
+      "xenonHeadlights": true,
+      "bulletProofTires": false,
+      "headlightColor": -1,
+      "enveffScale": 0.10980393
+    },
+    "veh_BIKE": {
+      "colors": {
+        "primary": 6,
+        "secondary": 134,
+        "pearlescent": 2,
+        "wheels": 0,
+        "dash": 0,
+        "trim": 0,
+        "neonR": 255,
+        "neonG": 255,
+        "neonB": 255,
+        "tyresmokeR": 255,
+        "tyresmokeG": 255,
+        "tyresmokeB": 255
+      },
+      "customWheels": true,
+      "extras": {
+        "1": true
+      },
+      "livery": 1,
+      "model": 3029067841,
+      "mods": {
+        "0": 3,
+        "3": 0,
+        "4": 2,
+        "5": 0,
+        "10": 0,
+        "11": 3,
+        "12": 2,
+        "13": 2,
+        "14": 7,
+        "16": 4,
+        "23": 3,
+        "24": 3
+      },
+      "name": "2017 Honda CBR1000RR",
+      "neonBack": false,
+      "neonFront": false,
+      "neonLeft": false,
+      "neonRight": false,
+      "plateText": "41SQG562",
+      "plateStyle": 3,
+      "turbo": true,
+      "tyreSmoke": false,
+      "version": 1,
+      "wheelType": 6,
+      "windowTint": 1,
+      "xenonHeadlights": true,
+      "bulletProofTires": false,
+      "headlightColor": -1,
+      "enveffScale": 0.388235331
+    },
+    "veh_gt3r": {
+      "colors": {
+        "primary": 28,
+        "secondary": 27,
+        "pearlescent": 28,
+        "wheels": 156,
+        "dash": 0,
+        "trim": 0,
+        "neonR": 255,
+        "neonG": 0,
+        "neonB": 255,
+        "tyresmokeR": 255,
+        "tyresmokeG": 255,
+        "tyresmokeB": 255
+      },
+      "customWheels": false,
+      "extras": {},
+      "livery": 0,
+      "model": 2929010416,
+      "mods": {
+        "0": 0,
+        "4": 0,
+        "11": 3,
+        "12": 2,
+        "13": 2,
+        "14": -1,
+        "16": 4,
+        "23": 37
+      },
+      "name": "Porsche 911 GT3 R 991",
+      "neonBack": false,
+      "neonFront": false,
+      "neonLeft": false,
+      "neonRight": false,
+      "plateText": "68PSO737",
+      "plateStyle": 0,
+      "turbo": true,
+      "tyreSmoke": false,
+      "version": 1,
+      "wheelType": 7,
+      "windowTint": 1,
+      "xenonHeadlights": true,
+      "bulletProofTires": false,
+      "headlightColor": -1,
+      "engineSound": 0
+    },
+    "veh_GT4": {
+      "colors": {
+        "primary": 70,
+        "secondary": 0,
+        "pearlescent": 0,
+        "wheels": 156,
+        "dash": 0,
+        "trim": 0,
+        "neonR": 255,
+        "neonG": 0,
+        "neonB": 255,
+        "tyresmokeR": 1,
+        "tyresmokeG": 1,
+        "tyresmokeB": 1
+      },
+      "customWheels": false,
+      "extras": {},
+      "livery": -1,
+      "model": 4172464371,
+      "mods": {
+        "0": 0,
+        "1": -1,
+        "4": 0,
+        "5": 0,
+        "10": -1,
+        "11": 3,
+        "12": 2,
+        "13": 2,
+        "14": 3,
+        "15": 3,
+        "16": 4,
+        "23": 53
+      },
+      "name": "2016 Porsche Cayman GT4",
+      "neonBack": false,
+      "neonFront": false,
+      "neonLeft": false,
+      "neonRight": false,
+      "plateText": "86GUA043",
+      "plateStyle": 0,
+      "turbo": true,
+      "tyreSmoke": true,
+      "version": 1,
+      "wheelType": 0,
+      "windowTint": 1,
+      "xenonHeadlights": false,
+      "bulletProofTires": false,
+      "headlightColor": -1,
+      "enveffScale": 0.137254909
+    },
+    "veh_mx5": {
+      "colors": {
+        "primary": 29,
+        "secondary": 158,
+        "pearlescent": 0,
+        "wheels": 0,
+        "dash": 0,
+        "trim": 0,
+        "neonR": 255,
+        "neonG": 0,
+        "neonB": 255,
+        "tyresmokeR": 1,
+        "tyresmokeG": 1,
+        "tyresmokeB": 1
+      },
+      "customWheels": true,
+      "extras": {},
+      "livery": 0,
+      "model": 2755676133,
+      "mods": {
+        "0": 0,
+        "1": 1,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "7": -1,
+        "8": -1,
+        "9": -1,
+        "10": 1,
+        "11": 3,
+        "12": 2,
+        "13": 2,
+        "14": -1,
+        "15": 3,
+        "16": 4,
+        "23": 26
+      },
+      "name": "1994 Mazda MX-5 Miata",
+      "neonBack": false,
+      "neonFront": false,
+      "neonLeft": false,
+      "neonRight": false,
+      "plateText": "  MX5   ",
+      "plateStyle": 0,
+      "turbo": true,
+      "tyreSmoke": true,
+      "version": 1,
+      "wheelType": 0,
+      "windowTint": 1,
+      "xenonHeadlights": true,
+      "bulletProofTires": false,
+      "headlightColor": -1,
+      "enveffScale": 0.698039234
+    },
+    "veh_Volvo": {
+      "colors": {
+        "primary": 111,
+        "secondary": 120,
+        "pearlescent": 0,
+        "wheels": 156,
+        "dash": 10,
+        "trim": 5,
+        "neonR": 255,
+        "neonG": 255,
+        "neonB": 255,
+        "tyresmokeR": 1,
+        "tyresmokeG": 1,
+        "tyresmokeB": 1
+      },
+      "customWheels": false,
+      "extras": {},
+      "livery": -1,
+      "model": 3792450073,
+      "mods": {
+        "11": 3,
+        "12": 2,
+        "13": 2,
+        "14": -1,
+        "15": 3,
+        "16": 4,
+        "23": 67
+      },
+      "name": "Volvo 850R",
+      "neonBack": true,
+      "neonFront": true,
+      "neonLeft": true,
+      "neonRight": true,
+      "plateText": "49NOQ215",
+      "plateStyle": 4,
+      "turbo": true,
+      "tyreSmoke": true,
+      "version": 1,
+      "wheelType": 0,
+      "windowTint": 1,
+      "xenonHeadlights": false,
+      "bulletProofTires": false,
+      "headlightColor": -1,
+      "enveffScale": 0.0
+    }
+  },
+  "weapon_loadouts": {
+    "vmenu_string_default_loadout": "vmenu_string_saved_weapon_loadout_pistol",
+    "vmenu_string_saved_weapon_loadout_pistol": [
+      {
+        "Hash": 453432689,
+        "Name": "Pistol",
+        "Components": {
+          "Default Clip": 4275109233
+        },
+        "Perm": 204,
+        "SpawnName": "weapon_pistol",
+        "CurrentAmmo": 9999,
+        "CurrentTint": 0,
+        "GetMaxAmmo": 9999,
+        "Accuracy": 40.0,
+        "Damage": 26.0,
+        "Range": 25.0,
+        "Speed": 40.0
+      }
+    ]
+  },
+  "settings": {
+    "settings_autoEquipParachuteWhenInPlane": "True",
+    "settings_everyoneIgnorePlayer": "False",
+    "settings_fastRun": "False",
+    "settings_fastSwim": "False",
+    "settings_kbDriftMode": "False",
+    "settings_kbPointKeys": "False",
+    "settings_kbRadarKeys": "False",
+    "settings_kbRecordKeys": "False",
+    "settings_kbTpToWaypoint": "False",
+    "settings_miscDeathNotifications": "True",
+    "settings_miscDisableControllerSupport": "False",
+    "settings_miscDisablePrivateMessages": "False",
+    "settings_miscJoinQuitNotifications": "True",
+    "settings_miscLocationBlips": "False",
+    "settings_miscRespawnDefaultCharacter": "True",
+    "settings_miscRestorePlayerAppearance": "True",
+    "settings_miscRestorePlayerWeapons": "True",
+    "settings_miscRightAlignMenu": "True",
+    "settings_miscShowLocation": "False",
+    "settings_miscShowOverheadNames": "False",
+    "settings_miscShowPlayerBlips": "False",
+    "settings_miscShowTime": "False",
+    "settings_miscSpeedoKmh": "False",
+    "settings_miscSpeedoMph": "False",
+    "settings_neverWanted": "False",
+    "settings_noRagdoll": "False",
+    "settings_playerGodMode": "False",
+    "settings_playerStayInVehicle": "False",
+    "settings_pvEnableVehicleBlip": "False",
+    "settings_superJump": "False",
+    "settings_unlimitedStamina": "True",
+    "settings_vehicleBikeSeatbelt": "False",
+    "settings_vehicleDisablePlaneTurbulence": "False",
+    "settings_vehicleEngineAlwaysOn": "False",
+    "settings_vehicleGodAutoRepair": "False",
+    "settings_vehicleGodEngine": "True",
+    "settings_vehicleGodInvincible": "True",
+    "settings_vehicleGodMode": "False",
+    "settings_vehicleGodRamp": "True",
+    "settings_vehicleGodStrongWheels": "True",
+    "settings_vehicleGodVisual": "True",
+    "settings_vehicleHighbeamsOnHonk": "False",
+    "settings_vehicleNeverDirty": "False",
+    "settings_vehicleNoBikeHelmet": "False",
+    "settings_vehicleNoSiren": "False",
+    "settings_vehicleSpawnerReplacePrevious": "True",
+    "settings_vehicleSpawnerSpawnInside": "True",
+    "settings_weaponLoadoutsSetLoadoutOnRespawn": "False",
+    "settings_weaponsNoReload": "False",
+    "settings_weaponsUnlimitedAmmo": "False",
+    "settings_weaponsUnlimitedParachutes": "False"
+  },
+  "other": {
+    "vmenu_cleanup_version": 2,
+    "vmenu_default_character": "mp_ped_Joe2",
+    "vmenu_temp_weapons_loadout_before_respawn": []
+  }
+}

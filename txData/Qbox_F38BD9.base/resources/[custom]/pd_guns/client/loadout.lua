@@ -1,6 +1,6 @@
 -- Puts what the character owns on the ped: after loading in, after a respawn, and after every
 -- purchase. Weapons are plain GTA ped weapons (the wheel shows them). Nothing the ped already carries
--- is taken away here: guns from pickups or vMenu stay for the session, as before.
+-- is taken away here: guns from pickups or the test menu stay for the session, as before.
 
 local AMMO_REPORT_MS = 60000
 
