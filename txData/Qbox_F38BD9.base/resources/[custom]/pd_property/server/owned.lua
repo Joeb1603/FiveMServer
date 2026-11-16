@@ -220,3 +220,37 @@ RegisterCommand('pd_property_owned', function(source, args)
         end
     end
 end, true)
+
+--- The interaction menu's Apartment Style (am_pi_menu_header.sch, ciPI_SUB_MENU_APT_VARIATION): the owner,
+--- inside their own custom apartment, buys another style at their GET_MP_PROPERTY_INTERIOR_VALUE (cash then
+--- bank, as NETWORK_CAN_SPEND_MONEY counts both; nothing back for the old one: COMPLETE_INTERIOR_PURCHASE).
+lib.callback.register('pd_property:buyStyle', function(src, variation)
+    local inst = Instances and Instances.of(src)
+    local citizenid = Owned.citizenidOf(src)
+    variation = math.tointeger(tonumber(variation))
+    if not inst or not citizenid or inst.owner ~= citizenid or inst.members[src] ~= 'house' then return false, 'NOT_SAFE' end
+    if not Prop.isCustom(inst.property) or not variation or not variationOk(inst.property, variation) then return false, 'NOT_SAFE' end
+    if variation == inst.variation then return false, 'OWNED' end
+    local price = Prop.t('GET_MP_PROPERTY_INTERIOR_VALUE', variation - 1, inst.property) or 0
+    local player = exports.qbx_core:GetPlayer(src)
+    local cash, bank = player.PlayerData.money.cash or 0, player.PlayerData.money.bank or 0
+    if price > cash + bank then return false, 'NO_MONEY' end
+    local fromCash = math.min(price, cash)
+    local fromBank = price - fromCash
+    if fromCash > 0 and not player.Functions.RemoveMoney('cash', fromCash, 'pd-property-style') then return false, 'NO_MONEY' end
+    if fromBank > 0 and not player.Functions.RemoveMoney('bank', fromBank, 'pd-property-style') then
+        if fromCash > 0 then player.Functions.AddMoney('cash', fromCash, 'pd-property-refund') end
+        return false, 'NO_MONEY'
+    end
+    local ok = pcall(MySQL.update.await, 'UPDATE pd_property_owned SET variation = ? WHERE citizenid = ? AND slot = ?',
+        { variation, citizenid, inst.slot })
+    if not ok then
+        if fromCash > 0 then player.Functions.AddMoney('cash', fromCash, 'pd-property-refund') end
+        if fromBank > 0 then player.Functions.AddMoney('bank', fromBank, 'pd-property-refund') end
+        return false, 'NOT_SAFE'
+    end
+    cache[citizenid] = nil
+    Instances.setVariation(inst, variation)
+    Owned.publish(src)
+    return true, price
+end)

@@ -229,7 +229,7 @@ local function styleMenu(property, how, after)
     local max = Prop.t('GET_MAX_INTERIOR_VARIATIONS_FOR_PROPERTY', property) or 0
     for i = 0, max - 1 do
         if Prop.t('DISABLE_INTERIOR_VARIATION', i, property) ~= true then
-            rows[#rows + 1] = { text = GetLabelText('PM_APT_VAR_' .. (i + 1)) }
+            rows[#rows + 1] = { text = GetLabelText(Prop.t('GET_PROPERTY_INTERIOR_NAME', i, property) or ('PM_APT_VAR_' .. i)) }
             vars[#vars + 1] = i + 1
         end
     end

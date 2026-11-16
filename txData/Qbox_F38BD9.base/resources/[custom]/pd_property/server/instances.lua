@@ -132,3 +132,9 @@ AddEventHandler('onResourceStop', function(name)
 end)
 
 exports('instanceOf', function(src) local inst = Instances.of(src) return inst and inst.key end)
+
+--- A custom apartment's style changed (the interaction menu's Apartment Style): every member sees it.
+function Instances.setVariation(inst, variation)
+    inst.variation = variation
+    for member, part in pairs(inst.members) do publish(member, inst, part, inst.owner ~= Owned.citizenidOf(member)) end
+end

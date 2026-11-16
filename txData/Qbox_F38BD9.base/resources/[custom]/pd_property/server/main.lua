@@ -51,6 +51,12 @@ lib.callback.register('pd_property:arrive', function(src)
     local p = pending[src]
     pending[src] = nil
     if not p or GetGameTimer() - p.at > PENDING_MS then return refuse('NOT_SAFE') end
+    if p.guestKey then                                    -- an accepted invite (server/invites.lua)
+        local inst = Instances.get(p.guestKey)
+        if not inst then return refuse('CLOSED') end
+        Instances.join(src, inst, 'house', true)
+        return { ok = true, key = inst.key, part = 'house', variation = inst.variation, property = inst.property }
+    end
     local citizenid = Owned.citizenidOf(src)
     local entry = citizenid and Owned.get(citizenid)[p.slot]
     if not entry or entry.property ~= p.property then return refuse('NOT_OWNER') end
@@ -129,3 +135,9 @@ exports('devDoor', function(property)
     if Prop.isZero(ent.vbuzzerloc) then p = Prop.vec(ent.ventrancemarkerloc) end
     return { x = p.x, y = p.y, z = p.z + 0.5 }
 end)
+
+--- For server/invites.lua: an accepted invite waits for the guest's pd_property:arrive like an entry does.
+function Prop.pendingGuest(src, key)
+    pending[src] = { guestKey = key, part = 'house', at = GetGameTimer() }
+end
+Prop.serverAlive, Prop.serverWanted = alive, wanted

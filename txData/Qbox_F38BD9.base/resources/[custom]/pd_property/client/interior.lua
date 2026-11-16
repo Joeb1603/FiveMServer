@@ -61,6 +61,35 @@ function Prop.enter(property, entrance, part, how)
     Prop.fadeIn(500)
 end
 
+--- An accepted invite (client/invites.lua): taken in as a guest under a fade (Online warps from the job list).
+function Prop.enterAsGuest(key)
+    if Prop.me.stage ~= 'outside' then return false end
+    Prop.me.stage = 'busy'
+    Prop.clearHelp()
+    local r = lib.callback.await('pd_property:acceptInvite', false, key)
+    if not r or not r.ok then
+        Prop.me.stage = 'outside'
+        return false, r and r.reason
+    end
+    Prop.control(false)
+    Prop.fadeOut(500)
+    local a = lib.callback.await('pd_property:arrive', false)
+    if not a or not a.ok then
+        Prop.control(true)
+        Prop.fadeIn(500)
+        Prop.me.stage = 'outside'
+        return false, a and a.reason
+    end
+    placeInside(a.property, 'house')
+    Prop.me.stage = 'inside'
+    Prop.me.property, Prop.me.part, Prop.me.entrance = a.property, 'house', 0
+    Prop.me.exitCooldown = GetGameTimer() + 2000
+    Wait(250)
+    Prop.control(true)
+    Prop.fadeIn(500)
+    return true
+end
+
 --- Out to the street through the front door (their exit menu's "Exit Apartment").
 local function exitToStreet(viaGarageDoor)
     local property = Prop.me.property

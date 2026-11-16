@@ -161,7 +161,7 @@ function openStyle(index)
             if i == 1 then I.groups = nil I.acc = {} openAccessories(1)
             elseif i == 2 and outfit then exports.pd_clothing:wearOutfit(outfit.slot) openStyle(2) end
         end,
-        back = function() openMain(2) end,
+        back = function() openMain(I.styleRow or 1) end,
         lr = function(i, step)
             if i == 2 and #I.outfits > 0 then I.outfit = cycle(I.outfits, I.outfit, step) openStyle(2) end
         end,
@@ -170,18 +170,107 @@ end
 
 -- ---- the main page -----------------------------------------------------------------------------------
 
-function openMain(index)
-    local rows = {
-        { text = label('PIM_TSTYL', 'Style'), desc = 'Change your accessories and outfit.' },
-        { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
-          enabled = canKill(), desc = 'Suicide' },
-    }
-    -- the Style row is the second in theirs (after Quick GPS and the rest we leave out): kept first here
-    Menu.open('main', GetPlayerName(PlayerId()), rows, {
+-- ---- Apartment Style and Invite to Apartment (pd_property) ---------------------------------------------
+
+local function property()
+    return GetResourceState('pd_property') == 'started' and exports.pd_property or nil
+end
+
+--- PM_APT_VARCAPS: the styles with their price, the owned one marked (PIM_COWN) and greyed out. Selecting a
+--- style previews it, selecting the previewed one again asks to confirm (PM_APT_CONFIRM), again buys it;
+--- selecting the owned one or going back returns to it.
+local openStyles
+function openStyles(index, confirming)
+    local p = property()
+    local info = p and p:styleInfo()
+    if not info then openMain(1) return end
+    local rows = {}
+    for i, r in ipairs(info.rows) do
+        local owned = r.variation == info.owned
+        rows[i] = { text = r.name, right = owned and label('PIM_COWN', 'Owned') or ('$%s'):format(r.price), enabled = not owned,
+            desc = (confirming == r.variation and label('PM_APT_CONFIRM', 'Confirm Buy'))
+                or (info.preview == r.variation and 'Select again to buy this style.') or 'Select to preview this style.' }
+    end
+    Menu.open('styles', label('PM_APT_VARCAPS', 'Apartment Style'), rows, {
         select = function(i)
-            if i == 1 then I.outfit = 1 openStyle(1)
-            elseif i == 2 and canKill() then CreateThread(killYourself) end
+            local r = info.rows[i]
+            if not r then return end
+            if r.variation == info.owned then p:stylePreview(nil) openStyles(i) return end
+            if info.preview ~= r.variation then
+                Menu.close()
+                p:stylePreview(r.variation)                   -- INITIATE_APT_INTERIOR_CHANGE
+                openStyles(i)
+            elseif confirming ~= r.variation then
+                openStyles(i, r.variation)                    -- bAwaitingConfirmPurchase
+            else
+                local ok, result = p:styleBuy(r.variation)
+                if ok then
+                    lib.notify({ description = ('Bought %s for $%s.'):format(r.name, result), type = 'success' })
+                elseif result == 'NO_MONEY' then
+                    lib.notify({ description = "You don't have enough money for this style.", type = 'error' })
+                end
+                openStyles(i)
+            end
         end,
+        back = function()
+            local now = p:styleInfo()
+            if now and now.preview then Menu.close() p:stylePreview(nil) end     -- RETURN_TO_OWNED_INTERIOR
+            openMain(1)
+        end,
+    }, index)
+end
+
+--- PIM_INVAP's list: Invite All (PIM_INV_ALL) when more than one can be asked, then each player
+--- (greyed out inside already or within their 30 s), or "No Available Players" (PIM_R2PNAP).
+local function openInvite(index)
+    local p = property()
+    local players = p and p:invitePlayers() or {}
+    local rows, targets, free = {}, {}, 0
+    for _, pl in ipairs(players) do if pl.available then free = free + 1 end end
+    if #players > 1 then
+        rows[#rows + 1] = { text = label('PIM_INV_ALL', 'Invite All'), enabled = free > 0 }
+        targets[#targets + 1] = 'all'
+    end
+    for _, pl in ipairs(players) do
+        rows[#rows + 1] = { text = pl.name, enabled = pl.available }
+        targets[#targets + 1] = pl.id
+    end
+    if #rows == 0 then rows[1] = { text = label('PIM_R2PNAP', 'No Available Players'), enabled = false } end
+    Menu.open('invite', label('PIM_INVAP', 'Invite to Apartment'), rows, {
+        select = function(i)
+            if targets[i] and p:invite(targets[i]) then
+                lib.notify({ description = 'Invite sent.', type = 'success' })
+            end
+            openInvite(i)
+        end,
+        back = function() openMain(1) end,
+    }, index)
+end
+
+-- ---- the main page -----------------------------------------------------------------------------------
+
+function openMain(index)
+    local rows, actions = {}, {}
+    local p = property()
+    local state = LocalPlayer.state.pdProperty
+    -- IS_PLAYER_IN_CUSTOM_APT, not a guest, not in the garage: PM_APT_TVARIANT
+    if p and p:styleInfo() then
+        rows[#rows + 1] = { text = label('PM_APT_TVARIANT', 'Apartment Style'), desc = 'Change the style of your apartment.' }
+        actions[#actions + 1] = function() openStyles(1) end
+    end
+    -- the owner inside their apartment (not a garage): PIM_INVAP
+    if p and state and state.part == 'house' and not state.guest then
+        rows[#rows + 1] = { text = label('PIM_INVAP', 'Invite to Apartment'), desc = 'Invite players to your apartment.' }
+        actions[#actions + 1] = function() openInvite(1) end
+    end
+    rows[#rows + 1] = { text = label('PIM_TSTYL', 'Style'), desc = 'Change your accessories and outfit.' }
+    actions[#actions + 1] = function() I.outfit = 1 openStyle(1) end
+    rows[#rows + 1] = { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
+        enabled = canKill(), desc = 'Suicide' }
+    actions[#actions + 1] = function() if canKill() then CreateThread(killYourself) end end
+    I.styleRow = #rows - 1
+    Menu.open('main', GetPlayerName(PlayerId()), rows, {
+        select = function(i) if actions[i] then actions[i]() end end,
         back = function() Menu.close() end,
     }, index)
 end
