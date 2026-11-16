@@ -41,7 +41,8 @@ import barbrules as rules  # noqa: E402
 from dumpdata import load_slot  # noqa: E402
 
 OUT = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_barber" / "data"
-ILLENIUM = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[standalone]" / "illenium-appearance" / "shared" / "config.lua"
+# illenium's barber stores as they were (pd_barber replaced them; the live config no longer has them).
+ILLENIUM = ROOT / "backups" / "pre-pd-changes" / "resources" / "[standalone]" / "illenium-appearance" / "shared" / "config.lua"
 CREATOR = ROOT / "src" / "CharacterCreator" / "CharacterCreator" / "Main.cs"
 HAIR_SLOT = 2
 

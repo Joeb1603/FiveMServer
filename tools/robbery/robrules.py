@@ -100,5 +100,14 @@ TATTOO_LAYOUT = {
     "v_tattoo2": {"till": (-0.34, 1.42, 1.12), "tillTurn": -25.9, "bag": (0.4, 1.0, 1.0)},
 }
 
+# Barber shops (ours: GTA Online doesn't let you rob them): the till and the bag on the counter, in the barber's
+# own frame (her idle spot from Rockstar's GET_HAIRDO_SHOP_DATA, facing her heading), measured per interior with
+# snippets/tattoo_counter_objects.lua and robbery_clothes_probe.lua. The barbers keep their till right by her; the
+# salon's hairdresser walks to the reception desk.
+BARBER_LAYOUT = {
+    "v_barbers": {"till": (0.635, 0.879, 1.098), "tillTurn": -10.8, "bag": (0.1, 1.1, 0.98)},
+    "v_hairdresser": {"till": (3.824, 4.295, 0.861), "tillTurn": 78.9, "bag": (4.033, 5.749, 1.13)},
+}
+
 # Stores Rockstar calls by number, by the name on the sign.
 KIND_LABELS = {"247": "24/7", "liquor": "Rob's Liquor", "gas": "LTD Gasoline"}

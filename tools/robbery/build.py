@@ -27,6 +27,8 @@ CLOTHING_SHOPS = RESOURCES / "[custom]" / "pd_clothing" / "shared" / "shops.lua"
 GUNS_SHOPS = RESOURCES / "[custom]" / "pd_guns" / "data" / "shops.tsv"
 TATTOO_SHOPS = RESOURCES / "[custom]" / "pd_tattoo" / "data" / "shops.tsv"
 TATTOO_LABELS = RESOURCES / "[custom]" / "pd_tattoo" / "data" / "labels.tsv"
+BARBER_SHOPS = RESOURCES / "[custom]" / "pd_barber" / "data" / "shops.tsv"
+BARBER_LABELS = RESOURCES / "[custom]" / "pd_barber" / "data" / "labels.tsv"
 
 
 def num(value) -> str:
@@ -192,6 +194,37 @@ def main():
             "0", "24", "0", "-", name,
         ])
         report.append(f"| {post} | `{f[2]}` | {area} | {name} | {f[10]} |")
+    # Barber shops: pd_barber has Rockstar's spot for the barber (tools/barber); the till and bag are measured.
+    # Ours (GTA Online doesn't let you rob them): the barber is like a 24/7 clerk, as the tattoo artists are.
+    report += ["", "## Barber shops", "", "| id | key | area | shop | barber |", "|---|---|---|---|---|"]
+    labels = {}
+    if BARBER_LABELS.exists():
+        for line in BARBER_LABELS.read_text(encoding="utf-8").splitlines():
+            f = line.split("	")
+            if f[0] == "label" and len(f) > 2:
+                labels[f[1]] = f[2]
+    for line in BARBER_SHOPS.read_text(encoding="utf-8").splitlines() if BARBER_SHOPS.exists() else []:
+        f = line.split("	")
+        if f[0] != "shop":
+            continue
+        post += 1
+        layout = rules.BARBER_LAYOUT[f[3]]
+        pos, facing = [float(f[13]), float(f[14]), float(f[15])], float(f[16]) % 360.0
+        till, bag = in_frame(pos, facing, layout["till"]), in_frame(pos, facing, layout["bag"])
+        clerk = [pos[0], pos[1], pos[2] + 1.0]
+        name, area = labels.get(f[5], f[5]), f[47].replace("_", " ")
+        rows.append([
+            "post", str(post), "barber", f[2], area, f[12].lower(),
+            *map(num, bag), "0",
+            *map(num, clerk), num(facing),
+            *map(num, bag), "0",
+            *map(num, till), num((facing + layout["tillTurn"]) % 360.0),
+            *map(num, clerk), num(facing),
+            str(attack), f[11], "0", "0", f[8], f[9], f[10],
+            "0", "24", "0", "-", name,
+        ])
+        report.append(f"| {post} | `{f[2]}` | {area} | {name} | {f[12]} |")
+    rules.KIND_LABELS.setdefault("barber", "Barber")
     rules.KIND_LABELS.setdefault("tattoo", "Tattoo Parlor")
     rules.KIND_LABELS.setdefault("guns", "Ammu-Nation")
     rules.KIND_LABELS.setdefault("clothes", "Clothes shop")

@@ -107,8 +107,9 @@ local lastTurn = 0
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
 function Rob.behaviours.idle(ped, post)
-    -- The gun shop clerk and the tattoo artist have their own manner (pd_guns/client/clerk.lua, pd_tattoo/client/artist.lua).
-    if post.kind == 'guns' or post.kind == 'tattoo' then return end
+    -- The gun shop clerk, the tattoo artist and the barber have their own manner (pd_guns/client/clerk.lua,
+    -- pd_tattoo/client/artist.lua, pd_barber/client/keeper.lua).
+    if post.kind == 'guns' or post.kind == 'tattoo' or post.kind == 'barber' then return end
     local player = cache.ped
     if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()
@@ -177,6 +178,14 @@ exports('servingAt', function(coords, range)
         if #(coords - post.clerk.xyz) <= (range or 8.0) then return Rob.state(post).state == 'idle' end
     end
     return true
+end)
+
+--- Is there a post of ours within `range` of a point? (pd_barber: use our clerk, or make its own.)
+exports('hasPostAt', function(coords, range)
+    for _, post in pairs(Rob.posts) do
+        if #(coords - post.clerk.xyz) <= (range or 8.0) then return true end
+    end
+    return false
 end)
 
 exports('devState', function()

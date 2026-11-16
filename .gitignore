@@ -66,5 +66,7 @@ Desktop.ini
 
 # Tattoo parlour menu screenshots (tools/tattoo/menu.py)
 /tools/tattoo/audit/
+# Barber shop screenshots (tools/barber/menu.py)
+/tools/barber/audit/
 # Car mod shop audit screenshots and crawl scratch (tools/carmod/shopcheck.py, menu.py, crawl.py)
 /tools/carmod/audit/

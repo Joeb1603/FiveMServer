@@ -1,6 +1,6 @@
 # Barber shops: build report
 
-Data version `4407268744`, made by `tools/barber/build.py` from `rs_barber.json` (Rockstar's barber script, run by `rockstar.py`) and the game dumps.
+Data version `04ccd989ea`, made by `tools/barber/build.py` from `rs_barber.json` (Rockstar's barber script, run by `rockstar.py`) and the game dumps.
 
 ## Shops
 

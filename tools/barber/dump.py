@@ -114,6 +114,8 @@ def cmd_tints() -> None:
     tints = live.lua(LUA_TINTS, timeout=30)
     for key in ("hairRgb", "makeupRgb", "secondary", "overlays"):
         tints[key] = listed(tints[key])
+    for key in ("hairRgb", "makeupRgb"):        # each colour comes back as {"1": r, "2": g, "3": b}
+        tints[key] = [listed(rgb) for rgb in tints[key]]
     for key in tints["barber"]:
         tints["barber"][key] = listed(tints["barber"][key])
     data["tints"] = tints
