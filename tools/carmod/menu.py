@@ -1,8 +1,10 @@
 """Drive the car mod shop in-game through the shop's dev hooks, which
 need no game window in front; tools/fivem/input.py sends real keys) and print the menu's state, optionally with a screenshot.
 
-    python tools/carmod/menu.py car 3 [sultan] [PLATE]   a fresh networked car at shop 3's entry, player driving
+    python tools/carmod/menu.py car 3 [sultan] [PLATE] [x,y,z,heading]   a fresh networked car at shop 3's
+                                                          entry (or there, to drive in with real keys), player driving
     python tools/carmod/menu.py enter 3                   bring the car in (the server's checks apply)
+    python tools/carmod/menu.py start 6                   the same without waiting (Benny's first visit runs ~50 s)
     python tools/carmod/menu.py down | up [n] | row 4 | find engine | select | back
     python tools/carmod/menu.py orbit 45                  turn the camera round the car
     python tools/carmod/menu.py leave                     drive out
@@ -48,9 +50,13 @@ def run(cmd: str, args: list) -> str:
         model = args[1] if len(args) > 1 else "sultan"
         plate = args[2] if len(args) > 2 else "PDTEST01"
         prefix = f"MODEL = {json.dumps(model)} SHOP = {int(arg or 3)} PLATE = {json.dumps(plate)}\n"
+        if len(args) > 3:
+            prefix += f"AT = vector4({args[3]})\n"
         return json.dumps(live.lua(prefix + SPAWN, timeout=60))
     if cmd == "enter":
         return json.dumps(live.lua(f"TriggerEvent('pd_carmod:client:devEnter', {int(arg)}) Wait(17000) {STATE}", timeout=60), indent=1)
+    if cmd == "start":
+        return json.dumps(live.lua(f"TriggerEvent('pd_carmod:client:devEnter', {int(arg)}) return true"))
     if cmd == "leave":
         return json.dumps(live.lua(f"TriggerEvent('pd_carmod:client:devLeave') Wait(8000) {STATE}", timeout=60), indent=1)
     if cmd == "state":

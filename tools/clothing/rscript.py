@@ -27,6 +27,7 @@ TOKEN = re.compile(r'''
   | (?P<ws>\s+)
 ''', re.S | re.X)
 ONE_LINE_IF = re.compile(r"#IF\s+(NOT\s+)?(\w+)(.*?)#\s*ENDIF", re.I)   # one typo writes `# ENDIF`
+ECHO = False    # dev: print their PRINTLN / CPRINTLN lines as the script runs (tools/carmod/online_probe.py)
 SILENT = {"CPRINTLN", "PRINTLN", "PRINTSTRING", "PRINTINT", "PRINTNL", "CDEBUG1LN", "CDEBUG2LN", "CDEBUG3LN", "CERRORLN",
           "CWARNINGLN", "SCRIPT_ASSERT", "ASSERTLN", "CASSERTLN", "UNUSED_PARAMETER", "NET_PRINT", "NET_NL", "DEBUG_PRINTCALLSTACK"}
 KEYWORDS_END = {"ENDIF", "ELIF", "ELSE", "ENDSWITCH", "CASE", "DEFAULT", "ENDREPEAT", "ENDWHILE", "ENDFOR",
@@ -796,6 +797,11 @@ class Script:
             return self.value(("call", str(target), node[2]), env)
         if kind == "call":
             if node[1] in SILENT:
+                if ECHO and node[1] in ("PRINTLN", "CPRINTLN"):     # dev: show their debug lines
+                    try:
+                        print("  [their PRINTLN]", "".join(str(self.value(a, env)) for a in node[2]))
+                    except Exception:            # noqa: BLE001 - a debug line that can't be worked out is skipped
+                        pass
                 return 0                     # debug output: its arguments aren't worth working out
             args = []
             for arg in node[2]:

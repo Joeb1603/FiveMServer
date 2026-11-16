@@ -1,8 +1,11 @@
 -- The shops' garage doors, as their script runs them: registered with the door system (their door data:
 -- model, place, automatic rate 25), locked shut while a car is being worked on (their intro), forced
--- open while it drives out (their outro), and otherwise unlocked, so the game opens them for a car by
--- itself. The server says which (GlobalState 'pdCarmod:door:<shop>' = 'shut' | 'open' | nil) and every
--- client near the shop applies it to its own door system.
+-- open while it drives out (their outro). The server says which (GlobalState 'pdCarmod:door:<shop>' =
+-- 'shut' | 'open') and every client near the shop applies it to its own door system.
+-- Otherwise their CHECK_CARMOD_SHOP_ENTRY keeps the door locked (so a refused or wanted car faces a shut
+-- door) unless someone is in: a player inside the shop, the player's last car inside, or a player's car
+-- in the doorway while the door is open (IS_CARMOD_VEHICLE_INTERSECTING_SHOP_DOOR). Online shares that
+-- through a shop flag; here every client works it out for the players it can see.
 
 local DOOR_UNLOCKED, DOOR_LOCKED = 0, 1
 local NEAR = 90.0
@@ -22,12 +25,44 @@ local function apply(shopId, state)
             DoorSystemSetHoldOpen(h, false)
             DoorSystemSetDoorState(h, DOOR_LOCKED, false, true)
             DoorSystemSetOpenRatio(h, 0.0, false, true)
+        elseif state == 'locked' then
+            DoorSystemSetHoldOpen(h, false)
+            DoorSystemSetDoorState(h, DOOR_LOCKED, false, true)
         else
             DoorSystemSetHoldOpen(h, false)
             DoorSystemSetDoorState(h, DOOR_UNLOCKED, false, true)
         end
     end
-    applied[shopId] = state or 'none'
+    applied[shopId] = state
+end
+
+local interiors = {} -- shop id -> interior id (found from the mechanic's spot, inside the shop)
+
+local function inShop(shop, id, entity)
+    if not interiors[id] or interiors[id] == 0 then interiors[id] = GetInteriorAtCoords(shop.keeper.pos.x, shop.keeper.pos.y, shop.keeper.pos.z) end
+    return interiors[id] ~= 0 and GetInteriorFromEntity(entity) == interiors[id]
+end
+
+local function inDoorway(shop, id, veh)
+    local min, max = GetModelDimensions(GetEntityModel(veh))
+    local door = shop.doors[1]
+    return #(GetEntityCoords(veh) - door.pos) <= (max.y - min.y) and DoorSystemGetOpenRatio(hashOf(id, 1)) > 0.1
+end
+
+-- Their rule for a door nobody is being served behind: free while someone is in, else locked.
+local function freeOrLocked(shop, id)
+    for _, player in ipairs(GetActivePlayers()) do
+        local ped = GetPlayerPed(player)
+        if inShop(shop, id, ped) then return 'free' end
+        local veh = GetVehiclePedIsIn(ped, false)
+        if veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped and inDoorway(shop, id, veh) then return 'free' end
+    end
+    local last = GetPlayersLastVehicle()
+    if last ~= 0 and DoesEntityExist(last) and IsVehicleSeatFree(last, -1)
+        and (inShop(shop, id, last) or inDoorway(shop, id, last)) then
+        return 'free'
+    end
+    return 'locked'
 end
 
 local function register(shopId, shop)
@@ -63,8 +98,8 @@ CreateThread(function()
             if #shop.doors > 0 then
                 if #(here - shop.doors[1].pos) < NEAR then
                     register(id, shop)
-                    local state = GlobalState['pdCarmod:door:' .. id]
-                    if applied[id] ~= (state or 'none') then apply(id, state) end
+                    local state = GlobalState['pdCarmod:door:' .. id] or freeOrLocked(shop, id)
+                    if applied[id] ~= state then apply(id, state) end
                 elseif applied[id] then
                     unregister(id)
                 end
@@ -86,5 +121,5 @@ exports('devDoors', function(shopId)
         local h = hashOf(shopId, i)
         out[i] = { registered = IsDoorRegisteredWithSystem(h), state = DoorSystemGetDoorState(h), ratio = DoorSystemGetOpenRatio(h) }
     end
-    return { server = GlobalState['pdCarmod:door:' .. shopId], doors = out }
+    return { server = GlobalState['pdCarmod:door:' .. shopId], applied = applied[shopId], doors = out }
 end)

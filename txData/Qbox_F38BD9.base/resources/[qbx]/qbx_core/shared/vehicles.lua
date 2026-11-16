@@ -2494,7 +2494,7 @@ return {
         hash = `faction`,
     },
     faction2 = {
-        name = 'Faction Rider',
+        name = 'Faction Custom', -- pd_core: was 'Faction Rider' (GTA's name; pd_carmod's Benny's shows it)
         brand = 'Willard',
         model = 'faction2',
         price = 77450,
@@ -5563,7 +5563,7 @@ return {
         hash = `sabregt`,
     },
     sabregt2 = {
-        name = 'Sabre GT',
+        name = 'Sabre Turbo Custom', -- pd_core: was 'Sabre GT' (GTA's name; pd_carmod's Benny's shows it)
         brand = 'Declasse',
         model = 'sabregt2',
         price = 77489,
@@ -7471,7 +7471,7 @@ return {
         hash = `virgo`,
     },
     virgo2 = {
-        name = 'Virgo Custom Classic',
+        name = 'Virgo Classic Custom', -- pd_core: was 'Virgo Custom Classic' (GTA's name; pd_carmod's Benny's shows it)
         brand = 'Dundreary',
         model = 'virgo2',
         price = 60758,
@@ -7480,7 +7480,7 @@ return {
         hash = `virgo2`,
     },
     virgo3 = {
-        name = 'Virgo Custom Classic',
+        name = 'Virgo Classic', -- pd_core: was 'Virgo Custom Classic' (GTA's name)
         brand = 'Dundreary',
         model = 'virgo3',
         price = 60554,

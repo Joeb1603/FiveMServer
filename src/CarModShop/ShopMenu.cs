@@ -34,7 +34,9 @@ namespace CarModShop
 
         private bool open;
         private int veh;
-        private string model, rootId, banner;
+        private string model, rootId, banner, kind = "lsc";
+        private Row confirming;                                  // Benny's upgrade row asked to confirm (their bConfirmSupermodUpgrade)
+        private readonly Pose pose = new Pose();
         private int cash, bank;
         private MenuPool pool;
         private readonly List<Shown> shown = new List<Shown>();
@@ -53,21 +55,22 @@ namespace CarModShop
 
         public ShopMenu()
         {
-            EventHandlers["pd_carmod:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
+            EventHandlers["pd_carmod:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
+            EventHandlers["pd_carmod:cs:switch"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnSwitch);
             EventHandlers["pd_carmod:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_carmod:cs:close"] += new Action<dynamic>(reason => Close(false));
             EventHandlers["pd_carmod:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
             {
                 if (name != GetCurrentResourceName()) return;
-                if (open) { Unpreview(); camera.Stop(); }
+                if (open) { Unpreview(); pose.Clear(veh); camera.Stop(); }
             });
             Exports.Add("csState", new Func<string>(DescribeState));
         }
 
         // ---- opening and closing -------------------------------------------------------------------
 
-        private async void OnOpen(dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic versionArg, dynamic cashArg, dynamic bankArg, dynamic bannerArg, dynamic interiorArg)
+        private async void OnOpen(dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic versionArg, dynamic cashArg, dynamic bankArg, dynamic bannerArg, dynamic interiorArg, dynamic kindArg)
         {
             if (open) Close(false);
             try
@@ -79,6 +82,8 @@ namespace CarModShop
                 rootId = (string)rootArg;
                 banner = (string)bannerArg;
                 camera.Interior = (string)interiorArg ?? "";
+                kind = (string)kindArg ?? "lsc";
+                confirming = null;
                 cash = Int(cashArg);
                 bank = Int(bankArg);
                 Page root;
@@ -119,6 +124,7 @@ namespace CarModShop
             open = false;
             Tick -= OnTick;
             Unpreview();
+            pose.Clear(veh);
             if (pool != null) pool.CloseAllMenus();
             camera.Stop();
             shown.Clear();
@@ -171,6 +177,13 @@ namespace CarModShop
                 item.SetRightLabel("");
                 if (row.Locked) { item.SetRightBadge(UIMenuItem.BadgeStyle.Lock); continue; }
                 if (row.Opens != null) continue;
+                if (row.Upgrade != null)
+                {
+                    // Their upgrade rows: a car icon for the model the car already is, else the price.
+                    if (row.Upgrade == model) item.SetRightBadge(UIMenuItem.BadgeStyle.Car);
+                    else item.SetRightLabel(Money(row.Price));
+                    continue;
+                }
                 if (CarState.Has(veh, row.Effect, backup)) item.SetRightBadge(UIMenuItem.BadgeStyle.Car);
                 else item.SetRightLabel(row.Price > 0 ? Money(row.Price) : Catalog.Text("ITEM_FREE"));
             }
@@ -201,12 +214,70 @@ namespace CarModShop
                 PlaySoundFrontend(-1, "SELECT", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
                 return;
             }
+            if (row.Upgrade != null) { SelectUpgrade(entry, index, row); return; }
             if (CarState.Has(veh, row.Effect, backup)) { Notify("You already have this."); return; }
             int total = cash + bank;
             if (row.Price > total) { Notify("You can't afford that."); PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true); return; }
             pending = nextRequest++;
             pendingRow = row;
             TriggerEvent("pd_carmod:lua:buy", pending, row.Page, row.Index, row.Price);
+        }
+
+        /// <summary>Their DO_STAGE_SUPERMOD on accept: the model the car already is (CMOD_HAVE), can't afford
+        /// (their text), else the first press asks to confirm (CMOD_SMOD_CONF with the model's name) and the
+        /// second upgrades.</summary>
+        private void SelectUpgrade(Shown entry, int index, Row row)
+        {
+            var item = entry.Menu.MenuItems[index];
+            if (row.Upgrade == model) { Notify(Catalog.Text("CMOD_HAVE")); return; }
+            if (row.Price > cash + bank)
+            {
+                Notify(Catalog.Text("CMOD_AFF_SM"));
+                PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+                return;
+            }
+            if (confirming != row)
+            {
+                confirming = row;
+                item.Description = Catalog.Text("CMOD_SMOD_CONF").Replace("~a~", RowText(row));
+                entry.Menu.UpdateDescription();
+                PlaySoundFrontend(-1, "SELECT", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+                return;
+            }
+            confirming = null;
+            item.Description = "";
+            pending = nextRequest++;
+            pendingRow = row;
+            TriggerEvent("pd_carmod:lua:upgrade", pending, row.Page, row.Index, row.Price);
+        }
+
+        /// <summary>The upgrade went through: the car is the new one, and the menu starts again from its main
+        /// page (theirs goes back to CMM_MOD with the new car).</summary>
+        private void OnSwitch(dynamic requestArg, dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic cashArg, dynamic bankArg)
+        {
+            if (!open || Int(requestArg) != pending) return;
+            pending = 0;
+            pendingRow = null;
+            cash = Int(cashArg);
+            bank = Int(bankArg);
+            Unpreview();
+            pose.Clear(veh);
+            veh = NetworkGetEntityFromNetworkId(Int(netArg));
+            model = (string)modelArg;
+            rootId = (string)rootArg;
+            Page root;
+            if (veh == 0 || rootId == null || !Catalog.Pages.TryGetValue(rootId, out root)) { Close(true); return; }
+            pool.CloseAllMenus();
+            shown.Clear();
+            pool = new MenuPool();
+            backup = null;
+            previewing = null;
+            lastShown = null;
+            lastSelection = -1;
+            Push(root, null);
+            camera.Target(root.Cam, root.Angle, root.Z, root.Radius, new Vector3(root.LookX, root.LookY, root.LookZ), root.MinZ, root.MaxZ);
+            camera.Start(veh);
+            Notify(Catalog.Text("CMOD_SUPERMOD2"));
         }
 
         private void OnResult(dynamic requestArg, dynamic okArg, dynamic messageArg, dynamic cashArg, dynamic bankArg)
@@ -236,7 +307,7 @@ namespace CarModShop
         private void Preview(Row row)
         {
             Unpreview();
-            if (row == null || row.Opens != null || row.Effect.Count == 0) return;
+            if (row == null || row.Opens != null || row.Upgrade != null || row.Effect.Count == 0) return;
             backup = CarState.Snapshot(veh, row.Effect.Keys);
             CarState.Apply(veh, row.Effect);
             previewing = row;
@@ -279,8 +350,16 @@ namespace CarModShop
                 lastShown = current;
                 lastSelection = selection;
                 var row = selection >= 0 && selection < current.Rows.Count ? current.Rows[selection] : null;
+                if (confirming != null && confirming != row)
+                {
+                    // Moving off the row drops the question (theirs rebuilds the menu without it).
+                    int at = current.Rows.IndexOf(confirming);
+                    if (at >= 0) { current.Menu.MenuItems[at].Description = ""; current.Menu.UpdateDescription(); }
+                    confirming = null;
+                }
                 Preview(row);
                 var p = current.Page;
+                pose.Set(veh, row != null && row.Pose != null ? row.Pose : p.Pose);
                 bool rowCam = row != null && row.Cam != null;
                 camera.Target(rowCam ? row.Cam : p.Cam, rowCam ? row.CamAngle : p.Angle, rowCam ? row.CamZ : p.Z, p.Radius,
                     new Vector3(p.LookX, p.LookY, p.LookZ), p.MinZ, p.MaxZ);
@@ -360,7 +439,8 @@ namespace CarModShop
         private string DescribeState()
         {
             var sb = new StringBuilder("{");
-            sb.Append("\"open\":").Append(open ? "true" : "false");
+            sb.Append("\"open\":").Append(open ? "true" : "false").Append(",\"kind\":\"").Append(kind)
+              .Append("\",\"model\":\"").Append(Esc(model)).Append("\",\"confirming\":").Append(confirming != null ? "true" : "false");
             var current = open ? Visible() : null;
             if (current != null)
             {
@@ -373,6 +453,7 @@ namespace CarModShop
                     if (i > 0) sb.Append(',');
                     sb.Append("{\"text\":\"").Append(Esc(RowText(r))).Append("\",\"price\":").Append(r.Price)
                       .Append(",\"opens\":").Append(r.Opens != null ? "true" : "false")
+                      .Append(",\"upgrade\":").Append(r.Upgrade != null ? "\"" + r.Upgrade + "\"" : "null")
                       .Append(",\"fitted\":").Append(r.Opens == null && CarState.Has(veh, r.Effect, backup) ? "true" : "false").Append('}');
                 }
                 sb.Append(']');

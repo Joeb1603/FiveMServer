@@ -65,6 +65,7 @@ CAMS = ["MOD_CAM_FRONT", "MOD_CAM_REAR", "MOD_CAM_SIDE_L", "MOD_CAM_SIDE_R", "MO
 PRICE_CLASSES = ["MPV_STANDARD", "MPV_SPORT", "MPV_SUV", "MPV_SPECIAL", "MPV_BIKE"]
 MOD_SLOTS = 50
 VEH = 1                 # the stand-in car's entity id
+PLAYER_HASH = 1234567   # the player's network hash (Online): the "Player_Vehicle" decorator on the car holds it
 # Where the stand-in car stands while their camera code looks at it (high above the sea, facing north).
 CAR_AT = (0.0, 0.0, 1000.0)
 
@@ -89,6 +90,10 @@ class CarScript(Script):
     def invoke(self, name, args):
         if name not in self.natives and name.upper() in self.natives:
             name = name.upper()                 # names ignore case in their language
+        # IS_MP_LOWRIDER_PACK_PRESENT and the like (script_MISC.sch, not loaded): IS_DLC_PRESENT of that
+        # pack. Every DLC is in the game.
+        if name not in self.natives and name not in self.where and re.fullmatch(r"IS_\w+_PACK_PRESENT", name.upper()):
+            return True
         if name not in self.natives and name not in self.where:
             self.unknown[name] += 1
             return 0
@@ -138,6 +143,10 @@ class CarMod:
         self.enums = self.script.enums
         self.script.script_globals.update(script_level_names(FILES[0]))
         self.script.script_globals.update(script_level_names("singleplayer/include/globals/shop_globals.sch"))
+        # Online's global structs (not named g_...): the personal vehicle, the script host's and players'
+        # broadcast data.
+        self.script.script_globals.update({"MPGlobalsAmbience", "MPGlobals", "MPGlobalsInteractions", "GlobalplayerBD",
+                                           "GlobalplayerBD_FM", "GlobalServerBD", "serverBD", "playerBD"})
         self.enum_counts = enum_counts(ENUM_FILES + FILES)
         for rel in ENUM_FILES + FILES:          # CONST_FLOAT too (the interpreter's enum reader takes CONST_INT only)
             text = (rscript.SOURCE / rel).read_text(encoding="latin-1")
@@ -155,38 +164,66 @@ class CarMod:
                 if name not in self.enums and isinstance(self.enums.get(other), int):
                     self.enums[name] = self.enums[other]
         self.load_tunables()
+        # The car mod shop's globals declared with a starting value (FLOAT g_fFORCED_CarModCamera_MaxHRadius
+        # = -1.0, "not forced"): the interpreter would start them at 0, which their camera takes as a limit.
+        self.declared = {}
+        text = (rscript.SOURCE / "singleplayer/include/globals/shop_globals.sch").read_text(encoding="latin-1")
+        for kind, name, value in re.findall(r"^\s*(FLOAT|INT|BOOL)\s+(g_\w+)\s*=\s*([-\w.]+)", text, re.M):
+            if kind == "BOOL":
+                self.declared[name] = value.upper() == "TRUE"
+            elif re.fullmatch(r"-?\d+(\.\d*)?", value):
+                self.declared[name] = float(value) if kind == "FLOAT" else int(value)
+            else:
+                self.declared[name] = self.enums.get(value, 0)
+
+    TUNABLE_STRUCTS = {"g_structMPScriptTunables": "g_sMPTunables", "g_structMPScriptTunableGroups": "g_sMPTunableGroups"}
 
     def load_tunables(self) -> None:
+        """The tunables' defaults, one global per struct of MP_globals_Tunables.sch (g_sMPTunables, and the
+        group modifiers in g_sMPTunableGroups that Online's prices multiply by)."""
         text = (rscript.SOURCE / TUNABLES).read_text(encoding="latin-1")
-        body = text[text.index("STRUCT g_structMPScriptTunables"):]
-        tunables = Struct()
         pattern = re.compile(r"^\s*(INT|FLOAT|BOOL)\s+(\w+)\s*=\s*([^\s/]+)", re.M)
-        for kind, name, value in pattern.findall(rscript.preprocess(body.splitlines())):
-            if kind == "BOOL":
-                tunables[name] = value.upper() == "TRUE"
-            else:
-                try:
-                    tunables[name] = float(value) if kind == "FLOAT" else int(value, 0)
-                except ValueError:
-                    tunables[name] = self.enums.get(value, 0)
-        self.script.globals["g_sMPTunables"] = tunables
+        self.tunable_globals = []
+        for struct, name in self.TUNABLE_STRUCTS.items():
+            start = re.search(r"^STRUCT\s+" + struct + r"\b", text, re.M).start()
+            body = text[start:text.index("ENDSTRUCT", start)]
+            tunables = Struct()
+            for kind, field, value in pattern.findall(rscript.preprocess(body.splitlines())):
+                if kind == "BOOL":
+                    tunables[field] = value.upper() == "TRUE"
+                else:
+                    try:
+                        tunables[field] = float(value) if kind == "FLOAT" else int(value, 0)
+                    except ValueError:
+                        tunables[field] = self.enums.get(value, 0)
+            self.script.globals[name] = tunables
+            self.tunable_globals.append(name.lower())
 
     # ---- the stand-in car ----------------------------------------------------------------------------
 
-    def use(self, name: str) -> None:
-        """Make the stand-in car one model of the dump, sitting in a fresh shop session."""
+    def use(self, name: str, shop: str = "CARMOD_SHOP_06_BT1") -> None:
+        """Make the stand-in car one model of the dump, sitting in a fresh session of a shop."""
         self.car = self.cars.get(name.lower(), {})
         self.model = Sym(name.upper())
+        self.shop = shop
         g = self.script.globals
         for key in list(g.keys()):
-            if key not in ("g_smptunables",):
+            if key not in self.tunable_globals:
                 del g[key]
-        g["sData"] = Struct(vehMod=VEH, eMenu=self.enums["CMM_MAIN"], sShopInfo=Struct(eShop=self.enums["CARMOD_SHOP_06_BT1"]),
+        g.update(self.declared)                    # the shop globals' starting values (e.g. no forced camera: -1)
+        g["sData"] = Struct(vehMod=VEH, eMenu=self.enums["CMM_MAIN"], sShopInfo=Struct(eShop=self.enums[shop]),
                             sBrowseInfo=Struct(), iPersonalCarModVar=0, eModSlot=-1)
         g["g_ModVehicle"] = VEH
-        g["g_eModShopName"] = self.enums["CARMOD_SHOP_06_BT1"]
+        g["g_eModShopName"] = self.enums[shop]
         g["g_bInMultiplayer"] = self.online
-        g["g_eModPriceVariation"] = self.price_class()
+        if self.online:
+            # The car is the player's current personal vehicle, saved in slot 0 of their garage records
+            # with its own model (IS_VEHICLE_MODEL_MATCHES_SAVE_DATA_VEH_MODEL).
+            g["MPGlobalsAmbience"] = Struct(vehPersonalVehicle=VEH)
+            g["g_MpSavedVehicles"] = Struct({0: Struct(iVehicleBS=0, vehicleSetupMP=Struct(VehicleSetup=Struct(eModel=self.model)))})
+        # Their price class: Online works it out per model (GET_PRICE_VARIATION_FOR_CATALOGUE, as their
+        # shop does on entering); story mode goes by the mod kit's type.
+        g["g_eModPriceVariation"] = self.call("GET_PRICE_VARIATION_FOR_CATALOGUE") if self.online else self.price_class()
 
     def price_class(self) -> int:
         """Their story-mode price class: from the mod kit's type (GET_PRICE_VARIATION_FOR_CATALOGUE)."""
@@ -299,6 +336,24 @@ class CarMod:
                 return 0
             return answer
 
+        def stat_name(value) -> str:
+            return str(value) if isinstance(value, Sym) else self.enum_name("MP_STAT_", value)
+
+        def mp_int_stat(script, v, c):
+            # A shop's flags (SHOP_S_FLAG_*): only "available" set (Benny's is unlocked).
+            if stat_name(v[0]).startswith("MP_STAT_SHOPFM_"):
+                return 1 << int(self.enums.get("SHOP_S_FLAG_SHOP_AVAILABLE", 0))
+            return 0
+
+        def mp_bool_stat(script, v, c):
+            return stat_name(v[0]) == "MP_STAT_HAS_WATCHED_BENNY_CUTSCE"
+
+        def decor_exists(script, v, c):
+            return v[0] == VEH and str(v[1]) == "Player_Vehicle"
+
+        def decor_int(script, v, c):
+            return PLAYER_HASH if v[0] == VEH and str(v[1]) == "Player_Vehicle" else 0
+
         def ground(script, v, c):
             if len(c) > 1 and c[1] is not None:
                 c[1].set(CAR_AT[2] - 0.6)
@@ -377,6 +432,28 @@ class CarMod:
             # Their camera: recorded.
             "SET_CAM_COORD": record("coord"), "POINT_CAM_AT_COORD": record("at"), "SET_CAM_FOV": record("fov"),
             "SET_CAM_ROT": record("rot"), "POINT_CAM_AT_ENTITY": record("atEntity"),
+            # GTA Online (only asked when NETWORK_IS_GAME_IN_PROGRESS is true): freemode, every DLC in the
+            # game present, the shops unlocked (Benny's first opens after Lamar's mission), Benny's first-
+            # visit cutscene already seen (the menu walk starts after it), and the car the player's own
+            # current personal vehicle (theirs asks for that before an upgrade).
+            "GET_CURRENT_GAMEMODE": lambda script, v, c: self.enums.get("GAMEMODE_FM", 0),
+            "IS_DLC_PRESENT": const(True),
+            "GET_MP_INT_CHARACTER_STAT": mp_int_stat, "GET_MP_BOOL_CHARACTER_STAT": mp_bool_stat,
+            "DECOR_IS_REGISTERED_AS_TYPE": const(True), "DECOR_EXIST_ON": decor_exists, "DECOR_GET_INT": decor_int,
+            "NETWORK_HASH_FROM_PLAYER_HANDLE": const(PLAYER_HASH), "NETWORK_HANDLE_FROM_PLAYER": const(0),
+            "GET_VEHICLE_NUMBER_PLATE_TEXT": const("PDTEST01"),
+            "GET_PED_IN_VEHICLE_SEAT": lambda script, v, c: 2 if v[1] == -1 else 0,
+            "IS_VEHICLE_SEAT_FREE": lambda script, v, c: v[1] != -1,
+            # The network: the car is a networked entity this client controls; this client hosts the shop
+            # script; it is the only player (player 0).
+            "NETWORK_GET_ENTITY_IS_NETWORKED": lambda script, v, c: v[0] == VEH,
+            "NETWORK_HAS_CONTROL_OF_ENTITY": lambda script, v, c: v[0] == VEH,
+            "NETWORK_REQUEST_CONTROL_OF_ENTITY": const(True), "NETWORK_IS_HOST_OF_THIS_SCRIPT": const(True),
+            "INT_TO_PLAYERINDEX": first, "IS_NET_PLAYER_OK": lambda script, v, c: v[0] == 0,
+            "NETWORK_GET_NUM_CONNECTED_PLAYERS": const(1), "NETWORK_IS_PLAYER_ACTIVE": lambda script, v, c: v[0] == 0,
+            # Online asks for a garage space before an upgrade (the custom car becomes a saved vehicle);
+            # here every character can keep any car.
+            "DOES_PLAYER_OWN_VEHICLE_STORAGE_FOR_VEHICLE_MODEL": const(True),
         }
 
     # ---- helpers -------------------------------------------------------------------------------------
@@ -404,12 +481,52 @@ def write(name: str, data, zipped: bool = False) -> None:
     (HERE / name).write_bytes(gzip.compress(raw, mtime=0) if zipped else raw)
 
 
+def bennys_cutscene(cm: "CarMod") -> list:
+    """Their first-visit Benny cutscene (PROCESS_CUTSCENE_BENNYS_GARAGE), run to its end with the network
+    clock stepped and the camera calls recorded, in order: [(call, args)]."""
+    clock = {"t": 0}
+    calls = []
+
+    def rec(kind):
+        def answer(script, v, c):
+            calls.append([kind, [vec(x) if isinstance(x, (Struct, Vec)) else x for x in v]])
+            return len(calls) + 100 if kind == "createWithParams" else 0
+        return answer
+
+    def now(script, v, c):
+        clock["t"] += 100
+        return clock["t"]
+
+    n = cm.script.natives
+    keep = {k: n.get(k) for k in ("GET_NETWORK_TIME_ACCURATE", "GET_TIME_DIFFERENCE", "SET_CAM_PARAMS", "CREATE_CAM",
+                                  "CREATE_CAM_WITH_PARAMS", "ADD_CAM_SPLINE_NODE_USING_CAMERA", "SHAKE_CAM",
+                                  "SET_CAM_SPLINE_SMOOTHING_STYLE", "DOES_CAM_EXIST")}
+    n.update({"GET_NETWORK_TIME_ACCURATE": now, "GET_TIME_DIFFERENCE": lambda script, v, c: v[0] - v[1],
+              "SET_CAM_PARAMS": rec("params"), "CREATE_CAM": rec("create"), "CREATE_CAM_WITH_PARAMS": rec("createWithParams"),
+              "ADD_CAM_SPLINE_NODE_USING_CAMERA": rec("splineNode"), "SHAKE_CAM": rec("shake"),
+              "SET_CAM_SPLINE_SMOOTHING_STYLE": rec("smoothing"), "DOES_CAM_EXIST": lambda script, v, c: False})
+    g = cm.script.globals
+    g["MPGlobalsInteractions"] = Struct(iPreCutsceneState=0, SyncedInteractionStartTime=0)
+    g["sData"]["sEntryInfo"] = Struct(camID=7)
+    for _ in range(2000):
+        if g["MPGlobalsInteractions"]["iPreCutsceneState"] == 99:
+            break
+        cm.call("PROCESS_CUTSCENE_BENNYS_GARAGE")
+    for k, fn in keep.items():
+        if fn is None:
+            n.pop(k, None)
+        else:
+            n[k] = fn
+    return calls
+
+
 def cmd_shops() -> list:
-    """The five story-mode shops, as their script places them (base layouts moved to each shop)."""
-    cm = CarMod()
-    cm.use("sultan")
+    """The five story-mode shops and Benny's (GTA Online only, asked as Online runs it), as their script
+    places them (base layouts moved to each shop)."""
     shops = []
-    for key in SHOPS:
+    for key in SHOPS + ["CARMOD_SHOP_SUPERMOD"]:
+        cm = CarMod(online=key == "CARMOD_SHOP_SUPERMOD")
+        cm.use("sultan", key)
         shop = cm.enums[key]
         cm.script.globals["sData"]["sShopInfo"]["eShop"] = shop
         info = cm.ref(Struct(sShopInfo=Struct(eShop=shop), iPersonalCarModVar=0))
@@ -442,7 +559,16 @@ def cmd_shops() -> list:
             door = cm.call("GET_DOOR_DATA", name)
             doors.append({"model": str(door["model"]), "pos": vec(door["coords"]),
                           "rate": round(door["automaticRate"] or 0.0, 3)})
-        shops.append({"key": key, "doors": doors, "interior": cm.call("GET_SHOP_INTERIOR_TYPE", shop), "coords": vec(cm.call("GET_SHOP_COORDS", shop)),
+        pos, rot = cm.ref(Vec()), cm.ref(Vec())
+        lamp = None
+        if cm.run("GET_CARMOD_SHOP_LAMP_ORIENTATION", shop, pos, rot):
+            lamp = {"model": str(cm.call("GET_CARMOD_SHOP_LAMP_MODEL", shop)), "pos": vec(pos.get()),
+                    "heading": round(as_vec(rot.get())["z"], 4) if as_vec(rot.get()) else 0.0,
+                    "hideMap": key == "CARMOD_SHOP_SUPERMOD"}       # their CREATE_MODEL_HIDE: Benny's only
+        extra = {}
+        if key == "CARMOD_SHOP_SUPERMOD":
+            extra["cutscene"] = bennys_cutscene(cm)
+        shops.append({"key": key, "doors": doors, "lamp": lamp, **extra, "interior": cm.call("GET_SHOP_INTERIOR_TYPE", shop), "coords": vec(cm.call("GET_SHOP_COORDS", shop)),
                       "name": cm.call("GET_SHOP_NAME", shop), "entry": entry,
                       "spray": [vec(a2.get()), vec(b2.get()), round(w2.get(), 4)],
                       "keeper": {"model": str(keeper["model"]), "pos": vec(keeper["vPosIdle"]), "heading": round(keeper["fHeadIdle"] or 0.0, 4)},

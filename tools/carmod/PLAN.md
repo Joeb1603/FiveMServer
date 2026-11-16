@@ -156,3 +156,5 @@ Built: M0 to M7 in one run. What turned out differently from the plan:
 Checked in game (one client): driving in and out at Burton (intro and outro along their routes), Beeker's (no cutscene, its own banner), the menu's own text (`MOD_MNU`), a sedan, an SUV and a bike, spoilers, engine, respray (75 metallic colours), sport rims with their side camera, buying from cash, saving on an owned car (`player_vehicles.mods`), every shop photographed (`shopcheck.py`), and 14 server refusals (`snippets/carmod_refusals.lua`: no visit, unknown shop, not a vehicle, wrong shop, wanted, police car, unknown page, another car's page, row out of range, category row, wrong and negative price, stale data, a non-number row) plus a purchase with no money.
 
 Not verified: see "Known issues" in `CLAUDE.md`.
+
+Later: Benny's Original Motor Works was added as a sixth shop (`tools/carmod/BENNYS.md`). On the way, the entry (their heading rule, the halt, refusals as help text, doors locked unless someone is in), paying (cash then bank together) and the $350 placeholder rows (now their Online price) were put right for these five shops too.

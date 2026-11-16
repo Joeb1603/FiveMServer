@@ -92,34 +92,31 @@ def effect_text(effect: dict) -> str:
     return " ".join(parts) or "-"
 
 
-def main() -> None:
-    shops = json.loads((HERE / "rs_shops.json").read_text(encoding="utf-8"))["shops"]
-    source = HERE / "audit" / "rs_menus.partial.json.gz" if "--partial" in sys.argv else HERE / "rs_menus.json.gz"
-    menus = json.loads(gzip.decompress(source.read_bytes()))
-    dump = json.loads(gzip.decompress((HERE / "raw" / "dump.json.gz").read_bytes()))
-    text = dump.get("text", {})
+def pose_text(pose: dict) -> str:
+    """What their code does to the car while a page (or row) is open: doors=4,5 raise=2:0.5 scenes=A,B."""
+    if not pose:
+        return "-"
+    parts = []
+    if pose.get("doors"):
+        parts.append("doors=" + ",".join(str(d) for d in pose["doors"]))
+    if pose.get("raise"):
+        parts.append("raise=" + ",".join(f"{w}:{num(f)}" for w, f in pose["raise"].items()))
+    if pose.get("scenes"):
+        parts.append("scenes=" + ",".join(pose["scenes"]))
+    return " ".join(parts) or "-"
+
+
+def sp_priced() -> set:
+    """The menus story mode prices (crawl.SP_PRICED: the CASEs of their GET_SP_CARMOD_MENU_OPTION_COST)."""
+    import crawl
+    return crawl.SP_PRICED
+
+
+def menu_rows_for(menus: dict, labels: set, missing: Counter, online_fill: bool) -> tuple:
+    """car / page / row rows of one shop kind's crawl. online_fill: a row story mode leaves at its $350
+    placeholder (a menu GET_SP_CARMOD_MENU_OPTION_COST has no case for) takes GTA Online's price."""
     pages, cars = menus["pages"], menus["cars"]
-
-    labels = set()
-    shop_rows = []
-    for index, shop in enumerate(shops, start=1):
-        ours = rules.SHOPS[shop["key"]]
-        e, k = shop["entry"], shop["keeper"]
-        shop_rows.append(["shop", index, shop["key"], ours["area"], shop["interior"], *map(num, shop["coords"]), shop["name"],
-                          ours["banner"], ours["blip"], *map(num, e[0]), *map(num, e[1]), num(e[2]),
-                          k["model"], *map(num, k["pos"]), num(k["heading"])])
-        labels.add(shop["name"])
-        for door in shop.get("doors", []):
-            shop_rows.append(["door", index, door["model"].lower(), *map(num, door["pos"]), num(door["rate"])])
-        for which in ("intro", "outro"):
-            cut = shop[which]
-            if cut["car"] == [0.0, 0.0, 0.0]:
-                continue
-            shop_rows.append(["cut", index, which, *map(num, cut["car"]), num(cut["heading"]), *map(num, cut["cam1"]),
-                              *map(num, cut["rot1"]), num(cut["fov1"]), *map(num, cut["cam2"]), *map(num, cut["rot2"]),
-                              num(cut["fov2"]), cut["ms"], ours.get("routes", {}).get(which, "-")])
-
-    # Only the pages some car's menu reaches.
+    priced = sp_priced() if online_fill else set()
     reach, stack = set(), [c["root"] for c in cars.values() if c.get("root")]
     while stack:
         pid = stack.pop()
@@ -127,21 +124,20 @@ def main() -> None:
             continue
         reach.add(pid)
         stack += [r["opens"] for r in pages[pid]["rows"].values() if r.get("opens")]
-
-    menu_rows, missing = [], Counter()
+    rows, filled = [], 0
     for model in sorted(cars):
         car = cars[model]
         why = car.get("refused") or ("error" if car.get("error") else "")
         if model in rules.LEFT_OUT:
             why = "ours: " + rules.LEFT_OUT[model]
-        menu_rows.append(["car", model, car.get("root") if not why else "-", why or "-"])
+        rows.append(["car", model, car.get("root") if not why else "-", why or "-"])
     for pid in sorted(reach):
         page = pages[pid]
         cam = page.get("camera") or {}
         look = cam.get("look", [0, 0, 0])
-        menu_rows.append(["page", pid, page["menu"], page["control"], page["group"], field(page["title"]), cam.get("cam", "-"),
-                          num(cam.get("angle", 0.0)), num(cam.get("z", 0.0)), num(cam.get("r", 4.9225)),
-                          num(cam.get("minZ", 0.7)), num(cam.get("maxZ", 4.0)), *map(num, look)])
+        rows.append(["page", pid, page["menu"], page["control"], page["group"], field(page["title"]), cam.get("cam", "-"),
+                     num(cam.get("angle", 0.0)), num(cam.get("z", 0.0)), num(cam.get("r", 4.9225)),
+                     num(cam.get("minZ", 0.7)), num(cam.get("maxZ", 4.0)), *map(num, look), pose_text(page.get("pose"))])
         labels.add(page["title"])
         # A row that leaves part of what the page changes untouched means "as the car came in" for that
         # part: the crawl's car came in stock, so for mods, toggles and neons that is "none" (the stock
@@ -160,8 +156,8 @@ def main() -> None:
         page["order"] = sorted(page["order"])
         for index in page["order"]:
             row = page["rows"][str(index)]
-            if not row.get("opens") and not row.get("locked"):
-                effect = row.setdefault("effect", {})
+            effect = row.setdefault("effect", {})
+            if not row.get("opens") and not row.get("locked") and not row.get("upgrade"):
                 for key, slot in touched:
                     start = NEON_START[int(slot)] if key == "neon" else {"mods": -1, "var": False, "toggles": False}[key]
                     effect.setdefault(key, {}).setdefault(slot, start)
@@ -173,34 +169,140 @@ def main() -> None:
             if not price and not row.get("opens") and not row.get("locked"):
                 listed = page.get("costs", {}).get(str(index), 0)
                 price = listed if isinstance(listed, int) and listed > 0 else 0
+            if online_fill and price == 350 and page["menu"] not in priced:
+                online = page.get("online", {}).get(str(index))
+                if isinstance(online, int) and online > 0:
+                    price, filled = online, filled + 1
+            text = effect_text(effect)
+            if row.get("upgrade"):                    # Benny's: this row turns the car into its custom model
+                first = (row.get("ints") or [0])[0]
+                price = first if isinstance(first, int) else 0
+                text = f"up={row['upgrade']}"
             opens = row.get("opens") or "-"
             if opens != "-" and opens not in pages:
                 missing[opens] += 1
                 opens = "-"
             rcam = row.get("camera") or {}
-            menu_rows.append(["row", pid, index, field(row["label"]), field(row["right"]),
-                              ",".join(num(x) if isinstance(x, (int, float)) else str(x) for x in row.get("ints", [])) or "-",
-                              price, opens, num(bool(row.get("locked"))), num(rcam.get("angle", 0.0)), num(rcam.get("z", 0.0)),
-                              effect_text(row.get("effect") or {}), rcam.get("cam") or "-"])
+            rows.append(["row", pid, index, field(row["label"]), field(row["right"]),
+                         ",".join(num(x) if isinstance(x, (int, float)) else str(x) for x in row.get("ints", [])) or "-",
+                         price, opens, num(bool(row.get("locked"))), num(rcam.get("angle", 0.0)), num(rcam.get("z", 0.0)),
+                         text, rcam.get("cam") or "-", pose_text(row.get("pose")) if "pose" in row else "="])
             labels.update([row["label"], row["right"]])
+    return rows, reach, filled
+
+
+def upgrade_rows(menus: dict) -> list:
+    """Benny's conversions their menu offers (upgrade rows of the crawl), with what their
+    CONFIGURE_SUPERMOD_VEHICLE puts on the new car (rs_upgrades.json.gz, crawl.py upgrades):
+        upgrade <base> <custom> <stock effect> <copied fields>
+        when <base> <custom> <old field> <old value> <effect>"""
+    bases = {model: upgrades_of(menus, model) for model in menus["cars"]}   # which base car offers which custom
+    tables = json.loads(gzip.decompress((HERE / "rs_upgrades.json.gz").read_bytes()))["upgrades"]
+    out = []
+    for t in tables:
+        if t.get("error") or t["model"] not in bases.get(t["base"], set()):
+            continue
+        out.append(["upgrade", t["base"], t["model"], effect_text(t["stock"]), ",".join(t["copied"]) or "-"])
+        for key, table in sorted(t["when"].items()):
+            for value, changed in table.items():
+                out.append(["when", t["base"], t["model"], key, value.replace(" ", ""), effect_text(changed)])
+    return out
+
+
+def upgrades_of(menus: dict, model: str) -> set:
+    """The custom models a car's Benny's menu offers to turn it into."""
+    out, stack, seen = set(), [menus["cars"][model].get("root")], set()
+    while stack:
+        pid = stack.pop()
+        if not pid or pid in seen or pid not in menus["pages"]:
+            continue
+        seen.add(pid)
+        for row in menus["pages"][pid]["rows"].values():
+            if row.get("upgrade"):
+                out.add(row["upgrade"])
+            if row.get("opens"):
+                stack.append(row["opens"])
+    return out
+
+
+def shot_rows(index: int, shop: dict) -> list:
+    """Benny's first-visit cutscene (PROCESS_CUTSCENE_BENNYS_GARAGE, recorded by rockstar.py): a move from
+    where the intro's camera ended, then spline shots between two cameras, with their hand-held shake.
+        shot <id> <n> <from xyz> <from rot> <from fov> <to xyz> <to rot> <to fov> <ms> <shake>"""
+    shots, cams, nodes = [], {}, []
+    for i, (kind, args) in enumerate(shop.get("cutscene") or []):
+        if kind == "params":
+            intro = shop["intro"]
+            shots.append([intro["cam2"], intro["rot2"], intro["fov2"], args[1], args[2], args[3], args[4], 0.0])
+        elif kind == "createWithParams":
+            cams[100 + i + 1] = args[1:4]           # the recorder answered each new camera with 100 + its call number
+        elif kind == "splineNode":
+            nodes.append((cams.get(args[1]), args[2]))
+        elif kind == "shake" and nodes:
+            (a, _), (b, ms) = nodes[0], nodes[-1]
+            shots.append([a[0], a[1], a[2], b[0], b[1], b[2], ms, args[2]])
+            nodes = []
+    return [["shot", index, n, *map(num, s[0]), *map(num, s[1]), num(s[2]), *map(num, s[3]), *map(num, s[4]), num(s[5]),
+             s[6], num(s[7])] for n, s in enumerate(shots, start=1)]
+
+
+def main() -> None:
+    shops = json.loads((HERE / "rs_shops.json").read_text(encoding="utf-8"))["shops"]
+    source = HERE / "audit" / "rs_menus.partial.json.gz" if "--partial" in sys.argv else HERE / "rs_menus.json.gz"
+    menus = json.loads(gzip.decompress(source.read_bytes()))
+    bennys = json.loads(gzip.decompress((HERE / "rs_menus_bennys.json.gz").read_bytes()))
+    dump = json.loads(gzip.decompress((HERE / "raw" / "dump.json.gz").read_bytes()))
+    text = dump.get("text", {})
+
+    labels = set()
+    shop_rows = []
+    for index, shop in enumerate(shops, start=1):
+        ours = rules.SHOPS[shop["key"]]
+        e, k = shop["entry"], shop["keeper"]
+        shop_rows.append(["shop", index, shop["key"], ours["area"], shop["interior"], *map(num, shop["coords"]), shop["name"],
+                          ours["banner"], ours["blip"], *map(num, e[0]), *map(num, e[1]), num(e[2]),
+                          k["model"], *map(num, k["pos"]), num(k["heading"]), ours.get("kind", "lsc"),
+                          *map(num, ours.get("facing", (0.0, 360.0)))])
+        labels.add(shop["name"])
+        for door in shop.get("doors", []):
+            shop_rows.append(["door", index, door["model"].lower(), *map(num, door["pos"]), num(door["rate"])])
+        if shop.get("lamp"):
+            lamp = shop["lamp"]
+            shop_rows.append(["lamp", index, lamp["model"].lower(), *map(num, lamp["pos"]), num(lamp["heading"]),
+                              num(lamp["hideMap"])])
+        for which in ("intro", "outro"):
+            cut = shop[which]
+            if cut["car"] == [0.0, 0.0, 0.0]:
+                continue
+            shop_rows.append(["cut", index, which, *map(num, cut["car"]), num(cut["heading"]), *map(num, cut["cam1"]),
+                              *map(num, cut["rot1"]), num(cut["fov1"]), *map(num, cut["cam2"]), *map(num, cut["rot2"]),
+                              num(cut["fov2"]), cut["ms"], ours.get("routes", {}).get(which, "-")])
+        shop_rows += shot_rows(index, shop)
+
+    missing = Counter()
+    menu_rows, reach, filled = menu_rows_for(menus, labels, missing, online_fill=True)
+    bennys_rows, bennys_reach, _ = menu_rows_for(bennys, labels, missing, online_fill=False)
+    bennys_rows += upgrade_rows(bennys)
 
     labels.discard("")
     label_rows = [["label", key, text.get(key) or rules.LABELS.get(key, "")] for key in sorted(labels)]
 
-    files = {"shops": shop_rows, "menus": menu_rows, "labels": label_rows}
+    files = {"shops": shop_rows, "menus": menu_rows, "menus_bennys": bennys_rows, "labels": label_rows}
     body = {name: "\n".join("\t".join(str(x) for x in r) for r in rows) for name, rows in files.items()}
     version = hashlib.sha1("".join(body.values()).encode()).hexdigest()[:10]
     OUT.mkdir(parents=True, exist_ok=True)
     for name, text_ in body.items():
         (OUT / f"{name}.tsv").write_bytes(f"version\t{version}\n{text_}\n".encode("utf-8"))
 
-    write_report(shops, cars, pages, reach, missing, label_rows, version)
+    write_report(shops, menus["cars"], menus["pages"], reach, missing, label_rows, version, bennys, bennys_reach, filled)
     sizes = {name: (OUT / f"{name}.tsv").stat().st_size // 1024 for name in files}
     print(f"version {version}: {len(shops)} shops, {sum(1 for r in menu_rows if r[0] == 'car')} cars, "
-          f"{len(reach)} pages, {sum(1 for r in menu_rows if r[0] == 'row')} rows, sizes KB {sizes}")
+          f"{len(reach)} pages, {sum(1 for r in menu_rows if r[0] == 'row')} rows (LSC; {filled} story-mode $350 rows "
+          f"priced as Online); Benny's {len(bennys_reach)} pages, {sum(1 for r in bennys_rows if r[0] == 'upgrade')} upgrades; "
+          f"sizes KB {sizes}")
 
 
-def write_report(shops, cars, pages, reach, missing, label_rows, version) -> None:
+def write_report(shops, cars, pages, reach, missing, label_rows, version, bennys=None, bennys_reach=(), filled=0) -> None:
     refused = Counter(c.get("refused") or ("error: " + c["error"][:60] if c.get("error") else "") for c in cars.values())
     lines = [f"# Car mod shop data (version {version})", "",
              "Generated by `tools/carmod/build.py` from Rockstar's car mod script (run by `rockstar.py` and `crawl.py`) "
@@ -221,6 +323,26 @@ def write_report(shops, cars, pages, reach, missing, label_rows, version) -> Non
         lines.append(f"| {menu} | {n} |")
     if missing:
         lines += ["", f"Rows whose submenu was not walked (left out): {sum(missing.values())}"]
+    if filled:
+        lines += ["", f"{filled} LSC rows story mode leaves at its $350 placeholder take GTA Online's price."]
+    if bennys:
+        b_cars = bennys["cars"]
+        accepted = sorted(m for m, c in b_cars.items() if c.get("root"))
+        ups = []
+        for page in bennys["pages"].values():
+            for row in page["rows"].values():
+                if row.get("upgrade"):
+                    ups.append((row["upgrade"], (row.get("ints") or [0])[0]))
+        lines += ["", "## Benny's (GTA Online)", "", f"{len(accepted)} of {len(b_cars)} land vehicles accepted, "
+                  f"{len(bennys_reach)} pages.", "", "Accepted: " + ", ".join(accepted), "", "| Upgrade to | Price |", "|---|---|"]
+        for model, price in sorted(set(ups)):
+            lines.append(f"| {model} | {price:,} |" if isinstance(price, int) else f"| {model} | {price} |")
+        # The custom models Benny's makes out of another car: the dealer doesn't sell these
+        # (qbx_vehicleshop's blocklist, a pd_core edit: keep it in step with this list).
+        made = sorted({u for m, c in b_cars.items() if c.get("root") for u in upgrades_of(bennys, m) if u != m})
+        lines += ["", "Made only at Benny's (qbx_vehicleshop blocklist): " + ", ".join(f"'{m}'" for m in made)]
+        refused_b = Counter(c.get("refused") for c in b_cars.values() if c.get("refused"))
+        lines += ["", "| Benny's refusal | Cars |", "|---|---|"] + [f"| {w} | {n} |" for w, n in refused_b.most_common()]
     no_text = [r[1] for r in label_rows if not r[2]]
     lines += ["", f"## Labels", "", f"{len(label_rows)} labels, {len(no_text)} without English text in the dump: "
               + ", ".join(no_text[:60])]

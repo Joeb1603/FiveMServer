@@ -15,7 +15,12 @@ frame by frame for a stand-in car (rockstar.CarMod) with:
 Selecting a row is tried on a copy of the whole state (their globals and the car), so the walk never has
 to come back out of a submenu or undo a purchase.
 
-    python tools/carmod/crawl.py <model> [--depth N]    print the tree for one car
+    python tools/carmod/crawl.py <model> [--depth N] [--shop SUPERMOD]    print the tree for one car
+    python tools/carmod/crawl.py all [--shop SUPERMOD] [--workers N] [--fresh] [--retry]
+    python tools/carmod/crawl.py upgrades [--workers N]     Benny's conversions, field by field (rs_upgrades.json.gz)
+
+--shop SUPERMOD walks Benny's (CARMOD_SHOP_SUPERMOD), which only exists in GTA Online: their script runs
+as Online runs it (NETWORK_IS_GAME_IN_PROGRESS true, Online prices); the output is rs_menus_bennys.json.gz.
 """
 import copy
 import gzip
@@ -24,6 +29,7 @@ import json
 import math
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +39,19 @@ import rockstar  # noqa: E402
 from rscript import Struct, Sym, Vec, as_vec  # noqa: E402
 
 VEH = rockstar.VEH
+
+
+def sp_priced_menus() -> set:
+    """The menus their story-mode prices know (the CASEs of GET_SP_CARMOD_MENU_OPTION_COST); any other
+    falls through to its RETURN 350, a placeholder: story mode never sold those parts."""
+    text = (rockstar.rscript.SOURCE / "multiplayer/include/public/net_mod_value.sch").read_text(encoding="latin-1")
+    body = text[text.index("FUNC INT GET_SP_CARMOD_MENU_OPTION_COST"):]
+    body = body[:body.index("ENDFUNC")]
+    import re
+    return set(re.findall(r"CASE\s+(CMM_\w+)", body))
+
+
+SP_PRICED = sp_priced_menus()
 
 
 class Car:
@@ -77,10 +96,54 @@ class Car:
         return out
 
 
+FILLED = ("colours", "extra", "mod1", "mod2", "neon", "extras", "tint", "plate", "livery", "livery2", "xenon",
+          "interior", "dashboard", "smoke", "neonColour", "burst")
+
+
+def complete(items: dict, snaps: dict) -> None:
+    """A row's effect is measured against the car the walk drove in, and a page is shared with every car
+    that sees the same page. So a row that sets something to the value that car already had (its colour,
+    the page's wheel type) would lose it for every other car. Put back what the row sets:
+    - a row that fits a rim (mod 23/24) carries the wheel type its page set;
+    - a key (or a place of a colour list) that most of the page's rows set is set by the others too, to
+      the value they left on the car. Mod slots are left to the build ("stock" rows get the slot's none)."""
+    rows = {r: i for r, i in items.items() if "opens" not in i and not i.get("upgrade") and r in snaps}
+    for r, info in rows.items():
+        mods = info["effect"].get("mods") or {}
+        if ("23" in mods or "24" in mods) and "wheelType" not in info["effect"]:
+            info["effect"]["wheelType"] = snaps[r]["wheelType"]
+    if len(rows) < 3:
+        return
+    counts = Counter()
+    for info in rows.values():
+        for key, value in info["effect"].items():
+            if key not in FILLED:
+                continue
+            if isinstance(value, dict):
+                counts.update((key, sub) for sub in value)
+            else:
+                counts[(key, None)] += 1
+    for (key, sub), n in counts.items():
+        if n * 2 < len(rows) or n == len(rows):
+            continue
+        for r, info in rows.items():
+            effect, now = info["effect"], snaps[r][key]
+            if sub is None:
+                effect.setdefault(key, now)
+            elif key in Car.PARTS:
+                place = int(sub)
+                if place < len(now):
+                    effect.setdefault(key, {}).setdefault(sub, now[place])
+            elif isinstance(now, dict):
+                value = now.get(sub, now.get(int(sub)) if sub.lstrip("-").isdigit() else None)
+                effect.setdefault(key, {}).setdefault(sub, value)
+
+
 class Crawler:
-    def __init__(self, model: str):
-        self.cm = rockstar.CarMod()
-        self.cm.use(model)
+    def __init__(self, model: str, shop: str = "CARMOD_SHOP_06_BT1", online: bool = False):
+        self.cm = rockstar.CarMod(online=online)
+        self.cm.use(model, shop)
+        self.name = model
         self.row = self.cm.car
         self.car = Car(self.row)
         self.enums = self.cm.enums
@@ -90,6 +153,10 @@ class Crawler:
         self.bought = []              # purchases this frame
         self.frames = 0
         self.pages, self.cache = {}, {}
+        # What their code does to the car while a page is open, apart from the parts (Benny's opens the
+        # boot for the trunk and hydraulics, the bonnet for the engine bay, raises the rear...): kept apart
+        # from the car's state, so it never counts as part of a row's effect.
+        self.pose = {"doors": {}, "raise": {}, "scenes": []}
         self.install()
         g = self.cm.script.globals
         g["iTransactionState"] = self.enums.get("VEHICLE_MOD_TRANSACTION_INVALID", 0)
@@ -104,6 +171,13 @@ class Crawler:
         sd["bMenuInitialised"] = False
         sd["iMenuDepth"] = 1
         sd["sShopInfo"]["sCameras"] = Struct({0: Struct(camID=7)})   # the browse camera their intro made
+        sd["sBrowseInfo"]["eStage"] = self.enums.get("SHOP_BROWSE_STAGE_BROWSING", 0)   # past their intro
+        if shop == "CARMOD_SHOP_SUPERMOD":
+            # What their shop does on entry (carmod_shop_core 78860): the custom models this car can become.
+            models = Struct()
+            for i in range(int(self.cm.call("GET_NUM_SUPERMOD_VARIATION", self.cm.model) or 0)):
+                models[i] = self.cm.call("GET_VEHICLE_SUPERMOD_MODEL", self.cm.model, i)
+            g["eSupermodModel"] = models
 
     # ---- natives -------------------------------------------------------------------------------------
 
@@ -263,6 +337,16 @@ class Crawler:
             "CLEAR_VEHICLE_CUSTOM_SECONDARY_COLOUR": setter(lambda v: s().__setitem__("customSecondary", None)),
             "GET_IS_VEHICLE_PRIMARY_COLOUR_CUSTOM": lambda script, v, c: s()["customPrimary"] is not None,
             "GET_IS_VEHICLE_SECONDARY_COLOUR_CUSTOM": lambda script, v, c: s()["customSecondary"] is not None,
+            # The car's doors, its hydraulics' raise and the audio scenes, while a page is open.
+            "SET_VEHICLE_DOOR_OPEN": setter(lambda v: self.pose["doors"].__setitem__(int(v[1]), True)),
+            "SET_VEHICLE_DOOR_SHUT": setter(lambda v: self.pose["doors"].__setitem__(int(v[1]), False)),
+            "SET_VEHICLE_DOORS_SHUT": setter(lambda v: [self.pose["doors"].__setitem__(d, False) for d in list(self.pose["doors"])]),
+            "GET_VEHICLE_DOOR_ANGLE_RATIO": lambda script, v, c: 1.0 if self.pose["doors"].get(int(v[1])) else 0.0,
+            "IS_VEHICLE_DOOR_FULLY_OPEN": lambda script, v, c: bool(self.pose["doors"].get(int(v[1]))),
+            "SET_HYDRAULIC_SUSPENSION_RAISE_FACTOR": setter(lambda v: self.pose["raise"].__setitem__(int(v[1]), round(float(v[2]), 3))),
+            "START_AUDIO_SCENE": lambda script, v, c: (self.pose["scenes"].append(str(v[0])) if str(v[0]) not in self.pose["scenes"] else None, True)[1],
+            "STOP_AUDIO_SCENE": lambda script, v, c: (self.pose["scenes"].remove(str(v[0])) if str(v[0]) in self.pose["scenes"] else None, 0)[1],
+            "IS_AUDIO_SCENE_ACTIVE": lambda script, v, c: str(v[0]) in self.pose["scenes"],
             # The pad.
             "IS_CONTROL_JUST_PRESSED": pressed, "IS_CONTROL_PRESSED": pressed,
             "IS_DISABLED_CONTROL_JUST_PRESSED": pressed, "IS_DISABLED_CONTROL_PRESSED": pressed,
@@ -283,6 +367,8 @@ class Crawler:
             "CREATE_CAMERA": lambda script, v, c: 7, "DOES_CAM_EXIST": lambda script, v, c: v[0] == 7,
             # The shop.
             "PURCHASE_CARMOD_ITEM": purchase, "IS_CAR_APP_ORDER_PENDING": lambda script, v, c: False, "IS_SHOP_PED_OK": lambda script, v, c: True,
+            # A model's name in the game's text (Benny's upgrade rows): the dump's display label.
+            "GET_DISPLAY_NAME_FROM_VEHICLE_MODEL": lambda script, v, c: self.cm.cars.get(str(v[0]).lower(), {}).get("display", "CARNOTFOUND"),
             "PLAY_CARMOD_PED_AMBIENT_SPEECH": lambda script, v, c: 0, "WAIT": lambda script, v, c: 0,
         })
 
@@ -307,12 +393,26 @@ class Crawler:
         return self.cm.script.globals["sData"]
 
     def state(self):
-        return (copy.deepcopy(self.cm.script.globals), self.car.snapshot())
+        return (copy.deepcopy(self.cm.script.globals), self.car.snapshot(), copy.deepcopy(self.pose))
 
     def restore(self, snap) -> None:
         self.cm.script.globals.clear()
         self.cm.script.globals.update(copy.deepcopy(snap[0]))
         self.car.s = copy.deepcopy(snap[1])
+        self.pose = copy.deepcopy(snap[2])
+
+    def posed(self) -> dict:
+        """The pose now, without what is closed / not raised (empty when the car is as it came in)."""
+        out = {}
+        doors = sorted(d for d, opened in self.pose["doors"].items() if opened)
+        if doors:
+            out["doors"] = doors
+        lifted = {str(w): f for w, f in self.pose["raise"].items() if f}
+        if lifted:
+            out["raise"] = lifted
+        if self.pose["scenes"]:
+            out["scenes"] = sorted(self.pose["scenes"])
+        return out
 
     def page_rows(self) -> dict:
         """The rows the last menu build drew: {row: {"label", "right", "ints", "icons"}}."""
@@ -361,7 +461,9 @@ class Crawler:
     def walk(self, depth: int = 6) -> str:
         """The page open now (built this frame): all its rows and each row's submenu. Returns the page id
         in self.pages. A page that looks exactly like one walked before (same menu, rows and prices) is
-        that page: its rows aren't walked again, for this car or the next."""
+        that page: its rows aren't walked again. A list (no row opens a submenu) is shared with every car;
+        a page with submenus only within the car that walked it: two cars' category pages look the same,
+        but what their rows open doesn't (a car used to get the spoilers of the car walked before it)."""
         page = self.page_rows()
         page["menu"] = self.cm.enum_name("CMM_", self.sd["eMenu"])
         page["control"] = int(self.sd["sBrowseInfo"]["iControl"] or 0)
@@ -369,24 +471,40 @@ class Crawler:
         key = self.key()
         sign = json.dumps([key, page["title"], sorted((k, r["label"], r["right"], r["ints"]) for k, r in page["rows"].items())],
                           default=str)
-        if sign in self.cache:
-            return self.cache[sign]
-        self.cache[sign] = None                       # being walked: a loop back to it stays unresolved
+        entry = self.cache.setdefault(sign, {})
+        if "*" in entry:
+            return entry["*"]
+        if self.name in entry:
+            return entry[self.name]
+        entry[self.name] = None                       # being walked: a loop back to it stays unresolved
         # What their menu priced each row at when it built the page (sData.iOptionCost), fitted rows too:
         # a row that is already on the car is never bought by the walk, so this is its price.
         costs = self.sd["iOptionCost"]
         page["costs"] = {str(k): v for k, v in costs.items() if isinstance(k, int) and isinstance(v, int)}             if isinstance(costs, Struct) else {}
         self.frame()                                  # their preview loads a part one frame and fits it the next
         page["camera"] = self.camera()
+        page["pose"] = self.posed()
+        if not self.cm.online and page["menu"] not in SP_PRICED:
+            page["online"] = self.online_costs(page)
         current = self.sd["sBrowseInfo"]["iCurrentItem"]
-        items, order = {}, []
+        items, order, snaps = {}, [], {}
+        upgrades = page["menu"] in ("CMM_SUPERMOD", "CMM_SUPERMOD_TWO")
         for _ in range(len(page["rows"]) + 2):
             if current in items or not isinstance(current, int) or current < 0:
                 break
             order.append(current)
             here = self.state()
             info = {"effect": Car.diff(self.initial, self.car.s), "camera": self.camera()}
-            if depth > 0 and not page["rows"].get(current, {}).get("locked"):
+            snaps[current] = self.car.snapshot()
+            if self.posed() != page["pose"]:
+                info["pose"] = self.posed()           # a row that poses the car otherwise (a trunk with speakers)
+            if upgrades:
+                # Benny's upgrade: the row's custom model is their eSupermodModel[row]. Selecting it asks
+                # for confirmation and then replaces the car (PROCCESS_SUPERMOD_VEHICLE_UPGRADE): that is
+                # the shop's own code (pd_carmod), not walked here.
+                target = (self.cm.script.globals["eSupermodModel"] or Struct()).get(current)
+                info["upgrade"] = str(target).lower() if target not in (None, 0) else None
+            if depth > 0 and not upgrades and not page["rows"].get(current, {}).get("locked"):
                 self.frame("INPUT_FRONTEND_ACCEPT")
                 info["bought"] = self.bought[:]
                 opened = None
@@ -407,13 +525,35 @@ class Crawler:
                 break
             current = nxt
         page["order"] = order
+        complete(items, snaps)
         for row, info in items.items():
             page["rows"].setdefault(row, {"label": "", "right": "", "ints": [], "icons": []}).update(info)
         page["rows"] = {str(k): v for k, v in page["rows"].items()}
         pid = hashlib.sha1(json.dumps(page, sort_keys=True, default=str).encode()).hexdigest()[:12]
         self.pages[pid] = page
-        self.cache[sign] = pid
+        entry.pop(self.name, None)
+        entry["*" if not any(info.get("opens") for info in items.values()) else self.name] = pid
         return pid
+
+    def online_costs(self, page: dict) -> dict:
+        """What GTA Online charges for each row of a page story mode has no price for (their
+        GET_CARMOD_MENU_OPTION_COST as Online runs it, with Online's price class for this car)."""
+        cm, g = self.cm, self.cm.script.globals
+        keep = (cm.online, g["g_bInMultiplayer"], g["g_eModPriceVariation"])
+        menu = self.sd["eMenu"]
+        out = {}
+        try:
+            cm.online = True
+            g["g_bInMultiplayer"] = True
+            g["g_eModPriceVariation"] = cm.call("GET_PRICE_VARIATION_FOR_CATALOGUE")
+            for row in page["rows"]:
+                if isinstance(row, int):
+                    cost = cm.call("GET_CARMOD_MENU_OPTION_COST", menu, row)
+                    if isinstance(cost, (int, float)):
+                        out[str(row)] = int(cost)
+        finally:
+            cm.online, g["g_bInMultiplayer"], g["g_eModPriceVariation"] = keep
+        return out
 
     def refusal(self) -> str:
         """Why their shop turns this car away at the door, if it does (CAN_WE_USE_THIS_VEHICLE)."""
@@ -427,17 +567,28 @@ class Crawler:
         return self.walk(depth)
 
 
-_PAGES, _CACHE = {}, {}         # a worker process keeps the pages it has walked from one batch to the next
+# A worker process keeps the pages it has walked from one batch to the next, per shop: their camera and
+# prices differ between shops, so a page walked at one is never reused at another.
+_PAGES, _CACHE = {}, {}
+
+# The two kinds of shop: Los Santos Customs as story mode runs it, Benny's as GTA Online runs it.
+SHOPS = {"LSC": ("CARMOD_SHOP_06_BT1", False, "rs_menus.json.gz"),
+         "SUPERMOD": ("CARMOD_SHOP_SUPERMOD", True, "rs_menus_bennys.json.gz")}
 
 
-def crawl_models(models: list, depth: int = 6) -> dict:
+def shop_arg() -> str:
+    return sys.argv[sys.argv.index("--shop") + 1].upper() if "--shop" in sys.argv else "LSC"
+
+
+def crawl_models(models: list, depth: int = 6, kind: str = "LSC") -> dict:
     """Walk several cars in one process, sharing pages between them (and with earlier batches)."""
-    pages, cache, cars = _PAGES, _CACHE, {}
+    shop, online, _ = SHOPS[kind]
+    pages, cache, cars = _PAGES.setdefault(kind, {}), _CACHE.setdefault(kind, {}), {}
     known = set(pages)
     for model in models:
         t = time.time()
         try:
-            crawler = Crawler(model)
+            crawler = Crawler(model, shop, online)
             crawler.pages, crawler.cache = pages, cache
             why = crawler.refusal()
             root = None if why else crawler.run(depth)
@@ -464,6 +615,173 @@ def show(pages: dict, pid: str, indent: int = 0, seen=None) -> None:
             show(pages, r["opens"], indent + 2, seen)
 
 
+# ---- Benny's upgrade: what their conversion puts on the new car -----------------------------------------
+
+NEW = 5                         # the custom car their CONFIGURE_SUPERMOD_VEHICLE creates (entity id)
+
+
+class Converter:
+    """Their CONFIGURE_SUPERMOD_VEHICLE for one base car and one of its custom models, run on demand: give
+    it the old car's state, get back the new car's state (Car.s of the custom model)."""
+
+    def __init__(self, base: str, variant: int):
+        self.c = c = Crawler(base, "CARMOD_SHOP_SUPERMOD", True)
+        self.variant = variant
+        self.target = c.cm.call("GET_VEHICLE_SUPERMOD_MODEL", c.cm.model, variant)
+        self.custom_row = c.cm.cars.get(str(self.target).lower(), {})
+        self.base_row, self.base_model = c.cm.car, c.cm.model
+        self.old_stock = c.car.snapshot()
+        self.globals = copy.deepcopy(c.cm.script.globals)
+        self.new = None
+        n = c.cm.script.natives
+
+        def route(fn):                          # a native asked about the new car answers for it
+            def answer(script, v, cells):
+                if v and v[0] == NEW:
+                    keep = c.car
+                    c.cm.car, c.cm.model, c.car = self.custom_row, self.target, self.new
+                    try:
+                        return fn(script, [rockstar.VEH] + list(v[1:]), cells)
+                    finally:
+                        c.cm.car, c.cm.model, c.car = self.base_row, self.base_model, keep
+                return fn(script, v, cells)
+            return answer
+
+        for name in list(n):
+            n[name] = route(n[name])
+
+        def create(script, v, cells):           # CREATE_NET_VEHICLE(&net, model, coords, heading, ...)
+            if cells and cells[0] is not None:
+                cells[0].set(NEW)
+            return True
+
+        n.update({"CREATE_NET_VEHICLE": create, "CREATE_VEHICLE": lambda script, v, cells: NEW,
+                  "NET_TO_VEH": lambda script, v, cells: v[0], "VEH_TO_NET": lambda script, v, cells: v[0],
+                  "DOES_ENTITY_EXIST": lambda script, v, cells: v[0] in (rockstar.VEH, NEW),
+                  "IS_VEHICLE_DRIVEABLE": lambda script, v, cells: v[0] in (rockstar.VEH, NEW),
+                  "IS_ENTITY_DEAD": lambda script, v, cells: False,
+                  "HAS_MODEL_LOADED": lambda script, v, cells: True, "REQUEST_MODEL": lambda script, v, cells: 0,
+                  "HAS_PRELOAD_MODS_FINISHED": lambda script, v, cells: True, "PRELOAD_VEHICLE_MOD": lambda script, v, cells: 0})
+
+    def run(self, old: dict) -> dict:
+        c = self.c
+        g = c.cm.script.globals
+        g.clear()
+        g.update(copy.deepcopy(self.globals))
+        c.car.s = copy.deepcopy(old)
+        # Their snapshot loops over COUNT_OF(iModIndex): give the arrays their declared size (the
+        # interpreter counts an array by what was written to it).
+        slots, var_slots = int(c.enums.get("MAX_VEHICLE_MOD_SLOTS", 50)), int(c.enums.get("MAX_VEHICLE_MOD_VAR_SLOTS", 2))
+        g["sDefaultVehState"] = Struct(VehicleSetup=Struct(iModIndex=Struct({i: 0 for i in range(slots)}),
+                                                           iModVariation=Struct({i: 0 for i in range(var_slots)})))
+        c.cm.call("STORE_DEFAULT_VEHICLE_STATE", rockstar.VEH)
+        self.new = Car(self.custom_row)
+        g["vehSupermod"] = 0
+        for _ in range(20):
+            if c.cm.call("CONFIGURE_SUPERMOD_VEHICLE", self.variant):
+                break
+        return self.new.s
+
+
+def probe_values(row: dict, key: str) -> list:
+    """The values one field of the old car is asked with (each alone, the rest stock)."""
+    if key.startswith("mods."):
+        n = (row.get("slots") or {}).get(f"s{key[5:]}", {}).get("n", 0)
+        return list(range(min(n, 80)))
+    return {"toggles.18": [True], "toggles.20": [True], "toggles.22": [True], "xenon": list(range(14)) + [255],
+            "colours": [[37, 12]], "extra": [[5, 88]], "mod1": [[1, 4, 6]], "mod2": [[1, 9]], "tint": [1, 2, 3, 4, 5],
+            "neonColour": [[11, 22, 33]], "smoke": [[44, 55, 66]], "plate": [1, 2, 3, 4, 5], "wheelType": list(range(13)),
+            "livery": [0, 1, 2], "neon": [[True, False, False, False], [False, True, False, False], [False, False, True, False], [False, False, False, True]],
+            "burst": [False], "customPrimary": [[1, 2, 3]], "customSecondary": [[4, 5, 6]]}.get(key, [])
+
+
+def put(state: dict, key: str, value) -> None:
+    if "." in key:
+        group, sub = key.split(".")
+        state[group][int(sub)] = value
+    else:
+        state[key] = copy.deepcopy(value)
+
+
+def upgrade_table(base: str, variant: int) -> dict:
+    """What their conversion does, field by field: the new car's state from a stock old car ("stock"), and
+    for each field of the old car and each value it can have, what that changes on the new car compared
+    with the stock result ("when": {"mods.11": {"2": {...}}}). Their rules are per field (a mod is copied,
+    xenons only in their default colour, a Tornado's wings become chassis...), so the client rebuilds their
+    result from these: stock, then each of the old car's non-stock fields."""
+    conv = Converter(base, variant)
+    row = conv.base_row
+    stock_old = conv.old_stock
+    stock_old["mods"], stock_old["toggles"] = {}, {}
+    stock_old["neon"] = [False, False, False, False]      # (the crawl's own car comes in with one strip)
+    stock_new = copy.deepcopy(conv.run(stock_old))
+    keys = [f"mods.{s}" for s in range(50) if (row.get("slots") or {}).get(f"s{s}", {}).get("n")]
+    keys += ["toggles.18", "toggles.20", "toggles.22", "xenon", "colours", "extra", "mod1", "mod2", "tint", "neonColour",
+             "smoke", "plate", "wheelType", "livery", "neon", "burst", "customPrimary", "customSecondary"]
+    when = {}
+    for key in keys:
+        for value in probe_values(row, key):
+            old = copy.deepcopy(stock_old)
+            if key == "xenon":
+                old["toggles"][22] = True
+            put(old, key, value)
+            changed = Car.diff(stock_new, conv.run(old))
+            if changed:
+                when.setdefault(key, {})[json.dumps(value)] = changed
+    # A field whose every value arrives unchanged in the same place is simply copied.
+    copied = []
+    for key, table in list(when.items()):
+        group, _, sub = key.partition(".")
+        same = True
+        for value, changed in table.items():
+            v = json.loads(value)
+            got = changed.get(group, {}).get(sub) if sub else changed.get(group)
+            if isinstance(got, dict) and isinstance(v, list):      # a list diff comes as {place: value}
+                got = [got.get(str(i), stock_new[group][i]) for i in range(len(v))]
+            if got != v or len(changed) != 1 or (sub and len(changed[group]) != 1):
+                same = False
+                break
+        if same:
+            copied.append(key)
+            del when[key]
+    return {"base": base, "variant": variant, "model": str(conv.target).lower(),
+            "stock": Car.diff(Car(conv.custom_row).s, stock_new), "copied": sorted(copied), "when": when}
+
+
+def upgrade_pairs() -> list:
+    """(base, variant) for every car of the dump their Benny's turns into a custom model."""
+    cm = rockstar.CarMod(online=True)
+    cm.use("sultan", "CARMOD_SHOP_SUPERMOD")
+    pairs = []
+    for model in land_models():
+        for variant in range(int(cm.call("GET_NUM_SUPERMOD_VARIATION", Sym(model.upper())) or 0)):
+            target = cm.call("GET_VEHICLE_SUPERMOD_MODEL", Sym(model.upper()), variant)
+            if target not in (0, None) and str(target).lower() in cm.cars:
+                pairs.append((model, variant))
+    return pairs
+
+
+def _upgrade(pair):
+    try:
+        return upgrade_table(*pair)
+    except Exception as e:                      # noqa: BLE001 - reported, not fatal
+        return {"base": pair[0], "variant": pair[1], "error": repr(e)[:300]}
+
+
+def upgrades_all(workers: int) -> None:
+    from multiprocessing import Pool
+    pairs = upgrade_pairs()
+    t = time.time()
+    with Pool(workers) as pool:
+        tables = list(pool.imap_unordered(_upgrade, pairs))
+    tables.sort(key=lambda r: (r["base"], r["variant"]))
+    rockstar.write("rs_upgrades.json.gz", {"upgrades": tables}, zipped=True)
+    bad = [r for r in tables if r.get("error")]
+    print(f"{len(tables)} upgrades, {len(bad)} failed, {time.time() - t:.0f}s")
+    for r in tables:
+        print(f"  {r['base']:12} -> {r.get('model', '?'):12} copied {len(r.get('copied', []))}, rules {len(r.get('when', {}))}" + (f"  FAILED {r['error']}" if r.get("error") else ""))
+
+
 def land_models() -> list:
     """Every model a player can drive into the shop: cars, bikes and quads (their script decides the rest)."""
     cars = rockstar.load_dump().get("cars", {})
@@ -472,14 +790,16 @@ def land_models() -> list:
                   and not any(row.get(k) for k in ("boat", "plane", "heli", "train", "jetski")))
 
 
-def crawl_all(workers: int) -> None:
+def crawl_all(workers: int, kind: str = "LSC") -> None:
     """Every land vehicle, split over worker processes; pages are merged by content (same id = same page)."""
+    from functools import partial as bind
     from multiprocessing import Pool
+    output = SHOPS[kind][2]
     models = land_models()
-    partial = HERE / "audit" / "rs_menus.partial.json.gz"      # resumable: what earlier (stopped) runs finished
+    partial = HERE / "audit" / output.replace(".json.gz", ".partial.json.gz")   # resumable: what earlier (stopped) runs finished
     pages, cars = {}, {}
-    if not partial.exists() and "--retry" in sys.argv and (HERE / "rs_menus.json.gz").exists():
-        partial = HERE / "rs_menus.json.gz"                  # the last full run: walk again only the cars that failed
+    if not partial.exists() and "--retry" in sys.argv and (HERE / output).exists():
+        partial = HERE / output                              # the last full run: walk again only the cars that failed
     if partial.exists() and "--fresh" not in sys.argv:
         done = json.loads(gzip.decompress(partial.read_bytes()))
         pages, cars = done["pages"], {m: c for m, c in done["cars"].items() if not c.get("error")}
@@ -488,15 +808,15 @@ def crawl_all(workers: int) -> None:
     chunks = [todo[i:i + 4] for i in range(0, len(todo), 4)]
     t = time.time()
     with Pool(workers) as pool:
-        for n, result in enumerate(pool.imap_unordered(crawl_models, chunks)):
+        for n, result in enumerate(pool.imap_unordered(bind(crawl_models, depth=6, kind=kind), chunks)):
             pages.update(result["pages"])
             cars.update(result["cars"])
-            if n % 10 == 0 and partial.name != "rs_menus.json.gz":
+            if n % 10 == 0 and partial.name != output:
                 partial.parent.mkdir(exist_ok=True)
                 partial.write_bytes(gzip.compress(json.dumps({"pages": pages, "cars": cars}).encode(), mtime=0))
                 print(f"  {len(cars)}/{len(models)} cars, {len(pages)} pages, {time.time() - t:.0f}s", flush=True)
-    rockstar.write("rs_menus.json.gz", {"pages": pages, "cars": cars}, zipped=True)
-    if partial.name != "rs_menus.json.gz":
+    rockstar.write(output, {"pages": pages, "cars": cars}, zipped=True)
+    if partial.name != output:
         partial.unlink(missing_ok=True)
     bad = {m: c.get("error") for m, c in cars.items() if c.get("error")}
     refused = {m: c["refused"] for m, c in cars.items() if c.get("refused")}
@@ -505,13 +825,15 @@ def crawl_all(workers: int) -> None:
         print("  FAILED", model, error)
 
 
-if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "all":
-    crawl_all(int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 14)
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "upgrades":
+    upgrades_all(int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 14)
+elif __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "all":
+    crawl_all(int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 14, shop_arg())
 elif __name__ == "__main__":
     model = sys.argv[1] if len(sys.argv) > 1 else "sultan"
     depth = int(sys.argv[sys.argv.index("--depth") + 1]) if "--depth" in sys.argv else 6
     t = time.time()
-    result = crawl_models([model], depth)
+    result = crawl_models([model], depth, shop_arg())
     car = result["cars"][model]
     print(car)
     if car.get("root"):

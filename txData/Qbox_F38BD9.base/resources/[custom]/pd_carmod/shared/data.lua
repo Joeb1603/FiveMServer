@@ -4,10 +4,17 @@
 
 Carmod = Carmod or {}
 
-Carmod.shops = {}   -- id -> { id, key, area, interior, coords, name, banner, blip, entry = { a, b, width }, keeper, intro?, outro? }
-Carmod.cars = {}    -- model name (lower case) -> { root = page id | nil, refused = reason | nil }
-Carmod.pages = {}   -- page id -> { id, menu, rows = { [index] = row }, order = { index... } }
+Carmod.shops = {}   -- id -> { id, key, kind, area, interior, coords, name, banner, blip, entry = { a, b, width }, keeper,
+                    --        doors, lamp?, shots?, intro?, outro? }
+-- The two kinds of shop: Los Santos Customs (story mode, menus.tsv) and Benny's (GTA Online, menus_bennys.tsv).
+-- kind -> model name (lower case) -> { root = page id | nil, refused = reason | nil }
+Carmod.carsOf = { lsc = {}, bennys = {} }
+Carmod.cars = Carmod.carsOf.lsc
+Carmod.pages = {}   -- page id -> { id, menu, rows = { [index] = row }, order = { index... }, pose? } (both kinds)
 Carmod.labels = {}  -- text label -> English text
+-- Benny's conversions: base model -> custom model -> { stock = effect, copied = { field = true }, when = { field = { value = effect } } }
+-- (what their CONFIGURE_SUPERMOD_VEHICLE puts on the new car; see tools/carmod/crawl.py upgrade_table)
+Carmod.upgrades = {}
 
 Carmod.SERVER_ENTRY_RANGE = 25.0 -- the server's distance check from the shop on entering (allows for lag)
 
@@ -52,7 +59,19 @@ for f in rows('shops') do
             id = id, key = f[3], area = f[4], interior = f[5], coords = v3(f, 6), name = f[9], banner = f[10], blip = n(f[11]),
             entry = { a = v3(f, 12), b = v3(f, 15), width = n(f[18]) },
             keeper = { model = f[19], pos = vec4(n(f[20]), n(f[21]), n(f[22]), n(f[23])) },
+            kind = f[24] or 'lsc',
+            facing = { heading = n(f[25]) or 0.0, leeway = n(f[26]) or 360.0 },   -- their ideal heading +- leeway
             doors = {},
+        }
+    elseif f[1] == 'lamp' then
+        Carmod.shops[n(f[2])].lamp = { model = joaat(f[3]), pos = v3(f, 4), heading = n(f[7]) + 0.0, hideMap = f[8] == '1' }
+    elseif f[1] == 'shot' then
+        local shop = Carmod.shops[n(f[2])]
+        shop.shots = shop.shots or {}
+        shop.shots[n(f[3])] = {
+            from = { pos = v3(f, 4), rot = v3(f, 7), fov = n(f[10]) + 0.0 },
+            to = { pos = v3(f, 11), rot = v3(f, 14), fov = n(f[17]) + 0.0 },
+            ms = n(f[18]), shake = n(f[19]) + 0.0,
         }
     elseif f[1] == 'door' then
         local doors = Carmod.shops[n(f[2])].doors
@@ -84,19 +103,36 @@ function Carmod.parseEffect(value)
     return effect
 end
 
-for f in rows('menus') do
-    if f[1] == 'car' then
-        Carmod.cars[f[2]] = { root = text(f[3]), refused = text(f[4]) }
-    elseif f[1] == 'page' then
-        Carmod.pages[f[2]] = { id = f[2], menu = f[3], control = n(f[4]), group = n(f[5]), title = f[6], rows = {}, order = {} }
-    elseif f[1] == 'row' then
-        local page = Carmod.pages[f[2]]
-        local index = n(f[3])
-        page.rows[index] = {
-            index = index, label = f[4], right = text(f[5]), price = n(f[7]) or 0, opens = text(f[8]),
-            locked = f[9] == '1', effect = f[12],
-        }
-        page.order[#page.order + 1] = index
+for kind, file in pairs({ lsc = 'menus', bennys = 'menus_bennys' }) do
+    local cars = Carmod.carsOf[kind]
+    for f in rows(file) do
+        if f[1] == 'car' then
+            cars[f[2]] = { root = text(f[3]), refused = text(f[4]) }
+        elseif f[1] == 'page' then
+            if not Carmod.pages[f[2]] then          -- a page both kinds of shop have is one page
+                Carmod.pages[f[2]] = { id = f[2], menu = f[3], control = n(f[4]), group = n(f[5]), title = f[6], rows = {},
+                    order = {}, pose = text(f[16] or '-') }
+            end
+        elseif f[1] == 'row' then
+            local page = Carmod.pages[f[2]]
+            local index = n(f[3])
+            if not page.rows[index] then
+                page.rows[index] = {
+                    index = index, label = f[4], right = text(f[5]), price = n(f[7]) or 0, opens = text(f[8]),
+                    locked = f[9] == '1', effect = f[12], upgrade = f[12] and f[12]:match('^up=(%w+)$') or nil,
+                }
+                page.order[#page.order + 1] = index
+            end
+        elseif f[1] == 'upgrade' then
+            Carmod.upgrades[f[2]] = Carmod.upgrades[f[2]] or {}
+            local copied = {}
+            for field in (f[5] or ''):gmatch('[^,]+') do copied[field] = true end
+            Carmod.upgrades[f[2]][f[3]] = { stock = f[4], copied = copied, when = {} }
+        elseif f[1] == 'when' then
+            local up = Carmod.upgrades[f[2]][f[3]]
+            up.when[f[4]] = up.when[f[4]] or {}
+            up.when[f[4]][f[5]] = f[6]
+        end
     end
 end
 
@@ -122,14 +158,18 @@ function Carmod.modelName(hash)
 end
 
 Carmod.modelNames = {}
-for name in pairs(Carmod.cars) do Carmod.modelNames[joaat(name)] = name end
+for _, cars in pairs(Carmod.carsOf) do
+    for name in pairs(cars) do Carmod.modelNames[joaat(name)] = name end
+end
 
---- Is page `pid` reachable from the car's menu? (The server only accepts rows a car's own menu has.)
+--- Is page `pid` reachable from the car's menu at this kind of shop? (The server only accepts rows a car's
+--- own menu has there.)
 local reachable = {}
-function Carmod.reaches(model, pid)
-    local car = Carmod.cars[model]
+function Carmod.reaches(model, pid, kind)
+    kind = kind or 'lsc'
+    local car = Carmod.carsOf[kind][model]
     if not car or not car.root then return false end
-    local set = reachable[model]
+    local set = reachable[kind .. ':' .. model]
     if not set then
         set = {}
         local stack = { car.root }
@@ -143,7 +183,7 @@ function Carmod.reaches(model, pid)
                 end
             end
         end
-        reachable[model] = set
+        reachable[kind .. ':' .. model] = set
     end
     return set[pid] == true
 end

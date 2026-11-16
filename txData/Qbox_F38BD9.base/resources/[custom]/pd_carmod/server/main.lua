@@ -9,7 +9,7 @@
 
 local BUY_COOLDOWN_MS = 250
 
-local sessions = {}  -- source -> { shop, net, model, citizenid, vehicleId }
+local sessions = {}  -- source -> { shop, kind, net, model, citizenid, vehicleId }
 local inShop = {}    -- shop id -> source of the driver being served
 local lastBuy = {}   -- source -> GetGameTimer() of the last purchase attempt
 local busy = {}      -- source -> true while a purchase is running
@@ -25,24 +25,30 @@ local function money(src)
     return exports.qbx_core:GetMoney(src, 'cash') or 0, exports.qbx_core:GetMoney(src, 'bank') or 0
 end
 
---- Takes the price from cash, else from the bank. Returns the account used, or nil and why not.
-local function pay(src, price)
-    if price <= 0 then return 'free' end
+local REASON = { lsc = 'los santos customs', bennys = "benny's original motor works" }
+
+--- Takes the price as GTA Online does (their NETWORK_CAN_SPEND_MONEY counts wallet and bank together): cash
+--- first, the rest from the bank. Returns what came from where, or nil and why not.
+local function pay(src, price, kind)
+    if price <= 0 then return { cash = 0, bank = 0 } end
     local cash, bank = money(src)
-    local account
-    if cash >= price then
-        account = 'cash'
-    elseif bank >= price then
-        account = 'bank' -- checked here because the bank is allowed to go negative
-    else
-        return nil, "You can't afford that."
+    cash, bank = math.max(cash, 0), math.max(bank, 0) -- checked here because the bank is allowed to go negative
+    if cash + bank < price then return nil, "You can't afford that." end
+    local reason = REASON[kind] or REASON.lsc
+    local paid = { cash = math.min(cash, price), bank = price - math.min(cash, price) }
+    if paid.cash > 0 and not exports.qbx_core:RemoveMoney(src, 'cash', paid.cash, reason) then return nil, 'The payment failed.' end
+    if paid.bank > 0 and not exports.qbx_core:RemoveMoney(src, 'bank', paid.bank, reason) then
+        if paid.cash > 0 then exports.qbx_core:AddMoney(src, 'cash', paid.cash, reason .. ' refund') end
+        return nil, 'The payment failed.'
     end
-    if not exports.qbx_core:RemoveMoney(src, account, price, 'los santos customs') then return nil, 'The payment failed.' end
-    return account
+    return paid
 end
 
-local function refund(src, account, price)
-    if account and account ~= 'free' then exports.qbx_core:AddMoney(src, account, price, 'los santos customs refund') end
+local function refund(src, paid, kind)
+    if type(paid) ~= 'table' then return end
+    for account, amount in pairs(paid) do
+        if amount > 0 then exports.qbx_core:AddMoney(src, account, amount, (REASON[kind] or REASON.lsc) .. ' refund') end
+    end
 end
 
 --- Is the point inside the shop's entry box (their angled area, padded for lag)?
@@ -57,9 +63,20 @@ end
 local DOOR_OPEN_MS = 12000
 local function door(shopId, state) GlobalState['pdCarmod:door:' .. shopId] = state end
 
+local upgrading = {}   -- source -> { old, new } net ids while a Benny's swap is under way
+
 local function endSession(src)
     local s = sessions[src]
     if not s then return end
+    local swap = upgrading[src]
+    upgrading[src] = nil
+    if swap then
+        -- The swap never finished on the client: whichever car the player isn't in goes.
+        local new, old = NetworkGetEntityFromNetworkId(swap.new), NetworkGetEntityFromNetworkId(swap.old)
+        local ped = GetPlayerPed(src)
+        local gone = (new ~= 0 and GetVehiclePedIsIn(ped, false) == new) and old or new
+        if gone ~= 0 and DoesEntityExist(gone) then DeleteEntity(gone) end
+    end
     if inShop[s.shop] == src then
         inShop[s.shop] = nil
         door(s.shop, 'open')
@@ -71,69 +88,6 @@ local function endSession(src)
 end
 
 -- ---- saving to an owned car ------------------------------------------------------------------------
-
--- ox_lib's property names for the mod slots (lib.getVehicleProperties).
-local MOD_NAMES = {
-    [0] = 'modSpoilers', 'modFrontBumper', 'modRearBumper', 'modSideSkirt', 'modExhaust', 'modFrame', 'modGrille',
-    'modHood', 'modFender', 'modRightFender', 'modRoof', 'modEngine', 'modBrakes', 'modTransmission', 'modHorns',
-    'modSuspension', 'modArmor', 'modNitrous', nil, 'modSubwoofer', nil, nil, nil, 'modFrontWheels', 'modBackWheels',
-    'modPlateHolder', 'modVanityPlate', 'modTrimA', 'modOrnaments', 'modDashboard', 'modDial', 'modDoorSpeaker',
-    'modSeats', 'modSteeringWheel', 'modShifterLeavers', 'modAPlate', 'modSpeakers', 'modTrunk', 'modHydrolic',
-    'modEngineBlock', 'modAirFilter', 'modStruts', 'modArchCover', 'modAerials', 'modTrimB', 'modTank', 'modWindows',
-    'modDoorR', 'modLivery', 'modLightbar',
-}
-local TOGGLE_NAMES = { [18] = 'modTurbo', [20] = 'modSmokeEnabled', [21] = 'modHydraulics', [22] = 'modXenon' }
-local PLAIN = { tint = 'windowTint', pl = 'plateIndex', wt = 'wheels', lv = 'livery', lv2 = 'modRoofLivery',
-    xe = 'xenonColor', ['in'] = 'interiorColor', da = 'dashboardColor', x0 = 'pearlescentColor', x1 = 'wheelColor' }
-
---- Writes one row's effect into a saved properties table (ox_lib's names).
-local function applyToProps(props, effect)
-    for key, value in pairs(effect) do
-        local slot = tonumber(key:match('^m(%d+)$') or '')
-        local toggle = tonumber(key:match('^t(%d+)$') or '')
-        local var = tonumber(key:match('^v(%d+)$') or '')
-        local neon = tonumber(key:match('^n(%d)$') or '')
-        local extra = tonumber(key:match('^e(%d+)$') or '')
-        if slot and MOD_NAMES[slot] then
-            props[MOD_NAMES[slot]] = value
-        elseif toggle and TOGGLE_NAMES[toggle] then
-            props[TOGGLE_NAMES[toggle]] = value == 1
-        elseif var == 23 then
-            props.modCustomTiresF = value == 1
-        elseif var == 24 then
-            props.modCustomTiresR = value == 1
-        elseif key == 'c0' then
-            props.color1 = value
-        elseif key == 'c1' then
-            props.color2 = value
-        elseif key == 'p1' and type(value) == 'table' then
-            props.paintType1 = value[1]
-        elseif key == 'p2' and type(value) == 'table' then
-            props.paintType2 = value[1]
-        elseif key == 'cp' then
-            props.color1 = value or props.color1
-        elseif key == 'cs' then
-            props.color2 = value or props.color2
-        elseif neon then
-            props.neonEnabled = props.neonEnabled or { false, false, false, false }
-            props.neonEnabled[neon + 1] = value == 1
-        elseif key == 'nc' and type(value) == 'table' then
-            props.neonColor = value
-        elseif key == 'nd' and type(value) == 'table' then
-            local now = type(props.neonColor) == 'table' and table.concat(props.neonColor, ',') or nil
-            if not (now and Carmod.neonColours[now]) then props.neonColor = value end
-        elseif key == 'sm' and type(value) == 'table' then
-            props.tyreSmokeColor = value
-        elseif key == 'bp' then
-            props.bulletProofTyres = value == 1 -- ox_lib keeps GetVehicleTyresCanBurst under this name
-        elseif extra then
-            props.extras = props.extras or {}
-            props.extras[tostring(extra)] = value == 1 and 0 or 1 -- ox_lib: 0 = on
-        elseif PLAIN[key] then
-            props[PLAIN[key]] = value
-        end
-    end
-end
 
 --- The character's own saved car behind this entity, or nil (a street car, or someone else's).
 local function ownedRecord(vehicle, citizenid)
@@ -170,19 +124,23 @@ lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
     end
 
     local model = Carmod.modelName(GetEntityModel(vehicle))
-    local car = model and Carmod.cars[model]
-    if not car then return false, "We don't work on these." end
+    local kind = shop.kind
+    local car = model and Carmod.carsOf[kind][model]
+    if not car then return false, "We don't work on these.", kind == 'bennys' and 'VEH_MODEL_FAIL_SUPERMOD_ONLY' or nil end
     if car.refused then
         return false, car.refused == 'VEH_MODEL_FAIL_COP_VEHICLE' and "We don't touch emergency vehicles." or "We don't work on these.", car.refused
     end
     local record, vehicleId, mine = ownedRecord(vehicle, citizenid)
-    if record and not mine then return false, "That's not your car. The owner has to bring it in." end
+    if record and not mine then return false, "That's not your car. The owner has to bring it in.", 'VEH_MODEL_FAIL_PERSONAL' end
 
-    sessions[src] = { shop = shopId, net = netId, model = model, citizenid = citizenid, vehicleId = mine and vehicleId or nil }
+    sessions[src] = { shop = shopId, kind = kind, net = netId, model = model, citizenid = citizenid, vehicleId = mine and vehicleId or nil }
     inShop[shopId] = src
     door(shopId, 'shut')
     local cash, bank = money(src)
-    return true, { version = Carmod.version, model = model, root = car.root, owned = mine == true, cash = cash, bank = bank }
+    -- Benny's first-visit scene and cutscene play once per character (their MP_STAT_HAS_WATCHED_BENNY_CUTSCE).
+    local firstVisit = kind == 'bennys' and not player.PlayerData.metadata.pd_bennys_seen
+    return true, { version = Carmod.version, kind = kind, model = model, root = car.root, owned = mine == true, cash = cash, bank = bank,
+        firstVisit = firstVisit }
 end)
 
 --- page = page id, index = row index, expectedPrice = the price the menu showed.
@@ -191,9 +149,9 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
     if not s then return false, 'You are not in the shop.' end
     if version ~= Carmod.version then return false, 'The shop changed. Drive out and back in.' end
     if type(page) ~= 'string' or type(index) ~= 'number' then return false, 'That is not sold here.' end
-    if not Carmod.reaches(s.model, page) then return false, 'That is not sold for this car.' end
+    if not Carmod.reaches(s.model, page, s.kind) then return false, 'That is not sold for this car.' end
     local row = Carmod.pages[page].rows[index]
-    if not row or row.opens or row.locked then return false, 'That is not sold here.' end
+    if not row or row.opens or row.locked or row.upgrade then return false, 'That is not sold here.' end
     if row.price ~= expectedPrice then return false, 'The price changed.' end
 
     local now = GetGameTimer()
@@ -207,7 +165,7 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
         return false, 'Your car is gone.'
     end
 
-    local account, why = pay(src, row.price)
+    local account, why = pay(src, row.price, s.kind)
     if not account then
         busy[src] = nil
         return false, why
@@ -216,10 +174,10 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
     if s.vehicleId then
         local record = exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
         local props = record and record.props or {}
-        applyToProps(props, Carmod.parseEffect(row.effect))
+        Carmod.applyToProps(props, Carmod.parseEffect(row.effect))
         local ok = record and pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
         if not ok then
-            refund(src, account, row.price)
+            refund(src, account, s.kind)
             busy[src] = nil
             return false, 'The garage could not record the work. You were not charged.'
         end
@@ -227,6 +185,121 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
     busy[src] = nil
     local cash, bank = money(src)
     return true, { account = account, cash = cash, bank = bank, saved = s.vehicleId ~= nil }
+end)
+
+-- ---- Benny's upgrade (their PROCCESS_SUPERMOD_VEHICLE_UPGRADE) ------------------------------------------
+-- The row's custom model replaces the car: a new car of that model where the old one stands, with what their
+-- conversion carries over (shared/upgrade.lua), worked out here from the old car's saved properties (or, for
+-- a car that isn't saved yet, from what the driver's client reports, which only feeds their copy rules: the
+-- custom model and the price are this side's). As in GTA Online, the upgraded car is the player's own from
+-- then on: a street car is added to their vehicles (their tracker step).
+
+--- page = page id, index = row index, expectedPrice = the price the menu showed, reported = the car's
+--- properties as the client reads them (lib.getVehicleProperties): used only for a car that isn't saved.
+lib.callback.register('pd_carmod:upgrade', function(src, page, index, expectedPrice, version, reported)
+    local s = sessions[src]
+    if not s or s.kind ~= 'bennys' then return false, 'You are not at a shop that does that.' end
+    if version ~= Carmod.version then return false, 'The shop changed. Drive out and back in.' end
+    if type(page) ~= 'string' or type(index) ~= 'number' then return false, 'That is not sold here.' end
+    if not Carmod.reaches(s.model, page, s.kind) then return false, 'That is not sold for this car.' end
+    local row = Carmod.pages[page].rows[index]
+    if not row or not row.upgrade then return false, 'That is not sold here.' end
+    if row.price ~= expectedPrice then return false, 'The price changed.' end
+    if not (Carmod.upgrades[s.model] and Carmod.upgrades[s.model][row.upgrade]) then return false, 'That is not sold for this car.' end
+    if busy[src] or upgrading[src] then return false, 'Slow down.' end
+    busy[src] = true
+
+    local vehicle = NetworkGetEntityFromNetworkId(s.net)
+    local ped = GetPlayerPed(src)
+    if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= ped then
+        busy[src] = nil
+        return false, 'Your car is gone.'
+    end
+
+    -- The old car's properties: the saved ones, else (a street car) the client's report, of which only the
+    -- fields their copy rules read are used.
+    local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
+    local old = record and record.props or (type(reported) == 'table' and reported or {})
+    old.plate = GetVehicleNumberPlateText(vehicle)
+    local props = Carmod.convertProps(old, s.model, row.upgrade)
+    if not props then
+        busy[src] = nil
+        return false, 'That is not sold for this car.'
+    end
+
+    local account, why = pay(src, row.price, s.kind)
+    if not account then
+        busy[src] = nil
+        return false, why
+    end
+
+    -- Saved first: if that fails nothing has changed and the money goes back.
+    local vehicleId = s.vehicleId
+    local ok
+    if vehicleId then
+        ok = pcall(MySQL.update.await, 'UPDATE player_vehicles SET vehicle = ?, hash = ?, mods = ? WHERE id = ?',
+            { row.upgrade, joaat(row.upgrade), json.encode(props), vehicleId })
+    else
+        local created, err
+        ok, created, err = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
+            { model = row.upgrade, citizenid = s.citizenid, props = props })
+        if ok and not created and err and err.code == 'duplicate_plate' then
+            -- A street car with the plate of a saved car: it gets a plate of its own.
+            props.plate = nil
+            ok, created = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
+                { model = row.upgrade, citizenid = s.citizenid, props = props })
+        end
+        vehicleId = ok and created or nil
+        ok = vehicleId ~= nil
+    end
+    if not ok then
+        refund(src, account, s.kind)
+        busy[src] = nil
+        return false, 'The garage could not record the work. You were not charged.'
+    end
+
+    -- The new car where the old one stands.
+    local at, heading = GetEntityCoords(vehicle), GetEntityHeading(vehicle)
+    local new = CreateVehicleServerSetter(joaat(row.upgrade), 'automobile', at.x, at.y, at.z, heading)
+    local deadline = GetGameTimer() + 3000
+    while not DoesEntityExist(new) and GetGameTimer() < deadline do Wait(0) end
+    if not DoesEntityExist(new) then
+        busy[src] = nil
+        print(('^1[pd_carmod] upgrade for %s: the %s could not be created (saved as vehicle %s)^7'):format(s.citizenid, row.upgrade, vehicleId))
+        return false, 'Something went wrong. Your car is saved as upgraded: take it out of a garage.'
+    end
+    SetVehicleNumberPlateText(new, props.plate)
+    Entity(new).state:set('vehicleid', vehicleId, true)
+    local newNet = NetworkGetNetworkIdFromEntity(new)
+    upgrading[src] = { old = s.net, new = newNet }
+    s.model, s.vehicleId = row.upgrade, vehicleId
+    busy[src] = nil
+    local cash, bank = money(src)
+    return true, { net = newNet, model = row.upgrade, root = Carmod.carsOf.bennys[row.upgrade] and Carmod.carsOf.bennys[row.upgrade].root,
+        props = props, account = account, cash = cash, bank = bank, saved = true }
+end)
+
+-- The driver is in the new car: the old one goes, and the visit carries on with the new one.
+RegisterNetEvent('pd_carmod:server:upgraded', function()
+    local src = source
+    local swap, s = upgrading[src], sessions[src]
+    upgrading[src] = nil
+    if not swap or not s then return end
+    local new = NetworkGetEntityFromNetworkId(swap.new)
+    if new == 0 or not DoesEntityExist(new) then return end
+    -- The client says the player is in the new car; the server sees it a moment later.
+    local deadline = GetGameTimer() + 3000
+    while GetPedInVehicleSeat(new, -1) ~= GetPlayerPed(src) and GetGameTimer() < deadline do Wait(100) end
+    local old = NetworkGetEntityFromNetworkId(swap.old)
+    if old ~= 0 and DoesEntityExist(old) and GetPedInVehicleSeat(old, -1) ~= GetPlayerPed(src) then DeleteEntity(old) end
+    s.net = swap.new
+end)
+
+RegisterNetEvent('pd_carmod:server:seenBennys', function()
+    local src = source
+    local s = sessions[src]
+    if not s or s.kind ~= 'bennys' then return end
+    exports.qbx_core:SetMetadata(src, 'pd_bennys_seen', true)
 end)
 
 RegisterNetEvent('pd_carmod:server:exit', function() endSession(source) end)

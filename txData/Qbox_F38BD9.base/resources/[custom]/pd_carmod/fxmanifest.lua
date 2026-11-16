@@ -15,6 +15,7 @@ dependencies {
 shared_scripts {
     '@ox_lib/init.lua',
     'shared/data.lua',
+    'shared/upgrade.lua',
 }
 
 server_scripts {

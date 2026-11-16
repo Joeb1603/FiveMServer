@@ -48,6 +48,7 @@
   <ItemGroup>
     <Compile Include="Catalog.cs" />
     <Compile Include="ShopCamera.cs" />
+    <Compile Include="Pose.cs" />
     <Compile Include="ShopMenu.cs" />
     <Compile Include="CarState.cs" />
   </ItemGroup>

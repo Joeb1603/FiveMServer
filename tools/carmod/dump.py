@@ -250,13 +250,19 @@ if __name__ == "__main__":
     elif command == "labels":
         text(sys.argv[2:])
     elif command == "menus":                    # every label the walked menus use (after crawl.py all)
-        menus = json.loads(gzip.decompress((HERE / "rs_menus.json.gz").read_bytes()))
         found = set()
-        for page in menus["pages"].values():
-            found.add(page["title"] or "")
-            for row in page["rows"].values():
-                found.update([row["label"], row["right"]])
-        found.update(["ITEM_FREE", "ITEM_COST", "S_MO_01", "S_MO_05", "S_MO_06", "S_MO_07", "S_MO_08"])
+        for name in ("rs_menus.json.gz", "rs_menus_bennys.json.gz"):
+            if not (HERE / name).exists():
+                continue
+            menus = json.loads(gzip.decompress((HERE / name).read_bytes()))
+            for page in menus["pages"].values():
+                found.add(page["title"] or "")
+                for row in page["rows"].values():
+                    found.update([row["label"], row["right"]])
+        found.update(["ITEM_FREE", "ITEM_COST", "S_MO_01", "S_MO_05", "S_MO_06", "S_MO_07", "S_MO_08", "S_MO_09",
+                      # Benny's: their confirmation, refusals and messages
+                      "CMOD_SMOD_CONF", "CMOD_AFF_SM", "CMOD_HAVE", "CMOD_SUPERMOD2", "CMOD_FTRIG_S", "CMOD_FTRIG_WEB",
+                      "CMOD_LOCK_SM", "CMOD_MOD_99_D", "CMOD_MOD_100_D", "SMOD_HYD_1"])
         text(sorted(l for l in found if l))
     else:
         print(__doc__)

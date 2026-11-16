@@ -219,6 +219,11 @@ return {
             'police2',
             'police3',
             'police4',
+            -- pd_core: the custom models Benny's makes out of another car (pd_carmod) are only had there, as
+            -- in GTA Online. The list is in tools/carmod/report.md ("Made only at Benny's"); keep it in step.
+            'banshee2', 'brioso3', 'buccaneer2', 'chino2', 'comet3', 'diablous2', 'elegy', 'faction2', 'faction3',
+            'fcr2', 'italigtb2', 'minivan2', 'moonbeam2', 'nero2', 'primo2', 'sabregt2', 'sentinel4', 'slamvan3',
+            'specter2', 'sultanrs', 'tenf2', 'tornado5', 'virgo2', 'voodoo', 'weevil2',
         }
     },
 

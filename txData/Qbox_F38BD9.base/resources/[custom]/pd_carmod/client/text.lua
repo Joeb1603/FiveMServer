@@ -28,6 +28,8 @@ function Carmod.wantText()
     return false
 end
 
+function Carmod.textReady() return loadedSlot() ~= nil end
+
 function Carmod.doneWithText()
     if mySlot then
         ClearAdditionalText(mySlot, true)
