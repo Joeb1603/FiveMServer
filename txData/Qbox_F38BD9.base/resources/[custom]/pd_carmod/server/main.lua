@@ -316,3 +316,54 @@ end, true)
 
 -- A restart forgets who was in the shops: every door goes back to the game.
 for id in pairs(Carmod.shops) do door(id, nil) end
+
+-- ---- what the fitted parts are worth (pd_property's LSC Sell page) -------------------------------------
+-- Their GET_CARMOD_MOD_SELL_VALUE: every fitted part at its menu price times the sale modifier
+-- (g_sMPTunables.fpurchasedcarmodsalemodifier, 0.5). Their prices are Online's; ours are the prices this
+-- Los Santos Customs charges (story mode's), so a car sells back for half of what its parts cost here.
+local MOD_SALE_MODIFIER = 0.5
+
+local function sets(row)
+    if row.setsCache == nil then
+        local p = {}
+        Carmod.applyToProps(p, Carmod.parseEffect(row.effect))
+        row.setsCache = p
+    end
+    return row.setsCache
+end
+
+exports('partsValue', function(model, props)
+    if type(model) ~= 'string' or type(props) ~= 'table' then return 0 end
+    local car = Carmod.carsOf.lsc[model]
+    if not car or not car.root then return 0 end
+    local best = {}                          -- property name -> the dearest fitted row that sets it
+    for pid in pairs(Carmod.pages) do
+        if Carmod.reaches(model, pid, 'lsc') then
+            for _, row in pairs(Carmod.pages[pid].rows) do
+                if not row.opens and (row.price or 0) > 0 then
+                    local set, fitted, key = sets(row), true, nil
+                    for k, v in pairs(set) do
+                        if k:find('^mod') then key = key or k end
+                        if props[k] ~= v then fitted = false end
+                    end
+                    if fitted and key and (best[key] or 0) < row.price then best[key] = row.price end
+                end
+            end
+        end
+    end
+    local total = 0
+    for _, price in pairs(best) do total = total + price end
+    return math.floor(total * MOD_SALE_MODIFIER)
+end)
+
+--- pd_property's LSC pages: is this player in a Los Santos Customs visit with this car?
+exports('inVisit', function(src, net)
+    local s = sessions[tonumber(src)]
+    return s ~= nil and s.kind == 'lsc' and s.net == tonumber(net)
+end)
+
+--- pd_property's Tracker made the car one of the player's saved cars: what is bought from now on is saved.
+exports('markOwned', function(src, vehicleId)
+    local s = sessions[tonumber(src)]
+    if s then s.vehicleId = vehicleId end
+end)

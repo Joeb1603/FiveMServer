@@ -4,7 +4,7 @@
 --                         apartment style (0 when not custom) and what was paid (trade-in gives half back).
 --   pd_property_vehicles  each saved vehicle (player_vehicles.id) of a character: its display slot (their
 --                         MP saved-vehicle display slot, NULL = a personal vehicle with no spot) and their
---                         saved-vehicle flags (pv.lua).
+--                         saved-vehicle flags (pv.lua), and what it cost when bought on a website.
 
 DB = { ready = false }
 
@@ -23,6 +23,7 @@ local VEHICLES = [[
   `citizenid` VARCHAR(50) NOT NULL,
   `display` SMALLINT NULL,
   `flags` INT UNSIGNED NOT NULL DEFAULT 0,
+  `price` INT UNSIGNED NULL,
   PRIMARY KEY (`vehicle_id`),
   UNIQUE KEY `pd_property_vehicles_display` (`citizenid`, `display`)]]
 
@@ -45,6 +46,9 @@ CreateThread(function()
     ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_pd_property_vehicles_player` FOREIGN KEY (`citizenid`) REFERENCES `players` (`citizenid`)
     ON DELETE CASCADE ON UPDATE CASCADE]])
+    -- Tables made before a column existed get it (price: what a car bought on a website cost, for LSC's
+    -- resale value).
+    pcall(MySQL.query.await, 'ALTER TABLE `pd_property_vehicles` ADD COLUMN IF NOT EXISTS `price` INT UNSIGNED NULL')
     DB.ready = true
 end)
 

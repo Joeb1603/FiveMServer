@@ -51,6 +51,7 @@
     <Compile Include="Pose.cs" />
     <Compile Include="ShopMenu.cs" />
     <Compile Include="CarState.cs" />
+    <Compile Include="Services.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

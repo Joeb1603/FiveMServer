@@ -27,6 +27,7 @@ server_scripts {
     'server/main.lua',
     'server/web.lua',
     'server/services.lua',
+    'server/lsc.lua',
 }
 
 client_scripts {

@@ -194,8 +194,9 @@ lib.callback.register('pd_property:vehicleBuy', function(src, site, from, clicks
     end
     MySQL.query.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { id })
     local flags = buy.cycle and 0 or Garage.FLAG_INSURED
-    MySQL.query.await([[INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags) VALUES (?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE display = VALUES(display), flags = VALUES(flags)]], { id, citizenid, display, flags })
+    MySQL.query.await([[INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags, price) VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE display = VALUES(display), flags = VALUES(flags), price = VALUES(price)]],
+        { id, citizenid, display, flags, buy.price })
     -- Someone already in that garage sees it on its spot.
     for _, inst in pairs(Instances.all and Instances.all() or {}) do
         if inst.owner == citizenid and inst.slot == slot and inst.carsMade then Garage.spawnFor(inst, true) end

@@ -23,7 +23,7 @@ namespace CarModShop
     /// Events: Lua -> C#  pd_carmod:cs:open / result / close / dev
     ///         C# -> Lua  pd_carmod:lua:opened / buy / closed
     /// </summary>
-    public class ShopMenu : BaseScript
+    public partial class ShopMenu : BaseScript
     {
         private class Shown
         {
@@ -60,6 +60,8 @@ namespace CarModShop
             EventHandlers["pd_carmod:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_carmod:cs:close"] += new Action<dynamic>(reason => Close(false));
             EventHandlers["pd_carmod:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
+            EventHandlers["pd_carmod:cs:services"] += new Action<dynamic>(OnServices);
+            EventHandlers["pd_carmod:cs:serviceResult"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnServiceResult);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
             {
                 if (name != GetCurrentResourceName()) return;
@@ -175,6 +177,7 @@ namespace CarModShop
                 var item = entry.Menu.MenuItems[i];
                 item.SetRightBadge(UIMenuItem.BadgeStyle.None);
                 item.SetRightLabel("");
+                if (RefreshService(row, item)) continue;
                 if (row.Locked) { item.SetRightBadge(UIMenuItem.BadgeStyle.Lock); continue; }
                 if (row.Opens != null) continue;
                 if (row.Upgrade != null)
@@ -195,6 +198,7 @@ namespace CarModShop
         {
             if (index < 0 || index >= entry.Rows.Count || pending != 0) return;
             var row = entry.Rows[index];
+            if (IsService(row)) { SelectService(entry, index, row); return; }
             if (row.Locked) { Notify("That isn't available."); return; }
             if (row.Opens != null)
             {
