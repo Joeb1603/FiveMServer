@@ -21,8 +21,8 @@ namespace CarModShop
         private const float Fov = 42.5f, ZoomedFov = 32.5f, BigFov = 52f, BigZoomedFov = 42f;
         private const float BigLength = 5.5f, BigWidth = 2.6f;
         private const float Shake = 0.15f;
-        // Inputs: the frontend right stick, cursor movement and its button, and their zoom inputs.
-        private const int RightX = 195, RightY = 196, CursorX = 239, CursorY = 240, CursorAccept = 237;
+        // Inputs: the right stick (as their stick helper reads it), cursor movement and its button, their zoom inputs.
+        private const int RightX = 220, RightY = 221, /* INPUT_SCRIPT_RIGHT_AXIS_X/Y: their GET_CONTROL_VALUE_OF_ANALOGUE_STICKS_UNBOUND */ CursorX = 239, CursorY = 240, CursorAccept = 237;
         private const int ZoomPad = 207 /* FRONTEND_LT */, ZoomKey = 209 /* FRONTEND_LS: Left Shift */;
 
         private int cam;

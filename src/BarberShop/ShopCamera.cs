@@ -20,7 +20,7 @@ namespace BarberShop
         private const float UpperTurn = 120f, LowerTurn = 150f, MinLift = -0.1f, MaxLift = 0.8f;
         private const float StickTurn = 0.05f, StickLift = 0.0005f, DeadZone = 32f;
         private const float MouseTurn = 200f, MouseLift = 2f;
-        private const int RightX = 195, RightY = 196, CursorX = 239, CursorY = 240, CursorAccept = 237;
+        private const int RightX = 220, RightY = 221, /* INPUT_SCRIPT_RIGHT_AXIS_X/Y: their GET_CONTROL_VALUE_OF_ANALOGUE_STICKS_UNBOUND */ CursorX = 239, CursorY = 240, CursorAccept = 237;
 
         private int cam;
         private Vector3 lookAt, offset;
@@ -73,7 +73,8 @@ namespace BarberShop
         {
             if (cam == 0) return;
             float frames = dt * 30f;
-            float x = GetControlNormal(2, RightX) * 127f, y = GetControlNormal(2, RightY) * 127f;
+            // their GET_CONTROL_VALUE_OF_ANALOGUE_STICKS_UNBOUND(..., bCheckDisabledControls): the value whether or not the control is disabled
+            float x = GetDisabledControlNormal(2, RightX) * 127f, y = GetDisabledControlNormal(2, RightY) * 127f;
             if (Math.Abs(x) < DeadZone && Math.Abs(y) < DeadZone) { x = 0f; y = 0f; }
             if (IsLookInverted()) y = -y;
             if (IsInputDisabled(2))

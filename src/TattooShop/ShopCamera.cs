@@ -20,7 +20,7 @@ namespace TattooShop
         private const float Fov = 52f, NearClip = 0.7f;
         private static readonly Vector3 Offset = new Vector3(-0.1f, 1.3129f, 0.5072f);
         private const float LegDrop = 0.8058f, LookUp = 0.25f, HeadZoomUp = 0.07f;
-        private const int RightX = 195, CursorX = 239, CursorAccept = 237;
+        private const int RightX = 220 /* INPUT_SCRIPT_RIGHT_AXIS_X */, CursorX = 239, CursorAccept = 237;
         private const int ZoomPad = 207 /* FRONTEND_LT */, ZoomKey = 209 /* FRONTEND_LS: Left Shift */;
 
         private int cam;

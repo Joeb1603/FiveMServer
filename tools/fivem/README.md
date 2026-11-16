@@ -35,3 +35,7 @@ Before running a public server set `pd_devbridge false` (and remove `rcon_passwo
 - `screencapture` provides `screenshot-basic` (pd_devbridge's `devshot` uses it). Never add a separate screenshot-basic: it wins the name and stops screencapture.
 - `ensure <provided name>` restarts the provider (and stops its dependents). After adding a resource folder, run `refresh` first.
 - Hot-restarting resources other resources depend on crashed FXServer once (Mono SIGSEGV). For anything beyond our own resources, prefer a full restart.
+
+## pad.py
+
+A virtual Xbox 360 pad (ViGEmBus + `vgamepad`, from the repo's `.venv`: `source .venv/Scripts/activate`). `python tools/fivem/pad.py down up rstick:1,0:3000 lt:2000` plugs it in, runs the steps and unplugs it. See its docstring and CLAUDE.md ("A real pad").

@@ -72,3 +72,6 @@ Desktop.ini
 /tools/carmod/audit/
 # Phone and browser screenshots (tools/phone/drive.py)
 /tools/phone/audit/
+
+# Python virtual environment (tools/fivem/pad.py: vgamepad)
+.venv/
