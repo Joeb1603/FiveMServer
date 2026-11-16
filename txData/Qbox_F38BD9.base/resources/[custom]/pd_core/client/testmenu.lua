@@ -7,10 +7,8 @@
 
 local MENU_MAIN, MENU_CAT, MENU_FEAT, MENU_TOOLS = 'pd_test_main', 'pd_test_cat', 'pd_test_feat', 'pd_test_tools'
 
-local APARTMENTS = {
-    'Del Perro Heights Apt 4', 'Del Perro Heights Apt 7', '4 Integrity Way Apt 28',
-    '4 Integrity Way Apt 30', 'Richard Majestic Apt 2', 'Tinsel Towers Apt 42',
-}
+-- Dynasty 8's apartments and garages (pd_property): their names are the game's MP_PROP_n labels.
+local PROPERTY_COUNT = 85
 
 local scrapList = {}
 RegisterNetEvent('qbx_scrapyard:client:setNewVehicles', function(list)
@@ -89,9 +87,9 @@ local function runSetup(feature)
     local opt
     if feature.setup and feature.setup.special == 'apartment' then
         local options = {}
-        for i, label in ipairs(APARTMENTS) do options[i] = { value = i, label = label } end
-        local input = lib.inputDialog('Pick an apartment', {
-            { type = 'select', label = 'Building', options = options, required = true, default = 1 },
+        for i = 1, PROPERTY_COUNT do options[i] = { value = i, label = ('%d. %s'):format(i, GetLabelText('MP_PROP_' .. i)) } end
+        local input = lib.inputDialog('Pick a property', {
+            { type = 'select', label = 'Apartment or garage', options = options, required = true, default = 1, searchable = true },
         })
         if not input then return end
         opt = input[1]

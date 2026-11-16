@@ -2,7 +2,9 @@
 -- screen, every site inside it. What their script sends the movie (vehicle prices, property listings,
 -- Eyefind's page) was recorded from their code (data/web.json) and is sent here at the moments theirs sends
 -- it. A purchase goes the way theirs goes when the game server can't take it: the site's own failure page
--- with their "you may not purchase this at this time" text. No money moves.
+-- with their "you may not purchase this at this time" text. No money moves. While pd_property runs, Dynasty 8's
+-- apartments and garages and the car websites' cars are bought for real: the purchase is handed over to it
+-- (pd_property:client:webBuy / webBuyVehicle) and its answer shows their success or error page.
 
 local P = Phone
 local W = P.web
@@ -151,7 +153,9 @@ local function pageChanged(site, from, to, refresh)
     if v then
         replay(v.calls) -- their price pass, on every page change
         if contains(v.errors, to) or b.expectFail == to then
-            replay(W.vehicleReason)
+            -- DO_VEHICLE_SITE_FAIL_PAGE_REASON with the reason the last purchase failed for.
+            replay(W.vehicleReasons and W.vehicleReasons[b.vehFail or 'VSFR_NOT_SAFE'] or W.vehicleReason)
+            b.vehFail = nil
         elseif contains(v.confirm, to) then
             replay(v.confirmCalls)
         end
@@ -160,13 +164,24 @@ local function pageChanged(site, from, to, refresh)
     if listing and (to == 1 or to == 2) then -- DO_STATIC_SITE_CHECKS: the listing, on its pages 1 and 2
         replay(listing.calls)
     end
-    if site == 18 and to == 23 then replay(W.dynasty8Error) end -- WWW_DYNASTY8REALESTATE_COM's error page
+    if site == 18 and to == 23 then -- WWW_DYNASTY8REALESTATE_COM's error page, with the reason it failed
+        replay(W.dynasty8Errors and W.dynasty8Errors[b.d8Fail or 'MPSFR_NOT_SAFE'] or W.dynasty8Error)
+    end
     if refresh or from == to then return end
     -- UPDATE_VEHICLE_SITES_PAGE_CHANGE: arriving on the purchase page from a vehicle runs their checks, and
     -- the game server can't take it: their failure path for that vehicle, which goes to the site's error page.
     if v and contains(v.purchase, to) and contains(v.valid, from) then
         local outcome = v.fail[tostring(from)]
-        if outcome ~= nil then
+        if GetResourceState('pd_property') == 'started' and W.vehicleReasons then
+            -- A real purchase (pd_property): their checks, garage picker and replace-vehicle menu over the
+            -- browser, the server charges; then their success page, or this failure path with the reason.
+            -- The colour is their g_eLastBuyableVehicleColourSelected: the page's default, then the buttons
+            -- clicked on it (pd_property works it out from these).
+            b.buying = true
+            b.buyRequest = (b.buyRequest or 0) + 1
+            b.vehBuy = { site = site, from = from, outcome = outcome }
+            TriggerEvent('pd_property:client:webBuyVehicle', site, from, b.prevClicks or {}, b.buyRequest)
+        elseif outcome ~= nil then
             replay(v.failOutcomes[outcome + 1])
             b.expectFailUrl = true
         end
@@ -175,7 +190,15 @@ local function pageChanged(site, from, to, refresh)
         local index = b.d8Property
         local custom = index and contains(W.customisable, index)
         if to == 4 and index and ((from == 21 and not custom) or (from == 27 and custom)) then
-            replay(W.buys.apartment)
+            if GetResourceState('pd_property') == 'started' and W.buysOk and W.buysOk.apartment then
+                -- A real purchase (pd_property): their trade-in menu over the browser if needed, the server
+                -- charges, then their success page or the site's error page with the reason.
+                b.buying = true
+                b.buyRequest = (b.buyRequest or 0) + 1
+                TriggerEvent('pd_property:client:webBuy', index, custom and (b.d8Style or 1) or 0, b.buyRequest)
+            else
+                replay(W.buys.apartment)
+            end
         end
     end
     if site == 29 and to == 12 then -- WWW_ARENAWAR_TV's garage purchase
@@ -193,6 +216,8 @@ local function followPages()
     if site ~= b.site or page ~= b.page then
         local from = (site == b.site) and b.page or -1
         b.site, b.page = site, page
+        -- The buttons clicked on the page just left (a car's colour), and a fresh list for this one.
+        b.prevClicks, b.clicks = b.clicks, {}
         b.reread = false
         -- The page their failure path sent us to gets the reason (also the configurators' own fail pages).
         b.expectFail = b.expectFailArrive and page or nil
@@ -248,6 +273,12 @@ end
 local function noteSelection(i)
     if i <= -1 then return end
     b.lastButton = i
+    if vehicleSite(b.site) then
+        b.clicks = b.clicks or {}
+        if #b.clicks < 64 then b.clicks[#b.clicks + 1] = i end
+    end
+    -- Dynasty 8's interior buttons 11-18 pick a custom apartment's style 1-8 (their iCustomAptVariant).
+    if b.site == 18 and i >= 11 and i <= 18 then b.d8Style = i - 10 end
     if b.site == 18 and b.page == 2 then
         local slots = W.propertySites['18'] and W.propertySites['18'].slots or {}
         b.d8Property = slots[tostring(i)] or b.d8Property
@@ -292,6 +323,7 @@ end
 
 local function inputs()
     if IsPauseMenuActive() or IsScreenFadedOut() or IsScreenFadingIn() then return end
+    if b.buying then return end   -- pd_property's trade-in menu is up (their RUN_REPLACE_PROPERTY_MENU wait)
     if b.devClick then return devClick() end
     local keyboard = IsUsingKeyboard(FC)
     if keyboard then
@@ -449,7 +481,10 @@ local function shutdown()
     DisplayRadar(true)
     SetPedConfigFlag(PlayerPedId(), 445, false) -- PCF_UseKinematicModeWhenStationary
     P.releaseText()
+    local request = b.buying and b.buyRequest or nil
     b = nil
+    -- A purchase whose menu was still up (pd_property) ends with the browser, as their while loops do.
+    if request then TriggerEvent('pd_phone:client:browserClosed', request) end
     -- "to prevent button press spillover": the controls stay off for a moment.
     local until_ = GetGameTimer() + 500
     local frames = 0
@@ -557,5 +592,36 @@ AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() and b then
         SetScaleformMovieAsNoLongerNeeded(b.mov)
         DisplayRadar(true)
+    end
+end)
+
+-- pd_property's answer to a car website purchase: their success page (GO_TO_WEBSITE of
+-- GET_VEHICLE_PURCHASE_SUCCESS_PAGE), or their failure path for that vehicle and the reason on the error page.
+AddEventHandler('pd_phone:client:webBoughtVehicle', function(request, ok, reason, successUrl)
+    if not b or b.buyRequest ~= request then return end
+    b.buying = false
+    local buy = b.vehBuy
+    b.vehBuy = nil
+    if ok and successUrl then
+        queueGo(successUrl)
+        return
+    end
+    b.vehFail = 'VSFR_' .. (reason or 'NOT_SAFE')
+    local v = buy and vehicleSite(buy.site)
+    if v and buy.outcome ~= nil then
+        replay(v.failOutcomes[buy.outcome + 1])
+        b.expectFailUrl = true
+    end
+end)
+
+-- pd_property's answer to a Dynasty 8 purchase: their success path, or their failure path with the reason.
+AddEventHandler('pd_phone:client:webBought', function(request, ok, reason)
+    if not b or b.buyRequest ~= request then return end
+    b.buying = false
+    if ok then
+        replay(W.buysOk.apartment)
+    else
+        b.d8Fail = reason == 'NO_MONEY' and 'MPSFR_INSUFFICIENT_CASH' or reason == 'CANCELED' and 'MPSFR_CANCELED' or 'MPSFR_NOT_SAFE'
+        replay(W.buys.apartment)
     end
 end)

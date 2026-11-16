@@ -673,6 +673,19 @@
    ]
   ]
  },
+ "buysOk": {
+  "apartment": [
+   [
+    "GO_TO_WEBSITE",
+    [
+     [
+      "w",
+      "WWW_DYNASTY8REALESTATE_COM_S_PURCHASE_D_SUCCESS"
+     ]
+    ]
+   ]
+  ]
+ },
  "customisable": [
   83,
   84,
@@ -745,6 +758,117 @@
    []
   ]
  ],
+ "dynasty8Errors": {
+  "MPSFR_CANCELED": [
+   [
+    "SET_DATA_SLOT_EMPTY",
+    []
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      0
+     ],
+     [
+      "l",
+      "VHSITPURFH",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ],
+  "MPSFR_INSUFFICIENT_CASH": [
+   [
+    "SET_DATA_SLOT_EMPTY",
+    []
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      0
+     ],
+     [
+      "l",
+      "VHSITPURFH",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ],
+     [
+      "l",
+      "LAR_ICASH",
+      []
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ],
+  "MPSFR_NOT_SAFE": [
+   [
+    "SET_DATA_SLOT_EMPTY",
+    []
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      0
+     ],
+     [
+      "l",
+      "VHSITPURFH",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ],
+     [
+      "l",
+      "LAR_SAVTRB",
+      []
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ]
+ },
  "eyefind": {
   "base": [
    [
@@ -10734,7 +10858,7 @@
       ],
       [
        "l",
-       "MP_PROP_CLUBH1",
+       "MP_PROP_OFF4",
        []
       ],
       [
@@ -13021,7 +13145,7 @@
       ],
       [
        "l",
-       "",
+       "MP_PROP_CLUBH1",
        []
       ],
       [
@@ -28252,6 +28376,178 @@
    []
   ]
  ],
+ "vehicleReasons": {
+  "VSFR_ALREADY_OWNED": [
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ],
+     [
+      "l",
+      "VHSITPURFH",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      2
+     ],
+     [
+      "l",
+      "VSITALRDOW",
+      []
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ],
+  "VSFR_CANCELED": [
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ],
+     [
+      "l",
+      "VSITALRPURC",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      2
+     ],
+     [
+      "l",
+      "VSITALVECBNE",
+      []
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ],
+  "VSFR_NOT_SAFE": [
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ],
+     [
+      "l",
+      "VHSITPURFH",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      2
+     ],
+     [
+      "l",
+      "VSITSAVTRB",
+      []
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ],
+  "VSFR_NO_MONEY": [
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ],
+     [
+      "l",
+      "VHSITPURFH",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      2
+     ],
+     [
+      "l",
+      "VSITINSF",
+      []
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ],
+  "VSFR_NO_STORAGE": [
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      1
+     ],
+     [
+      "l",
+      "VHSITPURFH",
+      []
+     ]
+    ]
+   ],
+   [
+    "SET_DATA_SLOT",
+    [
+     [
+      "i",
+      2
+     ],
+     [
+      "l",
+      "VSITNSTA",
+      []
+     ]
+    ]
+   ],
+   [
+    "UPDATE_TEXT",
+    []
+   ]
+  ]
+ },
  "vehicleSites": [
   {
    "calls": [

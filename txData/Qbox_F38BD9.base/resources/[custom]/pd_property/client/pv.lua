@@ -1,0 +1,48 @@
+-- Your personal vehicle's blip (net_ambience.sch MAINTAIN_MP_SAVED_VEHICLE): on the car that carries your
+-- citizenid in its pdPV state bag, their sprite for a car (RADAR_TRACE_GANG_VEHICLE), named "Personal
+-- Vehicle" (PVEHICLE), high priority; gone while you are in it.
+
+local RADAR_TRACE_GANG_VEHICLE = 225
+local BLIPPRIORITY_HIGH = 12
+local blip, blipVeh = nil, nil
+
+local function myCitizenid()
+    local data = QBX and QBX.PlayerData or (exports.qbx_core.GetPlayerData and exports.qbx_core:GetPlayerData())
+    return data and data.citizenid
+end
+
+local function removeBlip()
+    if blip and DoesBlipExist(blip) then RemoveBlip(blip) end
+    blip, blipVeh = nil, nil
+end
+
+CreateThread(function()
+    while true do
+        local cid = myCitizenid()
+        local pv
+        if cid then
+            for _, veh in ipairs(GetGamePool('CVehicle')) do
+                if Entity(veh).state.pdPV == cid then pv = veh break end
+            end
+        end
+        local ped = PlayerPedId()
+        if pv and not IsPedInVehicle(ped, pv, false) and not LocalPlayer.state.pdProperty then
+            if blipVeh ~= pv then
+                removeBlip()
+                blip = AddBlipForEntity(pv)
+                SetBlipSprite(blip, RADAR_TRACE_GANG_VEHICLE)
+                SetBlipPriority(blip, BLIPPRIORITY_HIGH)
+                BeginTextCommandSetBlipName('PVEHICLE')
+                EndTextCommandSetBlipName(blip)
+                blipVeh = pv
+            end
+        else
+            removeBlip()
+        end
+        Wait(500)
+    end
+end)
+
+AddEventHandler('onResourceStop', function(name)
+    if name == GetCurrentResourceName() then removeBlip() end
+end)

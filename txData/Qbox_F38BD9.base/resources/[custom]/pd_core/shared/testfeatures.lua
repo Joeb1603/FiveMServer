@@ -87,15 +87,6 @@ PD.testFeatures = {
         steps = { 'Use the diving gear item to put it on (diving fill refills it).', 'The coral area is random (check the blip / message). E on each coral.', 'Sell coral to the NPC where you land.' },
     },
     {
-        id = 'realtor', cat = 'Jobs', label = 'Realtor (create a house)',
-        setup = { job = { 'realestate', 4, true } },
-        steps = {
-            'Stand outside any door you like.',
-            '/createproperty: pick an interior, name, price, optional rent interval and garage point.',
-            'Then test buying/renting it from Property > Buy or rent a house.',
-        },
-    },
-    {
         id = 'bossmenu', cat = 'Jobs', label = 'Boss menu (management)', needs2p = true,
         setup = { job = { 'police', 4, true }, special = 'bossmenu' },
         steps = {
@@ -297,43 +288,44 @@ PD.testFeatures = {
 
     ---------------------------------------------------------------- Property
     {
-        id = 'apartment', cat = 'Property', label = 'Free apartment',
-        setup = { special = 'apartment' },
+        id = 'apartment', cat = 'Property', label = 'Apartment or garage (GTA Online)',
+        setup = { special = 'apartment', money = { bank = 500000 } },
         steps = {
-            'Set me up asks which building, gives you that apartment and puts you inside.',
-            'Inside: stash, wardrobe, logout and exit points (E).',
-            'Refused if you already own any property.',
+            "Set me up asks which of Dynasty 8's 85 properties, gives it to you free (next empty slot) and puts you at its door.",
+            'Walk in through the door (their door cutscene) or stand on the blue buzzer marker; drive into the garage entrance with a car.',
+            'Inside: walk to the front door for Exit Apartment / Enter Garage. In the garage sit in a car and press accelerate to drive out.',
+            'Buying for real: the For Sale sign at a building (E), or Dynasty 8 on the phone (Internet).',
         },
     },
     {
-        id = 'house', cat = 'Property', label = 'Buy or rent a house',
+        id = 'propertybuy', cat = 'Property', label = 'Buy at a For Sale sign',
         setup = { money = { bank = 500000 } },
+        tp = vec4(270.1, -151.15, 63.4, 70.0),
         steps = {
-            'First create a house with Jobs > Realtor (/createproperty), with a rent interval if you want to test renting.',
-            'At its door press E > Buy (cash, then bank) or Rent (bank, charged every interval).',
-            'Inside: stash, decorate, keyholders. A garage point registers a property garage.',
+            'E at the sign: their BUY APARTMENT list, Enter twice to confirm (or pick a style for a custom apartment).',
+            'Owning one already brings their Trade In Property menu (half what you paid back) and the Alert screen.',
+            'After buying you are taken inside.',
         },
     },
 
     ---------------------------------------------------------------- Vehicles
     {
-        id = 'pdm', cat = 'Vehicles', label = 'Vehicle shop (PDM)',
-        setup = { money = { bank = 250000 } },
-        tp = vec4(-45.67, -1098.34, 26.42, 70.0),
-        extraTp = { { label = 'Finance desk', coords = vec4(-29.53, -1103.67, 26.42, 70.0) } },
-        steps = { 'Stand next to a showroom car and press E: buy, finance or test drive (5 min).', 'Finance: 10% down, payments every 24h at the finance desk.', '/transfervehicle to give a car to another player.' },
+        id = 'carsites', cat = 'Vehicles', label = 'Car websites (GTA Online)',
+        setup = { money = { bank = 2000000 } },
+        steps = {
+            'Own a property with a garage first (Property > Apartment or garage).',
+            'Phone (Up) > Internet > Travel and Transport: Legendary Motorsport, Southern San Andreas Super Autos, Benny\'s, Warstock, Pedal and Metal, Arena War.',
+            'Open a car, click a colour, then the buy / order button: their garage picker (owning more than one property, or a full garage), then their SOLD page and a purchase notification.',
+            'The car waits in the chosen garage (aircraft, boats and big vehicles need Pegasus, which is not here; hangar or facility vehicles need storage we do not have).',
+        },
     },
     {
-        id = 'larrys', cat = 'Vehicles', label = 'Used car sales (Larry\'s)',
-        setup = { money = { bank = 100000 } },
-        tp = vec4(1235.61, 2733.44, 37.4, 0.0),
-        steps = { 'Drive an owned car to the sell spot and press E to list it or sell to the dealer (50%).', 'Buy listed cars from the contract on the parked cars.' },
-    },
-    {
-        id = 'garages', cat = 'Vehicles', label = 'Garages + impound',
-        tp = vec4(218.66, -804.08, 30.7, 70.0),
-        extraTp = { { label = 'Impound lot', coords = vec4(400.45, -1630.87, 29.29, 230.0) } },
-        steps = { 'Owned cars only (buy one at PDM first).', 'E at the garage point to store / take out.', 'Destroyed or lost cars go to the impound (fee 2% of the price).' },
+        id = 'garages', cat = 'Vehicles', label = 'Garages (GTA Online)',
+        steps = {
+            'Own a property with a garage (Property > Apartment or garage).',
+            'Drive any street car into its garage entrance: it is saved in the next free spot (cop cars and the like are refused).',
+            'In the garage get in a car and press accelerate: it comes out as your personal vehicle (blip; only one out at a time).',
+        },
     },
     {
         id = 'customs', cat = 'Vehicles', label = 'Los Santos Customs (pd_carmod)',

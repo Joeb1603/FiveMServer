@@ -1,0 +1,48 @@
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+
+name 'pd_property'
+description "GTA Online's apartments and garages: buying, going in, storing cars, personal vehicles (Rockstar's own data and rules)"
+version '0.1.0'
+
+dependencies {
+    'ox_lib',
+    'oxmysql',
+    'qbx_core',
+}
+
+shared_scripts {
+    '@ox_lib/init.lua',
+    'shared/data.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'server/db.lua',
+    'server/owned.lua',
+    'server/instances.lua',
+    'server/garage.lua',
+    'server/pv.lua',
+    'server/main.lua',
+    'server/web.lua',
+}
+
+client_scripts {
+    'client/util.lua',
+    'client/menu.lua',
+    'client/scenes.lua',
+    'client/exterior.lua',
+    'client/interior.lua',
+    'client/garage.lua',
+    'client/purchase.lua',
+    'client/webcar.lua',
+    'client/pv.lua',
+    'client/dev.lua',
+    'PropertyMenu.net.dll', -- their script menus (C#/NativeUI, source in src/PropertyMenu)
+}
+
+files {
+    'NativeUI.dll',
+    'data/property.json',
+}

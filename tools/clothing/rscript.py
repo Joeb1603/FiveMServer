@@ -21,7 +21,7 @@ DEFINES = {"USE_TU_CHANGES": True, "USE_SP_DLC": False, "IS_DEBUG_BUILD": False,
 TOKEN = re.compile(r'''
     (?P<comment>//[^\n]*|/\*.*?\*/)
   | (?P<str>"(?:[^"\\\n]|\\.)*")
-  | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d*|\.\d+|\d+)
+  | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d*(?:\.\d+)*|\.\d+|\d+)
   | (?P<id>[A-Za-z_][A-Za-z0-9_]*)
   | (?P<op><<|>>|<=|>=|!=|<>|\+=|-=|\*=|/=|\+\+|--|[()\[\],=<>+\-*/&|^.:%!])
   | (?P<ws>\s+)
@@ -224,11 +224,15 @@ def tokenize(text: str) -> list:
             continue
         value = m.group()
         if kind == "num":
-            value = int(value, 16) if value[:2].lower() == "0x" else float(value) if "." in value else int(value)
+            # `120.00.7307` (net_realty_details.sch) reads as 120.0, as a C float read stops at the second dot
+            value = (int(value, 16) if value[:2].lower() == "0x"
+                     else float(".".join(value.split(".")[:2])) if "." in value else int(value))
         elif kind == "str":
             value = value[1:-1]
         elif kind == "id":
-            value = value.upper() if value.upper() in ("IF", "ELIF", "ELSE", "ENDIF", "AND", "OR", "NOT", "TRUE", "FALSE") else value
+            # their keywords ignore case (`BREAk` in net_realty_details.sch)
+            value = value.upper() if value.upper() in ("IF", "ELIF", "ELSE", "ENDIF", "AND", "OR", "NOT", "TRUE", "FALSE",
+                                                       "BREAK") else value
         tokens.append((kind, value))
     return tokens
 

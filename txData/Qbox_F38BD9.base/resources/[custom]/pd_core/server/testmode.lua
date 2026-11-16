@@ -63,11 +63,15 @@ specials.jail = function(src)
     return true
 end
 
+-- Any of Dynasty 8's apartments and garages (pd_property, GTA Online's), given free in the next empty
+-- slot; you are then put at its building's front door.
 specials.apartment = function(src, opt)
-    if type(opt) ~= 'number' or opt % 1 ~= 0 or opt < 1 or opt > 20 then return false, 'Pick an apartment' end
-    local ok = exports.qbx_properties:PdGrantApartment(src, opt)
-    if not ok then return false, 'Refused: you already own a property (or that option does not exist)' end
-    return true
+    if type(opt) ~= 'number' or opt % 1 ~= 0 or opt < 1 or opt > 85 then return false, 'Pick a property' end
+    if GetResourceState('pd_property') ~= 'started' then return false, 'pd_property is not running' end
+    local ok = exports.pd_property:devGrant(src, opt)
+    if not ok then return false, 'Refused: every property slot is full (trade one in on Dynasty 8 or at a sign)' end
+    local at = exports.pd_property:devDoor(opt)
+    return true, nil, at and { teleport = at } or nil
 end
 
 specials.dealer = function(src)

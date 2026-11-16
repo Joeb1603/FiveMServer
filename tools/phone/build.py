@@ -188,7 +188,8 @@ def build_web(rs: dict, report: list) -> dict:
         text = ", ".join(p[1][1] for n, p in calls if n == "SET_DATA_SLOT" and len(p) > 1)
         report.append(f"| {kind} | `{page}` | {text} |")
     return {"vehicleSites": vehicle_sites, "vehicleReason": rs["vehicleReason"], "propertySites": property_sites,
-            "buys": buys, "dynasty8Error": rs["dynasty8Error"], "customisable": rs["customisable"],
+            "buys": buys, "buysOk": rs.get("buysOk", {}), "dynasty8Error": rs["dynasty8Error"],
+            "dynasty8Errors": rs.get("dynasty8Errors", {}), "vehicleReasons": rs.get("vehicleReasons", {}), "customisable": rs["customisable"],
             "eyefind": rs["eyefind"], "blocked": phonerules.BLOCKED_SITES}
 
 

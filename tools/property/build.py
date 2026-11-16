@@ -1,0 +1,163 @@
+"""Build pd_property's data from Rockstar's answers (rs_*.json) and our rules (proprules.py).
+
+    python tools/property/build.py      -> pd_property/data/property.json and tools/property/report.md
+
+No client or script source needed: every input is committed. After a build: `ensure pd_property` (clients
+read the data with the resource; the server refuses a client on another version).
+"""
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+import proprules as R
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+OUT = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_property" / "data"
+
+
+def load(name: str):
+    path = HERE / name
+    if name.endswith(".gz"):
+        return json.loads(gzip.decompress(path.read_bytes()).decode("utf-8"))
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def main() -> None:
+    rs = load("rs_property.json")
+    scenes = load("rs_scenes.json")
+    labels_path = HERE / "raw" / "labels.json"
+    labels = json.loads(labels_path.read_text(encoding="utf-8")) if labels_path.exists() else {}
+
+    properties = {k: v for k, v in rs["properties"].items() if int(k) in R.SOLD}
+    data = {
+        "properties": properties,
+        "tables": rs["tables"],
+        "scenes": scenes,
+        "rules": {"sold": R.SOLD, "aptSlots": R.APT_SLOTS, "bucketBase": R.BUCKET_BASE,
+                  "bucketCount": R.BUCKET_COUNT},
+        "labels": labels,
+    }
+    body = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    version = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+    data["version"] = version
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "property.json").write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    print(f"property {version}: {len(properties)} properties, {len(rs['tables'])} tables -> {OUT / 'property.json'}")
+    web = vehicles()
+    report(data, web)
+
+
+# ox_lib's vehicle property names for the mod slots (as pd_carmod/shared/upgrade.lua), and the toggles.
+MOD_NAMES = ["modSpoilers", "modFrontBumper", "modRearBumper", "modSideSkirt", "modExhaust", "modFrame", "modGrille",
+             "modHood", "modFender", "modRightFender", "modRoof", "modEngine", "modBrakes", "modTransmission",
+             "modHorns", "modSuspension", "modArmor", "modNitrous", None, "modSubwoofer", None, None, None,
+             "modFrontWheels", "modBackWheels", "modPlateHolder", "modVanityPlate", "modTrimA", "modOrnaments",
+             "modDashboard", "modDial", "modDoorSpeaker", "modSeats", "modSteeringWheel", "modShifterLeavers",
+             "modAPlate", "modSpeakers", "modTrunk", "modHydrolic", "modEngineBlock", "modAirFilter", "modStruts",
+             "modArchCover", "modAerials", "modTrimB", "modTank", "modWindows", "modDoorR", "modLivery", "modLightbar"]
+TOGGLES = {18: "modTurbo", 20: "modSmokeEnabled", 21: "modHydraulics", 22: "modXenon"}
+# The picture of their purchase feed message per site (appInternet.sc DO_VEHICLE_PURCHASE_NOTIFICATION_FEED_MESSAGE).
+SITE_PICTURES = {"WWW_LEGENDARYMOTORSPORT_NET": "CHAR_CARSITE", "WWW_ELITASTRAVEL_COM": "CHAR_PLANESITE",
+                 "WWW_WARSTOCK_D_CACHE_D_AND_D_CARRY_COM": "CHAR_MILSITE", "WWW_DOCKTEASE_COM": "CHAR_BOATSITE",
+                 "WWW_PANDMCYCLES_COM": "CHAR_BIKESITE", "WWW_SOUTHERNSANANDREASSUPERAUTOS_COM": "CHAR_CARSITE2",
+                 "WWW_BENNYSORIGINALMOTORWORKS_COM": "CHAR_CARSITE3", "WWW_ARENAWAR_TV": "CHAR_CARSITE4"}
+
+
+def props_of(setup: dict) -> dict:
+    """Their vehicle set-up (VEHICLE_SETUP_STRUCT_MP after CONFIGURE_STRUCT_FOR_BUYABLE_VEHICLE) as ox_lib vehicle
+    properties, the way SET_VEHICLE_SETUP_MP puts it on the car."""
+    v = setup["vehiclesetup"]
+    p = {}
+    if v["icolour1"] != -1 and v["icolour2"] != -1:
+        p["color1"], p["color2"] = v["icolour1"], v["icolour2"]
+    p["pearlescentColor"], p["wheelColor"] = max(0, v["icolourextra1"]), max(0, v["icolourextra2"])
+    p["plateIndex"] = v["iplateindex"]
+    if v["iwindowtintcolour"] != -1:
+        p["windowTint"] = v["iwindowtintcolour"]
+    if v["ilivery"] >= 0:
+        p["livery"] = v["ilivery"]
+    p["interiorColor"] = setup["icolour5"]
+    if setup["icolour6"] >= 0:
+        p["dashboardColor"] = setup["icolour6"]
+    for slot, value in v["imodindex"].items():      # their index + 1; 0 is the stock part
+        slot = int(slot)
+        if slot in TOGGLES:
+            p[TOGGLES[slot]] = value > 0
+        elif value > 0 and MOD_NAMES[slot]:
+            p[MOD_NAMES[slot]] = value - 1
+    if v["iflags"] & (1 << 9):                        # VEHICLE_SETUP_FLAG_BULLETPROOF_TYRES
+        p["bulletProofTyres"] = False                 # ox_lib's name for "tyres can burst"
+    return p
+
+
+def vehicles() -> dict:
+    """data/vehicles.json (server only): what the car websites sell for real, per site and vehicle."""
+    rs = load("rs_vehicles.json.gz")
+    sites, counts = {}, {}
+    for key, s in rs["sites"].items():
+        out = {}
+        for name, v in s["vehicles"].items():
+            buys = {}
+            for ck, b in v["buys"].items():
+                if not v["garage"]:
+                    why = "pegasus"          # their DO_BIGASS_VEHICLE_BUY: Pegasus keeps it (no Pegasus here)
+                elif not b["apt"] or b["special"]:
+                    why = "storage"          # needs a hangar, facility, bunker... (none here): VSFR_NO_STORAGE
+                else:
+                    why = None
+                buys[ck] = {"model": b["model"].lower(), "price": b["price"], "cycle": b["cycle"],
+                            "props": props_of(b["setup"]), "extras": b["setup"].get("extras", {}), "refuse": why}
+            kinds = {b["refuse"] for b in buys.values()}
+            counts.setdefault(key, {}).setdefault(sorted(kinds, key=str)[0] or "garage", 0)
+            counts[key][sorted(kinds, key=str)[0] or "garage"] += 1
+            out[name] = {"default": v["default"], "picking": v["picking"], "picks": v["picks"],
+                         "success": v["success"], "label": v["label"], "buys": buys}
+        sites[str(s["site"])] = {"key": key, "pages": s["pages"], "purchase": s["purchase"], "vehicles": out,
+                                 "picture": SITE_PICTURES[key]}
+    data = {"sites": sites}
+    body = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    data["version"] = hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+    (OUT / "vehicles.json").write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    print(f"vehicles {data['version']}: {counts} -> {OUT / 'vehicles.json'}")
+    return {"counts": counts, "sites": sites}
+
+
+def report(data: dict, web: dict) -> None:
+    t = data["tables"]
+    lines = ["# pd_property build report", "",
+             "Generated by `tools/property/build.py`. What Rockstar's property scripts gave us, per property.", "",
+             "| Id | Name | Building | Size type | Garage | Value | Custom styles |",
+             "|---|---|---|---|---|---|---|"]
+    names = data["labels"]
+    for pid in sorted(data["properties"], key=int):
+        name = t["GET_PROPERTY_NAME"].get(pid, "")
+        styles = t["GET_MAX_INTERIOR_VARIATIONS_FOR_PROPERTY"].get(pid, 0)
+        lines.append(f"| {pid} | {names.get(name, name)} | {t['GET_PROPERTY_BUILDING'][pid]} | "
+                     f"{t['GET_PROPERTY_SIZE_TYPE'][pid]} | {t['GET_PROPERTY_GARAGE_SIZE'][pid]} | "
+                     f"${t['GET_MP_PROPERTY_VALUE'][pid]:,} | {styles or ''} |")
+    lines += ["", "## Scenes with a shot of their own (others use their default placers)", ""]
+    for n in sorted(data["scenes"], key=int):
+        own = sum(1 for v in data["scenes"][n].values() if v["ok"])
+        lines.append(f"- Scene {n}: {own} of {len(data['scenes'][n])}")
+    lines += ["", "## Car websites (data/vehicles.json)", "",
+              "Vehicles per site by what a purchase does: **garage** = bought for real into a garage; "
+              "**pegasus** = their Pegasus delivery (aircraft, boats, big vehicles: not here, the site's error "
+              "page); **storage** = needs a hangar, facility, bunker or warehouse (not here: \"no storage\").", ""]
+    for key, kinds in web["counts"].items():
+        lines.append(f"- {key}: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
+    refused = []
+    for sid, s in web["sites"].items():
+        for name, v in s["vehicles"].items():
+            kinds = sorted({b["refuse"] or "garage" for b in v["buys"].values()})
+            if kinds != ["garage"] and "pegasus" not in kinds:
+                refused.append(f"{s['key']} {name} ({v['label']}): {', '.join(kinds)}")
+    if refused:
+        lines += ["", "Garage vehicles refused for storage:", ""] + [f"- {r}" for r in sorted(refused)]
+    (HERE / "report.md").write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    print(f"-> {HERE / 'report.md'}")
+
+
+if __name__ == "__main__":
+    main()

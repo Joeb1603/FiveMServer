@@ -1,0 +1,131 @@
+-- Going in and out, checked here. The client follows their exterior and interior scripts (the scenes, the
+-- menus); the server decides who may be where and moves players between buckets:
+--   pd_property:enter(property, entrance, part)  at a door: may this player go in? (owner of that property,
+--                                                 near that entrance, alive, not wanted). Remembered for 30 s.
+--   pd_property:arrive()                         the walk-in scene is over: into the instance's bucket.
+--   pd_property:leave()                          out to the street (bucket 0).
+--   pd_property:move(part)                       between the apartment and its garage.
+
+local ENTER_RANGE = 15.0          -- metres from the entrance's marker the client may ask from
+local PENDING_MS = 30000
+
+local pending = {}                -- src -> { property, slot, part, entrance, at }
+local justBought = {}             -- src -> { property, at }: their LOCAL_BS_JUST_BOUGHT_PROPERTY (warped in)
+
+local function refuse(reason) return { ok = false, reason = reason } end
+
+local function wanted(src)
+    local w = Player(src).state.pdWanted
+    return type(w) == 'number' and w > 0
+end
+
+local function alive(src)
+    local ped = GetPlayerPed(src)
+    return ped ~= 0 and GetEntityHealth(ped) > 0
+end
+
+lib.callback.register('pd_property:enter', function(src, property, entrance, part, version)
+    property, entrance = tonumber(property), tonumber(entrance)
+    if version ~= Prop.version then return refuse('VERSION') end
+    local citizenid = Owned.citizenidOf(src)
+    if not citizenid or not property or not Prop.SOLD[property] then return refuse('NOT_SAFE') end
+    if Instances.of(src) then return refuse('INSIDE') end
+    if not alive(src) then return refuse('DEAD') end
+    if wanted(src) then return refuse('WANTED') end
+    local slot = Owned.slotOf(citizenid, property)
+    if not slot then return refuse('NOT_OWNER') end
+    local ent = Prop.entrances(property)[(entrance or 0) + 1]
+    if not ent then return refuse('NOT_SAFE') end
+    local marker = Prop.vec(ent.ventrancemarkerloc)
+    local bought = justBought[src]
+    local warpedIn = bought and bought.property == property and GetGameTimer() - bought.at < 15000
+    justBought[src] = nil
+    if not warpedIn and #(GetEntityCoords(GetPlayerPed(src)) - marker) > ENTER_RANGE then return refuse('TOO_FAR') end
+    part = part == 'garage' and 'garage' or 'house'
+    if part == 'house' and Prop.isGarageOnly(property) then part = 'garage' end
+    pending[src] = { property = property, slot = slot, part = part, entrance = entrance, at = GetGameTimer() }
+    return { ok = true, slot = slot, part = part }
+end)
+
+lib.callback.register('pd_property:arrive', function(src)
+    local p = pending[src]
+    pending[src] = nil
+    if not p or GetGameTimer() - p.at > PENDING_MS then return refuse('NOT_SAFE') end
+    local citizenid = Owned.citizenidOf(src)
+    local entry = citizenid and Owned.get(citizenid)[p.slot]
+    if not entry or entry.property ~= p.property then return refuse('NOT_OWNER') end
+    local inst = Instances.open(citizenid, p.slot, p.property, entry.variation)
+    if not inst then return refuse('FULL') end
+    Instances.join(src, inst, p.part, false)
+    return { ok = true, key = inst.key, part = p.part, variation = entry.variation }
+end)
+
+lib.callback.register('pd_property:leave', function(src)
+    if not Instances.of(src) then return refuse('OUTSIDE') end
+    Instances.leave(src, 'exit')
+    return { ok = true }
+end)
+
+lib.callback.register('pd_property:move', function(src, part)
+    local inst = Instances.of(src)
+    if not inst then return refuse('OUTSIDE') end
+    part = part == 'garage' and 'garage' or 'house'
+    if part == 'house' and Prop.isGarageOnly(inst.property) then return refuse('NOT_SAFE') end
+    if not alive(src) then return refuse('DEAD') end
+    Instances.setPart(src, part)
+    return { ok = true, part = part }
+end)
+
+-- ---- buying ----------------------------------------------------------------------------------------
+
+--- What their trade-in menu offers this player, and the price of `property`.
+lib.callback.register('pd_property:offers', function(src, property)
+    local citizenid = Owned.citizenidOf(src)
+    property = tonumber(property)
+    if not citizenid or not property or not Prop.SOLD[property] then return nil end
+    local out = {}
+    for _, o in ipairs(Owned.offeredSlots(citizenid)) do
+        out[#out + 1] = { slot = o.slot, property = o.owned and o.owned.property or nil,
+                          tradeIn = o.owned and Owned.tradeIn(citizenid, o.slot) or 0 }
+    end
+    return { price = Owned.price(property), offers = out }
+end)
+
+local SIGN_RANGE = 15.0
+
+--- A purchase: at the building's for-sale sign ('sign') or on Dynasty 8 ('web', from pd_phone).
+lib.callback.register('pd_property:buy', function(src, property, slot, variation, how, version)
+    if version ~= Prop.version then return refuse('VERSION') end
+    property = tonumber(property)
+    if not property or not Prop.SOLD[property] then return refuse('NOT_SAFE') end
+    if not alive(src) then return refuse('DEAD') end
+    if Instances.of(src) then return refuse('INSIDE') end
+    if how == 'sign' then
+        local sale = Prop.t('GET_FOR_SALE_DETAILS', Prop.building(property))
+        if not sale or #(GetEntityCoords(GetPlayerPed(src)) - Prop.vec(sale.vproploc)) > SIGN_RANGE then return refuse('TOO_FAR') end
+        if wanted(src) then return refuse('WANTED') end
+    elseif how ~= 'web' then
+        return refuse('NOT_SAFE')
+    end
+    local ok, result = Owned.buy(src, property, slot, variation)
+    if not ok then return refuse(result) end
+    if how == 'sign' then justBought[src] = { property = property, at = GetGameTimer() } end
+    return { ok = true, slot = result.slot, price = result.price, tradeIn = result.tradeIn, replaced = result.replaced }
+end)
+
+-- Death inside: pd_core respawns the player at the PD under its own black fade; out of the bucket first.
+RegisterNetEvent('pd_property:server:died', function()
+    Instances.leave(source, 'death')
+end)
+
+AddEventHandler('playerDropped', function() pending[source] = nil end)
+
+-- Dev hooks (devexec, pd_core's test menu): clear a player's properties; where a property's front door is.
+exports('devClear', function(src) return Owned.clear(src) end)
+exports('devDoor', function(property)
+    local ent = Prop.entrances(tonumber(property))[1]
+    if not ent then return nil end
+    local p = Prop.vec(ent.vbuzzerloc)
+    if Prop.isZero(ent.vbuzzerloc) then p = Prop.vec(ent.ventrancemarkerloc) end
+    return { x = p.x, y = p.y, z = p.z + 0.5 }
+end)

@@ -1,0 +1,209 @@
+-- Going in and being inside, as AM_MP_PROPERTY_EXT hands over to AM_MP_PROPERTY_INT:
+--   * a house entry plays the front-door cutscene (scenes.lua), then the player stands at the property's
+--     entrance[0].vInPlayerLoc (HANDLE_WARP_INTO_HOUSE); a garage entry on foot puts them at the garage's
+--     vInPlayerLoc;
+--   * inside, walking into one of the apartment's exits (house.exits[n].autoExitLoc) opens their exit menu
+--     (SETUP_PROPERTY_OPTIONS_MENU, MENU_TYPE_AUTH_ENTRY: "APARTMENT" with "Exit Apartment" and "Enter Garage");
+--     in the garage the door to the apartment (garage.autoExitToApart) opens "GARAGE";
+--   * "Exit Apartment" walks out of the building's front door (the exit cutscene); "Enter Garage" goes down.
+-- The server moves the player between routing buckets (server/main.lua, instances.lua).
+
+local REASON_HELP = {
+    WANTED = 'CUST_APT_WH',
+}
+
+local function placeInside(property, part)
+    local p = Prop.prop(property)
+    if part == 'garage' then
+        Prop.warp(Prop.vec(p.garage.vinplayerloc), p.garage.finplayerheading)
+    else
+        local e0 = p.entrance and p.entrance['0']
+        Prop.warp(Prop.vec(e0.vinplayerloc), e0.finplayerheading)
+    end
+    SetGameplayCamRelativeHeading(0.0)
+    SetGameplayCamRelativePitch(0.0, 1.0)
+end
+
+--- Go into your own property (property, their entrance index, 'house' | 'garage'). how = 'bought': just
+--- bought at the sign, warped in under a fade (their HANDLE_WARP_INTO_HOUSE), no door scene.
+function Prop.enter(property, entrance, part, how)
+    if Prop.me.stage ~= 'outside' and Prop.me.stage ~= 'busy' then return end
+    Prop.me.stage = 'busy'
+    Prop.clearHelp()
+    local r = lib.callback.await('pd_property:enter', false, property, entrance, part, Prop.version)
+    if not r or not r.ok then
+        local label = r and REASON_HELP[r.reason]
+        if label then Prop.help(part == 'garage' and 'CUST_GAR_WH' or label) end
+        Prop.me.stage = 'outside'
+        Prop.me.buzzerCooldown = GetGameTimer() + 2000
+        return
+    end
+    part = r.part
+    if part == 'house' and how ~= 'bought' then
+        Scenes.walkIn(property, entrance)
+    else
+        Prop.control(false)
+        Prop.fadeOut(500)
+    end
+    local a = lib.callback.await('pd_property:arrive', false)
+    if not a or not a.ok then
+        Scenes.cleanup()
+        Prop.fadeIn(500)
+        Prop.me.stage = 'outside'
+        return
+    end
+    placeInside(property, a.part)
+    Scenes.cleanup()
+    Prop.me.stage = 'inside'
+    Prop.me.property, Prop.me.part, Prop.me.entrance = property, a.part, entrance
+    Prop.me.exitCooldown = GetGameTimer() + 2000
+    Wait(250)
+    Prop.fadeIn(500)
+end
+
+--- Out to the street through the front door (their exit menu's "Exit Apartment").
+local function exitToStreet(viaGarageDoor)
+    local property = Prop.me.property
+    Prop.me.stage = 'busy'
+    Prop.control(false)
+    Prop.fadeOut(500)
+    local r = lib.callback.await('pd_property:leave', false)
+    if not r or not r.ok then Prop.fadeIn(500) Prop.control(true) Prop.me.stage = 'inside' return end
+    Prop.me.stage = 'busy'
+    if viaGarageDoor or Prop.isGarageOnly(property) then
+        local g = Prop.prop(property).garage
+        Prop.warp(Prop.vec(g.vexitplayerpos), g.fexitplayerheading)
+        Scenes.cleanup()
+        Prop.fadeIn(500)
+    else
+        Scenes.walkOut(property, 0)
+    end
+    Prop.me.stage = 'outside'
+    Prop.me.property, Prop.me.part = nil, nil
+    Prop.me.buzzerCooldown = GetGameTimer() + 2000
+end
+
+--- Between the apartment and its garage.
+local function moveTo(part)
+    local property = Prop.me.property
+    Prop.me.stage = 'busy'
+    Prop.control(false)
+    Prop.fadeOut(500)
+    local r = lib.callback.await('pd_property:move', false, part)
+    if r and r.ok then
+        local p = Prop.prop(property)
+        if part == 'garage' then
+            Prop.warp(Prop.vec(p.garage.vfromhouseplayerloc), p.garage.ffromhouseplayerheading)
+        else
+            placeInside(property, 'house')
+        end
+        Prop.me.part = part
+    end
+    Scenes.cleanup()
+    Prop.me.stage = 'inside'
+    Prop.me.exitCooldown = GetGameTimer() + 2000
+    Wait(250)
+    Prop.fadeIn(500)
+end
+
+-- ---- their exit menu ---------------------------------------------------------------------------------
+
+local function exitMenu()
+    Prop.me.stage = 'busy'
+    local property, part = Prop.me.property, Prop.me.part
+    local rows, actions = {}, {}
+    local hasHouse = not Prop.isGarageOnly(property)
+    local title
+    if part == 'garage' then
+        title = GetLabelText('MP_PROP_GEN2b')
+        if hasHouse then
+            rows[#rows + 1] = { text = GetLabelText('MP_PROP_MENU2d') }
+            actions[#actions + 1] = function() moveTo('house') end
+        end
+        rows[#rows + 1] = { text = GetLabelText('MP_PROP_GEN2b') == 'GARAGE' and 'Exit Garage' or GetLabelText('MP_PROP_GEN2b') }
+        actions[#actions + 1] = function() exitToStreet(true) end
+    else
+        title = GetLabelText('MP_PROP_GEN2a')
+        rows[#rows + 1] = { text = GetLabelText('MP_PROP_MENU2d') }
+        actions[#actions + 1] = function() exitToStreet(false) end
+        -- Their row only for a property with a garage of its own, and not the stilt houses.
+        if not Prop.isStilt(property) then
+            rows[#rows + 1] = { text = GetLabelText('MP_PROP_GOGAR') }
+            actions[#actions + 1] = function() moveTo('garage') end
+        end
+    end
+    Menu.open('exit', title, rows, {
+        select = function(i) Menu.close() actions[i]() end,
+        back = function()
+            Menu.close()
+            Prop.me.stage = 'inside'
+            Prop.me.exitCooldown = GetGameTimer() + 2000
+        end,
+    })
+end
+
+local function inLocate(l, tolerance)
+    if not l or Prop.isZero(l.vpos1) then return false end
+    local ped = PlayerPedId()
+    local a, b = Prop.vec(l.vpos1), Prop.vec(l.vpos2)
+    if not IsEntityInAngledArea(ped, a.x, a.y, a.z, b.x, b.y, b.z, (l.fwidth or 1) + 0.0, false, true, 0) then return false end
+    return tolerance == nil or Prop.headingOk(GetEntityHeading(ped), l.fenterheading or 0, tolerance)
+end
+
+-- Inside: the exits.
+CreateThread(function()
+    while true do
+        if Prop.me.stage == 'inside' and not IsPedInAnyVehicle(PlayerPedId(), false) and (Prop.me.exitCooldown or 0) < GetGameTimer() then
+            local p = Prop.prop(Prop.me.property)
+            local hit = false
+            if Prop.me.part == 'house' then
+                for i = 0, 2 do
+                    local e = p.house.exits[tostring(i)]
+                    if e and inLocate(e.autoexitloc, 90) then hit = true end
+                end
+            else
+                if inLocate(p.garage.autoexittoapart, 90) then hit = true end
+            end
+            if hit then exitMenu() end
+            Wait(0)
+        else
+            Wait(Prop.me.stage == 'inside' and 0 or 250)
+        end
+    end
+end)
+
+AddEventHandler('pd_property:client:devExitMenu', function()
+    if Prop.me.stage == 'inside' then exitMenu() end
+end)
+
+-- The server closed the instance (the owner left the game, the property was traded in).
+RegisterNetEvent('pd_property:client:kicked', function(why)
+    if Prop.me.stage ~= 'inside' and Prop.me.stage ~= 'busy' then return end
+    local property = Prop.me.property
+    Menu.close()
+    Prop.me.stage = 'busy'
+    Prop.fadeOut(500)
+    if why == 'owner_left' then Prop.help('MP_PROP_PUR_KICK2') end
+    if property then Scenes.walkOut(property, 0) end
+    Scenes.cleanup()
+    Prop.fadeIn(500)
+    Prop.me.stage = 'outside'
+    Prop.me.property, Prop.me.part = nil, nil
+end)
+
+-- Dying inside: pd_core takes the player to the PD; out of the instance first.
+AddEventHandler('pd_core:client:localPlayerDied', function()
+    if Prop.me.stage ~= 'outside' then
+        Menu.close()
+        Scenes.cleanup()
+        TriggerServerEvent('pd_property:server:died')
+        Prop.me.stage = 'outside'
+        Prop.me.property, Prop.me.part = nil, nil
+    end
+end)
+
+AddEventHandler('onResourceStop', function(name)
+    if name ~= GetCurrentResourceName() then return end
+    Scenes.cleanup()
+    if not IsScreenFadedIn() then DoScreenFadeIn(0) end
+end)

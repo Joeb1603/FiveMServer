@@ -254,7 +254,8 @@ class Phone:
         for rel in (WEB_PUBLIC, "shared/include/public/vehicle_public.sch"):
             for name in set(re.findall(r"[A-Z][A-Z0-9_]{2,}", (rscript.SOURCE / rel).read_text(encoding="latin-1"))):
                 self.model_names.setdefault(rscript.signed_hash(name.lower()), name)
-        files = ([first] if first else []) + FILES      # an app's own functions win over same-named ones
+        firsts = [first] if isinstance(first, str) else list(first or [])
+        files = firsts + FILES      # an app's own functions win over same-named ones
         self.script = tattoo.TattooScript(files, ENUM_FILES + files, self.natives())
         self.enums = self.script.enums
         self.script.resolve_consts(ENUM_FILES + FILES)
@@ -265,8 +266,8 @@ class Phone:
         self.enum_counts = carmod.enum_counts(ENUM_FILES + FILES)
         self.script.script_globals.update(carmod.script_level_names(APP_INTERNET))
         self.script.script_globals.update(carmod.script_level_names(APP_SETTINGS))
-        if first:
-            self.script.script_globals.update(carmod.script_level_names(first))
+        for rel in firsts:
+            self.script.script_globals.update(carmod.script_level_names(rel))
         self.script.script_globals.update({"This_Cellphone_Owner_Settings_ListContents", "mpProperties", "GlobalplayerBD", "GlobalplayerBD_FM", "MPGlobals",
                                            "MPGlobalsAmbience", "GlobalServerBD", "GlobalplayerBD_FM_3"})
         tattoo.Tattoos.load_tunables(self)
@@ -468,9 +469,9 @@ class Phone:
                                                  r"^\s*IF pageTo = 34")
         return self._purchase_block
 
-    def vehicle_reason(self) -> list:
-        """What their error page gets told when the purchase couldn't go ahead (VSFR_NOT_SAFE)."""
-        cell = rscript.Cell({0: self.enums["VSFR_NOT_SAFE"]}, 0)
+    def vehicle_reason(self, reason: str = "VSFR_NOT_SAFE") -> list:
+        """What their error page gets told when the purchase couldn't go ahead, for one reason."""
+        cell = rscript.Cell({0: self.enums[reason]}, 0)
         self.recorder.start()
         self.script.invoke("DO_VEHICLE_SITE_FAIL_PAGE_REASON", [(cell.get(), cell)])
         return self.recorder.stop()
@@ -505,14 +506,23 @@ class Phone:
             self.buying = False
         return self.recorder.stop()
 
-    def dynasty8_error(self) -> list:
-        """Dynasty 8's error page (23) on arrival, after a purchase their code turned down as not safe."""
+    def dynasty8_error(self, reason: str = "MPSFR_NOT_SAFE") -> list:
+        """Dynasty 8's error page (23) on arrival, after a purchase their code turned down for `reason`."""
         block = self.fragment(APP_INTERNET, r"^\s*IF \(iStaticCurrentPage = 23\)\s*$", r"^\s*$")
-        self.script.globals["mpPropertySiteFailReason"] = self.enums["MPSFR_NOT_SAFE"]
+        self.script.globals["mpPropertySiteFailReason"] = self.enums[reason]
         env = rscript.Env()
         env["iStaticCurrentPage"] = rscript.Cell({0: 23}, 0)
         self.recorder.start()
         self.script.run([block], env)
+        return self.recorder.stop()
+
+    def property_result(self, property_id: int, success: bool) -> list:
+        """Their SWITCH_TO_PROPERTY_RESULTS_PAGE after a property purchase went through (success) or not:
+        the page it goes to and what it puts there (pd_property makes real purchases)."""
+        self.recorder.start()
+        self.script.invoke("SWITCH_TO_PROPERTY_RESULTS_PAGE", [(property_id, None),
+            ("_S_PURCHASE_D_SUCCESS" if success else "_S_PURCHASE_D_ERROR", None), (success, None),
+            (False, None), (False, None), (False, None), (0, None)])
         return self.recorder.stop()
 
     def eyefind(self) -> dict:
@@ -698,9 +708,16 @@ def cmd_web() -> None:
     eyefind = ask.eyefind()
     print("eyefind stories:", len(eyefind["stories"]), "weather icons:", eyefind["weather"])
     print("unknown natives:", dict(ask.script.unknown.most_common(40)))
+    # Real purchases (pd_property): their success path for an apartment, and page 23 for each reason a
+    # purchase can be turned down.
+    buys_ok = {"apartment": ask.property_result(ask.enums["PROPERTY_HIGH_APT_1"], True)}
+    errors = {r: ask.dynasty8_error(r) for r in ("MPSFR_NOT_SAFE", "MPSFR_INSUFFICIENT_CASH", "MPSFR_CANCELED")}
+    # The vehicle sites' error page, for each reason a real purchase (pd_property) can be turned down.
+    reasons = {r: ask.vehicle_reason(r) for r in ("VSFR_NOT_SAFE", "VSFR_NO_MONEY", "VSFR_NO_STORAGE",
+                                                  "VSFR_CANCELED", "VSFR_ALREADY_OWNED")}
     write(HERE / "rs_web.json", {"vehicleSites": sites, "vehicleReason": reason, "propertySites": props,
-                                 "buys": buys, "dynasty8Error": ask.dynasty8_error(), "customisable": customisable,
-                                 "eyefind": eyefind})
+                                 "buys": buys, "buysOk": buys_ok, "dynasty8Error": ask.dynasty8_error(),
+                                 "dynasty8Errors": errors, "vehicleReasons": reasons, "customisable": customisable, "eyefind": eyefind})
 
 
 def cmd_phone() -> None:

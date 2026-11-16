@@ -1,0 +1,373 @@
+-- Garage cars, as AM_MP_PROPERTY_INT keeps them (MAINTAIN_CUSTOM_CARS, CREATE_MODDED_CAR_FOR_GARAGE):
+--   * each saved vehicle has a display slot (their MP saved-vehicle display slot); an owned slot's range is
+--     GET_PROPERTY_SLOT_DISPLAY_START_INDEX .. _END_INDEX (13 per slot); spot i = display - start, placed at
+--     GET_GARAGE_VEH_CREATION_POSITION(i, property);
+--   * the cars of an instance exist only in its bucket, made by the server (here) once someone is in the
+--     garage, owned and dressed by a client there (client/garage.lua applies the saved properties);
+--   * a car that is out (the personal vehicle) is not in the garage; one car never exists twice.
+-- Driving out: the garage car goes, its occupants go to bucket 0, and the same car is made outside with
+-- them in it, at their scene 6 start (or their exit spots), and becomes the personal vehicle (pv.lua).
+
+Garage = {}
+
+Garage.FLAG_OUT = 1           -- out of the garage (the personal vehicle, or left somewhere)
+Garage.FLAG_DESTROYED = 2     -- destroyed; Mors Mutual can replace it when insured
+Garage.FLAG_IMPOUNDED = 4     -- in the police impound
+Garage.FLAG_INSURED = 8       -- insured (their tracker and insurance)
+
+local function bit(n, f) return (n // f) % 2 == 1 end
+Garage.has = bit
+
+local function rangeOf(slot)
+    local s = Prop.t('GET_PROPERTY_SLOT_DISPLAY_START_INDEX', slot)
+    local e = Prop.t('GET_PROPERTY_SLOT_DISPLAY_END_INDEX', slot)
+    return s, e
+end
+Garage.rangeOf = rangeOf
+
+--- How many vehicles this property holds (their GET_MAX_NUMBER_OF_VEHICLES_IN_PROPERTY).
+function Garage.capacity(property)
+    return Prop.t('GET_MAX_NUMBER_OF_VEHICLES_IN_PROPERTY', -1, property) or 0
+end
+
+--- Every saved vehicle of an owned slot: { { id, display, flags, model, plate, props }, ... }.
+function Garage.vehiclesOf(citizenid, slot)
+    local s, e = rangeOf(slot)
+    if not s then return {} end
+    local rows = MySQL.query.await([[SELECT pv.id, pv.vehicle, pv.hash, pv.plate, pv.mods, v.display, v.flags
+        FROM pd_property_vehicles v JOIN player_vehicles pv ON pv.id = v.vehicle_id
+        WHERE v.citizenid = ? AND v.display >= ? AND v.display < ?]], { citizenid, s, e }) or {}
+    local out = {}
+    for _, r in ipairs(rows) do
+        local ok, props = pcall(json.decode, r.mods or '{}')
+        out[#out + 1] = { id = r.id, display = r.display, flags = r.flags, model = r.vehicle, hash = tonumber(r.hash) or 0,
+                          plate = r.plate, props = ok and props or {} }
+    end
+    return out
+end
+
+local function vehicleType(model)
+    local hash = type(model) == 'number' and model or joaat(model)
+    local info = exports.qbx_core:GetVehiclesByHash(hash)
+    if info and info.type then return info.type end
+    return 'automobile'
+end
+
+--- Make a car (server-side, in a bucket) and wait for a client to own it. Returns the entity or nil.
+local function makeCar(model, pos, heading, bucket)
+    local veh = CreateVehicleServerSetter(type(model) == 'number' and model or joaat(model), vehicleType(model),
+        pos.x, pos.y, pos.z, heading + 0.0)
+    local t = GetGameTimer() + 3000
+    while not DoesEntityExist(veh) and GetGameTimer() < t do Wait(0) end
+    if not DoesEntityExist(veh) then return nil end
+    SetEntityRoutingBucket(veh, bucket)
+    return veh
+end
+Garage.makeCar = makeCar
+
+--- The spot of display slot `display` in `property` (their GET_GARAGE_VEH_CREATION_POSITION: below 10,
+--- garage.vCarLoc[i] facing fCarHeading[i]; from MP_PROP_BIKE_INDEX_1 on, the bicycle brackets,
+--- GET_GARAGE_BIKE_BRACKET_LOCATION(garage size, bracket)).
+local function spotOf(property, slot, display)
+    local s = rangeOf(slot)
+    local i = display - s
+    if i >= Garage.BIKE_INDEX then
+        local b = Prop.t('GET_GARAGE_BIKE_BRACKET_LOCATION', Prop.garageSize(property), i - Garage.BIKE_INDEX)
+        if not b or Prop.isZero(b.vloc) then return nil end
+        return Prop.vec(b.vloc), (b.vrot and b.vrot.z) or 0.0, i, true
+    end
+    local g = Prop.prop(property).garage
+    local loc = g.vcarloc and g.vcarloc[tostring(i)]
+    if not loc or Prop.isZero(loc) then return nil end
+    return Prop.vec(loc), (g.fcarheading and g.fcarheading[tostring(i)]) or 0.0, i
+end
+Garage.spotOf = spotOf
+Garage.BIKE_INDEX = 10        -- MP_PROP_BIKE_INDEX_1: the brackets are display slots start+10 .. start+12
+
+--- The display slots of an owned slot's garage, as their DOES_DISPLAY_SLOT_EXIST_IN_PROPERTY counts them:
+--- the car spots (start .. start+size-1), then the bicycle brackets (start+10, one per extra capacity).
+function Garage.displays(property, slot, cycles)
+    local s = rangeOf(slot)
+    local size, cap = Prop.garageSize(property), Garage.capacity(property)
+    local out = {}
+    if cycles then
+        for j = 0, cap - size - 1 do out[#out + 1] = s + Garage.BIKE_INDEX + j end
+    else
+        for i = 0, size - 1 do out[#out + 1] = s + i end
+    end
+    return out
+end
+
+local function spawnOne(inst, car)
+    local pos, heading = spotOf(inst.property, inst.slot, car.display)
+    if not pos then return end
+    local veh = makeCar(car.hash ~= 0 and car.hash or car.model, pos, heading, inst.bucket)
+    if not veh then return end
+    SetVehicleNumberPlateText(veh, car.plate)
+    local st = Entity(veh).state
+    st:set('vehicleid', car.id, true)
+    st:set('pdGarageCar', { key = inst.key, display = car.display, owner = inst.owner, props = car.props }, true)
+    inst.cars[car.display] = { entity = veh, id = car.id }
+end
+
+--- Make the instance's cars (once someone is in its garage). again: also the ones missing since (a car
+--- just bought on a website while someone is in there).
+function Garage.spawnFor(inst, again)
+    if inst.carsMade and not again then return end
+    inst.carsMade = true
+    inst.cars = inst.cars or {}
+    CreateThread(function()
+        for _, car in ipairs(Garage.vehiclesOf(inst.owner, inst.slot)) do
+            if not bit(car.flags, Garage.FLAG_OUT) and not bit(car.flags, Garage.FLAG_DESTROYED)
+                and not bit(car.flags, Garage.FLAG_IMPOUNDED) and not inst.cars[car.display] then
+                spawnOne(inst, car)       -- one at a time, as theirs
+            end
+        end
+    end)
+end
+
+function Garage.membersChanged(inst)
+    for _, part in pairs(inst.members) do
+        if part == 'garage' then Garage.spawnFor(inst) return end
+    end
+end
+
+function Garage.instanceClosed(inst)
+    for _, c in pairs(inst.cars or {}) do
+        if DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
+    end
+    inst.cars = {}
+    inst.carsMade = false
+end
+
+--- A car of this instance's garage, by entity: its display slot and record.
+function Garage.carOf(inst, veh)
+    for display, c in pairs(inst.cars or {}) do
+        if c.entity == veh then return display, c end
+    end
+end
+
+-- Where a car comes out: their scene 6 start for the building when it has one, else the first of their
+-- exit spots (garage.vCarExitLoc, highest weight first) with nothing on it.
+local function exitSpot(property)
+    local s6 = Prop.scene(6, Prop.building(property))
+    if s6 and s6.ok then
+        local start = s6.scene.mplacers and s6.scene.mplacers['0']
+        if start and not Prop.isZero(start.vpos) then return Prop.vec(start.vpos), start.frot or 0.0, true end
+    end
+    local g = Prop.prop(property).garage
+    local best, bestW, bestH
+    for i = 0, 4 do
+        local loc = g.vcarexitloc and g.vcarexitloc[tostring(i)]
+        local w = g.fcarexitweight and g.fcarexitweight[tostring(i)] or 0
+        if loc and not Prop.isZero(loc) and (not best or w > bestW) then
+            local p = Prop.vec(loc)
+            local blocked = false
+            for _, v in ipairs(GetAllVehicles()) do
+                if GetEntityRoutingBucket(v) == 0 and #(GetEntityCoords(v) - p) < 3.0 then blocked = true break end
+            end
+            if not blocked then best, bestW, bestH = p, w, g.fcarexitheading[tostring(i)] end
+        end
+    end
+    return best, bestH or 0.0, false
+end
+
+--- Driving a garage car out (their CAN_PLAYER_DRIVE_OUT_OF_GARAGE + CREATE_VEHICLE_WHEN_LEAVING).
+lib.callback.register('pd_property:driveOut', function(src, netId)
+    local inst = Instances.of(src)
+    if not inst then return { ok = false, reason = 'OUTSIDE' } end
+    local veh = NetworkGetEntityFromNetworkId(netId)
+    if veh == 0 or not DoesEntityExist(veh) then return { ok = false, reason = 'NOT_SAFE' } end
+    local display, car = Garage.carOf(inst, veh)
+    if not display then return { ok = false, reason = 'NOT_SAFE' } end
+    if GetPedInVehicleSeat(veh, -1) ~= GetPlayerPed(src) then return { ok = false, reason = 'NOT_DRIVER' } end
+    if Owned.citizenidOf(src) ~= inst.owner then return { ok = false, reason = 'NOT_OWNER' } end
+    local pos, heading, scene = exitSpot(inst.property)
+    if not pos then return { ok = false, reason = 'BLOCKED' } end
+    -- Who is in it: they come out with the car.
+    local riders = {}
+    for seat = -1, 14 do
+        local ped = GetPedInVehicleSeat(veh, seat)
+        if ped ~= 0 then
+            for _, id in ipairs(GetPlayers()) do
+                if GetPlayerPed(tonumber(id)) == ped then riders[#riders + 1] = { src = tonumber(id), seat = seat } end
+            end
+        end
+    end
+    local record
+    for _, c in ipairs(Garage.vehiclesOf(inst.owner, inst.slot)) do
+        if c.id == car.id then record = c end
+    end
+    if not record then return { ok = false, reason = 'NOT_SAFE' } end
+    -- The garage car goes first: a seated player changing bucket leaves the car behind (M0).
+    inst.cars[display] = nil
+    DeleteEntity(veh)
+    for _, r in ipairs(riders) do Instances.leave(r.src, 'drive') end
+    local out = makeCar(record.hash ~= 0 and record.hash or record.model, pos, heading, 0)
+    if not out then return { ok = false, reason = 'NOT_SAFE' } end
+    SetVehicleNumberPlateText(out, record.plate)
+    Entity(out).state:set('vehicleid', record.id, true)
+    -- The server can't seat a player in a car their client doesn't have yet (a kilometre away): each rider's
+    -- client warps itself beside it and into its seat (client/garage.lua afterDriveOut).
+    if PV then PV.taken(src, inst.owner, record, out) end
+    local outNet = NetworkGetNetworkIdFromEntity(out)
+    local at = { x = pos.x, y = pos.y, z = pos.z, h = heading }
+    for _, r in ipairs(riders) do
+        if r.src ~= src then TriggerClientEvent('pd_property:client:droveOut', r.src, outNet, inst.property, record.props, false, at, r.seat) end
+    end
+    return { ok = true, net = outNet, props = record.props, scene = scene, property = inst.property, at = at, seat = -1 }
+end)
+
+--- The owner traded an owned slot in for another property: the cars stay in the slot's display range;
+--- those beyond the new property's room go (their MOVE_VEHICLES_BETWEEN_SLOTS: to other garages first).
+function Garage.tradedIn(citizenid, slot, _oldProperty, newProperty)
+    local s = rangeOf(slot)
+    if not s then return end
+    local keep = {}
+    for _, d in ipairs(Garage.displays(newProperty, slot, false)) do keep[d] = true end
+    for _, d in ipairs(Garage.displays(newProperty, slot, true)) do keep[d] = true end
+    for _, c in ipairs(Garage.vehiclesOf(citizenid, slot)) do
+        if not keep[c.display] then
+            MySQL.query.await('UPDATE pd_property_vehicles SET display = NULL WHERE vehicle_id = ?', { c.id })
+        end
+    end
+end
+
+-- ---- driving in ---------------------------------------------------------------------------------------
+
+local pendingIn = {}    -- src -> { property, slot, display, vehicleId, net, props, model, at }
+local VEHICLE_CLASS_CYCLE = 13
+
+--- Their MP_SAVE_VEHICLE_GET_EMPTY_DISPLAY_SLOT for one property: the first free car spot (bicycles: the
+--- first free bracket). Cars that are out still hold their spot.
+local function emptyDisplay(citizenid, slot, property, isCycle)
+    local used = {}
+    for _, c in ipairs(Garage.vehiclesOf(citizenid, slot)) do used[c.display] = true end
+    for _, d in ipairs(Garage.displays(property, slot, isCycle)) do
+        if not used[d] then return d end
+    end
+end
+Garage.emptyDisplay = emptyDisplay
+
+-- Their IS_VEHICLE_SUITABLE_FOR_PROPERTY, the parts that need the entity (the model rules are checked by
+-- the client against their table): NPCs aboard, another player's personal vehicle or saved car.
+local function suitable(citizenid, veh)
+    for seat = -1, 6 do
+        local ped = GetPedInVehicleSeat(veh, seat)
+        if ped ~= 0 and not IsPedAPlayer(ped) then return false, 'INV_VEH_GAR0' end
+    end
+    local pvOwner = Entity(veh).state.pdPV
+    if pvOwner and pvOwner ~= citizenid then return false, 'MP_PROP_IVD_VEH' end
+    local id = Entity(veh).state.vehicleid
+    if id then
+        local row = MySQL.single.await('SELECT citizenid FROM player_vehicles WHERE id = ?', { id })
+        if row and row.citizenid ~= citizenid then return false, 'MP_PROP_IVD_VEH' end
+    end
+    return true
+end
+
+lib.callback.register('pd_property:driveIn', function(src, property, entrance, netId, props, class, version)
+    property, entrance = tonumber(property), tonumber(entrance)
+    if version ~= Prop.version then return { ok = false, reason = 'VERSION' } end
+    local citizenid = Owned.citizenidOf(src)
+    if not citizenid or not property then return { ok = false, reason = 'NOT_SAFE' } end
+    local slot = Owned.slotOf(citizenid, property)
+    if not slot then return { ok = false, reason = 'NOT_OWNER' } end
+    if Instances.of(src) then return { ok = false, reason = 'INSIDE' } end
+    local w = Player(src).state.pdWanted
+    if type(w) == 'number' and w > 0 then return { ok = false, reason = 'WANTED' } end
+    local veh = NetworkGetEntityFromNetworkId(netId)
+    local ped = GetPlayerPed(src)
+    if veh == 0 or not DoesEntityExist(veh) or GetPedInVehicleSeat(veh, -1) ~= ped then return { ok = false, reason = 'NOT_DRIVER' } end
+    local ent = Prop.entrances(property)[(entrance or 0) + 1]
+    if not ent or #(GetEntityCoords(veh) - Prop.vec(ent.ventrancemarkerloc)) > 25.0 then return { ok = false, reason = 'TOO_FAR' } end
+    local ok, label = suitable(citizenid, veh)
+    if not ok then return { ok = false, reason = 'UNSUITABLE', label = label } end
+    -- The car's saved record (one of ours) keeps its spot when it already has one in this property.
+    local id = Entity(veh).state.vehicleid
+    local display
+    if id then
+        local row = MySQL.single.await('SELECT display FROM pd_property_vehicles WHERE vehicle_id = ?', { id })
+        local s, e = rangeOf(slot)
+        if row and row.display and row.display >= s and row.display < e then display = row.display end
+    end
+    display = display or emptyDisplay(citizenid, slot, property, class == VEHICLE_CLASS_CYCLE)
+    if not display then return { ok = false, reason = 'FULL' } end
+    pendingIn[src] = { property = property, slot = slot, display = display, vehicleId = id, net = netId,
+                       props = type(props) == 'table' and props or {}, model = GetEntityModel(veh), at = GetGameTimer() }
+    return { ok = true, display = display }
+end)
+
+local function modelName(hash)
+    local info = exports.qbx_core:GetVehiclesByHash(hash)
+    return info and info.model or nil
+end
+
+--- The drive-in scene is over: save the car in its spot, take the car's players inside, sit the driver in it.
+lib.callback.register('pd_property:arriveByCar', function(src)
+    local p = pendingIn[src]
+    pendingIn[src] = nil
+    if not p or GetGameTimer() - p.at > 30000 then return { ok = false, reason = 'NOT_SAFE' } end
+    local citizenid = Owned.citizenidOf(src)
+    local entry = citizenid and Owned.get(citizenid)[p.slot]
+    if not entry or entry.property ~= p.property then return { ok = false, reason = 'NOT_OWNER' } end
+    local veh = NetworkGetEntityFromNetworkId(p.net)
+    if veh == 0 or not DoesEntityExist(veh) then return { ok = false, reason = 'NOT_SAFE' } end
+    local props = p.props
+    props.plate = props.plate or GetVehicleNumberPlateText(veh)
+    local id = p.vehicleId
+    if id then
+        MySQL.query.await('UPDATE player_vehicles SET mods = ?, state = 1, garage = ? WHERE id = ? AND citizenid = ?',
+            { json.encode(props), 'pd_property', id, citizenid })
+    else
+        local name = modelName(p.model) or tostring(p.model)
+        local okCreate, created = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
+            { model = name, citizenid = citizenid, garage = 'pd_property', props = props })
+        if not okCreate or not created then
+            props.plate = nil  -- that plate is saved for another car: a fresh one, as qbx does
+            okCreate, created = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
+                { model = name, citizenid = citizenid, garage = 'pd_property', props = props })
+        end
+        if not okCreate or not created then return { ok = false, reason = 'NOT_SAFE' } end
+        id = created
+        MySQL.query.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { id })
+    end
+    MySQL.query.await([[INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags) VALUES (?, ?, ?, 0)
+        ON DUPLICATE KEY UPDATE display = VALUES(display), flags = flags & ~?]], { id, citizenid, p.display, Garage.FLAG_OUT })
+    PV.stored(citizenid, id)
+    -- Whoever is in it goes in with the car.
+    local riders = {}
+    for seat = -1, 14 do
+        local ped = GetPedInVehicleSeat(veh, seat)
+        if ped ~= 0 then
+            for _, sid in ipairs(GetPlayers()) do
+                if GetPlayerPed(tonumber(sid)) == ped then riders[#riders + 1] = { src = tonumber(sid), seat = seat } end
+            end
+        end
+    end
+    DeleteEntity(veh)
+    local inst = Instances.open(citizenid, p.slot, p.property, entry.variation)
+    if not inst then return { ok = false, reason = 'FULL' } end
+    inst.cars = inst.cars or {}
+    local alreadyMade = inst.carsMade
+    for _, r in ipairs(riders) do Instances.join(r.src, inst, 'garage', r.src ~= src) end
+    if alreadyMade and not inst.cars[p.display] then
+        for _, car in ipairs(Garage.vehiclesOf(citizenid, p.slot)) do
+            if car.id == id then spawnOne(inst, car) end
+        end
+    end
+    local t = GetGameTimer() + 8000
+    while not inst.cars[p.display] and GetGameTimer() < t do Wait(50) end
+    local car = inst.cars[p.display]
+    local net = car and NetworkGetNetworkIdFromEntity(car.entity) or nil
+    local spot, spotHeading = spotOf(p.property, p.slot, p.display)
+    local at = spot and { x = spot.x, y = spot.y, z = spot.z, h = spotHeading } or nil
+    -- Each rider's client warps itself to the spot and into its seat (the server can't seat them in a car
+    -- their client doesn't have yet).
+    for _, r in ipairs(riders) do
+        if r.src ~= src then TriggerClientEvent('pd_property:client:droveIn', r.src, inst.property, net, at, r.seat) end
+    end
+    return { ok = true, key = inst.key, net = net, at = at, seat = -1 }
+end)
+
+AddEventHandler('playerDropped', function() pendingIn[source] = nil end)
