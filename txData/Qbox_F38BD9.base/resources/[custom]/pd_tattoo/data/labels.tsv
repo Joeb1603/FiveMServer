@@ -1,0 +1,814 @@
+version	1b58678d07
+label	ITEM_BACK	Back
+label	ITEM_BUY	Buy
+label	ITEM_COST	$~1~
+label	ITEM_FREE	FREE
+label	ITEM_MOV_CAM	Move Camera
+label	ITEM_REM	Remove
+label	ITEM_SELECT	Select
+label	ITEM_ZOOM	Zoom
+label	SB_TAT	Tattoo Parlor
+label	SHOP_COPS	Lose the Cops.
+label	S_T_01	Blazing Tattoo
+label	S_T_02	Alamo Tattoo Studio
+label	S_T_03	Paleto Tattoo Studio
+label	S_T_04	The Pit
+label	S_T_05	Los Santos Tattoos
+label	S_T_06	Ink Inc Tattoos
+label	TAT_AFF	Sorry - you cannot afford this item.
+label	TAT_AR_000	Turbulence
+label	TAT_AR_001	Pilot Skull
+label	TAT_AR_002	Winged Bombshell
+label	TAT_AR_003	Toxic Trails
+label	TAT_AR_004	Balloon Pioneer
+label	TAT_AR_005	Parachute Belle
+label	TAT_AR_006	Bombs Away
+label	TAT_AR_007	Eagle Eyes
+label	TAT_AW_000	???
+label	TAT_BB_000	Los Santos Wreath
+label	TAT_BB_001	Hibiscus Flower Duo
+label	TAT_BB_002	Tribal Flower
+label	TAT_BB_003	Rock Solid
+label	TAT_BB_004	Catfish
+label	TAT_BB_005	Shrimp
+label	TAT_BB_006	Love Dagger
+label	TAT_BB_007	School of Fish
+label	TAT_BB_008	Tribal Butterfly
+label	TAT_BB_009	Hibiscus Flower
+label	TAT_BB_010	Dolphin
+label	TAT_BB_011	Sea Horses
+label	TAT_BB_012	Anchor
+label	TAT_BB_013	Anchor
+label	TAT_BB_014	Swallow
+label	TAT_BB_015	Tribal Fish
+label	TAT_BB_016	Parrot
+label	TAT_BB_017	Mermaid L.S.
+label	TAT_BB_018	Ship Arms
+label	TAT_BB_019	Tribal Hammerhead
+label	TAT_BB_020	Tribal Shark
+label	TAT_BB_021	Pirate Skull
+label	TAT_BB_022	Surf LS
+label	TAT_BB_023	Swordfish
+label	TAT_BB_024	Tiki Tower
+label	TAT_BB_025	Tribal Tiki Tower
+label	TAT_BB_026	Tribal Sun
+label	TAT_BB_027	Tribal Star
+label	TAT_BB_028	Little Fish
+label	TAT_BB_029	Surfs Up
+label	TAT_BB_030	Vespucci Beauty
+label	TAT_BB_031	Shark
+label	TAT_BB_032	Wheel
+label	TAT_BI_000	Demon Rider
+label	TAT_BI_001	Both Barrels
+label	TAT_BI_002	Rose Tribute
+label	TAT_BI_003	Web Rider
+label	TAT_BI_004	Dragon's Fury
+label	TAT_BI_005	Made In America
+label	TAT_BI_006	Chopper Freedom
+label	TAT_BI_007	Swooping Eagle
+label	TAT_BI_008	Freedom Wheels
+label	TAT_BI_009	Morbid Arachnid
+label	TAT_BI_010	Skull Of Taurus
+label	TAT_BI_011	R.I.P. My Brothers
+label	TAT_BI_012	Urban Stunter
+label	TAT_BI_013	Demon Crossbones
+label	TAT_BI_014	Lady Mortality
+label	TAT_BI_015	Ride or Die
+label	TAT_BI_016	Macabre Tree
+label	TAT_BI_017	Clawed Beast
+label	TAT_BI_018	Skeletal Chopper
+label	TAT_BI_019	Gruesome Talons
+label	TAT_BI_020	Cranial Rose
+label	TAT_BI_021	Flaming Reaper
+label	TAT_BI_022	Western Insignia
+label	TAT_BI_023	Western MC
+label	TAT_BI_024	Live to Ride
+label	TAT_BI_025	Good Luck
+label	TAT_BI_026	American Dream
+label	TAT_BI_027	Bad Luck
+label	TAT_BI_028	Dusk Rider
+label	TAT_BI_029	Bone Wrench
+label	TAT_BI_030	Brothers For Life
+label	TAT_BI_031	Gear Head
+label	TAT_BI_032	Western Eagle
+label	TAT_BI_033	Eagle Emblem
+label	TAT_BI_034	Brotherhood of Bikes
+label	TAT_BI_035	Chain Fist
+label	TAT_BI_036	Engulfed Skull
+label	TAT_BI_037	Scorched Soul
+label	TAT_BI_038	FTW
+label	TAT_BI_039	Gas Guzzler
+label	TAT_BI_040	American Made
+label	TAT_BI_041	No Regrets
+label	TAT_BI_042	Grim Rider
+label	TAT_BI_043	Ride Forever
+label	TAT_BI_044	Ride Free
+label	TAT_BI_045	Ride Hard Die Fast
+label	TAT_BI_046	Skull Chain
+label	TAT_BI_047	Snake Bike
+label	TAT_BI_048	STFU
+label	TAT_BI_049	These Colors Don't Run
+label	TAT_BI_050	Unforgiven
+label	TAT_BI_051	Western Stylized
+label	TAT_BI_052	Biker Mount
+label	TAT_BI_053	Muffler Helmet
+label	TAT_BI_054	Mum
+label	TAT_BI_055	Poison Scorpion
+label	TAT_BI_056	Bone Cruiser
+label	TAT_BI_057	Laughing Skull
+label	TAT_BI_058	Reaper Vulture
+label	TAT_BI_059	Faggio
+label	TAT_BI_060	We Are The Mods!
+label	TAT_BUS_000	Makin' Paper
+label	TAT_BUS_001	Rich
+label	TAT_BUS_002	$$$
+label	TAT_BUS_003	$100 Bill
+label	TAT_BUS_004	All-Seeing Eye
+label	TAT_BUS_005	Cash is King
+label	TAT_BUS_006	Bold Dollar Sign
+label	TAT_BUS_007	Script Dollar Sign
+label	TAT_BUS_008	$100
+label	TAT_BUS_009	Dollar Skull
+label	TAT_BUS_010	Green
+label	TAT_BUS_011	Refined Hustler
+label	TAT_BUS_012	Crew Emblem
+label	TAT_BUS_013	Crew Emblem
+label	TAT_BUS_F_000	Respect
+label	TAT_BUS_F_001	Gold Digger
+label	TAT_BUS_F_002	High Roller
+label	TAT_BUS_F_003	Makin' Money
+label	TAT_BUS_F_004	Love Money
+label	TAT_BUS_F_005	Greed is Good
+label	TAT_BUS_F_006	Single
+label	TAT_BUS_F_007	Val-de-Grace Logo
+label	TAT_BUS_F_008	Money Rose
+label	TAT_BUS_F_009	Dollar Sign
+label	TAT_BUS_F_010	Diamond Crown
+label	TAT_BUS_F_011	Diamond Back
+label	TAT_BUS_F_012	Santo Capra Logo
+label	TAT_BUS_F_013	Money Bag
+label	TAT_BUS_F_014	Crew Emblem
+label	TAT_BUS_F_015	Crew Emblem
+label	TAT_BUY	Item purchased.
+label	TAT_BUYDLC	~a~ item purchased.
+label	TAT_FM_008	Skull
+label	TAT_FM_009	Burning Heart
+label	TAT_FM_010	Grim Reaper Smoking Gun
+label	TAT_FM_011	Blackjack
+label	TAT_FM_012	Hustler
+label	TAT_FM_013	Angel
+label	TAT_FM_014	Skull and Sword
+label	TAT_FM_015	Racing Blonde
+label	TAT_FM_016	Los Santos Customs
+label	TAT_FM_017	Dragon and Dagger
+label	TAT_FM_018	Ride or Die
+label	TAT_FM_019	Blank Scroll
+label	TAT_FM_020	Embellished Scroll
+label	TAT_FM_021	Seven Deadly Sins
+label	TAT_FM_022	Trust No One
+label	TAT_FM_023	Racing Brunette
+label	TAT_FM_024	Clown
+label	TAT_FM_025	Clown and Gun
+label	TAT_FM_026	Clown Dual Wield
+label	TAT_FM_027	Clown Dual Wield Dollars
+label	TAT_FM_201	Serpents
+label	TAT_FM_202	Oriental Mural
+label	TAT_FM_203	Zodiac Skull
+label	TAT_FM_204	Brotherhood
+label	TAT_FM_205	Dragons
+label	TAT_FM_206	Dragons and Skull
+label	TAT_FM_207	Flower Mural
+label	TAT_FM_208	Serpent Skull
+label	TAT_FM_209	Melting Skull
+label	TAT_FM_210	The Warrior
+label	TAT_FM_211	Dragon Mural
+label	TAT_FM_212	Tribal
+label	TAT_FM_213	Skull on the Cross
+label	TAT_FM_214	LS Script
+label	TAT_FM_215	Eagle and Serpent
+label	TAT_FM_216	Evil Clown
+label	TAT_FM_217	The Wages of Sin
+label	TAT_FM_218	LS Flames
+label	TAT_FM_219	Faith
+label	TAT_FM_220	Los Santos Bills
+label	TAT_FM_221	Dragon
+label	TAT_FM_222	Serpent Skull
+label	TAT_FM_223	Fiery Dragon
+label	TAT_FM_224	Hottie
+label	TAT_FM_225	Flaming Cross
+label	TAT_FM_226	LS Bold
+label	TAT_FM_227	Smoking Dagger
+label	TAT_FM_228	Virgin Mary
+label	TAT_FM_229	Mermaid
+label	TAT_FM_230	Trinity Knot
+label	TAT_FM_231	Lucky Celtic Dogs
+label	TAT_FM_232	Lady M
+label	TAT_FM_233	Faith
+label	TAT_FM_234	Chinese Dragon
+label	TAT_FM_235	Flaming Shamrock
+label	TAT_FM_236	Dragon
+label	TAT_FM_237	Way of the Gun
+label	TAT_FM_238	Grim Reaper
+label	TAT_FM_239	Dagger
+label	TAT_FM_240	Broken Skull
+label	TAT_FM_241	Flaming Skull
+label	TAT_FM_242	Dope Skull
+label	TAT_FM_243	Flaming Scorpion
+label	TAT_FM_244	Indian Ram
+label	TAT_FM_245	Stone Cross
+label	TAT_FM_246	Skulls and Rose
+label	TAT_FM_247	Lion
+label	TAT_FX_000	Hood Skeleton
+label	TAT_FX_001	Bright Diamond
+label	TAT_FX_002	Hustle
+label	TAT_FX_003	Bandana Knife
+label	TAT_FX_004	Hood Heart
+label	TAT_FX_005	Peacock
+label	TAT_FX_006	Skeleton Shot
+label	TAT_FX_007	Ballas 4 Life
+label	TAT_FX_008	Los Santos Tag
+label	TAT_FX_009	Ascension
+label	TAT_FX_010	Music Is The Remedy
+label	TAT_FX_011	Serpent Mic
+label	TAT_FX_012	Zombie Rhymes
+label	TAT_FX_013	Blessed Boombox
+label	TAT_FX_014	Chamberlain Hills
+label	TAT_FX_015	Smoking Barrels
+label	TAT_FX_016	All From The Same Tree
+label	TAT_FX_017	King of the Jungle
+label	TAT_FX_018	Night Owl
+label	TAT_FX_019	Weed Knuckles
+label	TAT_FX_020	Dog Fist
+label	TAT_FX_021	Graffiti Skull
+label	TAT_FX_022	LS Smoking Cartridges
+label	TAT_FX_023	Trust
+label	TAT_FX_024	Beatbox Silhouette
+label	TAT_FX_025	Davis Flames
+label	TAT_FX_026	Dollar Guns Crossed
+label	TAT_FX_027	Black Widow
+label	TAT_GR_000	Bullet Proof
+label	TAT_GR_001	Crossed Weapons
+label	TAT_GR_002	Grenade
+label	TAT_GR_003	Lock & Load
+label	TAT_GR_004	Sidearm
+label	TAT_GR_005	Patriot Skull
+label	TAT_GR_006	Combat Skull
+label	TAT_GR_007	Stylized Tiger
+label	TAT_GR_008	Bandolier
+label	TAT_GR_009	Butterfly Knife
+label	TAT_GR_010	Cash Money
+label	TAT_GR_011	Death Skull
+label	TAT_GR_012	Dollar Daggers
+label	TAT_GR_013	Wolf Insignia
+label	TAT_GR_014	Backstabber
+label	TAT_GR_015	Spiked Skull
+label	TAT_GR_016	Blood Money
+label	TAT_GR_017	Dog Tags
+label	TAT_GR_018	Dual Wield Skull
+label	TAT_GR_019	Pistol Wings
+label	TAT_GR_020	Crowned Weapons
+label	TAT_GR_021	Have a Nice Day
+label	TAT_GR_022	Explosive Heart
+label	TAT_GR_023	Rose Revolver
+label	TAT_GR_024	Combat Reaper
+label	TAT_GR_025	Praying Skull
+label	TAT_GR_026	Restless Skull
+label	TAT_GR_027	Serpent Revolver
+label	TAT_GR_028	Micro SMG Chain
+label	TAT_GR_029	Win Some Lose Some
+label	TAT_GR_030	Pistol Ace
+label	TAT_H27_000	Thor & Goblin
+label	TAT_H27_001	Viking Warrior
+label	TAT_H27_002	Kabuto
+label	TAT_H27_003	Native Warrior
+label	TAT_H27_004	Tiger & Mask
+label	TAT_H27_005	Ghost Dragon
+label	TAT_H27_006	Medusa
+label	TAT_H27_007	Spartan Combat
+label	TAT_H27_008	Spartan Warrior
+label	TAT_H27_009	Norse Rune
+label	TAT_H27_010	Spartan Shield
+label	TAT_H27_011	Weathered Skull
+label	TAT_H27_012	Tiger Headdress
+label	TAT_H27_013	Katana
+label	TAT_H27_014	Celtic Band
+label	TAT_H27_015	Samurai Combat
+label	TAT_H27_016	Odin & Raven
+label	TAT_H27_017	Feather Sleeve
+label	TAT_H27_018	Muscle Tear
+label	TAT_H27_019	Strike Force
+label	TAT_H27_020	Medusa's Gaze
+label	TAT_H27_021	Spartan & Lion
+label	TAT_H27_022	Spartan & Horse
+label	TAT_H27_023	Samurai Tallship
+label	TAT_H27_024	Dragon Slayer
+label	TAT_H27_025	Winged Serpent
+label	TAT_H27_026	Spartan Skull
+label	TAT_H27_027	Molon Labe
+label	TAT_H27_028	Spartan Mural
+label	TAT_H27_029	Cerberus
+label	TAT_H3_000	Five Stars
+label	TAT_H3_001	Ace of Spades
+label	TAT_H3_002	Animal
+label	TAT_H3_003	Assault Rifle
+label	TAT_H3_004	Bandage
+label	TAT_H3_005	Spades
+label	TAT_H3_006	Crowned
+label	TAT_H3_007	Two Horns
+label	TAT_H3_008	Ice Cream
+label	TAT_H3_009	Knifed
+label	TAT_H3_010	Green Leaf
+label	TAT_H3_011	Lipstick Kiss
+label	TAT_H3_012	Razor Pop
+label	TAT_H3_013	LS Star
+label	TAT_H3_014	LS Wings
+label	TAT_H3_015	On/Off
+label	TAT_H3_016	Sleepy
+label	TAT_H3_017	Space Monkey
+label	TAT_H3_018	Stitches
+label	TAT_H3_019	Teddy Bear
+label	TAT_H3_020	UFO
+label	TAT_H3_021	Wanted
+label	TAT_H3_022	Thog's Sword
+label	TAT_H3_023	Bigfoot
+label	TAT_H3_024	Mount Chiliad
+label	TAT_H3_025	Davis
+label	TAT_H3_026	Dignity
+label	TAT_H3_027	Epsilon
+label	TAT_H3_028	Bananas Gone Bad
+label	TAT_H3_029	Fatal Incursion
+label	TAT_H3_030	Howitzer
+label	TAT_H3_031	Kifflom
+label	TAT_H3_032	Love Fist
+label	TAT_H3_033	LS City
+label	TAT_H3_034	LS Monogram
+label	TAT_H3_035	LS Panic
+label	TAT_H3_036	LS Shield
+label	TAT_H3_037	Ladybug
+label	TAT_H3_038	Robot Bubblegum
+label	TAT_H3_039	Space Rangers
+label	TAT_H3_040	Tiger Heart
+label	TAT_H3_041	Mighty Thog
+label	TAT_H4_000	Headphone Splat
+label	TAT_H4_001	Tropical Dude
+label	TAT_H4_002	Jellyfish Shades
+label	TAT_H4_003	Lighthouse
+label	TAT_H4_004	Skeleton Breeze
+label	TAT_H4_005	LSUR
+label	TAT_H4_006	Music Locker
+label	TAT_H4_007	Skeleton DJ
+label	TAT_H4_008	Smiley Glitch
+label	TAT_H4_009	Scratch Panther
+label	TAT_H4_010	Tropical Serpent
+label	TAT_H4_011	Soulwax
+label	TAT_H4_012	Still Slipping
+label	TAT_H4_013	Wild Dancers
+label	TAT_H4_014	Paradise Nap
+label	TAT_H4_015	Paradise Ukulele
+label	TAT_H4_016	Rose Panther
+label	TAT_H4_017	Tropical Sorcerer
+label	TAT_H4_018	Record Head
+label	TAT_H4_019	Record Shot
+label	TAT_H4_020	Speaker Tower
+label	TAT_H4_021	Skull Surfer
+label	TAT_H4_022	Paradise Sirens
+label	TAT_H4_023	Techno Glitch
+label	TAT_H4_024	Pineapple Skull
+label	TAT_H4_025	Glow Princess
+label	TAT_H4_026	Shark Water
+label	TAT_H4_027	Skullphones
+label	TAT_H4_028	Skull Waters
+label	TAT_H4_029	Soundwaves
+label	TAT_H4_030	Radio Tape
+label	TAT_H4_031	Octopus Shades
+label	TAT_H4_032	K.U.L.T. 99.1 FM
+label	TAT_HP_000	Crossed Arrows
+label	TAT_HP_001	Single Arrow
+label	TAT_HP_002	Chemistry
+label	TAT_HP_003	Diamond Sparkle
+label	TAT_HP_004	Bone
+label	TAT_HP_005	Beautiful Eye
+label	TAT_HP_006	Feather Birds
+label	TAT_HP_007	Bricks
+label	TAT_HP_008	Cube
+label	TAT_HP_009	Squares
+label	TAT_HP_010	Horseshoe
+label	TAT_HP_011	Infinity
+label	TAT_HP_012	Antlers
+label	TAT_HP_013	Boombox
+label	TAT_HP_014	Spray Can
+label	TAT_HP_015	Mustache
+label	TAT_HP_016	Lightning Bolt
+label	TAT_HP_017	Eye Triangle
+label	TAT_HP_018	Origami
+label	TAT_HP_019	Charm
+label	TAT_HP_020	Geo Pattern
+label	TAT_HP_021	Geo Fox
+label	TAT_HP_022	Pencil
+label	TAT_HP_023	Smiley
+label	TAT_HP_024	Pyramid
+label	TAT_HP_025	Watch Your Step
+label	TAT_HP_026	Pizza
+label	TAT_HP_027	Padlock
+label	TAT_HP_028	Thorny Rose
+label	TAT_HP_029	Sad
+label	TAT_HP_030	Shark Fin
+label	TAT_HP_031	Skateboard
+label	TAT_HP_032	Paper Plane
+label	TAT_HP_033	Stag
+label	TAT_HP_034	Stop
+label	TAT_HP_035	Sewn Heart
+label	TAT_HP_036	Shapes
+label	TAT_HP_037	Sunrise
+label	TAT_HP_038	Grub
+label	TAT_HP_039	Sleeve
+label	TAT_HP_040	Black Anchor
+label	TAT_HP_041	Tooth
+label	TAT_HP_042	Sparkplug
+label	TAT_HP_043	Triangle White
+label	TAT_HP_044	Triangle Black
+label	TAT_HP_045	Mesh Band
+label	TAT_HP_046	Triangles
+label	TAT_HP_047	Cassette
+label	TAT_HP_048	Peace
+label	TAT_IE_000	Block Back
+label	TAT_IE_001	Power Plant
+label	TAT_IE_002	Tuned to Death
+label	TAT_IE_003	Mechanical Sleeve
+label	TAT_IE_004	Piston Sleeve
+label	TAT_IE_005	Dialed In
+label	TAT_IE_006	Engulfed Block
+label	TAT_IE_007	Drive Forever
+label	TAT_IE_008	Scarlett
+label	TAT_IE_009	Serpents of Destruction
+label	TAT_IE_010	Take the Wheel
+label	TAT_IE_011	Talk Shit Get Hit
+label	TAT_L2_002	The Howler
+label	TAT_L2_005	Fatal Dagger
+label	TAT_L2_010	Intrometric
+label	TAT_L2_011	Cross of Roses
+label	TAT_L2_012	Geometric Galaxy
+label	TAT_L2_016	Egyptian Mural
+label	TAT_L2_017	Heavenly Deity
+label	TAT_L2_018	Divine Goddess
+label	TAT_L2_022	Cloaked Angel
+label	TAT_L2_023	Starmetric
+label	TAT_L2_025	Reaper Sway
+label	TAT_L2_026	Floral Print
+label	TAT_L2_027	Cobra Dawn
+label	TAT_L2_028	Python Skull
+label	TAT_L2_029	Geometric Design
+label	TAT_L2_030	Geometric Design
+label	TAT_L2_031	Geometric Design
+label	TAT_LOCK	Sorry - this item is currently unavailable.
+label	TAT_LX_000	Serpent of Death
+label	TAT_LX_001	Elaborate Los Muertos
+label	TAT_LX_003	Abstract Skull
+label	TAT_LX_004	Floral Raven
+label	TAT_LX_006	Adorned Wolf
+label	TAT_LX_007	Eye of the Griffin
+label	TAT_LX_008	Flying Eye
+label	TAT_LX_009	Floral Symmetry
+label	TAT_LX_013	Mermaid Harpist
+label	TAT_LX_014	Ancient Queen
+label	TAT_LX_015	Smoking Sisters
+label	TAT_LX_019	Geisha Bloom
+label	TAT_LX_020	Archangel & Mary
+label	TAT_LX_021	Gabriel
+label	TAT_LX_024	Feather Mural
+label	TAT_NONE	No items available
+label	TAT_NONE_OUT	No items available for current outfit
+label	TAT_REM	Item removed.
+label	TAT_REMDLC	~a~ item removed.
+label	TAT_S1_001	King Fight
+label	TAT_S1_002	Holy Mary
+label	TAT_S1_004	Gun Mic
+label	TAT_S1_005	No Evil
+label	TAT_S1_007	LS Serpent
+label	TAT_S1_009	Amazon
+label	TAT_S1_010	Bad Angel
+label	TAT_S1_013	Love Gamble
+label	TAT_S1_014	Love is Blind
+label	TAT_S1_015	Seductress
+label	TAT_S1_017	Ink Me
+label	TAT_S1_020	Presidents
+label	TAT_S1_021	Sad Angel
+label	TAT_S1_023	Dance of Hearts
+label	TAT_S1_026	Royal Takeover
+label	TAT_S1_027	Los Santos Life
+label	TAT_S1_033	City Sorrow
+label	TAT_S2_000	SA Assault
+label	TAT_S2_003	Lady Vamp
+label	TAT_S2_006	Love Hustle
+label	TAT_S2_008	Love the Game
+label	TAT_S2_011	Lady Liberty
+label	TAT_S2_012	Royal Kiss
+label	TAT_S2_016	Two Face
+label	TAT_S2_018	Skeleton Party
+label	TAT_S2_019	Death Behind
+label	TAT_S2_022	My Crazy Life
+label	TAT_S2_028	Loving Los Muertos
+label	TAT_S2_029	Death Us Do Part
+label	TAT_S2_030	San Andreas Prayer
+label	TAT_S2_031	Dead Pretty
+label	TAT_S2_032	Reign Over
+label	TAT_S2_035	Black Tears
+label	TAT_SB_000	Live Fast Mono
+label	TAT_SB_001	Live Fast Color
+label	TAT_SB_002	Cobra Biker
+label	TAT_SB_003	Bullet Mouth
+label	TAT_SB_004	Smoking Barrel
+label	TAT_SB_005	Concealed
+label	TAT_SB_006	Painted Micro SMG
+label	TAT_SB_007	Weapon King
+label	TAT_SB_008	Bigness Chimp
+label	TAT_SB_009	Up-n-Atomizer Design
+label	TAT_SB_010	Rocket Launcher Girl
+label	TAT_SB_011	Nothing Mini About It
+label	TAT_SB_012	Snake Revolver
+label	TAT_SB_013	Weapon Sleeve
+label	TAT_SB_014	Minimal SMG
+label	TAT_SB_015	Minimal Advanced Rifle
+label	TAT_SB_016	Minimal Sniper Rifle
+label	TAT_SB_017	Skull Grenade
+label	TAT_SB_018	Branched Skull
+label	TAT_SB_019	Scythed Corpse
+label	TAT_SB_020	Scythed Corpse & Reaper
+label	TAT_SB_021	Third Eye
+label	TAT_SB_022	Pierced Third Eye
+label	TAT_SB_023	Lip Drip
+label	TAT_SB_024	Skin Mask
+label	TAT_SB_025	Webbed Scythe
+label	TAT_SB_026	Oni Demon
+label	TAT_SB_027	Bat Wings
+label	TAT_SB_028	Laser Eyes Skull
+label	TAT_SB_029	Classic Vampire
+label	TAT_SB_030	Centipede
+label	TAT_SB_031	Fleshy Eye
+label	TAT_SB_032	Many-eyed Goat
+label	TAT_SB_033	Three-eyed Demon
+label	TAT_SB_034	Smoldering Reaper
+label	TAT_SB_035	Sniff Sniff
+label	TAT_SB_036	Charm Pattern
+label	TAT_SB_037	Witch & Skull
+label	TAT_SB_038	Pumpkin Bug
+label	TAT_SB_039	Sinner
+label	TAT_SB_040	Carved Pumpkin
+label	TAT_SB_041	Branched Werewolf
+label	TAT_SB_042	Winged Skull
+label	TAT_SB_043	Cursed Saki
+label	TAT_SB_044	Smouldering Bat & Skull
+label	TAT_SB_045	Armored Arm
+label	TAT_SB_046	Demon Smile
+label	TAT_SB_047	Angel & Devil
+label	TAT_SB_048	Death Is Certain
+label	TAT_SB_049	Demon Drummer
+label	TAT_SB_050	Gold Gun
+label	TAT_SB_051	Blue Serpent
+label	TAT_SB_052	Night Demon
+label	TAT_SB_053	Mobster Skull
+label	TAT_SB_054	Wounded Head
+label	TAT_SB_055	Stabbed Skull
+label	TAT_SB_056	Tiger Blade
+label	TAT_SB_057	Gray Demon
+label	TAT_SB_058	Shrieking Dragon
+label	TAT_SB_059	Swords & City
+label	TAT_SB_060	Blaine County
+label	TAT_SB_061	Angry Possum
+label	TAT_SB_062	Floral Demon
+label	TAT_SM_000	Bless The Dead
+label	TAT_SM_001	Crackshot
+label	TAT_SM_002	Dead Lies
+label	TAT_SM_003	Give Nothing Back
+label	TAT_SM_004	Honor
+label	TAT_SM_005	Mutiny
+label	TAT_SM_006	Never Surrender
+label	TAT_SM_007	No Honor
+label	TAT_SM_008	Horrors Of The Deep
+label	TAT_SM_009	Tall Ship Conflict
+label	TAT_SM_010	See You In Hell
+label	TAT_SM_011	Sinner
+label	TAT_SM_012	Thief
+label	TAT_SM_013	Torn Wings
+label	TAT_SM_014	Mermaid's Curse
+label	TAT_SM_015	Jolly Roger
+label	TAT_SM_016	Skull Compass
+label	TAT_SM_017	Framed Tall Ship
+label	TAT_SM_018	Finders Keepers
+label	TAT_SM_019	Lost At Sea
+label	TAT_SM_020	Homeward Bound
+label	TAT_SM_021	Dead Tales
+label	TAT_SM_022	X Marks The Spot
+label	TAT_SM_023	Stylized Kraken
+label	TAT_SM_024	Pirate Captain
+label	TAT_SM_025	Claimed By The Beast
+label	TAT_ST_000	Stunt Skull
+label	TAT_ST_001	8 Eyed Skull
+label	TAT_ST_002	Big Cat
+label	TAT_ST_003	Poison Wrench
+label	TAT_ST_004	Scorpion
+label	TAT_ST_005	Demon Spark Plug
+label	TAT_ST_006	Toxic Spider
+label	TAT_ST_007	Dagger Devil
+label	TAT_ST_008	Moonlight Ride
+label	TAT_ST_009	Arachnid of Death
+label	TAT_ST_010	Grave Vulture
+label	TAT_ST_011	Wheels of Death
+label	TAT_ST_012	Punk Biker
+label	TAT_ST_013	Dirt Track Hero
+label	TAT_ST_014	Bat Cat of Spades
+label	TAT_ST_015	Praying Gloves
+label	TAT_ST_016	Coffin Racer
+label	TAT_ST_017	Bat Wheel
+label	TAT_ST_018	Vintage Bully
+label	TAT_ST_019	Engine Heart
+label	TAT_ST_020	Piston Angel
+label	TAT_ST_021	Golden Cobra
+label	TAT_ST_022	Piston Head
+label	TAT_ST_023	Tanked
+label	TAT_ST_024	Road Kill
+label	TAT_ST_025	Speed Freak
+label	TAT_ST_026	Winged Wheel
+label	TAT_ST_027	Punk Road Hog
+label	TAT_ST_028	Quad Goblin
+label	TAT_ST_029	Majestic Finish
+label	TAT_ST_030	Man's Ruin
+label	TAT_ST_031	Stunt Jesus
+label	TAT_ST_032	Wheelie Mouse
+label	TAT_ST_033	Sugar Skull Trucker
+label	TAT_ST_034	Feather Road Kill
+label	TAT_ST_035	Stuntman's End
+label	TAT_ST_036	Biker Stallion
+label	TAT_ST_037	Big Grills
+label	TAT_ST_038	One Down Five Up
+label	TAT_ST_039	Kaboom
+label	TAT_ST_040	Monkey Chopper
+label	TAT_ST_041	Brapp
+label	TAT_ST_042	Flaming Quad
+label	TAT_ST_043	Engine Arm
+label	TAT_ST_044	Ram Skull
+label	TAT_ST_045	Severed Hand
+label	TAT_ST_046	Full Throttle
+label	TAT_ST_047	Brake Knife
+label	TAT_ST_048	Racing Doll
+label	TAT_ST_049	Seductive Mechanic
+label	TAT_TITLE_0	BODY PARTS
+label	TAT_TITLE_1_0	TATTOOS
+label	TAT_TRY_TAT	Press ~a~ to browse tattoos.
+label	TAT_VW_000	In the Pocket
+label	TAT_VW_001	Jackpot
+label	TAT_VW_002	Suits
+label	TAT_VW_003	Royal Flush
+label	TAT_VW_004	Lady Luck
+label	TAT_VW_005	Get Lucky
+label	TAT_VW_006	Wheel of Suits
+label	TAT_VW_007	777
+label	TAT_VW_008	Snake Eyes
+label	TAT_VW_009	Till Death Do Us Part
+label	TAT_VW_010	Photo Finish
+label	TAT_VW_011	Life's a Gamble
+label	TAT_VW_012	Skull of Suits
+label	TAT_VW_013	One-armed Bandit
+label	TAT_VW_014	Vice
+label	TAT_VW_015	The Jolly Joker
+label	TAT_VW_016	Rose & Aces
+label	TAT_VW_017	Roll the Dice
+label	TAT_VW_018	The Gambler's Life
+label	TAT_VW_019	Can't Win Them All
+label	TAT_VW_020	Cash is King
+label	TAT_VW_021	Show Your Hand
+label	TAT_VW_022	Blood Money
+label	TAT_VW_023	Lucky 7s
+label	TAT_VW_024	Cash Mouth
+label	TAT_VW_025	Queen of Roses
+label	TAT_VW_026	Banknote Rose
+label	TAT_VW_027	8-Ball Rose
+label	TAT_VW_028	Skull & Aces
+label	TAT_VW_029	The Table
+label	TAT_VW_030	The Royals
+label	TAT_VW_031	Gambling Royalty
+label	TAT_VW_032	Play Your Ace
+label	TAT_X2_000	Skull Rider
+label	TAT_X2_001	Spider Outline
+label	TAT_X2_002	Spider Color
+label	TAT_X2_003	Snake Outline
+label	TAT_X2_004	Snake Shaded
+label	TAT_X2_005	Carp Outline
+label	TAT_X2_006	Carp Shaded
+label	TAT_X2_007	Los Muertos
+label	TAT_X2_008	Death Before Dishonor
+label	TAT_X2_009	Time To Die
+label	TAT_X2_010	Electric Snake
+label	TAT_X2_011	Roaring Tiger
+label	TAT_X2_012	8 Ball Skull
+label	TAT_X2_013	Lizard
+label	TAT_X2_014	Floral Dagger
+label	TAT_X2_015	Japanese Warrior
+label	TAT_X2_016	Loose Lips Outline
+label	TAT_X2_017	Loose Lips Color
+label	TAT_X2_018	Royal Dagger Outline
+label	TAT_X2_019	Royal Dagger Color
+label	TAT_X2_020	Time's Up Outline
+label	TAT_X2_021	Time's Up Color
+label	TAT_X2_022	You're Next Outline
+label	TAT_X2_023	You're Next Color
+label	TAT_X2_024	Snake Head Outline
+label	TAT_X2_025	Snake Head Color
+label	TAT_X2_026	Fuck Luck Outline
+label	TAT_X2_027	Fuck Luck Color
+label	TAT_X2_028	Executioner
+label	TAT_X2_029	Beautiful Death
+label	TAT_X6_000	The Christmas Spirit
+label	TAT_X6_001	Festive Reaper
+label	TAT_X6_002	Skull Bauble
+label	TAT_X6_003	Bony Snowman
+label	TAT_X6_004	Herbal Bouquet
+label	TAT_X6_005	Cash Krampus
+label	TAT_X6_006	All In One Night
+label	TAT_X6_007	A Little Present For You
+label	TAT_X6_008	Gingerbread Steed
+label	TAT_X6_009	Naughty Snow Globe
+label	TAT_X6_010	Dude
+label	TAT_X6_011	Fooligan Tribal
+label	TAT_X6_012	Skull Jester
+label	TAT_X6_013	Budonk-adonk!
+label	TAT_X6_014	Masked Machete Killer
+label	TAT_X6_015	Killer
+label	TAT_X6_016	Powwer
+label	TAT_X6_017	Two Headed Beast
+label	TAT_X6_018	Dudes
+label	TAT_X6_019	Fooligan Jester
+label	TAT_X6_020	Vile Smile
+label	TAT_X6_021	Demon Skull Jester
+label	TAT_X6_022	Fatal Incursion Outline
+label	TAT_X6_023	Many-Headed Beast
+label	TAT_X6_024	Demon Stitches
+label	TAT_X6_025	Collector
+label	TAT_X6_026	Fooligan Clown
+label	TAT_X6_027	Orang-O-Tang Dude
+label	TAT_X6_028	Dude Outline
+label	TAT_X6_029	Orang-O-Tang Gray
+label	TAT_X6_030	Dude Jester
+label	TAT_X6_031	Sailor Fuku Killer
+label	TAT_X6_032	Fooligan
+label	TAT_X6_033	Fooligan Impotent Rage
+label	TAT_X6_034	Zombie Head
+label	TAT_X6_035	Erupting Skeleton
+label	TAT_X6_036	B'Donk Now Crank It Later
+label	TAT_X6_037	Orang-O-Tang Grenade
+label	TAT_X6_038	Fool
+label	TAT_X6_039	Jack Me
+label	TAT_X6_040	Monkey
+label	TAT_X6_041	Dragon
+label	TAT_X6_042	Snake
+label	TAT_X6_043	Goat
+label	TAT_X6_044	Rat
+label	TAT_X6_045	Rabbit
+label	TAT_X6_046	Ox
+label	TAT_X6_047	Pig
+label	TAT_X6_048	Rooster
+label	TAT_X6_049	Dog
+label	TAT_X6_050	Horse
+label	TAT_X6_051	Tiger
+label	TAT_X7_000	Mk II Girl
+label	TAT_X7_001	Pegassi Flames
+label	TAT_X7_002	Flaming Driver
+label	TAT_X7_003	Top Dead Center
+label	TAT_X7_004	Rearview
+label	TAT_X7_005	Hot Rod Creep
+label	TAT_X7_006	Mamba Sleeve
+label	TAT_X7_007	Stick Shift
+label	TAT_X7_008	Sparkey
+label	TAT_X7_009	Sparks Flying
+label	TAT_X7_010	Hot Piston
+label	TAT_X7_011	Ignition
+label	TAT_X7_012	Tempesta Girl
+label	TAT_X7_013	Eyeball Shifter
+label	TAT_X7_014	Speed Demon
+label	TAT_X7_015	Comedy and Tragedy
+label	TAT_X7_016	Voodoo Skyline
+label	TAT_X7_017	Sugoi Flames
+label	TAT_X7_018	Gearhead
+label	TAT_X7_019	Crank Head
+label	TAT_X7_020	V8 Demon
+label	TAT_X7_021	Devil in the Back Seat
+label	TAT_X7_022	Turbo Hiss
+label	TAT_X7_023	Dewbauchee Stylized
+label	TAT_X7_024	Futo Smoke
+label	TAT_X7_025	Benefactor Demon
+label	TAT_X7_026	Widowmaker
+label	TAT_X7_027	Engine Heart
+label	TAT_X7_028	Sabre Turbo Eyes
+label	TAT_X7_029	Turbo Dragon
+label	TAT_X7_030	Fooligan Hellfire
+label	TAT_X7_031	Hot Rod Demon
+label	TAT_ZONE_0	Torso
+label	TAT_ZONE_0a	Torso - Back
+label	TAT_ZONE_0b	Torso - Back Full
+label	TAT_ZONE_0c	Torso - Chest
+label	TAT_ZONE_0d	Torso - Stomach
+label	TAT_ZONE_1	Head
+label	TAT_ZONE_2	Left Arm
+label	TAT_ZONE_3	Right Arm
+label	TAT_ZONE_4	Left Leg
+label	TAT_ZONE_5	Right Leg

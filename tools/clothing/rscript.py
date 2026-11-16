@@ -588,16 +588,53 @@ class Script:
                     value = signed_hash(hashed.group(1))
                     self.hash_names.setdefault(value, hashed.group(1))
                 elif given:
-                    try:
-                        value = int(given, 0)
-                    except ValueError:
-                        value = self.enums.get(given, value)
+                    value = self.const_value(given, value)
                 elif kind == "HASH_ENUM":        # every entry is the hash of its own name
                     value = signed_hash(name)
                     self.hash_names.setdefault(value, name)
                 if re.fullmatch(r"\w+", name):
                     self.enums.setdefault(name, value)
                     value += 1
+
+    def const_value(self, text: str, fallback):
+        """An enum entry's or constant's given value: a number, another constant, or simple arithmetic
+        on those (`TATTOO_MP_FM_MTD_36 +1`, `((MAX_NUMBER_OF_TATTOOS/32) + 1)`). Anything else: fallback."""
+        try:
+            return int(text, 0)
+        except ValueError:
+            pass
+        if text in self.enums:
+            return self.enums[text]
+        expr = re.sub(r"\b0[xX][0-9a-fA-F]+\b", lambda m: str(int(m.group(0), 16)), text)
+        unknown = []
+
+        def name(m):
+            value = self.enums.get(m.group(0))
+            if not isinstance(value, int):
+                unknown.append(m.group(0))
+                return "0"
+            return str(value)
+
+        expr = re.sub(r"[A-Za-z_]\w*", name, expr)
+        if unknown or not re.fullmatch(r"[\d\s+\-*/()]+", expr):
+            return fallback
+        try:
+            return int(eval(expr.replace("/", "//"), {"__builtins__": {}}))   # digits and + - * / ( ) only
+        except (SyntaxError, ZeroDivisionError, TypeError):
+            return fallback
+
+    def resolve_consts(self, files: list) -> None:
+        """CONST_INTs whose value is an expression on other constants (read_enums takes plain numbers only)."""
+        pending = []
+        for rel in files:
+            text = (SOURCE / rel).read_text(encoding="latin-1")
+            pending += re.findall(r"^\s*CONST_INT\s+(\w+)\s+(.*?)\s*(?://.*)?$", text, re.M)
+        for _ in range(4):
+            for name, given in pending:
+                if name not in self.enums:
+                    value = self.const_value(given.strip(), None)
+                    if value is not None:
+                        self.enums[name] = value
 
     def function(self, name: str):
         if name not in self.parsed:
