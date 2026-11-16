@@ -1,0 +1,343 @@
+"""Ask Rockstar's GTA Online apartment interior script (AM_MP_PROPERTY_INT.sc) about its drink and bong
+activities, for every apartment:
+
+    python tools/property/activities.py          -> rs_activities.json
+    python tools/property/activities.py probe N   what it finds for property N (printed)
+
+What is asked, per property (and per style of a custom apartment):
+  * which activities their per-frame manager runs there (MANAGE_SAFEHOUSE_ACTIVITIES, run with every
+    activity procedure answered by a recorder, for each value of their iActivityStagger);
+  * per activity, what its procedure sets up before their shared runner takes over: the trigger box, the
+    scene's position and rotation, the animation dictionary, the prompt (ActivityStruct after the call), and
+    the activity and column count it hands the runner (initSyncActivity's arguments);
+  * the scene's animations and models per drunk stage and column (GET_ACTIVITY_SCENE_DETAILS), and their
+    exit / base animations per stage (GET_EXIT_ANIM_FOR_PED and friends);
+  * the props their host makes (LOAD_NEW_ACTIVITY_PROPS) and the map props they hide (HIDE_OLD_ACTIVITY_PROPS),
+    run with the object natives recorded: model, where (a fixed point, or an animation's starting offset from
+    the scene, which only the game can work out: recorded as dictionary, clip, scene position and rotation),
+    rotation, visibility, which of their server variables holds it.
+
+Nothing is copied: tools/clothing/rscript.py runs their code. The set-up is rockstar.py's (GTA Online, every
+property's data filled as their start-up does).
+"""
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "clothing")]
+
+import rockstar  # noqa: E402
+import rscript  # noqa: E402
+from rscript import Struct  # noqa: E402
+
+# Content switches their feature table (shared/include/globals_tu/mp_globals_new_features_TU.sch) has at 0 in the
+# shipped game, which touch the apartment interior: the interpreter counts an unknown FEATURE_* as on.
+for _flag in ("FEATURE_BATHROOM_ACTIVITIES", "FEATURE_BENCH_RELATIONSHIPS", "FEATURE_NEW_GYM_ACTIVITIES",
+              "FEATURE_APARTMENT_FURNITURE"):
+    rscript.DEFINES[_flag] = False
+
+INT_SC = "multiplayer/scripts/modes/freemode/Ambient/AM_MP_PROPERTY_INT.sc"
+INT_VARS = "multiplayer/include/public/Property/PropertyIntVariables.sch"     # its script-level variables
+rockstar.EXTRA_FILES.append(INT_SC)
+
+# Their activity procedures (what MANAGE_SAFEHOUSE_ACTIVITIES may call for an apartment).
+ACTIVITY_PROCS = ["OLD_BEER_DRINKING_ACTIVITY", "NEW_BONG_HIT_ACTIVITY", "WHISKEY_DRINK_SCENE", "WINE_ACTIVITY",
+                  "NEW_WINE_ACTIVITY", "WHEATGRASS_OLD_HOUSE_ACTIVITY", "WHEATGRASS_NEW_HOUSE_ACTIVITY",
+                  "NEW_WHISKY_DRINK_ACTIVITY", "NEW_WHISKY_DRINK_ACTIVITY2", "NEW_WHISKY_DRINK_ACTIVITY3",
+                  "BONG_OLD_HOUSE_ACTIVITY", "TEETH_BRUSH_ACTIVITY", "MAKEUP_ACTIVITY", "WASH_HANDS_ACTIVITY",
+                  "WASH_FACE_ACTIVITY", "STYLE_HAIR_ACTIVITY"]
+# What the manager does besides (seats, celebrations, the bathroom...): nothing, while we ask.
+QUIET = ["INIT_ACTIVITY_LAUNCH_SCRIPT_CHECK", "MAINTAIN_APARTMENT_ACTIVITIES_CREATOR", "FIX_BUS_WINE_BOTTLE_ROTATION",
+         "SET_OBJECT_TO_BE_INVISIBLE_IN_MIRROR", "CLIENT_ACTIVITY_PROPS_CULL_CHECK_PLAYER_STATES",
+         "SERVER_ACTIVITY_PROPS_CULL_CHECK_PLAYERS_STATE", "CHECK_FAKE_CELEB_HANDOVER", "RUN_OFFICE_SEAT_ACTIVITY",
+         "HEIST_CELEBRATION_LOGIC", "FORCE_WHISKEY_PROPS", "CLEANUP_ACTIVITY_CONTEXTS", "CLEANUP_TV_PROP",
+         "SIT_UP_MOVE_NET_SCENE", "PUSH_UP_MOVE_NET_SCENE", "CROSS_TRAINER_MOVE_NET_SCENE",
+         "TREADMILL_MOVE_NET_SCENE", "BENCH_PRESS_MOVE_NET_SCENE", "DRAW_GENERIC_METER", "DRAW_GENERIC_CHECKPOINT",
+         "CHECK_TO_LAUNCH_ACTIVITY_CREATOR_UI_SCRIPT", "DEBUG_RUN_CONTEXT_TEST", "DISABLE_INTERACTION_MENU",
+         "ENABLE_INTERACTION_MENU", "IS_PLAYER_IN_ACTIVITY_TRIGGER_AREA"]
+STAGES = 5                     # their NETWORK_SYNC_STRUCT [5][4]: drunk stage x column
+COLUMNS = 4
+SENTINEL = -770000.0           # GET_ANIM_INITIAL_OFFSET_*: a marker vector, looked up when an object is made
+
+
+class Activities(rockstar.Realty):
+    def __init__(self):
+        self.called = []
+        self.runner = []
+        self.objects = {}
+        self.hides = []
+        self.offsets = []
+        super().__init__()
+        self.script.script_globals.update(rockstar_names())
+        for rel in (INT_VARS, INT_SC):                 # their CONST_INTs (bit indexes) and enums
+            self.script.read_enums((rscript.SOURCE / rel).read_text(encoding="latin-1"))
+
+    def natives(self) -> dict:
+        natives = super().natives()
+
+        def recorder(name):
+            def record(script, v, c):
+                self.called.append(name)
+                return 0
+            return record
+
+        for name in ACTIVITY_PROCS:
+            natives[name] = recorder(name)
+        for name in QUIET:
+            natives[name] = lambda s, v, c: 0
+
+        def runner(kind):
+            def record(script, v, c):
+                # initSyncActivity(activity, sync, enum, stage, cols) / idleActivity(activity, enum, sync)
+                self.runner.append([kind] + [x for x in v if isinstance(x, (int, float, str))])
+                return True
+            return record
+
+        for name in ("initSyncActivity", "idleActivity", "runSyncActivity", "idleActivityAlternative"):
+            natives[name] = runner(name)
+
+        def offset(kind):
+            def answer(script, v, c):
+                self.offsets.append({"kind": kind, "dict": str(v[0]), "clip": str(v[1]),
+                                     "pos": rockstar.plain(v[2]), "rot": rockstar.plain(v[3])})
+                n = len(self.offsets)
+                return rscript.Vec(SENTINEL - n, SENTINEL - n, SENTINEL - n)
+            return answer
+
+        natives["GET_ANIM_INITIAL_OFFSET_POSITION"] = offset("pos")
+        natives["GET_ANIM_INITIAL_OFFSET_ROTATION"] = offset("rot")
+
+        def create(script, v, c):
+            n = 100000 + len(self.objects)
+            self.objects[n] = {"model": str(v[0]), "pos": self.where(v[1]), "visible": True}
+            return n
+
+        natives["CREATE_OBJECT_NO_OFFSET"] = create
+        natives["CREATE_OBJECT"] = create
+        natives["OBJ_TO_NET"] = lambda s, v, c: v[0]
+        natives["NET_TO_OBJ"] = lambda s, v, c: v[0]
+        natives["NETWORK_GET_ENTITY_FROM_NETWORK_ID"] = lambda s, v, c: v[0]
+        natives["NETWORK_DOES_ENTITY_EXIST_WITH_NETWORK_ID"] = lambda s, v, c: v[0] in self.objects
+        natives["DOES_ENTITY_EXIST"] = lambda s, v, c: v[0] in self.objects
+
+        def set_rot(script, v, c):
+            if v[0] in self.objects:
+                self.objects[v[0]]["rot"] = self.where(v[1])
+            return 0
+
+        def set_visible(script, v, c):
+            if v[0] in self.objects:
+                self.objects[v[0]]["visible"] = bool(v[1])
+            return 0
+
+        def play(script, v, c):
+            if v[0] in self.objects:
+                self.objects[v[0]]["anim"] = [str(v[2]), str(v[1])]
+            return 0
+
+        natives["SET_ENTITY_ROTATION"] = set_rot
+        natives["SET_ENTITY_VISIBLE"] = set_visible
+        natives["PLAY_ENTITY_ANIM"] = play
+
+        def hide(script, v, c):
+            self.hides.append({"pos": rockstar.plain(v[0]), "radius": v[1], "model": str(v[2])})
+            return 0
+
+        natives["CREATE_MODEL_HIDE"] = hide
+        for name in ("REQUEST_LOAD_MODEL", "CAN_RESERVE_NETWORK_OBJECTS_FOR_THIS_SCRIPT", "CAN_REGISTER_MISSION_ENTITIES",
+                     "HAS_ANIM_DICT_LOADED", "HAS_MODEL_LOADED", "NETWORK_IS_HOST_OF_THIS_SCRIPT", "DO_ACTIVITY_PROPS_EXIST",
+                     "SHOULD_PLAYER_BE_ALLOWED_TO_DO_ANIM_ACTIVITYIES", "IS_ENTITY_ALIVE", "IS_NET_PLAYER_OK"):
+            natives[name] = lambda s, v, c: True
+        return natives
+
+    def where(self, value):
+        """A position or rotation: a plain vector, or the marker of an animation's starting offset."""
+        p = rockstar.plain(value)
+        if isinstance(p, dict) and p.get("x", 0) <= SENTINEL:
+            n = int(round(SENTINEL - p["x"]))
+            o = self.offsets[n - 1]
+            return {"anim": [o["dict"], o["clip"]], "of": o["kind"], "scene": o["pos"], "sceneRot": o["rot"]}
+        return p
+
+    # ---- asking ----------------------------------------------------------------------------------------
+
+    def setup(self, prop: int, variation: int) -> None:
+        g = self.script.globals
+        g["InteriorPropStruct"] = rscript.copied(g["mpProperties"][prop])
+        sv = self.script.script_globals
+        sv.add("InteriorPropStruct")          # a global block of theirs, not g_-named
+        for name, value in (("iCurrentProperty", prop), ("g_iCurrentPropertyVariation", variation),
+                            ("activeActivity", self.script.enums["ACTIVITY_NONE"])):
+            g[name] = value
+            sv.add(name)
+
+    def which(self) -> list:
+        """The activity procedures their manager runs here, over every stagger value."""
+        found = []
+        for stagger in range(6):
+            self.called = []
+            self.script.globals["iActivityStagger"] = stagger
+            self.script.globals["iActivityStaggerDelimiter"] = 10
+            try:
+                self.script.call("MANAGE_SAFEHOUSE_ACTIVITIES")
+            except rscript.ScriptError as e:
+                print("  manager:", e)
+                break
+            for name in self.called:
+                if name not in found:
+                    found.append(name)
+        return found
+
+
+    def activity(self, proc: str) -> dict:
+        """One activity procedure, run for real: what it hands their runner."""
+        natives = self.script.natives
+        saved = natives.pop(proc)
+        self.runner = []
+        g = self.script.globals
+        g["activeActivity"] = self.script.enums["ACTIVITY_NONE"]
+        act, sync = self.ref(Struct()), self.ref(Struct())
+        try:
+            self.run(proc, act, sync)
+        finally:
+            natives[proc] = saved
+        a = rockstar.plain(act.get())
+        init = next((r for r in self.runner if r[0] == "initSyncActivity"), None)
+        enum = init[1] if init else None
+        out = {"proc": proc, "dict": a.get("sanimdictname"), "prompt": a.get("spromptmessage"),
+               "trigger": a.get("vtriggerpos"), "triggerHead": a.get("ftriggerhead"),
+               "scene": a.get("vscenepos"), "sceneRot": a.get("vscenehead"),
+               "areaA": a.get("vareaapos"), "areaB": a.get("vareabpos"),
+               "enum": enum, "enumName": self.enum_name("", enum) if enum is not None else None,
+               "cols": init[-1] if init else None}
+        if enum is not None:
+            out["anims"] = self.scene_details(enum)
+        return out
+
+    def kind(self, prop: int) -> dict:
+        """The property tests their activity code branches on."""
+        e = self.script.enums
+        return {
+            "size": self.func("GET_PROPERTY_SIZE_TYPE", prop),
+            "sizeName": {e.get("PROP_SIZE_TYPE_SMALL_APT"): "small", e.get("PROP_SIZE_TYPE_MED_APT"): "medium",
+                         e.get("PROP_SIZE_TYPE_LARGE_APT"): "large"}.get(self.func("GET_PROPERTY_SIZE_TYPE", prop)),
+            "custom": bool(self.func("IS_PROPERTY_CUSTOM_APARTMENT", prop)),
+            "stilt": bool(self.func("IS_PROPERTY_STILT_APARTMENT", prop)),
+            "business": bool(self.func("IS_PROPERTY_BUSINESS_APARTMENT", prop)),
+            "highApt": e["PROPERTY_HIGH_APT_1"] <= prop <= e["PROPERTY_HIGH_APT_7"],
+            "navMesh": bool(self.func("DOES_PROPERTY_HAVE_NAV_MESH", prop)),
+            "whiskeyUnderStairs": not bool(self.func("SHOULD_PLAYER_HIDE_WHISKEY_PROPS_UNDER_STAIRS")),
+        }
+
+    def enum_name(self, prefix: str, value) -> str:
+        for name, v in self.script.enums.items():
+            if v == value and name.endswith("_ENUM") and name.startswith(prefix):
+                return name
+        return str(value)
+
+    def scene_details(self, enum: int) -> list:
+        """GET_ACTIVITY_SCENE_DETAILS: [stage][column] = {anim, model}."""
+        cell = self.ref(Struct())
+        self.run("GET_ACTIVITY_SCENE_DETAILS", cell, enum)
+        table = rockstar.plain(cell.get())
+        rows = []
+        for stage in range(STAGES):
+            row = []
+            for col in range(COLUMNS):
+                entry = (table.get(str(stage)) or table.get(stage) or {}) if isinstance(table, dict) else {}
+                entry = (entry.get(str(col)) or entry.get(col) or {}) if isinstance(entry, dict) else {}
+                row.append({"anim": entry.get("animname") or "", "model": entry.get("modelname") or ""})
+            rows.append(row)
+        return rows
+
+    def props(self) -> dict:
+        """LOAD_NEW_ACTIVITY_PROPS and HIDE_OLD_ACTIVITY_PROPS with the object natives recorded."""
+        self.objects, self.hides, self.offsets = {}, [], []
+        g = self.script.globals
+        g["serverBD"] = Struct()
+        self.script.script_globals.add("serverBD")
+        g["EMPTY_GLASS_LOGIC_BS"] = 0
+        self.script.script_globals.add("EMPTY_GLASS_LOGIC_BS")
+        for _ in range(3):                      # their script calls these every frame until everything exists
+            for proc in ("HIDE_OLD_ACTIVITY_PROPS", "LOAD_NEW_ACTIVITY_PROPS"):
+                try:
+                    self.script.call(proc)
+                except rscript.ScriptError as e:
+                    print("  ", proc, e)
+        names = {}
+        for key, value in (rockstar.plain(g["serverBD"]) or {}).items():
+            if isinstance(value, int) and value in self.objects:
+                names[value] = key
+        objects = []
+        for n, o in self.objects.items():
+            o = dict(o)
+            o["name"] = names.get(n)
+            objects.append(o)
+        hides = []
+        for h in self.hides:
+            if h not in hides:
+                hides.append(h)
+        return {"objects": objects, "hides": hides}
+
+
+def rockstar_names() -> set:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("carmod_rockstar", HERE.parent / "carmod" / "rockstar.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.script_level_names(INT_SC) | module.script_level_names(INT_VARS)
+
+
+# Their per-stage animation pickers (drunk stage 0..4).
+STAGE_FUNCS = ["GET_BASE_ANIM_FOR_FIRST_ENTITY", "GET_BASE_ANIM_FOR_SECOND_ENTITY", "GET_BASE_ANIM_FOR_PED",
+               "GET_EXIT_ANIM_FOR_PED", "GET_EXIT_ANIM_FOR_FIRST_ENTITY", "GET_EXIT_ANIM_FOR_SECOND_ENTITY",
+               "GET_EXIT_ANIM_FOR_BEER_PED", "GET_EXIT_ANIM_FOR_BEER_BOTTLE", "GET_EXIT_ANIM_FOR_PED_WINE",
+               "GET_EXIT_ANIM_FOR_BOTTLE_WINE", "GET_EXIT_ANIM_FOR_GLASS_WINE"]
+
+
+def everything(ask: "Activities") -> dict:
+    out = {"properties": {}, "stageAnims": {}, "enums": {}}
+    for name in STAGE_FUNCS:
+        out["stageAnims"][name] = [rockstar.plain(ask.script.call(name, stage)) for stage in range(STAGES)]
+    for prop in rockstar.PROPERTIES:
+        custom = bool(ask.func("IS_PROPERTY_CUSTOM_APARTMENT", prop))
+        for variation in (range(1, 9) if custom else [0]):
+            ask.setup(prop, variation)
+            found = ask.which()
+            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop)}
+            entry.update(ask.props())
+            key = f"{prop}:{variation}" if custom else str(prop)
+            out["properties"][key] = entry
+            for a in entry["activities"]:
+                if a["enumName"]:
+                    out["enums"][a["enumName"]] = a["enum"]
+        print(prop, "custom" if custom else "", [a["proc"] for a in entry["activities"]], len(entry["objects"]), "props")
+    return out
+
+
+def main() -> None:
+    ask = Activities()
+    if len(sys.argv) == 1:
+        data = everything(ask)
+        text = json.dumps(data, indent=1, sort_keys=True) + "\n"
+        (HERE / "rs_activities.json").write_bytes(text.encode("utf-8"))
+        print("wrote rs_activities.json; unknown natives:", dict(ask.script.unknown.most_common(15)))
+        return
+    if len(sys.argv) > 2 and sys.argv[1] == "probe":
+        prop = int(sys.argv[2])
+        ask.setup(prop, int(sys.argv[3]) if len(sys.argv) > 3 else 0)
+        h = rockstar.plain(ask.script.globals["InteriorPropStruct"])
+        print("house.activity keys:", list((h.get("house") or {}).get("activity", {}).keys()) if isinstance(h, dict) else h)
+        print("activity 6:", (h.get("house") or {}).get("activity", {}).get("6"))
+        found = ask.which()
+        print("activities:", found)
+        for proc in found:
+            print(json.dumps(ask.activity(proc), indent=None)[:1500])
+        print(json.dumps(ask.props(), indent=None)[:4000])
+        print("unknown:", dict(ask.script.unknown.most_common(20)) if hasattr(ask.script, "unknown") else "")
+        return
+
+
+if __name__ == "__main__":
+    main()

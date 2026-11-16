@@ -56,6 +56,7 @@ function Instances.join(src, inst, part, guest)
     exports.qbx_core:SetPlayerBucket(src, inst.bucket)
     publish(src, inst, part, guest)
     if Garage then Garage.membersChanged(inst) end
+    if Activities then Activities.membersChanged(inst) end
 end
 
 --- Move a member between the apartment and the garage (their elevator / the exit menu's Enter Garage).
@@ -66,6 +67,7 @@ function Instances.setPart(src, part)
     local state = Player(src).state.pdProperty
     publish(src, inst, part, state and state.guest)
     if Garage then Garage.membersChanged(inst) end
+    if Activities then Activities.membersChanged(inst) end
     return true
 end
 
@@ -78,6 +80,7 @@ local function close(inst, why)
     end
     inst.members = {}
     if Garage then Garage.instanceClosed(inst) end
+    if Activities then Activities.instanceClosed(inst) end
     byKey[inst.key] = nil
     freeBuckets[#freeBuckets + 1] = inst.bucket
 end
@@ -101,7 +104,12 @@ function Instances.leave(src, why)
         close(inst, 'owner_left')
         return
     end
-    if next(inst.members) == nil then close(inst, 'empty') else if Garage then Garage.membersChanged(inst) end end
+    if next(inst.members) == nil then
+        close(inst, 'empty')
+    else
+        if Garage then Garage.membersChanged(inst) end
+        if Activities then Activities.membersChanged(inst) end
+    end
 end
 
 --- The owner traded the property in (their KICK0 / KICK1).

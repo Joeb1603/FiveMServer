@@ -47,7 +47,25 @@ def main() -> None:
     print(f"property {version}: {len(properties)} properties, {len(rs['tables'])} tables -> {OUT / 'property.json'}")
     web = vehicles()
     values()
+    activities()
     report(data, web)
+
+
+def activities() -> None:
+    """data/activities.json: per apartment (custom ones per style, "83:2"), their drink and bong activities
+    (activities.py's recording of AM_MP_PROPERTY_INT.sc): trigger box, scene, dictionary, prompt, the scene's
+    animations and models per drunk stage and column; the props their host makes and the map props they hide;
+    the property tests their runner branches on; their per-stage exit / base animations."""
+    path = HERE / "rs_activities.json"
+    if not path.exists():
+        print("activities: no rs_activities.json (python tools/property/activities.py)")
+        return
+    rs = load("rs_activities.json")
+    data = {"properties": rs["properties"], "stageAnims": rs["stageAnims"]}
+    data["version"] = hashlib.sha1(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    (OUT / "activities.json").write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    count = sum(len(v["activities"]) for v in rs["properties"].values())
+    print(f"activities {data['version']}: {len(rs['properties'])} apartments, {count} activities -> {OUT / 'activities.json'}")
 
 
 def values() -> None:

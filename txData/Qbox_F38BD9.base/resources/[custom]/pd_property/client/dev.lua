@@ -55,3 +55,4 @@ exports('devCallback', function(name, ...)
     if type(name) ~= 'string' or not name:find('^pd_property:') then return nil end
     return lib.callback.await(name, false, ...)
 end)
+
