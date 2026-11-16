@@ -124,7 +124,6 @@ function openAccessories(index)
             for ci, c in ipairs(choices) do if c.key == g.worn then I.acc[g.name] = ci end end
         end
         local pick = choices[I.acc[g.name]] or choices[1]
-        local wearing = (g.worn and pick.key == g.worn) or (not g.worn and pick.key:sub(1, 5) == 'none:')
         rows[gi] = { text = g.name, right = pick.name, enabled = #g.items > 0,
             desc = #g.items > 0 and 'Choose with left and right, then select to wear it.' or 'You own none of these.',
             badge = '' }
