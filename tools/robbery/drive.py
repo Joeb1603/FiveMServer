@@ -1,5 +1,6 @@
-"""Drive a hold-up from the terminal (needs a connected client; GTA ignores synthetic input, so the
-player's actions go through pd_robbery's dev hooks, which the server checks like the real thing).
+"""Drive a hold-up from the terminal (needs a connected client). The player's actions go
+through pd_robbery's dev hooks, which the server checks like the real thing; tools/fivem/input.py sends
+real keys and mouse buttons instead (aiming, shooting, E).
 
     python tools/robbery/drive.py goto 9 + arm + armed + aim 30000 + until handsup + take + state
 

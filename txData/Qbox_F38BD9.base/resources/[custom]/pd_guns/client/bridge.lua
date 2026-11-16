@@ -92,7 +92,7 @@ AddEventHandler('pd_guns:lua:notify', function(text)
 end)
 AddEventHandler('pd_guns:lua:closed', function() CreateThread(Guns.leave) end)
 
--- Dev/testing: drive the menu (GTA ignores synthetic key presses). `cmd` = up/down/left/right (on the
+-- Dev/testing: drive the menu (no keys needed; tools/fivem/input.py sends real ones). `cmd` = up/down/left/right (on the
 -- wall), select, back, zoom, row <n>, find <text>.
 AddEventHandler('pd_guns:client:devMenu', function(cmd, arg) TriggerEvent('pd_guns:cs:dev', cmd, arg) end)
 -- Dev/testing: call the server callbacks directly with any arguments (the server must refuse bad ones).

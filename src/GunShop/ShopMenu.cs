@@ -181,6 +181,10 @@ namespace GunShop
             menu.MouseControlsEnabled = false;
             menu.MouseEdgeEnabled = false;
             menu.ResetCursorOnOpen = false;
+            // NativeUI's "back" also listens to the cellphone and cursor cancel controls, which are the right
+            // mouse button: holding it to turn a gun left the shop. Backspace / Esc only (frontend cancel).
+            menu.ResetKey(UIMenu.MenuControls.Back);
+            menu.SetKey(UIMenu.MenuControls.Back, Control.FrontendCancel);
             pool.Add(menu);
             return menu;
         }

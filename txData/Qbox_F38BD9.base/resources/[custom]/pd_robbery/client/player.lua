@@ -66,7 +66,7 @@ local function aimingAt(ped, clerk)
     if not IsPlayerFreeAiming(id) then return false end
     local offset = GetEntityCoords(clerk) - GetEntityCoords(ped)
     return math.abs(offset.x) <= R.aimRange and math.abs(offset.y) <= R.aimRange and math.abs(offset.z) <= 2.0
-        and IsPedFacingPed(ped, clerk, R.aimAngle)
+        and IsPedFacingPed(ped, clerk, R.aimAngle + 0.0)   -- + 0.0: an integer reaches a float parameter as ~0
 end
 
 local function talking()
@@ -293,12 +293,16 @@ CreateThread(function()
                     end
                 end
 
-                if IsPedShooting(ped) then shotUntil = now + 300 end
-                if now < shotUntil and now - last.shot >= 300 then
+                -- A shot is watched for 300 ms (did it land near him?), then reported either way. Reported on the
+                -- first frame past the watch, not in a window at its end: a slow frame could skip that window.
+                if IsPedShooting(ped) and shotUntil == 0 then shotUntil = now + 300 end
+                if shotUntil > 0 and now > shotUntil + 1000 then shotUntil = 0 end   -- left over from a put-away gun
+                if shotUntil > 0 and now - last.shot >= 300 then
                     local c = post.clerk
-                    local nearClerk = IsBulletInArea(c.x, c.y, c.z, R.shotRange, true)
-                        or HasBulletImpactedInArea(c.x, c.y, c.z, R.shotRange, true, true)
-                    if nearClerk or now >= shotUntil - 50 then
+                    -- (+ 0.0: a Lua integer passed to a float parameter reaches the native as ~0)
+                    local nearClerk = IsBulletInArea(c.x, c.y, c.z, R.shotRange + 0.0, true)
+                        or HasBulletImpactedInArea(c.x, c.y, c.z, R.shotRange + 0.0, true, true)
+                    if nearClerk or now >= shotUntil then
                         last.shot, shotUntil = now, 0
                         -- bit 1: it landed near him; bit 2: it was loud (no silencer)
                         claim(post, 'shot', (nearClerk and 1 or 0) + (IsPedCurrentWeaponSilenced(ped) and 0 or 2))

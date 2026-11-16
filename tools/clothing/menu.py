@@ -1,5 +1,5 @@
-"""Drive the clothing shop menu in-game (GTA ignores synthetic key presses, so this goes through the
-menu's dev hook) and print its state, optionally with a screenshot.
+"""Drive the clothing shop menu in-game through the menu's dev hook, which needs
+no game window in front; tools/fivem/input.py sends real keys) and print its state, optionally with a screenshot.
 
     python tools/clothing/menu.py enter 4               teleport to shop 4's till and open the menu
     python tools/clothing/menu.py open Tops/Shirts      select items by text from the visible menu

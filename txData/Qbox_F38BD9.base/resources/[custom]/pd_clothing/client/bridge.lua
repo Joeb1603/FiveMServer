@@ -55,7 +55,7 @@ AddEventHandler('pd_clothing:lua:notify', function(text)
 end)
 AddEventHandler('pd_clothing:lua:closed', function() CreateThread(Clothing.leave) end)
 
--- Dev/testing: drive the menu (GTA ignores synthetic key presses). `cmd` = down/up/left/right/row/
+-- Dev/testing: drive the menu (no keys needed; tools/fivem/input.py sends real ones). `cmd` = down/up/left/right/row/
 -- select/back/open, e.g. TriggerEvent('pd_clothing:client:devMenu', 'open', 'Tops/Shirts').
 AddEventHandler('pd_clothing:client:devMenu', function(cmd, arg) TriggerEvent('pd_clothing:cs:dev', cmd, arg) end)
 -- Dev/testing: call the buy callback directly with any arguments (the server must refuse bad ones).

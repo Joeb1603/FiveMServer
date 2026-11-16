@@ -1,5 +1,5 @@
-"""Drive the car mod shop in-game (GTA ignores synthetic key presses, so this goes through the shop's dev
-hooks) and print the menu's state, optionally with a screenshot.
+"""Drive the car mod shop in-game through the shop's dev hooks, which
+need no game window in front; tools/fivem/input.py sends real keys) and print the menu's state, optionally with a screenshot.
 
     python tools/carmod/menu.py car 3 [sultan] [PLATE]   a fresh networked car at shop 3's entry, player driving
     python tools/carmod/menu.py enter 3                   bring the car in (the server's checks apply)

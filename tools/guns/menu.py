@@ -1,5 +1,5 @@
-"""Drive the gun shop in-game (GTA ignores synthetic key presses, so this goes through the shop's dev
-hooks) and print its state, optionally with a screenshot.
+"""Drive the gun shop in-game through the shop's dev hooks, which need
+no game window in front; tools/fivem/input.py sends real keys) and print its state, optionally with a screenshot.
 
     python tools/guns/menu.py enter 1            teleport into shop 1's browse spot at the gun wall and start browsing
     python tools/guns/menu.py enter 1 1          ... at the armour rack (browse spot 1)
