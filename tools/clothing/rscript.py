@@ -230,9 +230,11 @@ def tokenize(text: str) -> list:
         elif kind == "str":
             value = value[1:-1]
         elif kind == "id":
-            # their keywords ignore case (`BREAk` in net_realty_details.sch)
+            # their keywords ignore case (`BREAk` in net_realty_details.sch, `case 6` / `return 1.0` in net_MP_TV.sch)
             value = value.upper() if value.upper() in ("IF", "ELIF", "ELSE", "ENDIF", "AND", "OR", "NOT", "TRUE", "FALSE",
-                                                       "BREAK") else value
+                                                       "BREAK", "CASE", "RETURN", "SWITCH", "ENDSWITCH", "DEFAULT",
+                                                       "REPEAT", "ENDREPEAT", "WHILE", "ENDWHILE", "FOR", "ENDFOR",
+                                                       "EXIT") else value
         tokens.append((kind, value))
     return tokens
 

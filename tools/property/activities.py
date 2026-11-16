@@ -39,7 +39,7 @@ for _flag in ("FEATURE_BATHROOM_ACTIVITIES", "FEATURE_BENCH_RELATIONSHIPS", "FEA
 
 INT_SC = "multiplayer/scripts/modes/freemode/Ambient/AM_MP_PROPERTY_INT.sc"
 INT_VARS = "multiplayer/include/public/Property/PropertyIntVariables.sch"     # its script-level variables
-rockstar.EXTRA_FILES.append(INT_SC)
+rockstar.EXTRA_FILES.extend([INT_SC, "multiplayer/include/public/net_MP_TV.sch"])
 
 # Their activity procedures (what MANAGE_SAFEHOUSE_ACTIVITIES may call for an apartment).
 ACTIVITY_PROCS = ["OLD_BEER_DRINKING_ACTIVITY", "NEW_BONG_HIT_ACTIVITY", "WHISKEY_DRINK_SCENE", "WINE_ACTIVITY",
@@ -273,6 +273,41 @@ class Activities(rockstar.Realty):
             out["smoke"].append([x for x in self.entity_sets(0, n)["on"] if x not in base["on"]])
         return out
 
+    TV_CHANNELS = ["MP_TV_CHANNEL_CCTV_0", "MP_TV_CHANNEL_CCTV_1", "MP_TV_CHANNEL_CCTV_2", "MP_TV_CHANNEL_CCTV_GARAGE",
+                   "MP_TV_CHANNEL_SPECTATE", "MP_TV_CHANNEL_NEWS", "MP_TV_CHANNEL_CNT", "MP_TV_CHANNEL_WEAZEL",
+                   "MP_TV_CHANNEL_ARCADE"]
+
+    def tv(self) -> dict:
+        """net_MP_TV.sch's data for the apartment (not the garage): the TV, its seats, cameras and channels."""
+        prop = self.script.globals["InteriorPropStruct"]
+        local, client = self.ref(Struct()), self.ref(Struct())
+        cell = self.ref(prop)
+        coord, rot = self.ref(rscript.Vec(0, 0, 0)), self.ref(rscript.Vec(0, 0, 0))
+        self.run("GET_MP_TV_COORD_AND_ROT", local, client, cell, coord, rot)
+        out = {"coord": rockstar.plain(coord.get()), "rot": rockstar.plain(rot.get()),
+               "model": rockstar.plain(self.run("GET_MP_TV_MODEL", local, cell, client)),
+               "overlay": rockstar.plain(self.run("GET_MP_TV_OVERLAY_MODEL", local, cell)),
+               "rendertarget": rockstar.plain(self.run("GET_RENDERTARGET_NAME", local, cell)),
+               "seats": [], "cameras": [], "channels": []}
+        self.run("STORE_SEAT_POSITIONS", local, cell)            # fills MPTVLocal's seat positions, as CLIENT_INIT does
+        for i in range(int(self.run("GET_MP_TV_NUMBER_OF_SEATS", local, cell) or 0)):
+            out["seats"].append({
+                "scenario": rockstar.plain(self.run("GET_MP_TV_SEAT_SCENARIO_VECTOR", cell, i, local)),
+                "a": rockstar.plain(self.run("GET_MP_TV_SEAT_LOCATE0", cell, i, local)),
+                "b": rockstar.plain(self.run("GET_MP_TV_SEAT_LOCATE1", cell, i, local)),
+                "width": rockstar.plain(self.run("GET_MP_TV_SEAT_LOCATE_WIDTH", local, cell, i)),
+            })
+        for cam in range(6):
+            pos, crot, fov = self.ref(rscript.Vec(0, 0, 0)), self.ref(rscript.Vec(0, 0, 0)), self.ref(0.0)
+            ok = self.run("GET_MP_TV_ROOM_CAMERA_INFO", local, client, cell, pos, crot, fov, cam)
+            if ok:
+                out["cameras"].append({"id": cam, "pos": rockstar.plain(pos.get()), "rot": rockstar.plain(crot.get()),
+                                       "fov": rockstar.plain(fov.get())})
+        for name in self.TV_CHANNELS:
+            if name in self.script.enums and self.run("CAN_SWITCH_TO_THIS_MP_TV_CHANNEL", local, self.script.enums[name], cell):
+                out["channels"].append(name)
+        return out
+
     def kind(self, prop: int) -> dict:
         """The property tests their activity code branches on."""
         e = self.script.enums
@@ -363,7 +398,7 @@ def everything(ask: "Activities") -> dict:
         for variation in (range(1, 9) if custom else [0]):
             ask.setup(prop, variation)
             found = ask.which()
-            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess()}
+            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess(), "tv": ask.tv()}
             entry.update(ask.props())
             key = f"{prop}:{variation}" if custom else str(prop)
             out["properties"][key] = entry
@@ -391,6 +426,7 @@ def main() -> None:
         found = ask.which()
         print("activities:", found)
         print("mess:", json.dumps(ask.mess()))
+        print("tv:", json.dumps(ask.tv()))
         for proc in found:
             print(json.dumps(ask.activity(proc), indent=None)[:1500])
         print(json.dumps(ask.props(), indent=None)[:4000])

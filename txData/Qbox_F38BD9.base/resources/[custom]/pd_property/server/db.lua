@@ -57,6 +57,8 @@ CreateThread(function()
     pcall(MySQL.query.await, 'ALTER TABLE `pd_property_owned` ADD COLUMN IF NOT EXISTS `drank` SMALLINT UNSIGNED NOT NULL DEFAULT 0')
     pcall(MySQL.query.await, 'ALTER TABLE `pd_property_owned` ADD COLUMN IF NOT EXISTS `smoked` SMALLINT UNSIGNED NOT NULL DEFAULT 0')
     pcall(MySQL.query.await, 'ALTER TABLE `pd_property_owned` ADD COLUMN IF NOT EXISTS `cleaned_at` INT UNSIGNED NULL')
+    -- The TV as the owner left it (their MAINTAIN_TV_SAVE_GAME): JSON { on, channel, volume }.
+    pcall(MySQL.query.await, 'ALTER TABLE `pd_property_owned` ADD COLUMN IF NOT EXISTS `tv_state` VARCHAR(64) NULL')
     DB.ready = true
 end)
 

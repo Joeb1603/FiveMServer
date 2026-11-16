@@ -26,7 +26,7 @@ local SS_USE_PHYSICS, SS_DONT_INTERRUPT, SS_ON_ABORT_STOP, SS_RETURN_TO_START = 
 local RBF_PLAYER_IMPACT, AIK_DISABLE_HEAD_IK, ENAV_STOP_EXACTLY = 16, 4, 512
 local PED_FLAGS = SS_DONT_INTERRUPT | SS_ON_ABORT_STOP | SS_USE_PHYSICS
 local PROP_FLAGS = SS_DONT_INTERRUPT | SS_ON_ABORT_STOP
-local INPUT_CONTEXT, INPUT_SCRIPT_RUP = 51, 204
+local INPUT_CONTEXT, INPUT_SCRIPT_RUP = 51, 222     -- their CONTROL_ACTION enum (222: right mouse on a keyboard)
 local TASK_GO_STRAIGHT = GetHashKey('SCRIPT_TASK_GO_STRAIGHT_TO_COORD')
 local TASK_NAV_MESH = GetHashKey('SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD')
 local DRINK_LIMIT = 10                       -- their Get_Peds_Drunk_Alcohol_Hit_Count < 10
@@ -438,10 +438,11 @@ end
 local function run(entry, act)
     local e = act.enumName
     running = e
+    Prop.activityRunning = true
     local ped = PlayerPedId()
     local dict = act.dict
     local ok = lib.callback.await('pd_property:actRequest', false, e)
-    if not ok or not loadDict(dict) then running = nil return end
+    if not ok or not loadDict(dict) then running = nil Prop.activityRunning = false return end
     -- Walk to the first animation's starting point.
     local tox = toxLevel(entry, e)
     local s, r = v3(act.scene), v3(act.sceneRot)
@@ -630,6 +631,7 @@ local function run(entry, act)
     RemoveAnimDict(dict)
     TriggerServerEvent('pd_property:server:actRelease', e)
     running = nil
+    Prop.activityRunning = false
 end
 
 -- ---- the per-frame check (their idleActivity case 0) -----------------------------------------------
