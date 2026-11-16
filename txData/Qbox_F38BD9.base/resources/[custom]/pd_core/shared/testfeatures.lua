@@ -308,6 +308,28 @@ PD.testFeatures = {
         },
     },
 
+    {
+        id = 'aptactivities', cat = 'Property', label = 'Apartment activities (GTA Online)',
+        setup = { special = 'apartment', money = { bank = 500000 } },
+        steps = {
+            'Set me up gives an apartment; walk in. Each has its own set (high-end towers, stilt houses and custom apartments the most).',
+            'Drinks / bong: stand by them for their prompt, E (old whiskey: E again for another, right mouse stops). Ten drinks and you pass out.',
+            'TV: walk to a seat, E sits, E watches (E on/off, A/D channel, W/S volume, V camera), Backspace back and up.',
+            'Radio: E at it; A/D station, E on/off, right mouse to leave. Bed: E gets in, right mouse out. Shower: E in the bathroom, right mouse to stop.',
+            'Wardrobe: E at it; owned clothes free, Outfits, Save Outfit (named on the keyboard; X rename, Y delete).',
+        },
+    },
+    {
+        id = 'interaction', cat = 'Property', label = 'Interaction menu (M)', needs2p = true,
+        setup = { special = 'apartment', money = { cash = 5000, bank = 1000000 } },
+        steps = {
+            'M opens it. Appearance: Accessories (left/right, Enter), Outfit (saved at a wardrobe), Helmet Visor, Hood, Jacket (left/right then Enter; only for items that have another state).',
+            'Kill Yourself: $500 and a 5-minute cooldown; greyed out inside a property.',
+            'In your Eclipse Towers penthouse (83-85): Apartment Style: select to preview, again to confirm, again to buy.',
+            'Inside your apartment: Invite to Apartment lists the other players; they get a message and press E to come in (needs 2 players).',
+        },
+    },
+
     ---------------------------------------------------------------- Vehicles
     {
         id = 'carsites', cat = 'Vehicles', label = 'Car websites (GTA Online)',
