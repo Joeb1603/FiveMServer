@@ -21,6 +21,7 @@ server_scripts {
 
 client_scripts {
     'client/menu.lua',
+    'client/style.lua',
     'client/main.lua',
     'PropertyMenu.net.dll', -- the generic script menu (C#/NativeUI, source in src/PropertyMenu; events named after this resource)
 }

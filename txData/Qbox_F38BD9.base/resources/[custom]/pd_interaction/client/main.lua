@@ -148,22 +148,45 @@ function openAccessories(index)
     }, index)
 end
 
+--- PIM_TITLESTYL: Accessories, Outfit, Helmet Visor (PIM_THELV), Hood (PIM_TCHOOD), Jacket (PIM_TCJACK).
+--- The three toggles pick their state with left / right (their arrows) and apply it on select (client/style.lua).
 function openStyle(index)
     I.outfits = exports.pd_clothing:outfits()
     local outfit = I.outfits[I.outfit] or I.outfits[1]
+    local visor, hood, jacket = Style.visor(), Style.hood(), Style.jacket()
+    if I.pickVisor == nil or visor == nil then I.pickVisor = visor or 0 end
+    if I.pickHood == nil or hood == nil then I.pickHood = hood or 0 end
+    if I.pickJacket == nil or jacket == nil then I.pickJacket = jacket or 1 end
     local rows = {
         { text = label('PIM_TACCE', 'Accessories'), desc = 'Put on or take off your accessories.' },
         { text = label('PIM_TOUTF', 'Outfit'), right = outfit and outfit.name or '',
           enabled = outfit ~= nil, desc = outfit and 'Choose with left and right, then select to wear it.' or 'Save outfits at your apartment wardrobe.' },
+        { text = label('PIM_THELV', 'Helmet Visor'), right = label('PIM_HELV' .. I.pickVisor, I.pickVisor == 1 and 'Up' or 'Down'),
+          enabled = visor ~= nil, desc = 'Raise or lower the visor of your helmet.' },
+        { text = label('PIM_TCHOOD', 'Hood'), right = label('PM_CHOOD_' .. I.pickHood, ({ [0] = 'Down', 'Up', 'Tucked' })[I.pickHood]),
+          enabled = hood ~= nil and Style.hoodAvailable(), desc = 'Put your hood up or down.' },
+        { text = label('PIM_TCJACK', 'Jacket'), right = label('PM_CJACK_' .. I.pickJacket, I.pickJacket == 0 and 'Open' or 'Closed'),
+          enabled = jacket ~= nil, desc = 'Open or close your jacket.' },
     }
     Menu.open('style', label('PIM_TITLESTYL', 'Style'), rows, {
         select = function(i)
             if i == 1 then I.groups = nil I.acc = {} openAccessories(1)
-            elseif i == 2 and outfit then exports.pd_clothing:wearOutfit(outfit.slot) openStyle(2) end
+            elseif i == 2 and outfit then exports.pd_clothing:wearOutfit(outfit.slot) openStyle(2)
+            elseif i == 3 and visor ~= nil then
+                if I.pickVisor ~= visor then Style.toggleVisor() end
+                openStyle(3)
+            elseif i == 4 and hood ~= nil then
+                Style.setHood(I.pickHood) openStyle(4)
+            elseif i == 5 and jacket ~= nil then
+                Style.setJacket(I.pickJacket == 0) openStyle(5)
+            end
         end,
         back = function() openMain(I.styleRow or 1) end,
         lr = function(i, step)
-            if i == 2 and #I.outfits > 0 then I.outfit = cycle(I.outfits, I.outfit, step) openStyle(2) end
+            if i == 2 and #I.outfits > 0 then I.outfit = cycle(I.outfits, I.outfit, step) openStyle(2)
+            elseif i == 3 and visor ~= nil then I.pickVisor = 1 - I.pickVisor openStyle(3)
+            elseif i == 4 and hood ~= nil then I.pickHood = (I.pickHood + step) % 3 openStyle(4)
+            elseif i == 5 and jacket ~= nil then I.pickJacket = 1 - I.pickJacket openStyle(5) end
         end,
     }, index)
 end
@@ -264,7 +287,7 @@ function openMain(index)
         actions[#actions + 1] = function() openInvite(1) end
     end
     rows[#rows + 1] = { text = label('PIM_TSTYL', 'Style'), desc = 'Change your accessories and outfit.' }
-    actions[#actions + 1] = function() I.outfit = 1 openStyle(1) end
+    actions[#actions + 1] = function() I.outfit = 1 I.pickVisor, I.pickHood, I.pickJacket = nil, nil, nil openStyle(1) end
     rows[#rows + 1] = { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
         enabled = canKill(), desc = 'Suicide' }
     actions[#actions + 1] = function() if canKill() then CreateThread(killYourself) end end
