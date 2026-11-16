@@ -215,6 +215,64 @@ class Activities(rockstar.Realty):
             out["anims"] = self.scene_details(enum)
         return out
 
+    # Their mess tiers (net_realty_new.sch TIER_1..3_DRINKING / _SMOKING): a count above each shows a set.
+    MESS_DRINK = (2, 4, 7)
+    MESS_SMOKE = (2, 5, 8)
+
+    def entity_sets(self, drank: int, smoked: int) -> dict:
+        """PRE_SET_INTERIOR_ENTITY_SETS with the owner's counts: what it switches on (and CLEAR_APT_MUCK off)."""
+        on, off = [], []
+        natives = self.script.natives
+        saved = {k: natives.get(k) for k in ("ACTIVATE_INTERIOR_ENTITY_SET", "DEACTIVATE_INTERIOR_ENTITY_SET",
+                                              "IS_INTERIOR_ENTITY_SET_ACTIVE", "IS_VALID_INTERIOR")}
+        natives["ACTIVATE_INTERIOR_ENTITY_SET"] = lambda s, v, c: on.append(str(v[1])) or 0
+        natives["DEACTIVATE_INTERIOR_ENTITY_SET"] = lambda s, v, c: off.append(str(v[1])) or 0
+        natives["IS_INTERIOR_ENTITY_SET_ACTIVE"] = lambda s, v, c: str(v[1]) in off and False or True
+        natives["IS_VALID_INTERIOR"] = lambda s, v, c: True
+        house = self.script.enums.get("ENTRANCE_TYPE_HOUSE", 1)
+        ents = rockstar.plain(self.script.globals["InteriorPropStruct"]).get("entrance") or {}
+        door = next((int(k) for k, e in sorted(ents.items(), key=lambda kv: int(kv[0]))
+                     if isinstance(e, dict) and e.get("itype") == house), 0)
+        saved["GET_PLAYER_ENTRANCE_TYPE"] = natives.get("GET_PLAYER_ENTRANCE_TYPE")
+        natives["GET_PLAYER_ENTRANCE_TYPE"] = lambda s, v, c: door      # walked in through the house door
+        g = self.script.globals
+        g["serverBD"] = Struct()
+        self.script.script_globals.add("serverBD")
+        self.run_mess(drank, smoked)
+        try:
+            natives["IS_INTERIOR_ENTITY_SET_ACTIVE"] = lambda s, v, c: False
+            on.clear()
+            off.clear()
+            self.script.call("PRE_SET_INTERIOR_ENTITY_SETS")
+        except rscript.ScriptError as e:
+            print("  entity sets:", e)
+        finally:
+            for k, f in saved.items():
+                if f is None:
+                    natives.pop(k, None)
+                else:
+                    natives[k] = f
+        return {"on": on, "off": sorted(set(off))}
+
+    def run_mess(self, drank: int, smoked: int) -> None:
+        mess = Struct()
+        mess["iMess_NumDrank"] = drank
+        mess["iMess_NumSmoked"] = smoked
+        mess["iMess_NumStrippers"] = 0
+        self.script.globals["serverBD"]["serverMess"] = mess
+
+    def mess(self) -> dict:
+        """The sets per tier: drink tiers 1-3, smoke tiers 1-3, and every set their clean-up switches off."""
+        out = {"drink": [], "smoke": [], "off": []}
+        base = self.entity_sets(0, 0)
+        out["base"] = base["on"]
+        out["off"] = base["off"]
+        for n in self.MESS_DRINK:
+            out["drink"].append([x for x in self.entity_sets(n, 0)["on"] if x not in base["on"]])
+        for n in self.MESS_SMOKE:
+            out["smoke"].append([x for x in self.entity_sets(0, n)["on"] if x not in base["on"]])
+        return out
+
     def kind(self, prop: int) -> dict:
         """The property tests their activity code branches on."""
         e = self.script.enums
@@ -305,7 +363,7 @@ def everything(ask: "Activities") -> dict:
         for variation in (range(1, 9) if custom else [0]):
             ask.setup(prop, variation)
             found = ask.which()
-            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop)}
+            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess()}
             entry.update(ask.props())
             key = f"{prop}:{variation}" if custom else str(prop)
             out["properties"][key] = entry
@@ -332,6 +390,7 @@ def main() -> None:
         print("activity 6:", (h.get("house") or {}).get("activity", {}).get("6"))
         found = ask.which()
         print("activities:", found)
+        print("mess:", json.dumps(ask.mess()))
         for proc in found:
             print(json.dumps(ask.activity(proc), indent=None)[:1500])
         print(json.dumps(ask.props(), indent=None)[:4000])

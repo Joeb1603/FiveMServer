@@ -52,6 +52,11 @@ CreateThread(function()
     -- resale value).
     pcall(MySQL.query.await, 'ALTER TABLE `pd_property_vehicles` ADD COLUMN IF NOT EXISTS `price` INT UNSIGNED NULL')
     pcall(MySQL.query.await, 'ALTER TABLE `pd_property_vehicles` ADD COLUMN IF NOT EXISTS `impound_minutes` SMALLINT UNSIGNED NULL')
+    -- Their apartment mess counters (MpSavedProperty.iNumOfTimesDrank / Smoked per owned slot) and when the
+    -- cleaner last came (TODLastCleaned).
+    pcall(MySQL.query.await, 'ALTER TABLE `pd_property_owned` ADD COLUMN IF NOT EXISTS `drank` SMALLINT UNSIGNED NOT NULL DEFAULT 0')
+    pcall(MySQL.query.await, 'ALTER TABLE `pd_property_owned` ADD COLUMN IF NOT EXISTS `smoked` SMALLINT UNSIGNED NOT NULL DEFAULT 0')
+    pcall(MySQL.query.await, 'ALTER TABLE `pd_property_owned` ADD COLUMN IF NOT EXISTS `cleaned_at` INT UNSIGNED NULL')
     DB.ready = true
 end)
 

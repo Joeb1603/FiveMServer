@@ -192,7 +192,8 @@ RegisterNetEvent('pd_property:client:kicked', function(why)
 end)
 
 -- Dying inside: pd_core takes the player to the PD; out of the instance first.
-AddEventHandler('pd_core:client:localPlayerDied', function()
+-- Passing out drunk (client/drunk.lua) takes the player out of the instance the same way.
+local function leaveOnDeath()
     if Prop.me.stage ~= 'outside' then
         Menu.close()
         Scenes.cleanup()
@@ -200,7 +201,9 @@ AddEventHandler('pd_core:client:localPlayerDied', function()
         Prop.me.stage = 'outside'
         Prop.me.property, Prop.me.part = nil, nil
     end
-end)
+end
+AddEventHandler('pd_core:client:localPlayerDied', leaveOnDeath)
+AddEventHandler('pd_property:client:passingOut', leaveOnDeath)
 
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end

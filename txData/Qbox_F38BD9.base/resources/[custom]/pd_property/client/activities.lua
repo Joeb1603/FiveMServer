@@ -213,6 +213,36 @@ RegisterNetEvent('pd_property:client:actProps', function(key, props)
     if cur and cur.key == key then cur.props = props end
 end)
 
+--- PRE_SET_INTERIOR_ENTITY_SETS: the owner's mess as their interior entity sets (switched on per tier).
+local function allMessSets(entry)
+    local out = {}
+    for _, kind in ipairs({ 'drink', 'smoke' }) do
+        for _, tier in ipairs(entry.mess and entry.mess[kind] or {}) do
+            for _, name in ipairs(tier) do out[name] = true end
+        end
+    end
+    return out
+end
+
+local TIER_DRINK, TIER_SMOKE = { 1, 3, 6 }, { 1, 4, 7 }  -- TIER_1..3_DRINKING / _SMOKING
+
+local function applyMess(entry, mess)
+    local interior = GetInteriorFromEntity(PlayerPedId())
+    if interior == 0 or not entry.mess then return end
+    for name in pairs(allMessSets(entry)) do
+        if IsInteriorEntitySetActive(interior, name) then DeactivateInteriorEntitySet(interior, name) end
+    end
+    local function tiers(count, limits, sets)
+        local on = 0
+        for i, limit in ipairs(limits) do if count > limit then on = i end end
+        return on > 0 and sets[on] or {}
+    end
+    for _, name in ipairs(tiers(mess.drank or 0, TIER_DRINK, entry.mess.drink)) do ActivateInteriorEntitySet(interior, name) end
+    for _, name in ipairs(tiers(mess.smoked or 0, TIER_SMOKE, entry.mess.smoke)) do ActivateInteriorEntitySet(interior, name) end
+    RefreshInterior(interior)
+    cur.messInterior = interior
+end
+
 local function enter(state, entry)
     cur = { key = state.key, entry = entry, helpShown = {} }
     applyHides(entry)
@@ -222,6 +252,10 @@ local function enter(state, entry)
         while cur == mine and not mine.props do
             local r = lib.callback.await('pd_property:actProps', false)
             if cur ~= mine then return end
+            if r and r.mess and not mine.messApplied then
+                applyMess(entry, r.mess)
+                mine.messApplied = true
+            end
             if r and r.props then
                 mine.props = r.props
             elseif r and r.create then
@@ -236,6 +270,12 @@ end
 
 local function leave()
     removeHides()
+    if cur.messInterior then
+        for name in pairs(allMessSets(cur.entry)) do
+            if IsInteriorEntitySetActive(cur.messInterior, name) then DeactivateInteriorEntitySet(cur.messInterior, name) end
+        end
+        RefreshInterior(cur.messInterior)
+    end
     cur = nil
 end
 
@@ -561,10 +601,10 @@ local function run(entry, act)
             if not failed then
                 if e == 'NEW_BONG_ENUM' then
                     Drunk.weedHit()
-                    TriggerEvent('pd_property:client:aptMess', 'smoke')
+                    TriggerServerEvent('pd_property:server:aptMess', 'smoke')
                 elseif e == 'NEW_WHISKY_ENUM' or e == 'WINE_DRINK_ENUM' or e == 'OLD_BEER_DRINKING_ENUM' or e == 'NEW_WINE_DRINK_ENUM' then
                     Drunk.alcoholHit()
-                    TriggerEvent('pd_property:client:aptMess', 'drink')
+                    TriggerServerEvent('pd_property:server:aptMess', 'drink')
                 end
             end
             if scene then NetworkStopSynchronisedScene(scene) end
@@ -656,5 +696,9 @@ exports('devActivities', function()
         out.activities[#out.activities + 1] = { act.enumName, act.prompt, act.areaA, act.areaB }
     end
     out.drunk = Drunk.state()
+    out.mess = {}
+    for name in pairs(allMessSets(cur.entry)) do
+        if cur.messInterior and IsInteriorEntitySetActive(cur.messInterior, name) then out.mess[#out.mess + 1] = name end
+    end
     return out
 end)

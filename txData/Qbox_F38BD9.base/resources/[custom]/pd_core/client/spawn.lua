@@ -58,3 +58,19 @@ function PD.spawnAtPd()
     DisplayRadar(true)
     PD.fadeIn(750)
 end
+
+-- Passed out drunk (pd_property's port of their drunk system): GTA Online wakes the player at a spawn point
+-- (g_SpawnData.bPassedOutDrunk); here, as every respawn, at the PD. The screen is already faded out and the
+-- wanted level stays (their bPassedOutDrunkWithWantedLevel).
+AddEventHandler('pd_core:client:passedOut', function()
+    local ped = PlayerPedId()
+    if not IsScreenFadedOut() then PD.fadeOut(500) end
+    FreezeEntityPosition(ped, true)
+    PD.teleport(PD.config.pdSpawn)
+    ClearPedTasksImmediately(ped)
+    SetEntityVisible(ped, true, false)
+    NetworkFadeInEntity(ped, false)
+    SetEntityCollision(ped, true, true)
+    FreezeEntityPosition(ped, false)
+    PD.fadeIn(750)
+end)

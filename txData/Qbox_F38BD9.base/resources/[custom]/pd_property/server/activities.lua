@@ -9,6 +9,30 @@
 Activities = {}
 
 local CREATE_TIMEOUT = 15000
+-- Their cleaner (net_realty_new.sch CLEAN_APARTMENT_MESS_DATA): a messy apartment is cleaned once 7 game days
+-- have passed since the last clean (7 x 48 real minutes). Their $50 cleaner fee is one of the utility bills,
+-- which this server leaves out.
+local CLEAN_AFTER = 7 * 48 * 60
+local TIER_1_DRINKING, TIER_1_SMOKING = 1, 1
+
+--- The owner's counters for this property, cleaned first when the cleaner is due (their SERVER_INIT_MESS).
+local function messOf(inst)
+    local row = MySQL.single.await('SELECT drank, smoked, cleaned_at FROM pd_property_owned WHERE citizenid = ? AND slot = ?',
+        { inst.owner, inst.slot })
+    if not row then return { drank = 0, smoked = 0 } end
+    local now = os.time()
+    local messy = row.drank > TIER_1_DRINKING or row.smoked > TIER_1_SMOKING
+    if messy then
+        if not row.cleaned_at or row.cleaned_at > now then
+            MySQL.query.await('UPDATE pd_property_owned SET cleaned_at = ? WHERE citizenid = ? AND slot = ?', { now, inst.owner, inst.slot })
+        elseif now - row.cleaned_at >= CLEAN_AFTER then
+            MySQL.query.await('UPDATE pd_property_owned SET drank = 0, smoked = 0, cleaned_at = ? WHERE citizenid = ? AND slot = ?',
+                { now, inst.owner, inst.slot })
+            return { drank = 0, smoked = 0 }
+        end
+    end
+    return { drank = row.drank, smoked = row.smoked }
+end
 
 local function actOf(inst)
     inst.act = inst.act or { locks = {} }
@@ -25,13 +49,14 @@ lib.callback.register('pd_property:actProps', function(src)
     local inst = inHouse(src)
     if not inst then return nil end
     local act = actOf(inst)
-    if act.props then return { props = act.props } end
+    act.mess = act.mess or messOf(inst)                -- read once per opening, as their server's copy
+    if act.props then return { props = act.props, mess = act.mess } end
     if act.creator and act.creator ~= src and inst.members[act.creator] == 'house'
         and GetGameTimer() - act.since < CREATE_TIMEOUT then
         return { wait = true }
     end
     act.creator, act.since = src, GetGameTimer()
-    return { create = true }
+    return { create = true, mess = act.mess }
 end)
 
 RegisterNetEvent('pd_property:server:actPropsMade', function(props)
@@ -74,6 +99,25 @@ RegisterNetEvent('pd_property:server:actRelease', function(name)
     if not inst or not inst.act then return end
     if inst.act.locks[name] == src then inst.act.locks[name] = nil end
 end)
+
+--- INCREMENT_MP_APT_DRINK_COUNTER / _SMOKE_COUNTER: whoever drank or smoked, the owner's apartment counts it
+--- (theirs sends a guest's to the owner). It shows from the next visit on.
+local lastMess = {}
+RegisterNetEvent('pd_property:server:aptMess', function(kind)
+    local src = source
+    local inst = inHouse(src)
+    if not inst or (kind ~= 'drink' and kind ~= 'smoke') then return end
+    local holder
+    for _, who in pairs(inst.act and inst.act.locks or {}) do
+        if who == src then holder = true end
+    end
+    if not holder or (lastMess[src] or 0) > GetGameTimer() then return end   -- only from an activity in progress
+    lastMess[src] = GetGameTimer() + 3000
+    local column = kind == 'drink' and 'drank' or 'smoked'
+    MySQL.query.await(('UPDATE pd_property_owned SET %s = LEAST(%s + 1, 999) WHERE citizenid = ? AND slot = ?'):format(column, column),
+        { inst.owner, inst.slot })
+end)
+AddEventHandler('playerDropped', function() lastMess[source] = nil end)
 
 --- A member left the apartment (or the instance): their locks go; an unfinished prop maker is replaced.
 function Activities.membersChanged(inst)
