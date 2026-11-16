@@ -33,3 +33,11 @@ The next goal (reading Rockstar's newer game files) would make step 3 cheaper an
   - (a) Use it as a reference: find our source's functions in it by the natives, strings and hashes they use, see what changed since 2022 (new tag checks, new item tables such as their gloves table), and update our copy of the rules. Start here.
   - (b) Run the newer code itself (an interpreter for the decompiled code or for the bytecode), so every answer comes from the new build.
 - The newest files are probably already on Joe's PC: the GTA V install keeps itself up to date, and FiveM keeps its own copy of the build the server asks for. Not checked.
+
+## The Eclipse Blvd Garage (noted 2026-11-16)
+
+**Why.** It is GTA Online's 50-car garage (property 129, `SIMPLE_INTERIOR_MULTISTOREY_GARAGE`) and the one Dynasty 8 property `pd_property` doesn't have (M12 in `tools/property/PLAN.md`).
+
+**Why it wasn't ported.** Rockstar's 2022 script source has it half-written: `iMULTISTOREY_GARAGE_COST = 696969 // TODO: placeholder values` (`MP_globals_Tunables.sch`), floor style costs `111111`, `GET_MP_PROPERTY_ORIGINAL_VALUE` "TODO: placeholder value", and nothing places the 50 cars (no `PROP_GARAGE_SIZE_50` spots, no saved-vehicle display slots for it) or sells the floors. What is there: the interior (`AM_MP_MULTISTOREY_GARAGE.sc`), its floor / style / tint entity sets (`net_realty_multistorey_garage.sch`), the entrances, exits, spawn points, blip and the lift scene (`net_simple_interior_multistorey_garage.sch`).
+
+**The work.** Record what exists through the interpreter (entrances, entity sets, lift scene); measure the 50 parking spots in game; take the prices from Joe (Online's live ones aren't in the source); then build it on `pd_property`'s garage code (instances, saved cars, driving in and out), with the floor picker in the lift.
