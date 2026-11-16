@@ -1,6 +1,6 @@
 # Tattoo parlours: build report
 
-Data version `1b58678d07`. Made by `tools/tattoo/build.py` from Rockstar's tattoo shop script (run by `rockstar.py`) and the game's tattoo list (`dump.py`).
+Data version `cd6360ed2c`. Made by `tools/tattoo/build.py` from Rockstar's tattoo shop script (run by `rockstar.py`) and the game's tattoo list (`dump.py`).
 
 ## Shops
 
@@ -53,3 +53,6 @@ Where the Online price came from (both bodies):
 - missing: m TAT_H3_044 (Clubs)
 - missing: f TAT_H3_044 (Clubs)
 - missing: f TAT_FM_204 (Brotherhood)
+
+- `TATTOO_PARLOUR_02_SS`: their artist spot is at standing height; put on the floor.
+- `TATTOO_PARLOUR_03_PB`: their artist spot is at standing height; put on the floor.

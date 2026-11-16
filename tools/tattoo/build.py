@@ -96,8 +96,16 @@ class Build:
                 continue
             k = s["keeper"]
             outfit = ",".join(f"{c}:{d}:{t}" for c, d, t in k["components"]) or "-"
+            # Their artist spot is at floor height in one interior and at standing height (a metre up) in the
+            # other (v_tattoo2); the browse spot is always at standing height. Ours is always the floor.
+            pos, counter = list(k["pos"]), list(k["counter"])
+            if pos[2] > s["browse"]["pos"][2] - 0.5:
+                self.notes.append(f"`{s['key']}`: their artist spot is at standing height; put on the floor.")
+            for spot in (pos, counter):
+                if spot[2] > s["browse"]["pos"][2] - 0.5:
+                    spot[2] = round(spot[2] - 1.0, 4)
             text["shops"].append(["shop", s["id"], s["key"], s["interior"], s["name"], s["logo"], *s["coords"], s["room"],
-                                  k["model"], *k["pos"], k["heading"], *k["counter"], k["counterHeading"],
+                                  k["model"], *pos, k["heading"], *counter, k["counterHeading"],
                                   *s["entry"]["a"], *s["entry"]["b"], s["entry"]["width"], *s["browse"]["pos"],
                                   s["browse"]["heading"], s["door"]["model"], *s["door"]["pos"], outfit,
                                   rules.SHOP_AREAS.get(s["key"], "-").replace(" ", "_")])

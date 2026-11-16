@@ -107,7 +107,8 @@ local lastTurn = 0
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
 function Rob.behaviours.idle(ped, post)
-    if post.kind == 'guns' then return end      -- the gun shop clerk has his own manner (pd_guns/client/clerk.lua)
+    -- The gun shop clerk and the tattoo artist have their own manner (pd_guns/client/clerk.lua, pd_tattoo/client/artist.lua).
+    if post.kind == 'guns' or post.kind == 'tattoo' then return end
     local player = cache.ped
     if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()

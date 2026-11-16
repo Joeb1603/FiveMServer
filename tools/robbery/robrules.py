@@ -91,5 +91,14 @@ CLOTHES_LAYOUT = {
 # clerk, so it also has a heading, in degrees left of the way he faces.
 GUNS_LAYOUT = {"till": (-0.94, 0.68, 1.12), "tillTurn": 16.0, "bag": (0.4, 1.2, 1.02)}
 
+# The same for the tattoo parlours, per interior, from Rockstar's spot for the artist (pd_tattoo's shops.tsv;
+# in v_tattoo he stands by the chair and walks over to the till on the counter). Measured with
+# tools/fivem/snippets/tattoo_counter_objects.lua (the till, prop_till_01) and robbery_clothes_probe.lua (the
+# counter top). tillTurn: the way the till faces, in degrees left of the way the artist faces.
+TATTOO_LAYOUT = {
+    "v_tattoo": {"till": (2.1, 0.03, 1.12), "tillTurn": 53.3, "bag": (2.47, 0.32, 1.0)},
+    "v_tattoo2": {"till": (-0.34, 1.42, 1.12), "tillTurn": -25.9, "bag": (0.4, 1.0, 1.0)},
+}
+
 # Stores Rockstar calls by number, by the name on the sign.
 KIND_LABELS = {"247": "24/7", "liquor": "Rob's Liquor", "gas": "LTD Gasoline"}

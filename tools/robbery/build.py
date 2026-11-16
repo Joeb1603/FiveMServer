@@ -25,6 +25,8 @@ SAFES = RESOURCES / "[qbx]" / "qbx_storerobbery" / "config" / "shared.lua"
 SAFE_RANGE = 16.0        # a store's safe is in its back room, within this many metres of the till
 CLOTHING_SHOPS = RESOURCES / "[custom]" / "pd_clothing" / "shared" / "shops.lua"
 GUNS_SHOPS = RESOURCES / "[custom]" / "pd_guns" / "data" / "shops.tsv"
+TATTOO_SHOPS = RESOURCES / "[custom]" / "pd_tattoo" / "data" / "shops.tsv"
+TATTOO_LABELS = RESOURCES / "[custom]" / "pd_tattoo" / "data" / "labels.tsv"
 
 
 def num(value) -> str:
@@ -159,6 +161,38 @@ def main():
             "0", "24", "0", "-", "Ammu-Nation",
         ])
         report.append(f"| {post} | `{f[2]}` | {f[4]} | {f[9]} |")
+    # Tattoo parlours: pd_tattoo has Rockstar's spot for the artist (tools/tattoo); the till and bag are measured.
+    # Ours (GTA Online doesn't let you rob them): the artist is like a 24/7 clerk, with a 24/7's hidden-gun chance.
+    report += ["", "## Tattoo parlours", "", "| id | key | area | parlour | artist |", "|---|---|---|---|---|"]
+    attack = min(s["attackChance"] for s in data["stores"] if "SHOP247" in s["key"])
+    labels = {}
+    if TATTOO_LABELS.exists():
+        for line in TATTOO_LABELS.read_text(encoding="utf-8").splitlines():
+            f = line.split("\t")
+            if f[0] == "label" and len(f) > 2:
+                labels[f[1]] = f[2]
+    for line in TATTOO_SHOPS.read_text(encoding="utf-8").splitlines() if TATTOO_SHOPS.exists() else []:
+        f = line.split("\t")
+        if f[0] != "shop":
+            continue
+        post += 1
+        layout = rules.TATTOO_LAYOUT[f[3]]
+        pos, facing = [float(f[11]), float(f[12]), float(f[13])], float(f[14]) % 360.0
+        till, bag = in_frame(pos, facing, layout["till"]), in_frame(pos, facing, layout["bag"])
+        clerk = [pos[0], pos[1], pos[2] + 1.0]
+        name, area = labels.get(f[4], f[4]), f[35].replace("_", " ")
+        rows.append([
+            "post", str(post), "tattoo", f[2], area, f[10].lower(),
+            *map(num, bag), "0",
+            *map(num, clerk), num(facing),
+            *map(num, bag), "0",
+            *map(num, till), num((facing + layout["tillTurn"]) % 360.0),
+            *map(num, clerk), num(facing),
+            str(attack), f[9], "0", "0", f[6], f[7], f[8],
+            "0", "24", "0", "-", name,
+        ])
+        report.append(f"| {post} | `{f[2]}` | {area} | {name} | {f[10]} |")
+    rules.KIND_LABELS.setdefault("tattoo", "Tattoo Parlor")
     rules.KIND_LABELS.setdefault("guns", "Ammu-Nation")
     rules.KIND_LABELS.setdefault("clothes", "Clothes shop")
     for kind, label in rules.KIND_LABELS.items():

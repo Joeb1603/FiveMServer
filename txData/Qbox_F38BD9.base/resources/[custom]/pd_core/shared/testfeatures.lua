@@ -125,6 +125,17 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'tattoo_holdup', cat = 'Robberies', label = 'Tattoo parlour: hold up the artist',
+        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
+        tp = vec4(320.9, 180.3, 103.59, 110.0),
+        extraTp = { { label = 'Alamo Tattoo Studio, Sandy Shores', coords = vec4(1864.4, 3747.77, 33.04, 27.6) } },
+        steps = {
+            'Like a 24/7: aim at the artist and he goes to the till and fills a bag. Hands up, E by the bag takes the cash.',
+            'He may have a gun (a 24/7 clerk\'s chance): stop aiming and he draws it. Search him first (E next to him) to take it.',
+            'No safe in a parlour. While it is going on (and until everyone has left), the parlour does not serve.',
+        },
+    },
+    {
         id = 'store_safe_keypad', cat = 'Robberies', label = 'Store robbery: safe code and keypad safe',
         setup = { pedWeapons = { 'WEAPON_PISTOL' } },
         tp = vec4(31.19, -1339.27, 29.5, 270.0),
@@ -392,6 +403,21 @@ PD.testFeatures = {
             'pd_guns. Stand in front of the gun wall: "Press E to browse weapons". Arrow keys move from gun to gun, Enter buys.',
             'On a gun you own, Enter opens its list: ammo, attachments, tints. Space zooms, hold right mouse to turn the gun.',
             'The armour rack on the other side has its own prompt. What you buy is back after a reconnect or a death.',
+        },
+    },
+    {
+        id = 'tattoo', cat = 'Economy & misc', label = 'Tattoo parlours (pd_tattoo)', needs2p = true,
+        setup = { money = { cash = 5000, bank = 50000 } },
+        tp = vec4(323.58, 179.86, 103.59, 79.0),
+        extraTp = { { label = 'Alamo Tattoo Studio, Sandy Shores (the other layout)', coords = vec4(1864.4, 3747.77, 33.04, 27.6) } },
+        steps = {
+            'Blazing Tattoo, Vinewood. You land in the box by the chair: "Press E to browse tattoos".',
+            'A copy of you stands in its underwear (only you see it; others see you standing there dressed). Pick a body part, then a tattoo: it shows on the copy and the camera turns to it.',
+            'Wrist, forearm and bicep tattoos: the copy holds the arm out. Right stick or drag with the left mouse button turns the camera; Left Shift (LT) zooms.',
+            'Enter buys (cash first, then bank). A tattoo that overlaps one you wear replaces it (the row says which).',
+            'Enter on a tattoo you wear takes it off for free; putting it back on later costs $25.',
+            'Leave with Backspace: you wear what you bought. It is back after a reconnect, a death and a haircut.',
+            'Needs 2 players: "the artist is busy with someone else", and what others see while you browse.',
         },
     },
     {

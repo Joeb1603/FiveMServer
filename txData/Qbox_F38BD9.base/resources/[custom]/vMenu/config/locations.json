@@ -373,6 +373,17 @@
         "IsZero": false
       },
       "heading": 90.0
+    },
+    {
+      "name": "[Test] Tattoo parlour (pd_tattoo)",
+      "coordinates": {
+        "X": 323.58,
+        "Y": 179.86,
+        "Z": 103.59,
+        "IsNormalized": false,
+        "IsZero": false
+      },
+      "heading": 79.0
     }
   ],
   "blips": [
