@@ -32,6 +32,7 @@ server_scripts {
     'server/impound.lua',
     'server/activities.lua',
     'server/tv.lua',
+    'server/radio.lua',
 }
 
 client_scripts {
@@ -49,6 +50,7 @@ client_scripts {
     'client/drunk.lua',
     'client/activities.lua',
     'client/tv.lua',
+    'client/radio.lua',
     'client/dev.lua',
     'PropertyMenu.net.dll', -- their script menus (C#/NativeUI, source in src/PropertyMenu)
 }

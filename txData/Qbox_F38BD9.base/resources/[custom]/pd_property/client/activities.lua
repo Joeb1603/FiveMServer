@@ -658,7 +658,7 @@ CreateThread(function()
             local p = GetEntityCoords(ped)
             for _, act in ipairs(cur.entry.activities) do
                 if inArea(act, p) and not IsPauseMenuActive() and not IsPedRunning(ped) and not IsPedSprinting(ped)
-                    and not IsHudComponentActive(19) and not IsPedInAnyVehicle(ped, false) then
+                    and not IsHudComponentActive(19) and not IsPedInAnyVehicle(ped, false) and not Prop.radioBusy and not Prop.tvBusy then
                     if act.enumName == 'WHISKY_DRINK_ENUM' and Drunk.alcohol() >= DRINK_LIMIT then goto continue end
                     if not cur.helpShown[act.enumName] then
                         helpOnce(act.prompt)

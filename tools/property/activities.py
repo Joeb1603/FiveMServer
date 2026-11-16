@@ -39,7 +39,7 @@ for _flag in ("FEATURE_BATHROOM_ACTIVITIES", "FEATURE_BENCH_RELATIONSHIPS", "FEA
 
 INT_SC = "multiplayer/scripts/modes/freemode/Ambient/AM_MP_PROPERTY_INT.sc"
 INT_VARS = "multiplayer/include/public/Property/PropertyIntVariables.sch"     # its script-level variables
-rockstar.EXTRA_FILES.extend([INT_SC, "multiplayer/include/public/net_MP_TV.sch"])
+rockstar.EXTRA_FILES.extend([INT_SC, "multiplayer/include/public/net_MP_TV.sch", "multiplayer/include/public/net_MP_Radio.sch"])
 
 # Their activity procedures (what MANAGE_SAFEHOUSE_ACTIVITIES may call for an apartment).
 ACTIVITY_PROCS = ["OLD_BEER_DRINKING_ACTIVITY", "NEW_BONG_HIT_ACTIVITY", "WHISKEY_DRINK_SCENE", "WINE_ACTIVITY",
@@ -308,6 +308,95 @@ class Activities(rockstar.Realty):
                 out["channels"].append(name)
         return out
 
+    def radio(self) -> dict:
+        """net_MP_Radio.sch's data for the apartment and its garage: each radio unit's box and animation
+        (IS_PLAYER_IN_ANGLED_AREA_TO_ACTIVATE, its box test answered yes), the emitters the station plays on
+        (their ambient radio, SET_MP_RADIO_LOCAL_STATION), their sounds."""
+        prop = self.script.globals["InteriorPropStruct"]
+        cell = self.ref(prop)
+        natives = self.script.natives
+        out = {}
+        saved = {k: natives.get(k) for k in ("IS_ENTITY_IN_ANGLED_AREA", "SET_STATIC_EMITTER_ENABLED", "SET_EMITTER_RADIO_STATION",
+                                              "GET_RADIO_STATION_NAME")}
+        boxes = []
+
+        def box(script, v, c):
+            boxes.append({"a": rockstar.plain(v[1]), "b": rockstar.plain(v[2]), "width": rockstar.plain(v[3])})
+            return True
+
+        size = rockstar.plain(prop).get("igaragesize") if isinstance(rockstar.plain(prop), dict) else 0
+        index = rockstar.plain(prop).get("iindex")
+        stilt_or_custom = bool(self.run("IS_PROPERTY_STILT_APARTMENT", index) or self.run("IS_PROPERTY_CUSTOM_APARTMENT", index))
+        natives["IS_ENTITY_IN_ANGLED_AREA"] = box
+        # The player is in an apartment: their warehouse test reads a global the Online set-up leaves pointing at one.
+        saved["IS_PLAYER_IN_WAREHOUSE"] = natives.get("IS_PLAYER_IN_WAREHOUSE")
+        natives["IS_PLAYER_IN_WAREHOUSE"] = lambda s, v, c: False
+        try:
+            for part, bit in (("apartment", 0), ("garage", 1)):
+                local, client = self.ref(Struct()), self.ref(Struct())
+                client.get()["ibitset"] = bit
+                entry = {"units": [], "emitters": []}
+                self.run("CALCULATE_LOCATE_COORDS", client, local, cell)
+                units = int(self.run("GET_MP_RADIO_NUMBER_OF_UNITS", local, client, cell) or 0)
+                seen = set()
+                # their stagger runs 0..units; the heist radio (size 10 study) is checked as unit 2
+                for unit in sorted(set(range(units + 1)) | ({2} if size == 10 and not bit else set())):
+                    boxes.clear()
+                    hit = self.run("IS_PLAYER_IN_ANGLED_AREA_TO_ACTIVATE", client, cell, unit, local)
+                    loc = rockstar.plain(local.get())
+                    if not hit or not boxes or not loc.get("sradioanimdictname"):
+                        continue
+                    key = json.dumps(boxes[-1], sort_keys=True)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    entry["units"].append({
+                        "unit": unit, "box": boxes[-1],
+                        "heist": bool(size == 10 and not bit and unit == 2 and not stilt_or_custom),
+                        "animPos": loc.get("vradioanimposition"), "animHeading": loc.get("iradioanimheading"),
+                        "dict": loc.get("sradioanimdictname"), "clip": loc.get("sradioanimclip"),
+                        "enter": loc.get("sradioanimclipenter"), "idle": loc.get("sradioanimclipidle"),
+                        "button": loc.get("sradioanimclipbutton"), "exit": loc.get("sradioanimclipexit"),
+                    })
+                emitters = []
+                natives["SET_STATIC_EMITTER_ENABLED"] = lambda s, v, c: emitters.append(str(v[0])) or 0
+                natives["SET_EMITTER_RADIO_STATION"] = lambda s, v, c: 0
+                natives["GET_RADIO_STATION_NAME"] = lambda s, v, c: "RADIO_01_CLASS_ROCK"
+                self.run("SET_MP_RADIO_LOCAL_STATION", client, local, cell, True, 0)
+                entry["emitters"] = [e for e in dict.fromkeys(emitters) if e]
+                heist = []
+                natives["SET_STATIC_EMITTER_ENABLED"] = lambda s, v, c: heist.append(str(v[0])) or 0
+                self.run("SET_MP_RADIO_LOCAL_STATION", client, local, cell, True, 0, True)
+                entry["heistEmitters"] = [e for e in dict.fromkeys(heist) if e and e not in entry["emitters"]]
+                for kind, fn in (("on", "MP_RADIO_GET_TURN_ON_SOUND"), ("off", "MP_RADIO_GET_TURN_OFF_SOUND"),
+                                 ("retune", "MP_RADIO_GET_RETUNE_SOUND")):
+                    entry.setdefault("sounds", {})[kind] = rockstar.plain(self.run(fn, client, size))
+                out[part] = entry
+            # Stilt houses and custom apartments: their emitters follow invisible boomboxes put at the property's
+            # own emitter elements (CREATE_STATIC_EMITTER_PROPS).
+            if stilt_or_custom:
+                e = self.script.enums
+                linked = []
+                base = self.run("GET_BASE_PROPERTY_FROM_PROPERTY", index)
+                for room, element in ((1, "MP_PROP_ELEMENT_LIVINGROOM_STATIC_EMITTER"), (2, "MP_PROP_ELEMENT_BEDROOM_STATIC_EMITTER"),
+                                      (3, "MP_PROP_ELEMENT_HEIST_STATIC_EMITTER")):
+                    offset = self.ref(Struct())
+                    self.run("GET_POSITION_AS_OFFSET_FOR_PROPERTY", index, e[element], offset, base)
+                    local = self.ref(Struct())
+                    name = rockstar.plain(self.run("GET_STATIC_EMITTER_NAME_FROM_PROPERTY", local, index, room))
+                    linked.append({"emitter": name, "pos": rockstar.plain(offset.get()).get("vloc"),
+                                   "model": "PROP_BOOMBOX_01"})
+                out["linked"] = linked
+        except rscript.ScriptError as e:
+            print("  radio:", e)
+        finally:
+            for k, f in saved.items():
+                if f is None:
+                    natives.pop(k, None)
+                else:
+                    natives[k] = f
+        return out
+
     def kind(self, prop: int) -> dict:
         """The property tests their activity code branches on."""
         e = self.script.enums
@@ -398,7 +487,7 @@ def everything(ask: "Activities") -> dict:
         for variation in (range(1, 9) if custom else [0]):
             ask.setup(prop, variation)
             found = ask.which()
-            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess(), "tv": ask.tv()}
+            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess(), "tv": ask.tv(), "radio": ask.radio()}
             entry.update(ask.props())
             key = f"{prop}:{variation}" if custom else str(prop)
             out["properties"][key] = entry
@@ -427,6 +516,7 @@ def main() -> None:
         print("activities:", found)
         print("mess:", json.dumps(ask.mess()))
         print("tv:", json.dumps(ask.tv()))
+        print("radio:", json.dumps(ask.radio()))
         for proc in found:
             print(json.dumps(ask.activity(proc), indent=None)[:1500])
         print(json.dumps(ask.props(), indent=None)[:4000])

@@ -319,13 +319,14 @@ CreateThread(function()
         elseif not entry and cur then
             leave()
         end
+        Prop.tvBusy = cur ~= nil and T.stage ~= 'walking'
         local sleep = 250
         if cur and cur.renderId then
             sleep = 0
             drawScreen()
             local ped = PlayerPedId()
             if T.stage == 'walking' then
-                if not Activities_running() and not IsPedInAnyVehicle(ped, false) and not IsPauseMenuActive() then
+                if not Activities_running() and not Prop.radioBusy and not IsPedInAnyVehicle(ped, false) and not IsPauseMenuActive() then
                     local seat = nearestSeat(ped)
                     if seat and seatFree(seat) then
                         helpFrame('MPTV_WALK')
