@@ -36,6 +36,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `backups/removed-resources/` | Local copies of stock resources we removed (gitignored; their history is in git) |
 | `backups/vmenu/` | vMenu as it ran here, config included (`resource/`), and everything it had saved in Joe's game client (`saves.json`). Committed. See "vMenu removed" |
 | `stuff-for-claude/` | Inspiration only (old CFX test server, original creator, vMenu copies, FOV mods). **Do not edit.** |
+| `FUTURE.md` | Long-term goals Joe has parked (moving to the newest game build, reading Rockstar's newer game files). **Not next steps:** don't start one unless he asks |
 
 ## Git
 
