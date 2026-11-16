@@ -23,6 +23,8 @@ local function listNav(app)
     return false
 end
 
+P.listNav = listNav
+
 local function listApp(key)
     return {
         open = function(_, s)

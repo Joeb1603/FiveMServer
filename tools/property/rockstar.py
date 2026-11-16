@@ -10,6 +10,8 @@
     python tools/property/rockstar.py vehicles   what the car websites sell: per site and vehicle, the colour each
                                                  button picks, and per colour the model, price and vehicle set-up
                                                  their purchase path makes -> rs_vehicles.json.gz
+    python tools/property/rockstar.py values     every vehicle model's value data (insurance premium, sell value...)
+                                                 and their garage rules for it -> rs_values.json.gz
     python tools/property/rockstar.py probe NAME [args]   call one of their functions and print what it gives
 
 Nothing is copied from the source (stuff-for-claude/GTAV Source, not part of the repo): tools/clothing/rscript.py
@@ -367,6 +369,22 @@ class Realty(phone.Phone):
                 "apt": bool(self.call("IS_VEHICLE_SUITABLE_FOR_PROPERTY_SLOT", model, 0)),
                 "cycle": bool(self.call("IS_VEHICLE_A_CYCLE", model))}
 
+    def model_values(self) -> dict:
+        """Every vehicle model's value data (GET_VEHICLE_VALUE: standard price, sell value, insurance cost, the
+        insurance premium Mors Mutual charges, street price) and their garage rules for it
+        (IS_VEHICLE_SUITABLE_FOR_PROPERTY_SLOT for an apartment garage, IS_VEHICLE_A_CYCLE)."""
+        out = {}
+        for name in sorted(self.models()):
+            model = Sym(name.upper())
+            cell = self.ref()
+            if not self.run("GET_VEHICLE_VALUE", cell, model):
+                continue
+            row = plain(cell.get())
+            row["apt"] = bool(self.call("IS_VEHICLE_SUITABLE_FOR_PROPERTY_SLOT", model, 0))
+            row["cycle"] = bool(self.call("IS_VEHICLE_A_CYCLE", model))
+            out[name] = row
+        return out
+
     def vehicle_sites(self) -> dict:
         """Every vehicle the car websites sell (the pages tools/phone recorded): per site, its pages, their
         colour picks, and per vehicle and colour what their purchase path would buy; their success page."""
@@ -433,7 +451,7 @@ def write(name: str, data) -> None:
 
 def main() -> None:
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("all", "data", "scenes", "vehicles", "probe"):
+    if cmd not in ("all", "data", "scenes", "vehicles", "values", "probe"):
         raise SystemExit(__doc__)
     r = Realty()
     if cmd == "probe":
@@ -450,6 +468,10 @@ def main() -> None:
     if cmd in ("all", "vehicles"):
         write("rs_vehicles.json.gz", {"sites": r.vehicle_sites()})
         print("unknown natives:", sorted(r.script.unknown)[:40])
+    if cmd in ("all", "values"):
+        values = r.model_values()
+        write("rs_values.json.gz", values)
+        print(len(values), "models; unknown natives:", sorted(r.script.unknown)[:40])
 
 
 if __name__ == "__main__":

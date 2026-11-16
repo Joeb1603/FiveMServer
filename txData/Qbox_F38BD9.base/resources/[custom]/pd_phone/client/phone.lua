@@ -379,6 +379,8 @@ local function draw()
 end
 
 local function exclusiveControls()
+    -- A contact's menu is up during a call (calls.lua): it reads Enter and Backspace itself.
+    if P.suspendExclusive then return end
     for _, c in ipairs({ C_SELECT, C_CANCEL, C_EXTRA, C_SCROLL_FWD, C_SCROLL_BACK, C_LEFT, C_RIGHT, C_DOWN }) do
         SetInputExclusive(FC, c)
     end

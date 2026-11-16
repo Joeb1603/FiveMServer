@@ -48,6 +48,9 @@ end
 
 function PV.of(citizenid) return current[citizenid] end
 
+--- No personal vehicle out any more (it was destroyed): forgotten, nothing deleted or flagged here.
+function PV.forget(citizenid) current[citizenid] = nil end
+
 --- The car came back into a garage (driven in): no longer out.
 function PV.stored(citizenid, id)
     if current[citizenid] and current[citizenid].id == id then current[citizenid] = nil end

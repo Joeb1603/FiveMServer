@@ -30,5 +30,8 @@ exports('devState', function()
     out.inHand = IsPedRunningMobilePhoneTask(PlayerPedId()) == 1 or IsPedRunningMobilePhoneTask(PlayerPedId()) == true
     if P.browserState then out.browser = P.browserState() end
     if P.cameraState then out.camera = P.cameraState() end
+    if P.callState then out.call = P.callState() end
+    out.contacts = {}
+    for id in pairs(P.contacts or {}) do out.contacts[#out.contacts + 1] = id end
     return out
 end)

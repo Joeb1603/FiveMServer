@@ -46,7 +46,21 @@ def main() -> None:
     (OUT / "property.json").write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8"))
     print(f"property {version}: {len(properties)} properties, {len(rs['tables'])} tables -> {OUT / 'property.json'}")
     web = vehicles()
+    values()
     report(data, web)
+
+
+def values() -> None:
+    """data/values.json (server only): per model name, their value data (GET_VEHICLE_VALUE) the services use:
+    Mors Mutual's premium, LSC's sell value and insurance cost; models their function knows nothing about
+    are missing (their code then charges nothing)."""
+    rs = load("rs_values.json.gz")
+    out = {name: {"premium": v["iinsurancepremium"], "sell": v["isellvalue"], "insurance": v["iinsurance"],
+                  "standard": v["istandardprice"]} for name, v in rs.items()}
+    data = {"models": out}
+    data["version"] = hashlib.sha1(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    (OUT / "values.json").write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    print(f"values {data['version']}: {len(out)} models -> {OUT / 'values.json'}")
 
 
 # ox_lib's vehicle property names for the mod slots (as pd_carmod/shared/upgrade.lua), and the toggles.

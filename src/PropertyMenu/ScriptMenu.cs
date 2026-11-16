@@ -28,14 +28,14 @@ namespace PropertyMenu
 
         public ScriptMenu()
         {
-            EventHandlers["pd_property:cs:menu"] += new Action<dynamic, dynamic, dynamic, dynamic>(OnMenu);
+            EventHandlers["pd_property:cs:menu"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnMenu);
             EventHandlers["pd_property:cs:close"] += new Action(Close);
             EventHandlers["pd_property:cs:dev"] += new Action<dynamic>(OnDev);
             Exports.Add("menuState", new Func<string>(() => open && menu != null
                 ? $"{id} {menu.CurrentSelection}/{menu.MenuItems.Count}" : "closed"));
         }
 
-        private void OnMenu(dynamic idArg, dynamic titleArg, dynamic rowsArg, dynamic indexArg)
+        private void OnMenu(dynamic idArg, dynamic titleArg, dynamic rowsArg, dynamic indexArg, dynamic noKeysArg)
         {
             if (pool == null) pool = new MenuPool();
             var old = menu;
@@ -47,6 +47,8 @@ namespace PropertyMenu
             // Their long titles ("SELECT VEHICLE POSITION") fit their banner: shrink ours to fit too.
             if (title.Length > 15) menu.Title.Scale = Math.Max(0.6f, 1.15f * 15f / title.Length);
             menu.MouseControlsEnabled = false;
+            // Their menu shows no help keys while the phone is up (CAN_MENU_BUTTONS_DISPLAY): a call's menus.
+            if (noKeysArg is bool && (bool)noKeysArg) menu.DisableInstructionalButtons(true);
             menu.MouseEdgeEnabled = false;
             menu.ResetCursorOnOpen = false;
             foreach (dynamic r in rowsArg)

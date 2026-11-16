@@ -26,6 +26,7 @@ server_scripts {
     'server/pv.lua',
     'server/main.lua',
     'server/web.lua',
+    'server/services.lua',
 }
 
 client_scripts {
@@ -37,6 +38,7 @@ client_scripts {
     'client/garage.lua',
     'client/purchase.lua',
     'client/webcar.lua',
+    'client/contacts.lua',
     'client/pv.lua',
     'client/dev.lua',
     'PropertyMenu.net.dll', -- their script menus (C#/NativeUI, source in src/PropertyMenu)

@@ -12,13 +12,14 @@ local queue = {}
 
 --- rows: { { text = 'Exit Apartment', right = '$100', enabled = true, desc = '...' }, ... }
 --- handlers: { select = fn(index, row), back = fn(), hover = fn(index, row) } (indexes from 1)
-function Menu.open(id, title, rows, handlers, index)
-    Menu.current = { id = id, title = title, rows = rows, handlers = handlers or {}, index = index or 1 }
+--- opts: { noKeys = true } hides the help keys (a contact's menu while the phone is up).
+function Menu.open(id, title, rows, handlers, index, opts)
+    Menu.current = { id = id, title = title, rows = rows, handlers = handlers or {}, index = index or 1, opts = opts }
     local plain = {}
     for i, r in ipairs(rows) do
         plain[i] = { text = r.text or '', right = r.right or '', enabled = r.enabled ~= false, desc = r.desc or '', badge = r.badge or '' }
     end
-    TriggerEvent('pd_property:cs:menu', id, title, plain, (index or 1) - 1)
+    TriggerEvent('pd_property:cs:menu', id, title, plain, (index or 1) - 1, opts and opts.noKeys == true or false)
 end
 
 function Menu.close()

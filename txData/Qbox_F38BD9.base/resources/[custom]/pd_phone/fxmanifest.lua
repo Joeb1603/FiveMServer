@@ -23,6 +23,7 @@ client_scripts {
     'client/main.lua',
     'client/phone.lua',
     'client/apps.lua',
+    'client/calls.lua',
     'client/camera.lua',
     'client/browser.lua',
     'client/dev.lua',
