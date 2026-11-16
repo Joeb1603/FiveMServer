@@ -136,6 +136,17 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'barber_holdup', cat = 'Robberies', label = 'Barber: hold up the barber',
+        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
+        tp = vec4(134.16, -1709.3, 29.29, 330.8),
+        extraTp = { { label = 'Bob Mulet salon, Rockford Hills (the hairdresser walks to reception)', coords = vec4(-817.34, -185.09, 37.57, 312.1) } },
+        steps = {
+            'Like a 24/7: aim at the barber and she goes to the till and fills a bag. Hands up, E by the bag takes the cash.',
+            "She may have a gun (a 24/7 clerk's chance): stop aiming and she draws it. Search her first (E next to her) to take it.",
+            'No safe. While it is going on (and until everyone has left), the shop does not cut hair.',
+        },
+    },
+    {
         id = 'store_safe_keypad', cat = 'Robberies', label = 'Store robbery: safe code and keypad safe',
         setup = { pedWeapons = { 'WEAPON_PISTOL' } },
         tp = vec4(31.19, -1339.27, 29.5, 270.0),
@@ -416,8 +427,21 @@ PD.testFeatures = {
             'Wrist, forearm and bicep tattoos: the copy holds the arm out. Right stick or drag with the left mouse button turns the camera; Left Shift (LT) zooms.',
             'Enter buys (cash first, then bank). A tattoo that overlaps one you wear replaces it (the row says which).',
             'Enter on a tattoo you wear takes it off for free; putting it back on later costs $25.',
-            'Leave with Backspace: you wear what you bought. It is back after a reconnect, a death and a haircut.',
+            'Leave with Backspace: you wear what you bought. It is back after a reconnect, a death and a haircut at a barber (pd_barber).',
             'Needs 2 players: "the artist is busy with someone else", and what others see while you browse.',
+        },
+    },
+    {
+        id = 'barber', cat = 'Economy & misc', label = 'Barber shops (pd_barber)', needs2p = true,
+        setup = { money = { cash = 5000, bank = 50000 } },
+        tp = vec4(138.0, -1708.9, 29.29, 320.0),
+        extraTp = { { label = 'Bob Mulet salon, Rockford Hills (the other layout)', coords = vec4(-816.6, -183.6, 37.57, 300.0) } },
+        steps = {
+            'Herr Kutz, Davis. You land in the box by the chair: "Press E to get a makeover". You sit down; the barber comes over.',
+            'Pick a category, then a row: it shows on you (only you see the previews). LT/RT (Page Up/Down) change the colour, LB/RB (Q/E) the opacity; on hairstyles X (Space) switches LB/RB to the highlight.',
+            'Enter buys (cash first, then bank) and she cuts it. On what you already have, in the same colours: "already have".',
+            "Backspace from the first page: you get up. A hat goes back on only if it fits the new hair. The hairstyle's fade goes on with it.",
+            'Needs 2 players: "the barber is busy with someone else", and others seeing you sit and get cut.',
         },
     },
     {

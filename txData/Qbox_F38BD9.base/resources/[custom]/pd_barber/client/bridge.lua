@@ -105,3 +105,7 @@ exports('devBuy', function(menu, option, tint1, tint2, opacity, price, version)
     return { ok = ok, result = result }
 end)
 exports('devLook', function() return Barber.readLook(cache.ped) end)
+-- Dev/testing: a row of the data (sex, their menu name, their option number), and a menu's colours.
+exports('devRow', function(sex, menu, option) return Barber.row(sex, menu, option) end)
+exports('devRows', function(sex, menu) return Barber.rows[sex] and Barber.rows[sex][menu] end)
+exports('devPalette', function(sex, menu) return Barber.palettes[sex] and Barber.palettes[sex][menu] end)
