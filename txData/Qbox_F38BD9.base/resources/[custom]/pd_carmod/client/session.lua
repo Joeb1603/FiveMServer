@@ -316,6 +316,7 @@ function Carmod.enter(shop)
     end
     s.menu = true
     CreateThread(function() Carmod.sendServices(s) end)   -- LSC's Online pages (client/services.lua)
+    Carmod.sendRepair(s)                                  -- their Repair row (client/repair.lua)
     return true
 end
 

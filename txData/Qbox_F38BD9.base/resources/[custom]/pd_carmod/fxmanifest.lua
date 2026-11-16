@@ -28,6 +28,7 @@ client_scripts {
     'client/session.lua',
     'client/bridge.lua',
     'client/services.lua',
+    'client/repair.lua',
     'client/shops.lua',
     'client/mechanic.lua',
     'client/doors.lua',

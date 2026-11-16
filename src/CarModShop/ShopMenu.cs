@@ -61,6 +61,8 @@ namespace CarModShop
             EventHandlers["pd_carmod:cs:close"] += new Action<dynamic>(reason => Close(false));
             EventHandlers["pd_carmod:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
             EventHandlers["pd_carmod:cs:services"] += new Action<dynamic>(OnServices);
+            EventHandlers["pd_carmod:cs:repair"] += new Action<dynamic, dynamic>(OnRepair);
+            EventHandlers["pd_carmod:cs:repairResult"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnRepairResult);
             EventHandlers["pd_carmod:cs:serviceResult"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnServiceResult);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
             {
@@ -97,7 +99,7 @@ namespace CarModShop
 
                 SetVehicleModKit(veh, 0);
                 pool = new MenuPool();
-                shown.Clear();
+                shown.Clear(); repairRow = null; repairHidden.Clear(); repairHiddenAt.Clear();
                 backup = null;
                 previewing = null;
                 pending = 0;
@@ -129,7 +131,7 @@ namespace CarModShop
             pose.Clear(veh);
             if (pool != null) pool.CloseAllMenus();
             camera.Stop();
-            shown.Clear();
+            shown.Clear(); repairRow = null; repairHidden.Clear(); repairHiddenAt.Clear();
             pending = 0;
             if (byPlayer) TriggerEvent("pd_carmod:lua:closed");
         }
@@ -177,6 +179,7 @@ namespace CarModShop
                 var item = entry.Menu.MenuItems[i];
                 item.SetRightBadge(UIMenuItem.BadgeStyle.None);
                 item.SetRightLabel("");
+                if (RefreshRepair(row, item)) continue;
                 if (RefreshService(row, item)) continue;
                 if (row.Locked) { item.SetRightBadge(UIMenuItem.BadgeStyle.Lock); continue; }
                 if (row.Opens != null) continue;
@@ -198,6 +201,7 @@ namespace CarModShop
         {
             if (index < 0 || index >= entry.Rows.Count || pending != 0) return;
             var row = entry.Rows[index];
+            if (row == repairRow) { SelectRepair(); return; }
             if (IsService(row)) { SelectService(entry, index, row); return; }
             if (row.Locked) { Notify("That isn't available."); return; }
             if (row.Opens != null)
@@ -272,7 +276,7 @@ namespace CarModShop
             Page root;
             if (veh == 0 || rootId == null || !Catalog.Pages.TryGetValue(rootId, out root)) { Close(true); return; }
             pool.CloseAllMenus();
-            shown.Clear();
+            shown.Clear(); repairRow = null; repairHidden.Clear(); repairHiddenAt.Clear();
             pool = new MenuPool();
             backup = null;
             previewing = null;

@@ -367,3 +367,67 @@ exports('markOwned', function(src, vehicleId)
     local s = sessions[tonumber(src)]
     if s then s.vehicleId = vehicleId end
 end)
+
+-- ---- Repair (carmod_shop_core.sch CMM_MAINTAIN; client/repair.lua works out their GET_CARMOD_REPAIR_COST) ----
+
+local REPAIR_MAX, SUPERMOD_REPAIR_MAX = 1250, 13000      -- CARMOD_REPAIR_COST_MAX, ilow_supermod_repair_cost_max
+
+--- The part of their cost the server can see for itself (engine, tank, body health, tyres, dirt), so a client
+--- can't claim less than that.
+local function repairFloor(veh)
+    local function tier(v, steps) for _, s in ipairs(steps) do if v > s[1] then return s[2] end end return steps[#steps][2] end
+    local total = tier(GetVehicleEngineHealth(veh) / 1000, { { 0.99, 0 }, { 0.8, 20 }, { 0.6, 40 }, { 0.4, 80 }, { -1e9, 100 } })
+        + tier(GetVehiclePetrolTankHealth(veh) / 1000, { { 0.99, 0 }, { 0.8, 20 }, { 0.6, 40 }, { 0.4, 60 }, { -1e9, 75 } })
+        + tier(GetEntityHealth(veh) / 1000, { { 0.99, 0 }, { 0.8, 40 }, { 0.6, 80 }, { 0.4, 150 }, { -1e9, 200 } })
+    for wheel = 0, 7 do
+        if IsVehicleTyreBurst(veh, wheel, false) then total = total + 25 end
+    end
+    local dirt = GetVehicleDirtLevel(veh)
+    if dirt > 10.0 then total = total + 8 elseif dirt > 5.0 then total = total + 4 end
+    return total
+end
+
+local function payBankFirst(src, price, kind)
+    local cash, bank = money(src)
+    cash, bank = math.max(cash, 0), math.max(bank, 0)
+    if cash + bank < price then return nil, 'CMOD_AFF_REP' end
+    local reason = REASON[kind] or REASON.lsc
+    local paid = { bank = math.min(bank, price), cash = price - math.min(bank, price) }
+    if paid.bank > 0 and not exports.qbx_core:RemoveMoney(src, 'bank', paid.bank, reason) then return nil, 'CMOD_AFF_REP' end
+    if paid.cash > 0 and not exports.qbx_core:RemoveMoney(src, 'cash', paid.cash, reason) then
+        if paid.bank > 0 then exports.qbx_core:AddMoney(src, 'bank', paid.bank, reason .. ' refund') end
+        return nil, 'CMOD_AFF_REP'
+    end
+    return paid
+end
+
+lib.callback.register('pd_carmod:repair', function(src, cost, price, supermod)
+    local s = sessions[src]
+    if not s then return false, 'You are not in the shop.' end
+    cost, price = math.tointeger(tonumber(cost)), math.tointeger(tonumber(price))
+    if not cost or cost ~= price or cost <= 0 then return false, 'CMOD_REPAIED' end
+    local vehicle = NetworkGetEntityFromNetworkId(s.net)
+    if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= GetPlayerPed(src) then
+        return false, 'Your car is gone.'
+    end
+    local cap = supermod and SUPERMOD_REPAIR_MAX or REPAIR_MAX
+    local floor = repairFloor(vehicle)
+    if supermod then floor = math.floor(floor * 7.0) end
+    if cost > cap or cost < math.min(floor, cap) then return false, 'The price changed.' end
+    if busy[src] then return false, 'Slow down.' end
+    busy[src] = true
+    local paid, why = payBankFirst(src, cost, s.kind)
+    if not paid then busy[src] = nil return false, why end
+    if s.vehicleId then
+        local record = exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
+        if record then
+            local props = record.props or {}
+            props.bodyHealth, props.engineHealth, props.tankHealth, props.dirtLevel = 1000.0, 1000.0, 1000.0, 0.0
+            props.windows, props.doors, props.tyres = {}, {}, {}
+            pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
+        end
+    end
+    busy[src] = nil
+    local cash, bank = money(src)
+    return true, { cash = cash, bank = bank }
+end)
