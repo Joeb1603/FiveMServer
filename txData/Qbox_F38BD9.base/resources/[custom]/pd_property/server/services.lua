@@ -252,3 +252,6 @@ lib.callback.register('pd_property:morsClaim', function(src, id, spot)
 end)
 
 AddEventHandler('playerDropped', function() pending[source] = nil end)
+
+-- For the impound (server/impound.lua): the same car-making and lookup.
+Services = { bringOut = bringOut, allCars = allCars }

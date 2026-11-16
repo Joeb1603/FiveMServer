@@ -15,6 +15,7 @@ dependencies {
 shared_scripts {
     '@ox_lib/init.lua',
     'shared/data.lua',
+    'shared/impound.lua',
 }
 
 server_scripts {
@@ -28,6 +29,7 @@ server_scripts {
     'server/web.lua',
     'server/services.lua',
     'server/lsc.lua',
+    'server/impound.lua',
 }
 
 client_scripts {
@@ -41,6 +43,7 @@ client_scripts {
     'client/webcar.lua',
     'client/contacts.lua',
     'client/pv.lua',
+    'client/impound.lua',
     'client/dev.lua',
     'PropertyMenu.net.dll', -- their script menus (C#/NativeUI, source in src/PropertyMenu)
 }
