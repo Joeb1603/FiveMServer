@@ -99,8 +99,8 @@ local function menuOpen()
     if ok and open then return true end
     -- the interaction menu (pd_interaction: its arrows are the phone key)
     if GetResourceState('pd_interaction') == 'started' then
-        local okI, state = pcall(function() return exports.pd_interaction:menuState() end)
-        if okI and state and state ~= 'closed' then return true end
+        local okI, pim = pcall(function() return exports.pd_interaction:menuState() end)
+        if okI and pim and pim ~= 'closed' then return true end
     end
     return IsNuiFocused()
 end
