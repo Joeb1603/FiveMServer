@@ -2,7 +2,8 @@
 -- the server. Each feature has Set me up (server grants job/items/money/licences), Teleport, Steps
 -- and a Tested tick. Ticks live in this client's KVP (per player, personal checklist).
 --
--- Backspace goes back a level, Escape closes.
+-- Backspace goes back a level, Escape closes. Each page keeps its highlighted row: going back, or
+-- opening the menu again, lands on the row you were on.
 
 local MENU_MAIN, MENU_CAT, MENU_FEAT, MENU_TOOLS = 'pd_test_main', 'pd_test_cat', 'pd_test_feat', 'pd_test_tools'
 
@@ -34,6 +35,18 @@ local function countTested(cat)
         end
     end
     return done, total
+end
+
+---------------------------------------------------------------- remembered rows
+
+local remembered = {} -- page key -> the row last highlighted on it
+
+local function rememberOn(key)
+    return function(selected) remembered[key] = selected end
+end
+
+local function show(id, key)
+    lib.showMenu(id, remembered[key] or 1)
 end
 
 ---------------------------------------------------------------- actions
@@ -131,9 +144,23 @@ end
 
 local openMain, openCategory, openFeature, openTools
 
+--- Escape closes the menu on key down; its key up would then open GTA's pause menu. Keep the pause
+--- controls off for a moment.
+local function swallowPause()
+    CreateThread(function()
+        local untilMs = GetGameTimer() + 500
+        while GetGameTimer() < untilMs do
+            DisableControlAction(0, 199, true)
+            DisableControlAction(0, 200, true)
+            Wait(0)
+        end
+    end)
+end
+
 local function backOnBackspace(parent)
     return function(keyPressed)
-        if keyPressed == 'Backspace' and parent then parent() end
+        if keyPressed == 'Backspace' and parent then parent()
+        elseif keyPressed == 'Escape' then swallowPause() end
     end
 end
 
@@ -165,6 +192,7 @@ openFeature = function(feature, fromCat)
         onCheck = function(selected, checked)
             if actions[selected] == 'tick' then setTested(feature.id, checked) end
         end,
+        onSelected = rememberOn('feat:' .. feature.id),
         onClose = backOnBackspace(function() openCategory(fromCat) end),
     }, function(selected)
         local action = actions[selected]
@@ -172,7 +200,7 @@ openFeature = function(feature, fromCat)
         -- Reopen afterwards (vMenu-style), unless the action handed over to another UI.
         if action() ~= false then openFeature(feature, fromCat) end
     end)
-    lib.showMenu(MENU_FEAT)
+    show(MENU_FEAT, 'feat:' .. feature.id)
 end
 
 openCategory = function(cat)
@@ -192,11 +220,12 @@ openCategory = function(cat)
         title = ('%s (%d/%d)'):format(cat, done, total),
         position = 'top-left',
         options = options,
+        onSelected = rememberOn('cat:' .. cat),
         onClose = backOnBackspace(function() openMain() end),
     }, function(selected)
         openFeature(features[selected], cat)
     end)
-    lib.showMenu(MENU_CAT)
+    show(MENU_CAT, 'cat:' .. cat)
 end
 
 openTools = function()
@@ -208,8 +237,6 @@ openTools = function()
         { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts the bank, jewellery, house, store and truck robbery resources' },
         { label = 'Fast-grow my plants', icon = 'seedling', description = 'Weed plants within 15m go to the final stage' },
         { label = 'Clear all Tested ticks', icon = 'eraser' },
-        { label = 'Show wanted stars and police blips', icon = 'star', checked = PD.debugHud.showWanted, close = false, description = 'Only for you, until you reconnect' },
-        { label = 'Always show the minimap', icon = 'map', checked = PD.debugHud.showMinimap, close = false, description = 'Also on foot. Only for you, until you reconnect' },
     }
     local hours = { 8, 12, 18, 23, 3 }
     lib.registerMenu({
@@ -217,10 +244,7 @@ openTools = function()
         title = 'Test tools',
         position = 'top-left',
         options = options,
-        onCheck = function(selected, checked)
-            if selected == 8 then PD.setShowWanted(checked)
-            elseif selected == 9 then PD.setShowMinimap(checked) end
-        end,
+        onSelected = rememberOn('tools'),
         onClose = backOnBackspace(function() openMain() end),
     }, function(selected, scrollIndex)
         if selected == 1 then tool('heal')
@@ -235,11 +259,42 @@ openTools = function()
         end
         openTools()
     end)
-    lib.showMenu(MENU_TOOLS)
+    show(MENU_TOOLS, 'tools')
 end
 
+-- Guns handed out by "Give me money and guns" (plain ped weapons, for this session, like pickups).
+local LOADOUT = { 'WEAPON_PISTOL', 'WEAPON_SMG', 'WEAPON_CARBINERIFLE', 'WEAPON_PUMPSHOTGUN', 'WEAPON_SNIPERRIFLE',
+    'WEAPON_KNIFE', 'WEAPON_GRENADE' }
+
+local function giveLoadout()
+    if not tool('loadout') then return end
+    for _, name in ipairs(LOADOUT) do
+        local hash = joaat(name)
+        GiveWeaponToPed(cache.ped, hash, 0, false, false)
+        local ok, max = GetMaxAmmo(cache.ped, hash)
+        SetPedAmmo(cache.ped, hash, (ok and max and max > 0) and max or 250)
+    end
+end
+
+local function clearWanted()
+    ClearPlayerWantedLevel(cache.playerId)
+    SetPlayerWantedLevelNow(cache.playerId, false)
+    LocalPlayer.state:set('pdWanted', 0, true)
+    notify('Wanted level cleared', 'success')
+end
+
+-- The main page: quick switches and actions first, then Tools and the feature categories.
+local QUICK = 5 -- rows before the categories: the quick ones, then Tools
+
 openMain = function()
-    local options = { { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, wanted and minimap display' } }
+    local options = {
+        { label = 'Clear my wanted level', icon = 'shield-halved' },
+        { label = 'Show wanted stars and police blips', icon = 'star', checked = PD.debugHud.showWanted, close = false, description = 'Only for you, until you reconnect' },
+        { label = 'Always show the minimap', icon = 'map', checked = PD.debugHud.showMinimap, close = false, description = 'Also on foot. Only for you, until you reconnect' },
+        { label = 'Show shop floor circles', icon = 'circle-dot', checked = PD.shopCircles(), close = false, description = 'The blue circles at the clothes and gun shop counters. Only for you; remembered' },
+        { label = 'Give me money and guns', icon = 'sack-dollar', description = '$100,000 cash and bank, and a pistol, SMG, carbine, shotgun, sniper rifle, knife and grenades with full ammo' },
+        { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, ticks' },
+    }
     for _, cat in ipairs(PD.testCategories) do
         local done, total = countTested(cat)
         options[#options + 1] = { label = ('%s  (%d/%d)'):format(cat, done, total), icon = 'folder' }
@@ -250,10 +305,20 @@ openMain = function()
         title = ('Qbox test menu (%d/%d tested)'):format(done, total),
         position = 'top-left',
         options = options,
+        onSelected = rememberOn('main'),
+        onClose = backOnBackspace(nil),
+        onCheck = function(selected, checked)
+            if selected == 2 then PD.setShowWanted(checked)
+            elseif selected == 3 then PD.setShowMinimap(checked)
+            elseif selected == 4 then PD.setShopCircles(checked) end
+        end,
     }, function(selected)
-        if selected == 1 then openTools() else openCategory(PD.testCategories[selected - 1]) end
+        if selected == 1 then clearWanted(); openMain()
+        elseif selected == 5 then giveLoadout(); openMain()
+        elseif selected == QUICK + 1 then openTools()
+        else openCategory(PD.testCategories[selected - QUICK - 1]) end
     end)
-    lib.showMenu(MENU_MAIN)
+    show(MENU_MAIN, 'main')
 end
 
 local function tryOpen()
@@ -274,3 +339,6 @@ lib.addKeybind({
         tryOpen()
     end,
 })
+
+-- Dev (devexec): which menu is open and the rows each page remembers.
+exports('devTestMenu', function() return { open = lib.getOpenMenu(), remembered = remembered } end)

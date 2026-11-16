@@ -1,4 +1,5 @@
--- Blips, the floor circle at each till, and the "press E" prompt (the mask shop's: Rockstar's blip and
+-- Blips, the floor circle at each till (only while the assistant serves; players can switch circles
+-- off), and the "press E" prompt (the mask shop's: Rockstar's blip and
 -- their CSHOP_TRY_MASK wording).
 
 local MARKER_DRAW_RANGE = 15.0
@@ -42,14 +43,27 @@ local function serving(shop)
     return servingValue
 end
 
+--- The floor circle is a helper players can switch off (pd_core's test menu: "Show shop floor circles").
+local circlesOn, circlesAt = true, -10000
+local function circles()
+    local now = GetGameTimer()
+    if now - circlesAt >= 1000 then
+        circlesAt = now
+        circlesOn = GetResourceState('pd_core') ~= 'started' or exports.pd_core:shopCircles()
+    end
+    return circlesOn
+end
+
 for _, shop in ipairs(Clothing.shops) do
     local point = lib.points.new({ coords = shop.circle, distance = MARKER_DRAW_RANGE, shop = shop })
 
     function point:nearby()
         if Clothing.inSession() then return end
         local near = self.currentDistance <= Clothing.CIRCLE_RADIUS
-        drawCircle(self.shop, near)
-        if near and not IsPedInAnyVehicle(cache.ped, false) and serving(self.shop) then
+        -- No circle while she won't serve (being robbed, frightened off, a gun out in her shop...).
+        local open = serving(self.shop)
+        if open and circles() then drawCircle(self.shop, near) end
+        if near and open and not IsPedInAnyVehicle(cache.ped, false) then
             showPrompt(self.shop)
             if IsControlJustReleased(0, 38) then Clothing.enter(self.shop) end
         end

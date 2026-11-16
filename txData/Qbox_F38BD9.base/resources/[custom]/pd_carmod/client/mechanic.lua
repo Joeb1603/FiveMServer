@@ -49,3 +49,47 @@ AddEventHandler('onResourceStop', function(resource)
         if DoesEntityExist(ped) then DeleteEntity(ped) end
     end
 end)
+
+-- ---- what he says (their CMOD_DLG_ASK, CMOD_DLG_TIME_WASTE and goodbye) ---------------------------------
+-- Their lines are a scripted conversation in the text block "CARMOAU": the shop mechanic is speaker D
+-- (13), each root has random lines (root .. "A" names the audio). The goodbye is ambient speech.
+
+local DIALOGUE_SLOT = 14
+-- Their IS_PLAYER_CAR_VERY_NICE: these get "nice vehicle" instead of the question.
+local VERY_NICE = {}
+for _, name in ipairs({ 'adder', 'bullet', 'carbonizzare', 'cheetah', 'cogcabrio', 'coquette', 'elegy2', 'feltzer2',
+    'entityxf', 'rapidgt2', 'stingergt', 'vacca', 'ztype' }) do
+    VERY_NICE[joaat(name)] = true
+end
+
+local function converse(ped, root)
+    RequestAdditionalText('CARMOAU', DIALOGUE_SLOT)
+    local deadline = GetGameTimer() + 3000
+    while not HasThisAdditionalTextLoaded('CARMOAU', DIALOGUE_SLOT) and GetGameTimer() < deadline do Wait(0) end
+    if not DoesTextLabelExist(root .. 'A') then return false end
+    CreateNewScriptedConversation()
+    AddPedToConversation(13, ped, 'ShopMechanic')
+    -- speaker 13, listener 9, volume 0 (their "D90"); a random line of the root, subtitled
+    AddLineToConversation(13, GetFilenameForAudioConversation(root .. 'A'), root, 9, 0, true, true, true, false, 0, false, false, false)
+    StartScriptConversation(true, true, false, true)
+    return true
+end
+
+--- kind = 'ask' (driving in), 'waste' (leaving without buying anything), 'bye' (leaving).
+function Carmod.mechanicSays(shopId, kind, veh)
+    local ped = peds[shopId]
+    if not ped or not DoesEntityExist(ped) then return end
+    CreateThread(function()
+        if kind == 'ask' then
+            if veh and VERY_NICE[GetEntityModel(veh)] then
+                PlayPedAmbientSpeechNative(ped, 'SHOP_NICE_VEHICLE', 'SPEECH_PARAMS_FORCE')
+            else
+                converse(ped, 'carmo_want')
+            end
+        elseif kind == 'waste' then
+            converse(ped, 'carmo_waste')
+        else
+            PlayPedAmbientSpeechNative(ped, 'SHOP_GOODBYE', 'SPEECH_PARAMS_FORCE')
+        end
+    end)
+end

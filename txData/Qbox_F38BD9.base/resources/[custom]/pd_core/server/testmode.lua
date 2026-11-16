@@ -166,6 +166,11 @@ tools.restart = function()
 end
 
 tools.fastgrow = fastGrow
+-- Money for testing the shops: cash and bank topped up to $100,000 each (the guns are given client-side).
+tools.loadout = function(src)
+    topUpMoney(src, { cash = 100000, bank = 100000 })
+    return true, 'Cash and bank topped up to $100,000, and a set of guns'
+end
 
 lib.callback.register('pd_core:test:tool', function(src, name, arg)
     if not isAdmin(src) then return false, 'Admins only (and /optin)' end

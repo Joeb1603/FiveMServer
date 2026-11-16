@@ -63,7 +63,7 @@ local function load()
             }
         elseif kind == 'hide' then
             local hides = Rob.posts[n(f[2])].hides
-            hides[#hides + 1] = { pos = vec3(n(f[3]), n(f[4]), n(f[5])), radius = n(f[6]), model = f[7] }
+            hides[#hides + 1] = { pos = vec3(n(f[3]), n(f[4]), n(f[5])), radius = n(f[6]) + 0.0, model = f[7] }
         end
     end
 end

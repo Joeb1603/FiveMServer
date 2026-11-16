@@ -20,7 +20,7 @@ end
 
 local function inBox(entity, shop)
     local e = shop.entry
-    return IsEntityInAngledArea(entity, e.a.x, e.a.y, e.a.z, e.b.x, e.b.y, e.b.z, e.width, false, true, 0)
+    return IsEntityInAngledArea(entity, e.a.x, e.a.y, e.a.z, e.b.x, e.b.y, e.b.z, e.width + 0.0, false, true, 0)
 end
 
 CreateThread(function()

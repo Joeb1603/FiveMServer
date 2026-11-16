@@ -220,6 +220,23 @@ namespace GunShop
         private static IEnumerable<Part> ChoosableParts(Weapon w) =>
             w.Parts.Where(p => !p.Default || w.Parts.Any(o => !o.Default && o.ModType == p.ModType));
 
+        // Their "Full Ammo" (GS_BUY_AF): X / Space on the ammo row switches it with the single pack. The
+        // price is the pack's times the packs it takes to fill up (their GET_AMMO_MULTIPLIER_FOR_FULL_AMMO,
+        // story mode: at least one, the last one may overfill).
+        private bool fullAmmo;
+        private const int AmmoToggle = 203;   // FRONTEND_X: X on a pad, Space on a keyboard
+        private InstructionalButton ammoButton;
+        private bool ammoButtonShown;
+
+        private int Packs(Weapon w)
+        {
+            int need = w.MaxAmmo - AmmoNow(w), packs = 1;
+            while (need > w.AmmoCount) { packs++; need -= w.AmmoCount; }
+            return packs;
+        }
+        private bool CanFill(Weapon w) => w.Kind != "petrol" && w.AmmoPrice > 0 && w.AmmoCount > 0;
+        private int AmmoPrice(Weapon w) => w.AmmoPrice * (fullAmmo && CanFill(w) ? Packs(w) : 1);
+
         private int AmmoNow(Weapon w) => w.AmmoType == 0 ? 0 : GetPedAmmoByType(Ped, unchecked((int)w.AmmoType));
 
         /// <summary>The one row shown while walking the wall: the picked item, and its price or state.</summary>
@@ -259,9 +276,10 @@ namespace GunShop
                 partsMenu.Subtitle.Caption = Catalog.Text("GS_TITLE_1", "~a~ UPGRADES").Replace("~a~", Catalog.Text(w.Label, w.Name).ToUpperInvariant());
             if (w.AmmoPrice > 0 && w.AmmoCount > 0)
             {
-                string text = w.Kind == "petrol" ? "Refill" : "Rounds x" + w.AmmoCount.ToString(CultureInfo.InvariantCulture);
+                string text = w.Kind == "petrol" ? "Refill"
+                    : fullAmmo ? Catalog.Text("GS_BUY_AF", "Full Ammo") : "Rounds x" + w.AmmoCount.ToString(CultureInfo.InvariantCulture);
                 var item = new UIMenuItem(text, w.Kind == "petrol" ? "Fill the can up." : "Ammunition for this weapon.");
-                item.SetRightLabel(AmmoNow(w) >= w.MaxAmmo ? Full : Money(w.AmmoPrice));
+                item.SetRightLabel(AmmoNow(w) >= w.MaxAmmo ? Full : Money(AmmoPrice(w)));
                 item.SetLeftBadge(UIMenuItem.BadgeStyle.Ammo);
                 AddRow(partsMenu, partRows, new Row { Kind = RowKind.Ammo, Item = item });
             }
@@ -329,6 +347,7 @@ namespace GunShop
                 zoom = zoom || Pressed(ZoomTrigger) || Pressed(ZoomButton);
             }
             if (menu != null) ReadTurn(dt);
+            ToggleAmmo(menu);
 
             pool.ProcessMenus();
             wall.Update(dt, current, turn);
@@ -483,6 +502,26 @@ namespace GunShop
             if (why != null) TriggerEvent("pd_guns:lua:notify", why);
         }
 
+        /// <summary>X / Space on the ammo row switches between one pack and Full Ammo (their bToggleAmmo).</summary>
+        private void ToggleAmmo(UIMenu menu)
+        {
+            int i = partsMenu.CurrentSelection;
+            bool onAmmo = menu == partsMenu && i >= 0 && i < partRows.Count && partRows[i].Kind == RowKind.Ammo && CanFill(current.Weapon);
+            if (ammoButton == null) ammoButton = new InstructionalButton(Control.FrontendX, Catalog.Text("ITEM_AMMO", "Toggle Ammo"));
+            if (onAmmo != ammoButtonShown)
+            {
+                if (onAmmo) partsMenu.AddInstructionalButton(ammoButton); else partsMenu.RemoveInstructionalButton(ammoButton);
+                ammoButtonShown = onAmmo;
+            }
+            if (!onAmmo || pendingRequest != 0) return;
+            if (!IsDisabledControlJustPressed(2, AmmoToggle) && !IsControlJustPressed(2, AmmoToggle)) return;
+            fullAmmo = !fullAmmo;
+            PlaySoundFrontend(-1, "WEAPON_SELECT_OTHER", "HUD_AMMO_SHOP_SOUNDSET", false);
+            FillParts();
+            partsMenu.CurrentSelection = i;
+            partsMenu.UpdateDescription();
+        }
+
         private void Buy(string kind, Weapon w, string sub, int price, string name, string sound)
         {
             if (pendingRequest != 0) return;
@@ -522,6 +561,7 @@ namespace GunShop
             }
             if (!owned.Has(w)) { Buy("weapon", w, "", w.Price, name, "WEAPON_PURCHASE"); return; }
             if (!HasExtras(w)) { Refuse("You already own this."); return; }
+            fullAmmo = false;   // theirs starts on the single pack each time
             FillParts();
             partsMenu.CurrentSelection = 0;
             partsMenu.UpdateDescription();
@@ -537,6 +577,7 @@ namespace GunShop
             if (row.Kind == RowKind.Ammo)
             {
                 if (AmmoNow(w) >= w.MaxAmmo) Refuse("You cannot carry any more ammo for this.");
+                else if (fullAmmo && CanFill(w)) Buy("ammofull", w, "", AmmoPrice(w), "full ammo", "WEAPON_AMMO_PURCHASE");
                 else Buy("ammo", w, "", w.AmmoPrice, w.Kind == "petrol" ? "a refill" : "ammo", "WEAPON_AMMO_PURCHASE");
                 return;
             }
@@ -809,6 +850,7 @@ namespace GunShop
                 case "select": menu.SelectItem(); break;
                 case "back": menu.GoBack(); break;
                 case "zoom": devZoom = text == "1" || text == "on"; break;
+                case "fullammo": fullAmmo = text == "1" || text == "on"; if (partsMenu.Visible) { int keepRow = partsMenu.CurrentSelection; FillParts(); partsMenu.CurrentSelection = keepRow; partsMenu.UpdateDescription(); } break;
                 case "row":
                     int row;
                     if (int.TryParse(text, out row) && menu != wallMenu && row >= 0 && row < menu.Size)

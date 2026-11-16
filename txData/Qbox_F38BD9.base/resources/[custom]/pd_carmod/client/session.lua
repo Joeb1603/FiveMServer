@@ -54,28 +54,26 @@ local function drive(veh, cut)
     return last
 end
 
---- Waits (up to `ms`) for the car to reach the end of the route and stop.
-local function arrive(veh, last, ms)
-    local deadline = GetGameTimer() + ms
-    while GetGameTimer() < deadline and session do
-        HideHudAndRadarThisFrame()
-        if last and #(GetEntityCoords(veh) - last) < 3.0 and GetEntitySpeed(veh) < 0.3 then return true end
-        Wait(0)
-    end
-    return false
+local TASK_FOLLOW_WAYPOINT_RECORDING = joaat('SCRIPT_TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING') -- a HASH_ENUM: the name's hash
+local TASK_FINISHED = 7
+
+local function routeFinished()
+    return GetScriptTaskStatus(cache.ped, TASK_FOLLOW_WAYPOINT_RECORDING) == TASK_FINISHED
 end
 
 --- Their intro or outro: a camera that moves from one shot to another over their time.
-local function cutscene(cut, onEnd)
-    local cam1 = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', cut.cam1.x, cut.cam1.y, cut.cam1.z, cut.rot1.x, cut.rot1.y, cut.rot1.z, cut.fov1, true, 2)
-    local cam2 = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', cut.cam2.x, cut.cam2.y, cut.cam2.z, cut.rot2.x, cut.rot2.y, cut.rot2.z, cut.fov2, false, 2)
+--- `done` (optional) ends it early: their intro moves on once the car has finished its route and the
+--- camera has stopped moving, or after its time at the latest.
+local function cutscene(cut, done)
+    local cam1 = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', cut.cam1.x, cut.cam1.y, cut.cam1.z, cut.rot1.x, cut.rot1.y, cut.rot1.z, cut.fov1 + 0.0, true, 2)
+    local cam2 = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', cut.cam2.x, cut.cam2.y, cut.cam2.z, cut.rot2.x, cut.rot2.y, cut.rot2.z, cut.fov2 + 0.0, false, 2)
     SetCamActive(cam1, true)
     RenderScriptCams(true, false, 0, true, false)
     SetCamActiveWithInterp(cam2, cam1, cut.ms, 1, 1)
     DoScreenFadeIn(FADE_MS)
     local untilMs = GetGameTimer() + cut.ms
     while GetGameTimer() < untilMs and session do
-        if onEnd then onEnd(untilMs - GetGameTimer()) end
+        if done and done(cam2) then break end
         HideHudAndRadarThisFrame()
         Wait(0)
     end
@@ -91,6 +89,10 @@ local function finish(how)
     if not s then return end
     if s.menu then Carmod.menuClose(how) end
     TriggerServerEvent('pd_carmod:server:exit')
+    if how == 'leave' then
+        -- Theirs: goodbye after a purchase; otherwise, three times in four, the time-waster line.
+        Carmod.mechanicSays(s.shop.id, (not s.bought and math.random(0, 100) > 25) and 'waste' or 'bye')
+    end
     if how == 'leave' and DoesEntityExist(s.veh) and s.shop.outro then
         fadeOut()
         place(s.veh, s.shop.outro.car)
@@ -138,13 +140,26 @@ function Carmod.enter(shop)
     local deadline = GetGameTimer() + 2000
     while not NetworkHasControlOfEntity(veh) and GetGameTimer() < deadline do Wait(0) end
     SetVehicleModKit(veh, 0)
+    Carmod.mechanicSays(shop.id, 'ask', veh) -- their CMOD_DLG_ASK, as the intro starts
     if shop.intro then
-        -- Their intro: the car starts at their spot and drives along their route onto the lift.
+        -- Their intro: the car starts at their spot at 2 m/s and drives along their route into the
+        -- shop; it ends once the route is done and the camera has stopped, or after its time.
         place(veh, shop.intro.car)
-        local last = drive(veh, shop.intro)
-        if not last then holdCar(veh, true) end
-        local cleanup = cutscene(shop.intro, nil)
-        if last then arrive(veh, last, 6000) end
+        local driving = drive(veh, shop.intro)
+        if driving then
+            SetVehicleForwardSpeed(veh, 2.0)
+            PlaySoundFromEntity(-1, 'MOD_SHOPS_ENTER_ENGINE_BLIP', veh, nil, false, 0)
+        else
+            holdCar(veh, true)
+        end
+        local braked = not driving
+        local cleanup = cutscene(shop.intro, function(cam)
+            if not braked and routeFinished() then
+                braked = true
+                PlaySoundFromEntity(-1, 'MOD_SHOP_BRAKES_ONESHOT', veh, nil, false, 0)
+            end
+            return braked and not IsCamInterpolating(cam)
+        end)
         ClearPedTasks(cache.ped)
         holdCar(veh, true)
         cleanup()

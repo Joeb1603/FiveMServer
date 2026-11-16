@@ -28,6 +28,7 @@ client_scripts {
     'client/bridge.lua',
     'client/shops.lua',
     'client/mechanic.lua',
+    'client/doors.lua',
     'CarModShop.net.dll', -- the menu, previews and camera (C#, source in src/CarModShop)
 }
 

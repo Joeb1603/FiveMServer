@@ -43,6 +43,7 @@ FILES = ["singleplayer/scripts/shops/carmod_shop_core.sch",
          "shared/include/public/vehicle_public.sch",
          "singleplayer/include/public/shop_public.sch",
          "singleplayer/include/private/shops/shop_private.sch",
+         "singleplayer/include/private/building_control_private.sch",
          "core/common/script_maths.sch"]
 # Enums and constants: every global header (their values are needed far from where they are declared).
 ENUM_FILES = sorted(str(p.relative_to(rscript.SOURCE)).replace("\\", "/")
@@ -433,7 +434,15 @@ def cmd_shops() -> list:
             c, h, wgt = cm.ref(Vec()), cm.ref(0.0), cm.ref(1.0)
             if cm.run("GET_CARMOD_WARP_POSITION", shop, slot, c, h, wgt, 0) and vec(c.get()) != [0.0, 0.0, 0.0]:
                 spots.append({"pos": vec(c.get()), "heading": round(h.get(), 4)})
-        shops.append({"key": key, "interior": cm.call("GET_SHOP_INTERIOR_TYPE", shop), "coords": vec(cm.call("GET_SHOP_COORDS", shop)),
+        doors = []
+        for i in range(2):
+            name = cm.call("GET_SHOP_DOOR_NAME", shop, i)
+            if name == cm.enums.get("DUMMY_DOORNAME"):
+                continue
+            door = cm.call("GET_DOOR_DATA", name)
+            doors.append({"model": str(door["model"]), "pos": vec(door["coords"]),
+                          "rate": round(door["automaticRate"] or 0.0, 3)})
+        shops.append({"key": key, "doors": doors, "interior": cm.call("GET_SHOP_INTERIOR_TYPE", shop), "coords": vec(cm.call("GET_SHOP_COORDS", shop)),
                       "name": cm.call("GET_SHOP_NAME", shop), "entry": entry,
                       "spray": [vec(a2.get()), vec(b2.get()), round(w2.get(), 4)],
                       "keeper": {"model": str(keeper["model"]), "pos": vec(keeper["vPosIdle"]), "heading": round(keeper["fHeadIdle"] or 0.0, 4)},

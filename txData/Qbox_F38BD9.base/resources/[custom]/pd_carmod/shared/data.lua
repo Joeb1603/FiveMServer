@@ -52,7 +52,11 @@ for f in rows('shops') do
             id = id, key = f[3], area = f[4], interior = f[5], coords = v3(f, 6), name = f[9], banner = f[10], blip = n(f[11]),
             entry = { a = v3(f, 12), b = v3(f, 15), width = n(f[18]) },
             keeper = { model = f[19], pos = vec4(n(f[20]), n(f[21]), n(f[22]), n(f[23])) },
+            doors = {},
         }
+    elseif f[1] == 'door' then
+        local doors = Carmod.shops[n(f[2])].doors
+        doors[#doors + 1] = { model = joaat(f[3]), pos = v3(f, 4), rate = n(f[7]) }
     elseif f[1] == 'cut' then
         Carmod.shops[n(f[2])][f[3]] = {
             car = vec4(n(f[4]), n(f[5]), n(f[6]), n(f[7])),

@@ -215,6 +215,29 @@ function buyers.weapon(_, state, citizenid, key, _, ammoNow)
     end
 end
 
+-- Their "Full Ammo" (GET_AMMO_MULTIPLIER_FOR_FULL_AMMO, story mode): as many packs as it takes to fill
+-- up (at least one), each at the pack's price; the last one may overfill (the game caps it).
+function buyers.ammofull(_, state, citizenid, key, _, ammoNow)
+    local weapon = Guns.weapons[key]
+    if not weapon or weapon.ammoPrice <= 0 or weapon.ammoCount <= 0 or weapon.kind == 'nade' or weapon.kind == 'petrol' then
+        return false, 'There is no ammo to buy for that.'
+    end
+    if not state.weapons[key] then return false, 'You do not own that weapon.' end
+    local have = clampAmmo(weapon.ammoType, ammoNow)
+    if have >= weapon.maxAmmo then return false, 'You cannot carry any more ammo for that.' end
+    local need, packs = weapon.maxAmmo - have, 1
+    while need > weapon.ammoCount do
+        packs = packs + 1
+        need = need - weapon.ammoCount
+    end
+    return weapon.ammoPrice * packs, function()
+        local amount = clampAmmo(weapon.ammoType, math.min(weapon.maxAmmo, have + weapon.ammoCount * packs))
+        state.ammo[weapon.ammoType] = amount
+        saveAmmo(citizenid, weapon.ammoType, amount)
+        return { setAmmo = { [tostring(weapon.ammoType)] = amount } }
+    end
+end
+
 function buyers.ammo(_, state, citizenid, key, _, ammoNow)
     local weapon = Guns.weapons[key]
     if not weapon or weapon.ammoPrice <= 0 or weapon.ammoCount <= 0 or weapon.kind == 'nade' then

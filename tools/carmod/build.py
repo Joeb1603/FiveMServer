@@ -11,6 +11,7 @@ and tools/carmod/report.md.
                      <entry ax ay az bx by bz width> <keeper model x y z heading>
                 cut <id> intro|outro <car x y z heading> <cam1 xyz> <rot1 xyz> <fov1> <cam2 xyz> <rot2 xyz> <fov2> <ms> <route>
                      (no row: the shop has no cutscene, the car is modded where it stopped)
+                door <id> <model> <x y z> <automatic rate>    (their garage doors, GET_SHOP_DOOR_NAME / GET_DOOR_DATA)
     menus.tsv   car <model> <root page> <refused reason>       (one row per land vehicle)
                 page <id> <menu> <control> <group> <title label> <camera> <angle> <z> <radius> <min z> <max z> <look xyz>
                 row <page> <index> <label> <right label> <numbers> <price> <opens> <locked> <camera angle> <z> <effect> <camera>
@@ -108,6 +109,8 @@ def main() -> None:
                           ours["banner"], ours["blip"], *map(num, e[0]), *map(num, e[1]), num(e[2]),
                           k["model"], *map(num, k["pos"]), num(k["heading"])])
         labels.add(shop["name"])
+        for door in shop.get("doors", []):
+            shop_rows.append(["door", index, door["model"].lower(), *map(num, door["pos"]), num(door["rate"])])
         for which in ("intro", "outro"):
             cut = shop[which]
             if cut["car"] == [0.0, 0.0, 0.0]:

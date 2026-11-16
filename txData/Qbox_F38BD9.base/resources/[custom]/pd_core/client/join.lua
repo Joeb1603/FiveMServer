@@ -29,6 +29,9 @@ CreateThread(function()
     end
     pcall(function() exports.spawnmanager:setAutoSpawn(false) end)
     Wait(250)
+    -- pd_core restarted while the character is already loaded: logging in again makes qbx_core kick the
+    -- player ("Dropped for attempting to login twice" -> "Kicked For Exploitation"). Leave them be.
+    if LocalPlayer.state.isLoggedIn then return end
     startJoinFlow()
 end)
 

@@ -1,35 +1,64 @@
 using System;
 using CitizenFX.Core;
+using CitizenFX.Core.Native;
 using static CitizenFX.Core.Native.API;
 
 namespace CarModShop
 {
     /// <summary>
-    /// Rockstar's car mod camera: it orbits the car. Their numbers for each page (from the crawl): the
-    /// angle round the car counted from its heading, the height above the ground under the car, the
-    /// distance (their fMaxHRadius), and an offset of the point it looks at. Q/E (LB/RB) add to the angle.
-    /// Eased like theirs, so moving between pages swings round the car.
+    /// Rockstar's car mod camera (UPDATE_CARMOD_CAMERA): an orbit round the car. Each page (and some rows)
+    /// gives a side of the car, an angle, a height above the ground and a distance (from the crawl). The
+    /// player turns it freely: the right stick, or on PC dragging with the left mouse button held (their
+    /// menu cursor), turns it round the car and moves it up and down within the page's height limits.
+    /// A new page puts it back on that page's own angle and height, as theirs. Only the two country shops
+    /// (v_carmod3) limit the turn, so it can't go through their walls; the airport limits it for big
+    /// vehicles. Zoom: hold LT on a pad, or Left Shift toggles it on a keyboard (their caZoomInput). Their
+    /// field of view (42.5, 32.5 zoomed; 52 and 42 for big vehicles) and slight hand-held shake.
     /// </summary>
     public class ShopCamera
     {
+        // Their tweakables (carmod_shop_core.sch).
+        private const float Fov = 42.5f, ZoomedFov = 32.5f, BigFov = 52f, BigZoomedFov = 42f;
+        private const float BigLength = 5.5f, BigWidth = 2.6f;
+        private const float Shake = 0.15f;
+        // Inputs: the frontend right stick, cursor movement and its button, and their zoom inputs.
+        private const int RightX = 195, RightY = 196, CursorX = 239, CursorY = 240, CursorAccept = 237;
+        private const int ZoomPad = 207 /* FRONTEND_LT */, ZoomKey = 209 /* FRONTEND_LS: Left Shift */;
+
         private int cam;
         private float angle, height, radius = 4.9225f;
         private float targetAngle, targetHeight, targetRadius = 4.9225f;
+        private float minZ = -10f, maxZ = 10f;
+        private string side = "";
         private Vector3 look, targetLook;
-        private float orbit;
+        private float userAngle, userHeight;   // the player's turn and lift, on top of the page's own
+        private float zoom;                    // 0..1, their fCamZoomAlpha
+        private bool zoomToggle, dragging, big;
+        private float lastCursorX, lastCursorY;
 
+        /// <summary>The shop's interior: "v_carmod3" (country) and "v_carmod" (airport) limit the turn.</summary>
+        public string Interior = "";
         public bool Active => cam != 0;
+        public bool Zoomed => zoom > 0.5f;
 
         public void Start(int veh)
         {
             Stop();
             cam = CreateCam("DEFAULT_SCRIPTED_CAMERA", true);
-            SetCamFov(cam, 50f);
+            Vector3 min = Vector3.Zero, max = Vector3.Zero;
+            GetModelDimensions((uint)GetEntityModel(veh), ref min, ref max);
+            uint model = (uint)GetEntityModel(veh);
+            big = model == (uint)GetHashKey("sabregt") || model == (uint)GetHashKey("sabregt2")
+                || Math.Abs(max.Y - min.Y) >= BigLength || Math.Abs(max.X - min.X) > BigWidth;
+            SetCamFov(cam, big ? BigFov : Fov);
+            ShakeCam(cam, "HAND_SHAKE", Shake);
             angle = targetAngle;
             height = targetHeight;
             radius = targetRadius;
             look = targetLook;
-            orbit = 0f;
+            userAngle = userHeight = 0f;
+            zoom = 0f;
+            zoomToggle = dragging = false;
             Place(veh);
             SetCamActive(cam, true);
             RenderScriptCams(true, false, 0, true, false);
@@ -57,23 +86,120 @@ namespace CarModShop
             }
         }
 
-        /// <summary>Aim for a page (or a row on it): their side and angle, height, distance and look offset.</summary>
-        public void Target(string cam, float angleDeg, float heightAboveGround, float distance, Vector3 lookOffset, float minZ, float maxZ)
+        /// <summary>Aim for a page (or a row on it): their side and angle, height, distance and look offset.
+        /// A change puts the player's own turn back to nothing, as theirs.</summary>
+        public void Target(string cam, float angleDeg, float heightAboveGround, float distance, Vector3 lookOffset, float min, float max)
         {
-            targetAngle = Side(cam) + angleDeg;
-            targetHeight = Math.Max(minZ, Math.Min(maxZ, heightAboveGround));
-            targetRadius = distance > 0.5f ? distance : 4.9225f;
+            float a = Side(cam) + angleDeg;
+            float h = Math.Max(min, Math.Min(max, heightAboveGround));
+            float r = distance > 0.5f ? distance : 4.9225f;
+            if (a != targetAngle || h != targetHeight || r != targetRadius || cam != side)
+            {
+                userAngle = 0f;
+                userHeight = 0f;
+            }
+            side = cam ?? "";
+            targetAngle = a;
+            targetHeight = h;
+            targetRadius = r;
             targetLook = lookOffset;
+            minZ = min;
+            maxZ = max;
         }
 
-        public void Orbit(float degrees) => orbit = (orbit + degrees) % 360f;
+        /// <summary>Dev: turn by so many degrees, as a drag would.</summary>
+        public void Orbit(float degrees) { userAngle += degrees; Clamp(); }
+
+        /// <summary>Reads the player's turn, lift and zoom (every frame while the menu is open).</summary>
+        public void Input(float dt)
+        {
+            if (cam == 0) return;
+            float frames = dt * 30f;   // their numbers are per frame at 30 fps
+            bool keyboard = IsInputDisabled(2);
+            if (keyboard)
+            {
+                // Their HANDLE_MENU_CURSOR: the cursor shows; holding the left button drags the camera.
+                SetMouseCursorActiveThisFrame();
+                float x = GetDisabledControlNormal(2, CursorX), y = GetDisabledControlNormal(2, CursorY);
+                if (IsDisabledControlPressed(2, CursorAccept))
+                {
+                    SetMouseCursorSprite(4);   // grabbing hand
+                    // (a jump of a third of the screen in one frame is the cursor being warped, not a drag)
+                    if (dragging && Math.Abs(x - lastCursorX) < 0.33f && Math.Abs(y - lastCursorY) < 0.33f)
+                    {
+                        userAngle -= (x - lastCursorX) * 200f;
+                        userHeight += (y - lastCursorY) * 30f;
+                    }
+                    dragging = true;
+                }
+                else
+                {
+                    SetMouseCursorSprite(3);   // open hand: a drag can start
+                    dragging = false;
+                }
+                lastCursorX = x;
+                lastCursorY = y;
+                if (IsDisabledControlJustReleased(2, ZoomKey) || IsControlJustReleased(2, ZoomKey)) zoomToggle = !zoomToggle;
+            }
+            else
+            {
+                dragging = false;
+                zoomToggle = false;
+                // Their GET_CONTROL_VALUE_OF_ANALOGUE_STICKS_UNBOUND: -128..127, X flipped, a dead zone of 16.
+                float sx = -GetDisabledControlUnboundNormal(2, RightX) * 128f;
+                float sy = GetDisabledControlUnboundNormal(2, RightY) * 128f;
+                if (IsLookInverted()) sy = -sy;
+                if (Math.Abs(sx) > 16f) userAngle += sx * 0.025f * frames;
+                if (Math.Abs(sy) > 16f) userHeight += sy * 0.001f * frames;
+            }
+            Clamp();
+
+            bool zoomIn = zoomToggle || IsDisabledControlPressed(2, ZoomPad) && !keyboard;
+            if (zoomIn) zoom = Math.Min(1f, zoom + 0.05f * frames);
+            else zoom = Math.Max(0f, zoom - 0.05f * frames);
+            float fov = big ? BigFov + (BigZoomedFov - BigFov) * zoom : Fov + (ZoomedFov - Fov) * zoom;
+            SetCamFov(cam, fov);
+            SetCamShakeAmplitude(cam, (1f - zoom) * Shake);
+        }
+
+        /// <summary>Their limits: the height stays within the page's, and the country shops and the airport
+        /// (big vehicles only) limit the turn on each side of the car.</summary>
+        private void Clamp()
+        {
+            float page = targetAngle - Side(side);   // their fRotationAngle = page angle + the player's turn
+            float total = page + userAngle;
+            float lo = float.MinValue, hi = float.MaxValue;
+            if (Interior == "v_carmod3")
+            {
+                switch (side)
+                {
+                    case "MOD_CAM_FRONT": lo = -32f; hi = 120f; break;
+                    case "MOD_CAM_REAR": lo = -20f; hi = 37.075f; break;
+                    case "MOD_CAM_SIDE_L": case "MOD_CAM_REAR_L": lo = -116f; hi = 37.075f; break;
+                    case "MOD_CAM_SIDE_R": case "MOD_CAM_REAR_R": lo = -90f; hi = 80f; break;
+                }
+            }
+            else if (Interior == "v_carmod" && big)
+            {
+                switch (side)
+                {
+                    case "MOD_CAM_FRONT": case "MOD_CAM_REAR": lo = -120f; hi = 120f; break;
+                    case "MOD_CAM_SIDE_L": case "MOD_CAM_SIDE_R": case "MOD_CAM_REAR_L": case "MOD_CAM_REAR_R": lo = -60f; hi = 60f; break;
+                }
+            }
+            if (total < lo) userAngle = lo - page;
+            if (total > hi) userAngle = hi - page;
+            float z = targetHeight + userHeight;
+            if (z < minZ) userHeight = minZ - targetHeight;
+            if (z > maxZ) userHeight = maxZ - targetHeight;
+        }
 
         public void Update(int veh, float dt)
         {
             if (cam == 0 || !DoesEntityExist(veh)) return;
             float k = 1f - (float)Math.Pow(0.0005, dt); // about 9/10 of the way in a quarter of a second
-            angle += Delta(angle, targetAngle) * k;
-            height += (targetHeight - height) * k;
+            angle += Delta(angle, targetAngle + userAngle) * k;
+            height += (targetHeight + userHeight - height) * k;
             radius += (targetRadius - radius) * k;
             look += (targetLook - look) * k;
             Place(veh);
@@ -91,7 +217,7 @@ namespace CarModShop
         {
             Vector3 car = GetEntityCoords(veh, true);
             float ground = car.Z - GetEntityHeightAboveGround(veh);
-            float heading = GetEntityHeading(veh) + angle + orbit;
+            float heading = GetEntityHeading(veh) + angle;
             double rad = heading * Math.PI / 180.0;
             // Their GET_OFFSET_FROM_COORD_AND_HEADING_IN_WORLD_COORDS(car, heading, <<0, radius, 0>>).
             var pos = new Vector3(car.X - radius * (float)Math.Sin(rad), car.Y + radius * (float)Math.Cos(rad), ground + height);

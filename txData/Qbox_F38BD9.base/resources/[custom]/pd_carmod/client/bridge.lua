@@ -11,7 +11,7 @@ end)
 function Carmod.menuOpen(s)
     openWait = promise.new()
     local d = s.data
-    TriggerEvent('pd_carmod:cs:open', s.net, d.model, d.root, d.version, d.cash, d.bank, s.shop.banner)
+    TriggerEvent('pd_carmod:cs:open', s.net, d.model, d.root, d.version, d.cash, d.bank, s.shop.banner, s.shop.interior)
     local result = Citizen.Await(openWait)
     openWait = nil
     return result.ok, result.reason
@@ -35,6 +35,7 @@ AddEventHandler('pd_carmod:lua:buy', function(request, page, index, price)
         if not s then return end
         local ok, data = lib.callback.await('pd_carmod:buy', false, page, index, price, s.data.version)
         if ok then
+            s.bought = true
             local message = data.saved and 'Done. It will be on the car next time you take it out.' or nil
             TriggerEvent('pd_carmod:cs:result', request, true, message, data.cash, data.bank)
         else

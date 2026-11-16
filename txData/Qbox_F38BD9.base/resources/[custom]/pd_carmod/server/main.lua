@@ -52,10 +52,21 @@ local function nearEntry(shop, pos)
     return #(pos.xy - mid.xy) < math.max(#(a.xy - b.xy), shop.entry.width) / 2 + Carmod.SERVER_ENTRY_RANGE
 end
 
+-- The garage door every client shows (client/doors.lua): shut while a car is worked on, open while it
+-- drives out, then left to the game (unlocked: it opens for cars by itself).
+local DOOR_OPEN_MS = 12000
+local function door(shopId, state) GlobalState['pdCarmod:door:' .. shopId] = state end
+
 local function endSession(src)
     local s = sessions[src]
     if not s then return end
-    if inShop[s.shop] == src then inShop[s.shop] = nil end
+    if inShop[s.shop] == src then
+        inShop[s.shop] = nil
+        door(s.shop, 'open')
+        SetTimeout(DOOR_OPEN_MS, function()
+            if not inShop[s.shop] and GlobalState['pdCarmod:door:' .. s.shop] == 'open' then door(s.shop, nil) end
+        end)
+    end
     sessions[src] = nil
 end
 
@@ -169,6 +180,7 @@ lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
 
     sessions[src] = { shop = shopId, net = netId, model = model, citizenid = citizenid, vehicleId = mine and vehicleId or nil }
     inShop[shopId] = src
+    door(shopId, 'shut')
     local cash, bank = money(src)
     return true, { version = Carmod.version, model = model, root = car.root, owned = mine == true, cash = cash, bank = bank }
 end)
@@ -228,3 +240,6 @@ RegisterCommand('pd_carmod_sessions', function(src)
         print(('[pd_carmod] %s: shop %d, %s (net %d), %s'):format(player, s.shop, s.model, s.net, s.vehicleId and ('owned #' .. s.vehicleId) or 'street car'))
     end
 end, true)
+
+-- A restart forgets who was in the shops: every door goes back to the game.
+for id in pairs(Carmod.shops) do door(id, nil) end

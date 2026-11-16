@@ -51,6 +51,17 @@ function PD.setShowMinimap(on)
     PD.debugHud.showMinimap = on
 end
 
+-- The blue floor circles at the shop counters (pd_clothing, pd_guns) are only a visual helper: a
+-- per-player switch in the test menu, kept in this client's KVP (on unless switched off). The shops
+-- ask the export `shopCircles()`.
+local CIRCLES_KVP = 'pd_shop_circles'
+function PD.shopCircles() return GetResourceKvpInt(CIRCLES_KVP) ~= 2 end   -- 0 (never set) or 1: on
+function PD.setShopCircles(on) SetResourceKvpInt(CIRCLES_KVP, on and 1 or 2) end
+exports('shopCircles', function(set)   -- dev: pass true/false to switch them
+    if set ~= nil then PD.setShopCircles(set) end
+    return PD.shopCircles()
+end)
+
 -- Dev hook (devexec): exports.pd_core:debugHud('wanted'|'minimap', true|false)
 exports('debugHud', function(kind, on)
     if kind == 'wanted' then PD.setShowWanted(on) elseif kind == 'minimap' then PD.setShowMinimap(on) end

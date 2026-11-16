@@ -25,9 +25,6 @@ namespace CarModShop
     /// </summary>
     public class ShopMenu : BaseScript
     {
-        private const int OrbitLeft = 205, OrbitRight = 206;    // Q / E, LB / RB (frontend)
-        private const float OrbitSpeed = 90f;                   // degrees a second while held
-
         private class Shown
         {
             public Page Page;
@@ -56,7 +53,7 @@ namespace CarModShop
 
         public ShopMenu()
         {
-            EventHandlers["pd_carmod:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
+            EventHandlers["pd_carmod:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
             EventHandlers["pd_carmod:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_carmod:cs:close"] += new Action<dynamic>(reason => Close(false));
             EventHandlers["pd_carmod:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
@@ -70,7 +67,7 @@ namespace CarModShop
 
         // ---- opening and closing -------------------------------------------------------------------
 
-        private async void OnOpen(dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic versionArg, dynamic cashArg, dynamic bankArg, dynamic bannerArg)
+        private async void OnOpen(dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic versionArg, dynamic cashArg, dynamic bankArg, dynamic bannerArg, dynamic interiorArg)
         {
             if (open) Close(false);
             try
@@ -81,6 +78,7 @@ namespace CarModShop
                 model = (string)modelArg;
                 rootId = (string)rootArg;
                 banner = (string)bannerArg;
+                camera.Interior = (string)interiorArg ?? "";
                 cash = Int(cashArg);
                 bank = Int(bankArg);
                 Page root;
@@ -137,7 +135,8 @@ namespace CarModShop
             menu.MouseControlsEnabled = false;
             menu.MouseEdgeEnabled = false;
             menu.ResetCursorOnOpen = false;  // backing out lands on the row that opened the page, as theirs
-            menu.AddInstructionalButton(new InstructionalButton(Control.FrontendLb, "Rotate"));
+            // Their help keys: zoom (Left Shift on a keyboard, LT on a pad); turning is a drag or the right stick.
+            menu.AddInstructionalButton(new InstructionalButton(IsInputDisabled(2) ? Control.FrontendLs : Control.FrontendLt, "Zoom"));
             var entry = new Shown { Page = page, Menu = menu, Rows = page.Rows.ToList() };
             foreach (var row in entry.Rows) menu.AddItem(new UIMenuItem(RowText(row), ""));
             Refresh(entry);
@@ -286,8 +285,10 @@ namespace CarModShop
                 camera.Target(rowCam ? row.Cam : p.Cam, rowCam ? row.CamAngle : p.Angle, rowCam ? row.CamZ : p.Z, p.Radius,
                     new Vector3(p.LookX, p.LookY, p.LookZ), p.MinZ, p.MaxZ);
             }
-            if (IsDisabledControlPressed(0, OrbitLeft) || IsControlPressed(0, OrbitLeft)) camera.Orbit(-OrbitSpeed * dt);
-            if (IsDisabledControlPressed(0, OrbitRight) || IsControlPressed(0, OrbitRight)) camera.Orbit(OrbitSpeed * dt);
+            // The left mouse button drags the camera and Left Shift zooms: not the car's weapons or the
+            // gameplay camera.
+            foreach (int c in new[] { 1, 2, 21, 24, 25, 68, 69, 70, 91, 92, 114, 257, 331 }) DisableControlAction(0, c, true);
+            camera.Input(dt);
             camera.Update(veh, dt);
             DrawMoney();
             await Task.FromResult(0);

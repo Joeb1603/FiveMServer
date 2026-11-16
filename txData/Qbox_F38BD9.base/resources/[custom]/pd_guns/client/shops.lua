@@ -1,5 +1,7 @@
 -- Blips, and the two browse spots of each shop (the gun wall and the armour rack) with their
--- "press E" prompts. The spots are Rockstar's own: boxes in front of the wall, not circles.
+-- "press E" prompts. The spots are Rockstar's own boxes in front of the wall; a blue floor circle in
+-- the middle of each shows where to stand (like the clothes shops'), while the clerk serves, unless the
+-- player switched circles off (pd_core's test menu).
 
 local NEAR_RANGE = 22.0 -- inside this the shop's text is loaded and the spots are checked every frame
 local Z_SLACK = 0.3
@@ -69,6 +71,41 @@ local function serving(shop)
     return servingValue
 end
 
+local circlesOn, circlesAt = true, -10000
+local function circles()
+    local now = GetGameTimer()
+    if now - circlesAt >= 1000 then
+        circlesAt = now
+        circlesOn = GetResourceState('pd_core') ~= 'started' or exports.pd_core:shopCircles()
+    end
+    return circlesOn
+end
+
+--- Where a counter's circle goes: the middle of its first box, on the floor (worked out once).
+local function circleOf(locate)
+    if locate.circle == nil then
+        local area = locate.areas[1]
+        if not area then locate.circle = false return false end
+        local x, y = (area.a.x + area.b.x) / 2, (area.a.y + area.b.y) / 2
+        local top = math.max(area.a.z, area.b.z) + 1.0
+        local found, z = GetGroundZFor_3dCoord(x, y, top, false)
+        if not found then return nil end   -- not streamed in yet: try again next frame
+        locate.circle = vec3(x, y, z)
+    end
+    return locate.circle
+end
+
+local function drawCircles(shop, standingAt)
+    for index = 0, #shop.locates do
+        local locate = shop.locates[index]
+        local c = locate and circleOf(locate)
+        if c then
+            DrawMarker(25, c.x, c.y, c.z + 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.1, 1.1, 1.0, 93, 182, 229,
+                standingAt == locate and 200 or 120, false, false, 2, false, nil, nil, false)
+        end
+    end
+end
+
 for _, shop in ipairs(Guns.shops) do
     local point = lib.points.new({ coords = shop.locates[0].pos, distance = NEAR_RANGE, shop = shop })
 
@@ -84,8 +121,9 @@ for _, shop in ipairs(Guns.shops) do
         if Guns.inSession() then return end
         local ped = cache.ped
         if IsPedInAnyVehicle(ped, false) then return end
-        if not serving(self.shop) then return end      -- no prompt for a shop that can't be used right now
+        if not serving(self.shop) then return end      -- no circle or prompt for a shop that can't be used right now
         local locate = locateAt(self.shop, GetEntityCoords(ped))
+        if circles() then drawCircles(self.shop, locate) end
         if not locate then return end
         showPrompt(locate)
         if IsControlJustReleased(0, 38) then
