@@ -32,6 +32,6 @@ Before running a public server set `pd_devbridge false` (and remove `rcon_passwo
 `devexec` only accepts the console (source 0); clients can only answer requests the server sent them.
 
 ## Gotchas
-- `screencapture` provides `screenshot-basic` and `npwd` depends on it. Never add a separate screenshot-basic: it wins the name, stops screencapture, and the phone stops with it.
+- `screencapture` provides `screenshot-basic` (pd_devbridge's `devshot` uses it). Never add a separate screenshot-basic: it wins the name and stops screencapture.
 - `ensure <provided name>` restarts the provider (and stops its dependents). After adding a resource folder, run `refresh` first.
 - Hot-restarting resources other resources depend on crashed FXServer once (Mono SIGSEGV). For anything beyond our own resources, prefer a full restart.

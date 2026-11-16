@@ -64,12 +64,6 @@ setr weather_disablecd true
 # Import Ox Resources Config
 exec ox.cfg
 
-# NPWD config
-set npwd:framework "qbx"
-# fill them in if you want extra phone functionality https://projecterror.dev/docs/npwd/start/installation#setting-up-camera-functionality
-set SCREENSHOT_BASIC_TOKEN ""
-set NPWD_AUDIO_TOKEN ""
-
 # loadscreen config
 setr loadscreen:externalShutdown true
 set loadscreen:primaryColor "#f1e542"
@@ -96,9 +90,7 @@ stop qbx_spawn
 # pd_core: vMenu removed. Its settings + permissions file (was exec'd here) is kept in backups/vmenu/resource/config/permissions.cfg
 ensure [custom]
 
-ensure [npwd-apps]
-ensure qbx_npwd
-ensure npwd
+# pd_core: npwd (with qbx_npwd and its apps) removed; [custom]/pd_phone is GTA Online's phone
 
 ## Permissions ##
 add_principal identifier.fivem:1724230 group.admin #GallasBaller007

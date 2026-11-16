@@ -27,6 +27,7 @@ TOKEN = re.compile(r'''
   | (?P<ws>\s+)
 ''', re.S | re.X)
 ONE_LINE_IF = re.compile(r"#IF\s+(NOT\s+)?(\w+)(.*?)#\s*ENDIF", re.I)   # one typo writes `# ENDIF`
+TRAILING_ENDIF = re.compile(r"^(.*\S)\s+#ENDIF\s*$", re.I)              # `CPRINTLN(...)   #ENDIF`
 ECHO = False    # dev: print their PRINTLN / CPRINTLN lines as the script runs (tools/carmod/online_probe.py)
 SILENT = {"CPRINTLN", "PRINTLN", "PRINTSTRING", "PRINTINT", "PRINTNL", "CDEBUG1LN", "CDEBUG2LN", "CDEBUG3LN", "CERRORLN",
           "CWARNINGLN", "SCRIPT_ASSERT", "ASSERTLN", "CASSERTLN", "UNUSED_PARAMETER", "NET_PRINT", "NET_NL", "DEBUG_PRINTCALLSTACK"}
@@ -179,7 +180,14 @@ def preprocess(lines: list) -> str:
     def inline(m) -> str:
         return m.group(3) if switch(((m.group(1) or "") + m.group(2)).split()) else ""
 
-    for line in lines:
+    expanded = []
+    for line in lines:                                   # `code  #ENDIF` (a directive after code): two lines
+        m = TRAILING_ENDIF.match(line)
+        if m and not line.lstrip().startswith("#") and m.group(1).count('"') % 2 == 0 and "//" not in m.group(1):
+            expanded += [m.group(1), "#ENDIF"]
+        else:
+            expanded.append(line)
+    for line in expanded:
         if "#" in line and ONE_LINE_IF.search(line):     # `#IF X  code  #ENDIF` on one line
             line = ONE_LINE_IF.sub(inline, line)
         text = line.strip()
@@ -282,6 +290,9 @@ class Parser:
 
     def statement(self):
         kind, value = self.peek()
+        if kind == "op" and value in ("++", "--"):      # ++slot
+            self.take()
+            return ("assign", self.postfix(), "+=" if value == "++" else "-=", ("num", 1))
         if kind != "id":
             raise ScriptError(f"a statement can't start with {value!r}")
         if value in ("CONST_INT", "CONST_FLOAT"):        # a local constant: a variable that is never written
@@ -347,6 +358,9 @@ class Parser:
         if value == "BREAK":
             self.take()
             return ("break",)
+        if value == "FALLTHRU":              # explicit fall-through into the next CASE: what SWITCH does anyway
+            self.take()
+            return ("do", ("num", 0))
         if value == "CALL":                  # CALL fp(args): through a function pointer held in a variable
             return ("do", self.postfix())
         nxt = self.peek(1)
@@ -375,7 +389,7 @@ class Parser:
         if self.peek()[1] in ("=", "+=", "-=", "*=", "/="):
             op = self.take()[1]
             return ("assign", target, op, self.expression())
-        if self.peek()[1] in ("++", "--"):
+        if self.peek()[1] in ("++", "--") and target[0] != "call":   # after a call it starts the next line
             op = self.take()[1]
             return ("assign", target, "+=" if op == "++" else "-=", ("num", 1))
         return ("do", target)
@@ -570,6 +584,7 @@ class Script:
     def read_enums(self, text: str) -> None:
         """Every ENUM block: names count up from 0, or from wherever an entry says `= n`. And every
         CONST_INT."""
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)   # a commented-out block of old constants
         for name, value in re.findall(r"^\s*CONST_INT\s+(\w+)\s+(-?\d+)", text, re.M):
             self.enums.setdefault(name, int(value))
         for name, value in re.findall(r'^\s*CONST_INT\s+(\w+)\s+HASH\s*\(\s*"([^"]*)"\s*\)', text, re.M):
@@ -790,8 +805,8 @@ class Script:
 
     @staticmethod
     def same(a, b) -> bool:
-        if isinstance(a, Sym) or isinstance(b, Sym):
-            return isinstance(a, Sym) and isinstance(b, Sym) and str(a) == str(b)
+        if isinstance(a, Sym) or isinstance(b, Sym):     # names ignore case in their language (`bifta` = BIFTA)
+            return isinstance(a, Sym) and isinstance(b, Sym) and str(a).upper() == str(b).upper()
         return a == b
 
     def value(self, node, env: dict):

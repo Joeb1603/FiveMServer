@@ -70,3 +70,5 @@ Desktop.ini
 /tools/barber/audit/
 # Car mod shop audit screenshots and crawl scratch (tools/carmod/shopcheck.py, menu.py, crawl.py)
 /tools/carmod/audit/
+# Phone and browser screenshots (tools/phone/drive.py)
+/tools/phone/audit/

@@ -276,11 +276,11 @@ PD.testFeatures = {
     },
     {
         id = 'dealer', cat = 'Drugs', label = 'Dealer deliveries + shop',
-        setup = { items = { phone = 1 }, special = 'dealer' },
+        setup = { special = 'dealer' },
         steps = {
             'Set me up creates the test dealer "PDTest" where you are standing (open all day), or moves you to it.',
             'E to knock. Then E = dealer shop (cash), G = start a delivery mission.',
-            'The delivery address arrives by phone mail (F3 > Mail): press the button to set the waypoint.',
+            'Blocked for now: the delivery address comes by mail, and nothing receives mail since npwd was removed (the phone\'s Email app is not hooked up yet).',
             'Deliver within 5 minutes (E at the spot) to get paid and gain dealer rep (unlocks more stock).',
         },
     },
@@ -365,7 +365,7 @@ PD.testFeatures = {
         tp = vec4(2403.51, 3127.95, 48.15, 250.0),
         extraTp = { { label = 'Scrap point', coords = vec4(2351.5, 3132.96, 48.2, 0.0) } },
         steps = {
-            'E at the list point: the wanted list arrives by phone mail (needs the phone item).',
+            'E at the list point: the wanted list comes by mail, which nothing receives for now (npwd removed; the phone\'s Email app is not hooked up yet).',
             'Set me up spawns a car that is on the current wanted list next to you.',
             'Drive it into the scrap zone and press E. Owned cars can\'t be scrapped.',
         },
@@ -475,9 +475,15 @@ PD.testFeatures = {
         },
     },
     {
-        id = 'phone', cat = 'Economy & misc', label = 'Phone (NPWD)',
-        setup = { items = { phone = 1 } },
-        steps = { 'F3 (or /phone) opens the phone. You need the phone item.', 'Apps: mail, garages, messages, contacts.' },
+        id = 'phone', cat = 'Economy & misc', label = 'Phone and internet (GTA Online)',
+        steps = {
+            'Up arrow (GTA\'s phone key) takes the phone out: your character holds it, the iFruit slides up. Arrows move, Enter opens, Backspace goes back / puts it away.',
+            'First person (V): the phone in your hand shows the screen instead of the one in the corner.',
+            'Email, Texts, Contacts, Quick Job, Job List and SecuroServ open empty. Settings works (theme, wallpaper, ringtone...) and is kept after a reconnect.',
+            'Snapmatic: the camera viewfinder (selfie, filters, zoom); a photo only flashes, nothing is saved.',
+            'Internet: the browser, full screen. Every site as in Online; buying anything ends on that site\'s "Purchase Failed" page.',
+            'The phone won\'t come out while dead, underwater, aiming, or in a shop.',
+        },
     },
     {
         id = 'gadgets', cat = 'Economy & misc', label = 'Fireworks, binoculars, harness',
