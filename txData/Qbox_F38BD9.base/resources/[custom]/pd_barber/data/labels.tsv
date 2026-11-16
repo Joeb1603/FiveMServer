@@ -1,0 +1,599 @@
+version	4407268744
+label	BRD_HP_0	Curly
+label	BRD_HP_1	Curly & Deep Stranger
+label	BRD_HP_2	Handlebar
+label	BRD_HP_3	Faustic
+label	BRD_HP_4	Otto & Patch
+label	BRD_HP_5	Otto & Full Stranger
+label	BRD_HP_6	Light Franz
+label	BRD_HP_7	The Hampstead
+label	BRD_HP_8	The Ambrose
+label	BRD_HP_9	Lincoln Curtain
+label	CC_BLUSH_0	Full
+label	CC_BLUSH_1	Angled
+label	CC_BLUSH_10	Streaks Left
+label	CC_BLUSH_11	Streaks Right
+label	CC_BLUSH_12	Breakup Left
+label	CC_BLUSH_13	Breakup Right
+label	CC_BLUSH_14	Blotch Left
+label	CC_BLUSH_15	Blotch Right
+label	CC_BLUSH_16	Stripes
+label	CC_BLUSH_17	The Elder
+label	CC_BLUSH_18	Vertical Stripe
+label	CC_BLUSH_19	Clan
+label	CC_BLUSH_2	Round
+label	CC_BLUSH_20	Splats Right
+label	CC_BLUSH_21	Splats Left
+label	CC_BLUSH_22	The Phoenix
+label	CC_BLUSH_23	Ancestral
+label	CC_BLUSH_24	Coverage
+label	CC_BLUSH_25	Symmetry
+label	CC_BLUSH_26	Fingerprints
+label	CC_BLUSH_27	Blotch Lower
+label	CC_BLUSH_28	The Spirit
+label	CC_BLUSH_29	Cheek Stripes
+label	CC_BLUSH_3	Horizontal
+label	CC_BLUSH_30	The Demon
+label	CC_BLUSH_31	Mandible
+label	CC_BLUSH_32	Frontal
+label	CC_BLUSH_4	High
+label	CC_BLUSH_5	Sweetheart
+label	CC_BLUSH_6	Eighties
+label	CC_BLUSH_7	Waves Left
+label	CC_BLUSH_8	Waves Right
+label	CC_BLUSH_9	Totemic
+label	CC_BODY_1_0	Shaved
+label	CC_BODY_1_1	Natural
+label	CC_BODY_1_10	Reverse Lightning
+label	CC_BODY_1_11	Love Heart
+label	CC_BODY_1_12	Chestache
+label	CC_BODY_1_13	Happy Face
+label	CC_BODY_1_14	Skull
+label	CC_BODY_1_15	Snail Trail
+label	CC_BODY_1_16	Slug and Nips
+label	CC_BODY_1_17	Hairy Arms
+label	CC_BODY_1_2	The Strip
+label	CC_BODY_1_3	The Tree
+label	CC_BODY_1_4	Hairy
+label	CC_BODY_1_5	Grisly
+label	CC_BODY_1_6	Ape
+label	CC_BODY_1_7	Groomed Ape
+label	CC_BODY_1_8	Bikini
+label	CC_BODY_1_9	Lightning Bolt
+label	CC_EYEBRW_0	Balanced
+label	CC_EYEBRW_1	Fashion
+label	CC_EYEBRW_10	Curvaceous
+label	CC_EYEBRW_11	Rodent
+label	CC_EYEBRW_12	Double Tram
+label	CC_EYEBRW_13	Thin
+label	CC_EYEBRW_14	Penciled
+label	CC_EYEBRW_15	Mother Plucker
+label	CC_EYEBRW_16	Straight and Narrow
+label	CC_EYEBRW_17	Natural
+label	CC_EYEBRW_18	Fuzzy
+label	CC_EYEBRW_19	Unkempt
+label	CC_EYEBRW_2	Cleopatra
+label	CC_EYEBRW_20	Caterpillar
+label	CC_EYEBRW_21	Regular
+label	CC_EYEBRW_22	Mediterranean
+label	CC_EYEBRW_23	Groomed
+label	CC_EYEBRW_24	Bushels
+label	CC_EYEBRW_25	Feathered
+label	CC_EYEBRW_26	Prickly
+label	CC_EYEBRW_27	Monobrow
+label	CC_EYEBRW_28	Winged
+label	CC_EYEBRW_29	Triple Tram
+label	CC_EYEBRW_3	Quizzical
+label	CC_EYEBRW_30	Arched Tram
+label	CC_EYEBRW_31	Cutouts
+label	CC_EYEBRW_32	Fade Away
+label	CC_EYEBRW_33	Solo Tram
+label	CC_EYEBRW_4	Femme
+label	CC_EYEBRW_5	Seductive
+label	CC_EYEBRW_6	Pinched
+label	CC_EYEBRW_7	Chola
+label	CC_EYEBRW_8	Triomphe
+label	CC_EYEBRW_9	Carefree
+label	CC_F_HS_0	Close Shave
+label	CC_F_HS_1	Short
+label	CC_F_HS_10	Long Bob
+label	CC_F_HS_11	Loose Tied
+label	CC_F_HS_12	Pixie
+label	CC_F_HS_13	Shaved Bangs
+label	CC_F_HS_14	Top Knot
+label	CC_F_HS_15	Wavy Bob
+label	CC_F_HS_16	Pin Up Girl
+label	CC_F_HS_17	Messy Bun
+label	CC_F_HS_18	Tight Bun
+label	CC_F_HS_19	Twisted Bob
+label	CC_F_HS_2	Layered Bob
+label	CC_F_HS_20	Big Bangs
+label	CC_F_HS_21	Braided Top Knot
+label	CC_F_HS_22	Mullet
+label	CC_F_HS_23	Flapper Bob
+label	CC_F_HS_3	Pigtails
+label	CC_F_HS_4	Ponytail
+label	CC_F_HS_5	Braided Mohawk
+label	CC_F_HS_6	Braids
+label	CC_F_HS_7	Bob
+label	CC_F_HS_8	Faux Hawk
+label	CC_F_HS_9	French Twist
+label	CC_LIPSTICK_0	Color Matte
+label	CC_LIPSTICK_1	Color Gloss
+label	CC_LIPSTICK_2	Lined Matte
+label	CC_LIPSTICK_3	Lined Gloss
+label	CC_LIPSTICK_4	Heavy Lined Matte
+label	CC_LIPSTICK_5	Heavy Lined Gloss
+label	CC_LIPSTICK_6	Lined Nude Matte
+label	CC_LIPSTICK_7	Lined Nude Gloss
+label	CC_LIPSTICK_8	Smudged
+label	CC_LIPSTICK_9	Geisha
+label	CC_MKUP_0	Smoky Black
+label	CC_MKUP_1	Bronze
+label	CC_MKUP_10	Aqua Dream
+label	CC_MKUP_11	Pin Up
+label	CC_MKUP_12	Purple Passion
+label	CC_MKUP_13	Smoky Cat Eye
+label	CC_MKUP_14	Smoldering Ruby
+label	CC_MKUP_15	Pop Princess
+label	CC_MKUP_16	Kiss My Axe
+label	CC_MKUP_17	Panda Pussy
+label	CC_MKUP_18	The Bat
+label	CC_MKUP_19	Skull in Scarlet
+label	CC_MKUP_2	Soft Gray
+label	CC_MKUP_20	Serpentine
+label	CC_MKUP_21	The Veldt
+label	CC_MKUP_26	Tribal Lines
+label	CC_MKUP_27	Tribal Swirls
+label	CC_MKUP_28	Tribal Orange
+label	CC_MKUP_29	Tribal Red
+label	CC_MKUP_3	Retro Glam
+label	CC_MKUP_30	Trapped in a Box
+label	CC_MKUP_31	Clowning
+label	CC_MKUP_32	Guyliner
+label	CC_MKUP_33	Stars n Stripes
+label	CC_MKUP_34	Blood Tears
+label	CC_MKUP_35	Heavy Metal
+label	CC_MKUP_36	Sorrow
+label	CC_MKUP_37	Prince of Darkness
+label	CC_MKUP_38	Rocker
+label	CC_MKUP_39	Goth
+label	CC_MKUP_4	Natural Look
+label	CC_MKUP_40	Punk
+label	CC_MKUP_41	Devastated
+label	CC_MKUP_42	Shadow Demon
+label	CC_MKUP_43	Fleshy Demon
+label	CC_MKUP_44	Flayed Demon
+label	CC_MKUP_45	Sorrow Demon
+label	CC_MKUP_46	Smiler Demon
+label	CC_MKUP_47	Cracked Demon
+label	CC_MKUP_48	Danger Skull
+label	CC_MKUP_49	Wicked Skull
+label	CC_MKUP_5	Cat Eyes
+label	CC_MKUP_50	Menace Skull
+label	CC_MKUP_51	Bone Jaw Skull
+label	CC_MKUP_52	Flesh Jaw Skull
+label	CC_MKUP_53	Spirit Skull
+label	CC_MKUP_54	Ghoul Skull
+label	CC_MKUP_55	Phantom Skull
+label	CC_MKUP_56	Gnasher Skull
+label	CC_MKUP_57	Exposed Skull
+label	CC_MKUP_58	Ghostly Skull
+label	CC_MKUP_59	Fury Skull
+label	CC_MKUP_6	Chola
+label	CC_MKUP_60	Demi Skull
+label	CC_MKUP_61	Inbred Skull
+label	CC_MKUP_62	Spooky Skull
+label	CC_MKUP_63	Slashed Skull
+label	CC_MKUP_64	Web Sugar Skull
+label	CC_MKUP_65	Señor Sugar Skull
+label	CC_MKUP_66	Swirl Sugar Skull
+label	CC_MKUP_67	Floral Sugar Skull
+label	CC_MKUP_68	Mono Sugar Skull
+label	CC_MKUP_69	Femme Sugar Skull
+label	CC_MKUP_7	Vamp
+label	CC_MKUP_70	Demi Sugar Skull
+label	CC_MKUP_71	Scarred Sugar Skull
+label	CC_MKUP_72	Striped Camo
+label	CC_MKUP_73	Woodland Camo
+label	CC_MKUP_74	Hunter Camo
+label	CC_MKUP_75	Half Camo
+label	CC_MKUP_76	Blotchy Camo
+label	CC_MKUP_77	Starfish Camo
+label	CC_MKUP_78	Ghost Camo
+label	CC_MKUP_79	Blended Camo
+label	CC_MKUP_8	Vinewood Glamor
+label	CC_MKUP_80	Jungle Camo
+label	CC_MKUP_81	Red Cheek Lines
+label	CC_MKUP_82	Green Cheek Lines
+label	CC_MKUP_83	Cool Eye Flicks
+label	CC_MKUP_84	Hot Eye Flicks
+label	CC_MKUP_85	Blue Eye Plaid
+label	CC_MKUP_86	Green Eye Plaid
+label	CC_MKUP_87	Orange Sun
+label	CC_MKUP_88	Red Sun
+label	CC_MKUP_89	White Lines & Dots
+label	CC_MKUP_9	Bubblegum
+label	CC_MKUP_90	Cool Lines & Dots
+label	CC_MKUP_91	Blue Eyemask
+label	CC_MKUP_92	Pink Eyemask
+label	CC_MKUP_93	Yellow Tribal
+label	CC_MKUP_94	Green Tribal
+label	CC_M_HS_0	Close Shave
+label	CC_M_HS_1	Buzzcut
+label	CC_M_HS_10	Short Brushed
+label	CC_M_HS_11	Spikey
+label	CC_M_HS_12	Caesar
+label	CC_M_HS_13	Chopped
+label	CC_M_HS_14	Dreads
+label	CC_M_HS_15	Long Hair
+label	CC_M_HS_16	Shaggy Curls
+label	CC_M_HS_17	Surfer Dude
+label	CC_M_HS_18	Short Side Part
+label	CC_M_HS_19	High Slicked Sides
+label	CC_M_HS_2	Faux Hawk
+label	CC_M_HS_20	Long Slicked
+label	CC_M_HS_21	Hipster Youth
+label	CC_M_HS_22	Mullet
+label	CC_M_HS_3	Hipster
+label	CC_M_HS_4	Side Parting
+label	CC_M_HS_5	Shorter Cut
+label	CC_M_HS_6	Biker
+label	CC_M_HS_7	Ponytail
+label	CC_M_HS_8	Cornrows
+label	CC_M_HS_9	Slicked
+label	CLO_BBF_H_00	Pin Up Girl Chestnut
+label	CLO_BBF_H_01	Pin Up Girl Blonde
+label	CLO_BBF_H_02	Pin Up Girl Auburn
+label	CLO_BBF_H_03	Pin Up Girl Black
+label	CLO_BBF_H_04	Pin Up Girl Brown
+label	CLO_BBF_H_05	Messy Bun Chestnut
+label	CLO_BBF_H_06	Messy Bun Blonde
+label	CLO_BBF_H_07	Messy Bun Auburn
+label	CLO_BBF_H_08	Messy Bun Black
+label	CLO_BBF_H_09	Messy Bun Brown
+label	CLO_BBM_H_00	Shaggy Curls Dark Brown
+label	CLO_BBM_H_01	Shaggy Curls Light Brown
+label	CLO_BBM_H_02	Shaggy Curls Auburn
+label	CLO_BBM_H_03	Shaggy Curls Blonde
+label	CLO_BBM_H_04	Shaggy Curls Black
+label	CLO_BBM_H_05	Surfer Dude Dark Brown
+label	CLO_BBM_H_06	Surfer Dude Light Brown
+label	CLO_BBM_H_07	Surfer Dude Auburn
+label	CLO_BBM_H_08	Surfer Dude Blonde
+label	CLO_BBM_H_09	Surfer Dude Black
+label	CLO_BIF_H_0_0	Loose Swept Back
+label	CLO_BIF_H_1_0	Undercut Swept Back
+label	CLO_BIF_H_2_0	Undercut Swept Side
+label	CLO_BIF_H_3_0	Spiked Mohawk
+label	CLO_BIF_H_4_0	Bandana and Braid
+label	CLO_BIF_H_5_0	Layered Mod
+label	CLO_BIF_H_6_0	Skinbyrd
+label	CLO_BIM_H_0_0	Loose Swept Back
+label	CLO_BIM_H_1_0	Undercut Swept Back
+label	CLO_BIM_H_2_0	Undercut Swept Side
+label	CLO_BIM_H_3_0	Spiked Mohawk
+label	CLO_BIM_H_4_0	Mod
+label	CLO_BIM_H_5_0	Layered Mod
+label	CLO_BUS_F_H_0_0	Tight Bun Black
+label	CLO_BUS_F_H_0_1	Tight Bun Brown
+label	CLO_BUS_F_H_0_2	Tight Bun Auburn
+label	CLO_BUS_F_H_0_3	Tight Bun Chestnut
+label	CLO_BUS_F_H_0_4	Tight Bun Blonde
+label	CLO_BUS_F_H_1_0	Twisted Bob Chestnut
+label	CLO_BUS_F_H_1_1	Twisted Bob Black
+label	CLO_BUS_F_H_1_2	Twisted Bob Auburn
+label	CLO_BUS_F_H_1_3	Twisted Bob Brown
+label	CLO_BUS_F_H_1_4	Twisted Bob Blonde
+label	CLO_BUS_H_0_0	Short Side Part Dark Brown
+label	CLO_BUS_H_0_1	Short Side Part Light Brown
+label	CLO_BUS_H_0_2	Short Side Part Auburn
+label	CLO_BUS_H_0_3	Short Side Part Blonde
+label	CLO_BUS_H_0_4	Short Side Part Black
+label	CLO_BUS_H_1_0	High Slicked Sides Dark Brown
+label	CLO_BUS_H_1_1	High Slicked Sides Light Brown
+label	CLO_BUS_H_1_2	High Slicked Sides Auburn
+label	CLO_BUS_H_1_3	High Slicked Sides Blonde
+label	CLO_BUS_H_1_4	High Slicked Sides Black
+label	CLO_FXF_H_0_0	Pixie Wavy
+label	CLO_FXM_H_0_0	Top Knot
+label	CLO_GRF_H_0_0	Neat Bun
+label	CLO_GRF_H_1_0	Short Bob
+label	CLO_GRM_H_0_0	Flattop
+label	CLO_GRM_H_1_0	Military Buzzcut
+label	CLO_HP_F_HR_0_0	Big Bangs Chestnut
+label	CLO_HP_F_HR_0_1	Big Bangs Blonde
+label	CLO_HP_F_HR_0_2	Big Bangs Auburn
+label	CLO_HP_F_HR_0_3	Big Bangs Black
+label	CLO_HP_F_HR_0_4	Big Bangs Brown
+label	CLO_HP_F_HR_1_0	Braided Top Knot Chestnut
+label	CLO_HP_F_HR_1_1	Braided Top Knot Blonde
+label	CLO_HP_F_HR_1_2	Braided Top Knot Auburn
+label	CLO_HP_F_HR_1_3	Braided Top Knot Black
+label	CLO_HP_F_HR_1_4	Braided Top Knot Brown
+label	CLO_HP_HR_0_0	Long Slicked Dark Brown
+label	CLO_HP_HR_0_1	Long Slicked Light Brown
+label	CLO_HP_HR_0_2	Long Slicked Auburn
+label	CLO_HP_HR_0_3	Long Slicked Blonde
+label	CLO_HP_HR_0_4	Long Slicked Black
+label	CLO_HP_HR_1_0	Hipster Youth Dark Brown
+label	CLO_HP_HR_1_1	Hipster Youth Blonde
+label	CLO_HP_HR_1_2	Hipster Youth Auburn
+label	CLO_HP_HR_1_3	Hipster Youth Light Brown
+label	CLO_HP_HR_1_4	Hipster Youth Black
+label	CLO_INDF_H_0_0	Mullet Chestnut
+label	CLO_INDF_H_0_1	Mullet Blonde
+label	CLO_INDF_H_0_2	Mullet Auburn
+label	CLO_INDF_H_0_3	Mullet Black
+label	CLO_INDF_H_0_4	Mullet Brown
+label	CLO_IND_H_0_0	Mullet Dark Brown
+label	CLO_IND_H_0_1	Mullet Light Brown
+label	CLO_IND_H_0_2	Mullet Auburn
+label	CLO_IND_H_0_3	Mullet Blonde
+label	CLO_IND_H_0_4	Mullet Black
+label	CLO_S1F_H_0_0	Pinched Cornrows
+label	CLO_S1F_H_1_0	Leaf Cornrows
+label	CLO_S1F_H_2_0	Zig Zag Cornrows
+label	CLO_S1F_H_3_0	Pigtail Bangs
+label	CLO_S1M_H_0_0	Classic Cornrows
+label	CLO_S1M_H_1_0	Palm Cornrows
+label	CLO_S1M_H_2_0	Lightning Cornrows
+label	CLO_S1M_H_3_0	Whipped Cornrows
+label	CLO_S2F_H_0_0	Wave Braids
+label	CLO_S2F_H_1_0	Coil Braids
+label	CLO_S2F_H_2_0	Rolled Quiff
+label	CLO_S2M_H_0_0	Zig Zag Cornrows
+label	CLO_S2M_H_1_0	Snail Cornrows
+label	CLO_S2M_H_2_0	Hightop
+label	CLO_SBF_H_0_0	Short Tucked Bob
+label	CLO_SBF_H_1_0	Shaggy Mullet
+label	CLO_SBM_H_0_0	Two Block
+label	CLO_SBM_H_1_0	Shaggy Mullet
+label	CLO_SCF_H_0_0	Baby Braids
+label	CLO_SCM_H_0_0	Short Curls Fade
+label	CLO_SCM_H_1_0	Curtains
+label	CLO_TRF_H_0_0	Afro
+label	CLO_TRM_H_0_0	Afro Faded
+label	CLO_VALF_H_0_0	Flapper Bob Chestnut
+label	CLO_VALF_H_0_1	Flapper Bob Blonde
+label	CLO_VALF_H_0_2	Flapper Bob Auburn
+label	CLO_VALF_H_0_3	Flapper Bob Black
+label	CLO_VALF_H_0_4	Flapper Bob Brown
+label	CLO_VALF_H_0_5	Flapper Bob Blue
+label	CLO_VWF_H_0_0	Impotent Rage
+label	CLO_VWM_H_0_0	Impotent Rage
+label	CLO_X6F_H_0_0	Buzzcut
+label	CLO_X7F_H_0_0	Knotless Braids
+label	CLO_X7M_H_0_0	Knotless Braids
+label	CSHOP_FAIL	Sorry - this item is unavailable.
+label	FACE_COLHILI	Highlights (~1~ of ~1~)
+label	FACE_COLOUR	Color (~1~ of ~1~)
+label	FACE_E_C_0	Green
+label	FACE_E_C_1	Emerald
+label	FACE_E_C_10	Yellow
+label	FACE_E_C_11	Purple
+label	FACE_E_C_12	Blackout
+label	FACE_E_C_13	Shades of Gray
+label	FACE_E_C_14	Tequila Sunrise
+label	FACE_E_C_15	Atomic
+label	FACE_E_C_16	Warp
+label	FACE_E_C_17	ECola
+label	FACE_E_C_18	Space Ranger
+label	FACE_E_C_19	Ying Yang
+label	FACE_E_C_2	Light Blue
+label	FACE_E_C_20	Bullseye
+label	FACE_E_C_21	Lizard
+label	FACE_E_C_22	Dragon
+label	FACE_E_C_23	Extra Terrestrial
+label	FACE_E_C_24	Goat
+label	FACE_E_C_25	Smiley
+label	FACE_E_C_26	Possessed
+label	FACE_E_C_27	Demon
+label	FACE_E_C_28	Infected
+label	FACE_E_C_29	Alien
+label	FACE_E_C_3	Ocean Blue
+label	FACE_E_C_30	Undead
+label	FACE_E_C_31	Zombie
+label	FACE_E_C_4	Light Brown
+label	FACE_E_C_5	Dark Brown
+label	FACE_E_C_6	Hazel
+label	FACE_E_C_7	Dark Gray
+label	FACE_E_C_8	Light Gray
+label	FACE_E_C_9	Pink
+label	FACE_OPAC	Opacity
+label	HAIR_AFF_1	Sorry - you cannot afford this beard.
+label	HAIR_AFF_2	Sorry - you cannot afford this hairstyle.
+label	HAIR_AFF_3	Sorry - you cannot afford this makeup.
+label	HAIR_AFF_9	Sorry - you cannot afford this item.
+label	HAIR_BEARD0	Clean Shaven
+label	HAIR_BEARD1	Light Stubble
+label	HAIR_BEARD10	Mustache
+label	HAIR_BEARD11	Trimmed Beard
+label	HAIR_BEARD12	Stubble
+label	HAIR_BEARD13	Thin Circle Beard
+label	HAIR_BEARD14	Horseshoe
+label	HAIR_BEARD15	Pencil and 'Chops
+label	HAIR_BEARD16	Chin Strap Beard
+label	HAIR_BEARD17	Balbo and Sideburns
+label	HAIR_BEARD18	Mutton Chops
+label	HAIR_BEARD19	Scruffy Beard
+label	HAIR_BEARD2	Balbo
+label	HAIR_BEARD3	Circle Beard
+label	HAIR_BEARD4	Goatee
+label	HAIR_BEARD5	Chin
+label	HAIR_BEARD6	Chin Fuzz
+label	HAIR_BEARD7	Pencil Chin Strap
+label	HAIR_BEARD8	Scruffy
+label	HAIR_BEARD9	Musketeer
+label	HAIR_BROWSE	Press ~a~ to get a haircut.
+label	HAIR_BROWSE_B	Press ~a~ to get a haircut or a beard.
+label	HAIR_BROWSE_M	Press ~a~ to get a haircut or to have makeup applied.
+label	HAIR_BROWSE_MB	Press ~a~ to get a haircut, a beard or to have makeup applied.
+label	HAIR_BROWSE_NG	Press ~a~ to get a makeover.
+label	HAIR_CUR_1	Sorry - you already have this beard.
+label	HAIR_CUR_2	Sorry - you already have this hairstyle.
+label	HAIR_CUR_2_DLC	Sorry - you already have this ~a~ hairstyle.
+label	HAIR_CUR_3	Sorry - you already have this makeup.
+label	HAIR_CUR_9	Sorry - you already have this item.
+label	HAIR_FTRIG_BUSY	The hairdresser is busy, please wait.
+label	HAIR_GROUP_BCH1	Pin Up Girl
+label	HAIR_GROUP_BCH2	Messy Bun
+label	HAIR_GROUP_BCH3	Shaggy
+label	HAIR_GROUP_BCH4	Surfer
+label	HAIR_GROUP_BUS1	Short Side Part
+label	HAIR_GROUP_BUS2	High Slicked Sides
+label	HAIR_GROUP_BUS3	Tight Bun
+label	HAIR_GROUP_BUS4	Twisted Bob
+label	HAIR_GROUP_F0	Shaven
+label	HAIR_GROUP_F1	Short
+label	HAIR_GROUP_F10	Long Bob
+label	HAIR_GROUP_F11	Loose Tied
+label	HAIR_GROUP_F12	Pixie
+label	HAIR_GROUP_F13	Shaved Bangs
+label	HAIR_GROUP_F14	Top Knot
+label	HAIR_GROUP_F15	Wavy Bob
+label	HAIR_GROUP_F2	Layered Bob
+label	HAIR_GROUP_F3	Pigtails
+label	HAIR_GROUP_F4	Ponytail
+label	HAIR_GROUP_F5	Braided Mohawk
+label	HAIR_GROUP_F6	Braids
+label	HAIR_GROUP_F7	Bob
+label	HAIR_GROUP_F8	Faux Hawk
+label	HAIR_GROUP_F9	French Twist
+label	HAIR_GROUP_HIP1	Long Slicked
+label	HAIR_GROUP_HIP2	Hipster Youth
+label	HAIR_GROUP_HIP3	Big Bangs
+label	HAIR_GROUP_HIP4	Braided Top Knot
+label	HAIR_GROUP_IND1	Mullet
+label	HAIR_GROUP_M0	Shaven
+label	HAIR_GROUP_M1	Buzzcut
+label	HAIR_GROUP_M10	Short Brushed
+label	HAIR_GROUP_M11	Spikey
+label	HAIR_GROUP_M12	Caesar
+label	HAIR_GROUP_M13	Chopped
+label	HAIR_GROUP_M14	Dreads
+label	HAIR_GROUP_M15	Long Hair
+label	HAIR_GROUP_M2	Faux Hawk
+label	HAIR_GROUP_M3	Hipster Shaved
+label	HAIR_GROUP_M4	Side Parting Spiked
+label	HAIR_GROUP_M5	Shorter Cut
+label	HAIR_GROUP_M6	Biker
+label	HAIR_GROUP_M7	Ponytail
+label	HAIR_GROUP_M8	Cornrows
+label	HAIR_GROUP_M9	Slicked
+label	HAIR_GROUP_VAL1	Flapper Bob
+label	HAIR_INTRO_0	Take a seat and choose the hairstyle that is right for you.
+label	HAIR_INTRO_1	Choose a hairstyle to suit your style and budget.
+label	HAIR_LCKPC	You cannot purchase this item at this time, please try again later.
+label	HAIR_LOCK	Sorry - this item is currently unavailable.
+label	HAIR_MKUP0	No Makeup
+label	HAIR_MKUP1	Smoky Black
+label	HAIR_MKUP10	Bubblegum
+label	HAIR_MKUP11	Aqua Dream
+label	HAIR_MKUP12	Pin Up
+label	HAIR_MKUP13	Purple Passion
+label	HAIR_MKUP14	Smoky Cat Eyes
+label	HAIR_MKUP15	Smoldering Ruby
+label	HAIR_MKUP16	Pop Princess
+label	HAIR_MKUP17	Kiss My Axe
+label	HAIR_MKUP18	Panda Pussy
+label	HAIR_MKUP19	The Bat
+label	HAIR_MKUP2	Bronze
+label	HAIR_MKUP20	Skull in Scarlet
+label	HAIR_MKUP21	Serpentine
+label	HAIR_MKUP22	The Veldt
+label	HAIR_MKUP23	The Jock
+label	HAIR_MKUP24	Los Santos Corkers
+label	HAIR_MKUP25	Los Santos Panic
+label	HAIR_MKUP26	Liberty City Swingers
+label	HAIR_MKUP27	Tribal Lines
+label	HAIR_MKUP28	Tribal Swirls
+label	HAIR_MKUP29	Tribal Orange
+label	HAIR_MKUP3	Soft Gray
+label	HAIR_MKUP30	Tribal Red
+label	HAIR_MKUP31	Trapped in a Box
+label	HAIR_MKUP32	Clowning
+label	HAIR_MKUP33	Guyliner
+label	HAIR_MKUP4	Retro Glam
+label	HAIR_MKUP5	Natural Look
+label	HAIR_MKUP6	Cat Eyes
+label	HAIR_MKUP7	Chola
+label	HAIR_MKUP8	Vamp
+label	HAIR_MKUP9	Vinewood Glamor
+label	HAIR_NG_O1	Hairstyles
+label	HAIR_NG_O10	Lipstick
+label	HAIR_NG_O2	Beards
+label	HAIR_NG_O3	Eyebrows
+label	HAIR_NG_O4	Chest
+label	HAIR_NG_O5	Contacts
+label	HAIR_NG_O6	Face Paints
+label	HAIR_NG_O7	Makeup
+label	HAIR_NG_O8	Blusher
+label	HAIR_NG_O9	Eye
+label	HAIR_NG_T0	CATEGORIES
+label	HAIR_NG_T1	HAIRSTYLES
+label	HAIR_NG_T10	MAKEUP - LIPSTICK
+label	HAIR_NG_T2	BEARDS
+label	HAIR_NG_T3	EYEBROWS
+label	HAIR_NG_T4	CHEST
+label	HAIR_NG_T5	CONTACTS
+label	HAIR_NG_T6	FACE PAINTS
+label	HAIR_NG_T7	MAKEUP
+label	HAIR_NG_T8	MAKEUP - BLUSHER
+label	HAIR_NG_T9	MAKEUP - EYE
+label	HAIR_OPTION_0	Beards
+label	HAIR_OPTION_1	Hairstyles
+label	HAIR_OPTION_2	Makeup and Face Paint
+label	HAIR_SALE	A sale is active on this item.
+label	HAIR_SOFA_SIT	Press ~a~ to sit down.
+label	HAIR_SOFA_STAND	Press ~INPUT_FRONTEND_CANCEL~ to stand up.
+label	HAIR_TITLE_0	CATEGORIES
+label	HAIR_TITLE_1	BEARDS
+label	HAIR_TITLE_2	HAIRSTYLES
+label	HAIR_TITLE_3	MAKEUP / FACE PAINT
+label	HAIR_UNLOCK	This item will unlock when you reach Rank ~1~.
+label	HAIR_UNLOCK_M	New items have been unlocked.
+label	HAIR_UNLOCK_N	This item has just been unlocked.
+label	ITEM_BACK	Back
+label	ITEM_BUY	Buy
+label	ITEM_B_HILI	Highlight Color
+label	ITEM_B_OPACITY	Opacity
+label	ITEM_COST	$~1~
+label	ITEM_FREE	FREE
+label	ITEM_FSCROLL	Fast Scroll
+label	ITEM_MOV_CAM	Move Camera
+label	ITEM_SCROLL	Scroll
+label	ITEM_SELECT	Select
+label	ITEM_T_COL	Color
+label	ITEM_T_HCOL	Hair Color
+label	ITEM_X_HILI	Highlights On
+label	ITEM_X_TINT	Highlights Off
+label	ITEM_ZOOM	Zoom
+label	MKUP_IND_0	Stars n Stripes Face Paint
+label	NONE	None
+label	NUMBER	~1~
+label	SELECT	Filter List
+label	SHOP_CLOSED	~a~ is closed. Please come back later.
+label	SHOP_COPS	Lose the Cops.
+label	SHOP_DLC_PACK	Part of the ~a~ Pack.
+label	SHOP_DLC_PACK2	Part of The ~a~.
+label	SHOP_DLC_PACK3	Part of the ~a~ Special.
+label	SHOP_DLC_PACK4	Part of the ~a~ Surprise.
+label	SHOP_DLC_PACK6	Part of ~a~.
+label	SHOP_DLC_PACK7	Part of the Halloween Surprise.
+label	SHOP_INTRO	Welcome to ~a~.
+label	SHOP_JUGG_NONE	~a~ is unavailable while wearing the Ballistic Equipment.
+label	SHOP_NONE	~a~ is unavailable.
+label	SHOP_UNLOCKDLC	This item has just been unlocked, it is part of the ~a~ Pack.
+label	SHOP_UNLOCKDLC2	This item has just been unlocked, it is part of The ~a~.
+label	SHOP_UNLOCKDLC3	This item has just been unlocked, it is part of the ~a~ Special.
+label	SHOP_UNLOCKDLC4	This item has just been unlocked, it is part of the ~a~ Surprise.
+label	SHOP_UNLOCKDLC6	This item has just been unlocked, it is part of ~a~.
+label	SHOP_UNLOCKDLC7	This item has just been unlocked, it is part of the Halloween Surprise.
+label	S_H_01	Bob Mulét Hair & Beauty
+label	S_H_02	Herr Kutz Barber
+label	S_H_03	Beachcombover Barbers
+label	S_H_04	O'Sheas Barbers
+label	S_H_05	Herr Kutz Barber
+label	S_H_06	Hair On Hawick Barbers
+label	S_H_07	Herr Kutz Barber

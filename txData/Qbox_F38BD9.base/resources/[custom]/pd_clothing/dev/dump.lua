@@ -259,3 +259,23 @@ dev.jobs.dump = function(token, arg)
     print('[pd_clothing dev] dump finished: ' .. table.concat(summary, '; '))
     return files
 end
+
+-- The hair slot (component 2) alone, in the same format: dump_<sex>_c2.json, for the barber's data
+-- (tools/barber/dump.py hair). The clothing catalogue never reads it.
+--   python tools/fivem/rcon.py "pd_clothing_dev hair"
+dev.jobs.hair = function(token, arg)
+    local sexes = (arg == 'm' or arg == 'f') and { arg } or { 'm', 'f' }
+    local tagHashes = {}
+    for i, tag in ipairs(dev.tags) do tagHashes[i] = GetHashKey(tag) end
+    local files, summary = 0, {}
+    for _, sex in ipairs(sexes) do
+        withLocalPed(MODELS[sex], function(ped)
+            local data, key, items, named = dumpSlot(ped, sex, 2, false, tagHashes)
+            dev.send(token, ('dump_%s_%s.json'):format(sex, key), json.encode(data))
+            files = files + 1
+            summary[#summary + 1] = ('%s: %d hair items, %d with a name'):format(sex, items, named)
+        end)
+    end
+    print('[pd_clothing dev] hair finished: ' .. table.concat(summary, '; '))
+    return files
+end
