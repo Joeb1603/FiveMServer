@@ -350,7 +350,7 @@ CreateThread(function()
         if cur then
             local ped = PlayerPedId()
             if R.stage == 'idle' then
-                if playerOk() and not Prop.activityRunning and not Prop.tvBusy and not IsPauseMenuActive()
+                if playerOk() and not Prop.activityRunning and not Prop.tvBusy and not Prop.restBusy and not IsPauseMenuActive()
                     and not phoneOnScreen() and Drunk.alcohol() <= 9 then
                     local unit = unitHere(ped)
                     if unit then

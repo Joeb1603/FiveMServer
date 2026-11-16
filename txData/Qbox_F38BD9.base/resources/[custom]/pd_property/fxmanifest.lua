@@ -51,6 +51,7 @@ client_scripts {
     'client/activities.lua',
     'client/tv.lua',
     'client/radio.lua',
+    'client/rest.lua',
     'client/dev.lua',
     'PropertyMenu.net.dll', -- their script menus (C#/NativeUI, source in src/PropertyMenu)
 }

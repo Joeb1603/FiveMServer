@@ -397,6 +397,85 @@ class Activities(rockstar.Realty):
                     natives[k] = f
         return out
 
+    # ob_mp_bed_low.sc / ob_mp_bed_med.sc: one bed each, at their literal coordinates in the shared shells.
+    LITERAL_BEDS = {
+        "small": {"a": [262.9207, -1002.9797, -100.0086], "b": [261.0173, -1002.9797, -98.0086], "width": 2.0,
+                  "scene": [262.740, -1004.344, -99.575], "rot": [0.0, 0.0, -162.360]},
+        "medium": {"a": [349.0000, -997.3587, -100.5000], "b": [351.7400, -997.3587, -97.0000], "width": 2.0,
+                   "scene": [349.660, -996.183, -99.764], "rot": [0.0, 0.0, -3.960]},
+    }
+
+    def offset(self, prop: int, element: str) -> dict:
+        """GET_POSITION_AS_OFFSET_FOR_PROPERTY(prop, element, offset, base)."""
+        cell = self.ref(Struct())
+        self.run("GET_POSITION_AS_OFFSET_FOR_PROPERTY", prop, self.script.enums[element], cell,
+                 self.run("GET_BASE_PROPERTY_FROM_PROPERTY", prop))
+        out = rockstar.plain(cell.get())
+        return {"pos": out.get("vloc"), "rot": out.get("vrot")}
+
+    def interior_offset(self, prop: int, base: int, loc, rot) -> dict:
+        """GET_OFFSET_LOCATION_FOR_INTERIOR_VECTOR(prop, base, loc, rot): their literal base-shell vector on this property."""
+        out = rockstar.plain(self.run("GET_OFFSET_LOCATION_FOR_INTERIOR_VECTOR", prop, base, rscript.Vec(*loc), rscript.Vec(*rot)))
+        return {"pos": out.get("vloc"), "rot": out.get("vrot")}
+
+    def bed(self, prop: int) -> dict:
+        """The bed (ob_mp_bed_low / _med / _high.sc): its sides (box, scene) and animation dictionaries."""
+        size = self.kind(prop)["sizeName"]
+        if size in self.LITERAL_BEDS:
+            b = self.LITERAL_BEDS[size]
+            v = lambda x: {"x": x[0], "y": x[1], "z": x[2]}
+            return {"script": size, "sides": [{"a": v(b["a"]), "b": v(b["b"]), "width": b["width"], "scene": v(b["scene"]),
+                                                "rot": v(b["rot"]), "right": False, "dicts": ["mp_bedmid"]}]}
+        e = self.script.enums
+        house = rockstar.plain(self.script.globals["mpProperties"][prop]).get("house") or {}
+        bed = (house.get("activity") or {}).get(str(e["SAFEACT_BED"])) or {}
+        base = self.run("GET_BASE_PROPERTY_FROM_PROPERTY", prop)
+        width = 2.0
+        if base == e.get("PROPERTY_STILT_APT_5_BASE_A"):
+            width = 1.75
+        a, b, scene = (self.offset(prop, n) for n in ("MP_PROP_ELEMENT_BED_TRIGGER_AREA_A_R", "MP_PROP_ELEMENT_BED_TRIGGER_AREA_B_R",
+                                                         "MP_PROP_ELEMENT_BED_SCENE_R"))
+        return {"script": "high", "sides": [
+            {"a": bed.get("vareabvec"), "b": bed.get("vareaavec"), "width": width, "scene": bed.get("vscenevec"),
+             "rot": bed.get("vscenerot"), "right": False, "dicts": [f"anim@mp_bedmid@left_var_0{i}" for i in range(1, 5)]},
+            {"a": a["pos"], "b": b["pos"], "width": width, "scene": scene["pos"], "rot": scene["rot"], "right": True,
+             "dicts": [f"anim@mp_bedmid@right_var_0{i}" for i in range(1, 5)]},
+        ]}
+
+    # ob_mp_shower_med.sc's literal base-shell vectors for the stilt houses' different scene, and the exit camera
+    # each base shell switches to after the shower (GET_OFFSET_LOCATION_FOR_INTERIOR_VECTOR on the property).
+    SHOWER_STILT = {
+        "PROPERTY_STILT_APT_5_BASE_A": {"scene": ([122.499, 551.150, 179.706], [0.0, 0.0, -143.500]),
+                                        "exit": ([121.346, 551.242, 179.769], [0.0, 0.0, -109.500])},
+        "PROPERTY_STILT_APT_1_BASE_B": {"scene": ([-167.322, 490.492, 133.015], [0.0, 0.0, -107.000]),
+                                        "exit": ([-168.235, 490.142, 133.040], [0.0, 0.0, -107.000])},
+    }
+    SHOWER_EXIT_CAM = {
+        "PROPERTY_STILT_APT_1_BASE_B": ([-166.5047, 495.4067, 134.3412], [-0.8419, 0.0, 152.6515]),
+        "PROPERTY_STILT_APT_5_BASE_A": ([123.8405, 555.7748, 181.1385], [-7.5952, 0.0, 142.9223]),
+        "PROPERTY_CUSTOM_APT_1_BASE": ([-806.3640, 332.1782, 191.4045], [-5.8699, 0.0, -34.4544]),
+        "PROPERTY_HIGH_APT_1": ([-785.8720, 333.6375, 201.9363], [-5.6634, 0.0138, 137.4976]),
+        "PROPERTY_MEDIUM_APT_1": ([346.7920, -993.2576, -97.8206], [-32.4215, 0.0966, -149.9743]),
+        "PROPERTY_LOW_APT_1": ([257.0706, -999.8622, -98.1861], [-12.4860, -0.0615, 118.1023]),
+    }
+
+    def shower(self, prop: int) -> dict:
+        """The shower (ob_mp_shower_med.sc): mpProperties[prop].house.activity[SAFEACT_SHOWER] and their special cases."""
+        e = self.script.enums
+        house = rockstar.plain(self.script.globals["mpProperties"][prop]).get("house") or {}
+        data = dict((house.get("activity") or {}).get(str(e["SAFEACT_SHOWER"])) or {})
+        if not data.get("vscenevec"):
+            return {}
+        base = self.run("GET_BASE_PROPERTY_FROM_PROPERTY", prop)
+        name = next((n for n in list(self.SHOWER_STILT) + list(self.SHOWER_EXIT_CAM) if e.get(n) == base), None)
+        if name in self.SHOWER_STILT:
+            data["stiltScene"] = self.interior_offset(prop, base, *self.SHOWER_STILT[name]["scene"])
+            data["stiltExit"] = self.interior_offset(prop, base, *self.SHOWER_STILT[name]["exit"])
+        if name in self.SHOWER_EXIT_CAM:
+            data["exitTimerCam"] = self.interior_offset(prop, base, *self.SHOWER_EXIT_CAM[name])
+        data["plastic"] = self.kind(prop)["sizeName"] in ("small", "medium")
+        return data
+
     def kind(self, prop: int) -> dict:
         """The property tests their activity code branches on."""
         e = self.script.enums
@@ -487,7 +566,7 @@ def everything(ask: "Activities") -> dict:
         for variation in (range(1, 9) if custom else [0]):
             ask.setup(prop, variation)
             found = ask.which()
-            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess(), "tv": ask.tv(), "radio": ask.radio()}
+            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess(), "tv": ask.tv(), "radio": ask.radio(), "bed": ask.bed(prop), "shower": ask.shower(prop)}
             entry.update(ask.props())
             key = f"{prop}:{variation}" if custom else str(prop)
             out["properties"][key] = entry
@@ -517,6 +596,8 @@ def main() -> None:
         print("mess:", json.dumps(ask.mess()))
         print("tv:", json.dumps(ask.tv()))
         print("radio:", json.dumps(ask.radio()))
+        print("bed:", json.dumps(ask.bed(prop)))
+        print("shower:", json.dumps(ask.shower(prop)))
         for proc in found:
             print(json.dumps(ask.activity(proc), indent=None)[:1500])
         print(json.dumps(ask.props(), indent=None)[:4000])
