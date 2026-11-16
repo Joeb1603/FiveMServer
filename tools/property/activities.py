@@ -476,6 +476,12 @@ class Activities(rockstar.Realty):
         data["plastic"] = self.kind(prop)["sizeName"] in ("small", "medium")
         return data
 
+    def wardrobe(self, prop: int) -> dict:
+        """The wardrobe (wardrobe_mp.sc launched by the interior): their GET_PROPERTY_WARDROBE_LOCATION, kept in
+        mpProperties[prop].house."""
+        house = rockstar.plain(self.script.globals["mpProperties"][prop]).get("house") or {}
+        return {"pos": house.get("vwardrobeloc"), "heading": house.get("fwardrobeheading")}
+
     def kind(self, prop: int) -> dict:
         """The property tests their activity code branches on."""
         e = self.script.enums
@@ -566,7 +572,7 @@ def everything(ask: "Activities") -> dict:
         for variation in (range(1, 9) if custom else [0]):
             ask.setup(prop, variation)
             found = ask.which()
-            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess(), "tv": ask.tv(), "radio": ask.radio(), "bed": ask.bed(prop), "shower": ask.shower(prop)}
+            entry = {"activities": [ask.activity(proc) for proc in found], "kind": ask.kind(prop), "mess": ask.mess(), "tv": ask.tv(), "radio": ask.radio(), "bed": ask.bed(prop), "shower": ask.shower(prop), "wardrobe": ask.wardrobe(prop)}
             entry.update(ask.props())
             key = f"{prop}:{variation}" if custom else str(prop)
             out["properties"][key] = entry
@@ -598,6 +604,7 @@ def main() -> None:
         print("radio:", json.dumps(ask.radio()))
         print("bed:", json.dumps(ask.bed(prop)))
         print("shower:", json.dumps(ask.shower(prop)))
+        print("wardrobe:", json.dumps(ask.wardrobe(prop)))
         for proc in found:
             print(json.dumps(ask.activity(proc), indent=None)[:1500])
         print(json.dumps(ask.props(), indent=None)[:4000])

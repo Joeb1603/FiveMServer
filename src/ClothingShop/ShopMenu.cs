@@ -49,6 +49,13 @@ namespace ClothingShop
 
         // ---- session state ----
         private bool open;
+        // The apartment wardrobe (wardrobe_mp.sc): only owned clothes, free, plus Online's saved outfits.
+        private bool wardrobeMode, paused;
+        private UIMenu outfitsMenu, saveMenu;
+        private const int OutfitSlots = 20;           // MAX_CUSTOM_OUTFIT_SLOTS_FOR_PLAYER
+        private readonly string[] outfitNames = new string[OutfitSlots];
+        private readonly List<int> outfitRows = new List<int>();
+        private int confirmSlot = -1;
         private int tier, cash, bank;
         private string version, brand;
         private Catalog catalog;
@@ -72,7 +79,10 @@ namespace ClothingShop
 
         public ShopMenu()
         {
-            EventHandlers["pd_clothing:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
+            EventHandlers["pd_clothing:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
+            EventHandlers["pd_clothing:cs:outfits"] += new Action<dynamic>(arg => { ParseOutfits(arg); if (open && wardrobeMode) FillOutfits(); });
+            EventHandlers["pd_clothing:cs:refresh"] += new Action(OnRefresh);
+            EventHandlers["pd_clothing:cs:pause"] += new Action<dynamic>(arg => { paused = arg == true; });
             EventHandlers["pd_clothing:cs:buyResult"] += new Action<dynamic, dynamic, dynamic, dynamic>(OnBuyResult);
             EventHandlers["pd_clothing:cs:close"] += new Action<dynamic>(reason => Close(false));
             EventHandlers["pd_clothing:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
@@ -92,11 +102,15 @@ namespace ClothingShop
         // =================================================================================================
 
         private async void OnOpen(dynamic tierArg, dynamic brandArg, dynamic bannerArg, dynamic sexArg, dynamic versionArg,
-            dynamic ownedArg, dynamic cashArg, dynamic bankArg, dynamic buildArg)
+            dynamic ownedArg, dynamic cashArg, dynamic bankArg, dynamic buildArg, dynamic modeArg, dynamic outfitsArg)
         {
             if (open) Close(false);
             try
             {
+                wardrobeMode = (modeArg as string) == "wardrobe";
+                paused = false;
+                confirmSlot = -1;
+                ParseOutfits(outfitsArg);
                 tier = Int(tierArg);
                 brand = (string)brandArg;
                 string banner = (string)bannerArg;
@@ -113,9 +127,12 @@ namespace ClothingShop
                 // Rockstar's equip code only swaps in an under-layer the player owns (a closed collar under a tie).
                 catalog.IsOwned = i => owned.Contains(i.Key) || (i.Flags & Catalog.FlagStarter) != 0;
 
-                RequestStreamedTextureDict(banner, false);
-                int deadline = GetGameTimer() + 2000;
-                while (!HasStreamedTextureDictLoaded(banner) && GetGameTimer() < deadline) await Delay(0);
+                if (!string.IsNullOrEmpty(banner))
+                {
+                    RequestStreamedTextureDict(banner, false);
+                    int deadline = GetGameTimer() + 2000;
+                    while (!HasStreamedTextureDictLoaded(banner) && GetGameTimer() < deadline) await Delay(0);
+                }
 
                 // Make the look the player walked in with right (worn before the rules, or from vMenu):
                 // a top gets the arms and under-layer it was measured with, clashing accessories come
@@ -242,6 +259,7 @@ namespace ClothingShop
             pool = new MenuPool();
             lists.Clear();
             shots.Clear();
+            if (wardrobeMode) { BuildWardrobe(); return; }
 
             main = new UIMenu("", brand.ToUpperInvariant(), new System.Drawing.PointF(0, 0), banner, banner, false);
             Setup(main, brand);
@@ -278,6 +296,114 @@ namespace ClothingShop
             }
 
             pool.RefreshIndex();
+        }
+
+        // ---- the apartment wardrobe -------------------------------------------------------------------
+
+        /// <summary>Their wardrobe: the player's name as the header (INIT_PIM_MENU_HEADER), the outfits, then
+        /// every menu of owned clothes.</summary>
+        private void BuildWardrobe()
+        {
+            main = new UIMenu(GetPlayerName(PlayerId()), "WARDROBE");
+            Setup(main, "Wardrobe");
+            pool.Add(main);
+            shots[main] = ShopCamera.Shot.Full;
+
+            outfitsMenu = pool.AddSubMenu(main, "Outfits", "Your saved outfits.");
+            Setup(outfitsMenu, "Outfits");
+            shots[outfitsMenu] = ShopCamera.Shot.Full;
+            outfitsMenu.OnItemSelect += (sender, item, index) =>
+            {
+                if (index < 0 || index >= outfitRows.Count || outfitRows[index] < 0) return;
+                TriggerEvent("pd_clothing:lua:outfit", "wear", outfitRows[index], "");
+            };
+
+            saveMenu = pool.AddSubMenu(main, "Save Outfit", "Save what you are wearing as an outfit.");
+            Setup(saveMenu, "Save Outfit");
+            shots[saveMenu] = ShopCamera.Shot.Full;
+            saveMenu.AddInstructionalButton(new InstructionalButton(Control.FrontendX, "Rename"));
+            saveMenu.AddInstructionalButton(new InstructionalButton(Control.FrontendY, "Delete"));
+            for (int i = 0; i < OutfitSlots; i++) saveMenu.AddItem(new UIMenuItem("", ""));
+            saveMenu.OnItemSelect += (sender, item, index) => OnSaveSlot(index);
+            FillOutfits();
+
+            foreach (var menuName in Catalog.MenuOrder)
+            {
+                var sub = pool.AddSubMenu(main, menuName, "Your " + menuName.ToLowerInvariant() + ".");
+                NewList(sub, menuName, null, true); // filled each time it opens (ownership changes)
+            }
+            pool.RefreshIndex();
+        }
+
+        private void ParseOutfits(dynamic arg)
+        {
+            for (int i = 0; i < OutfitSlots; i++) outfitNames[i] = null;
+            foreach (var line in ((arg as string) ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = line.Split(new[] { '\t' }, 2);
+                int slot;
+                if (parts.Length == 2 && int.TryParse(parts[0], out slot) && slot >= 0 && slot < OutfitSlots) outfitNames[slot] = parts[1];
+            }
+        }
+
+        private void FillOutfits()
+        {
+            if (outfitsMenu == null) return;
+            int keep = outfitsMenu.CurrentSelection;
+            outfitsMenu.Clear();
+            outfitRows.Clear();
+            for (int i = 0; i < OutfitSlots; i++)
+            {
+                if (outfitNames[i] == null) continue;
+                outfitsMenu.AddItem(new UIMenuItem(outfitNames[i], "Put this outfit on."));
+                outfitRows.Add(i);
+            }
+            if (outfitRows.Count == 0)
+            {
+                outfitsMenu.AddItem(new UIMenuItem("No outfits saved", "Save one in Save Outfit.") { Enabled = false });
+                outfitRows.Add(-1);
+            }
+            outfitsMenu.CurrentSelection = Math.Max(0, Math.Min(keep, outfitsMenu.MenuItems.Count - 1));
+            for (int i = 0; i < OutfitSlots; i++)
+            {
+                var item = saveMenu.MenuItems[i];
+                item.Text = outfitNames[i] ?? "Empty";               // CSHOP_EMPTY
+                item.Description = i == confirmSlot ? "Are you sure you want to overwrite this outfit?" // CSHOP_SLOT_CONF
+                    : outfitNames[i] == null ? "Save your outfit here." : "Save over this outfit.";
+            }
+            saveMenu.UpdateDescription();
+        }
+
+        /// <summary>Their save: an empty slot saves (Lua asks the name on the game's keyboard), a used one asks
+        /// to confirm first.</summary>
+        private void OnSaveSlot(int slot)
+        {
+            if (slot < 0 || slot >= OutfitSlots) return;
+            if (outfitNames[slot] != null && confirmSlot != slot) { confirmSlot = slot; FillOutfits(); return; }
+            confirmSlot = -1;
+            FillOutfits();
+            TriggerEvent("pd_clothing:lua:outfit", "save", slot, outfitNames[slot] ?? "");
+        }
+
+        private void OutfitKeys()
+        {
+            if (saveMenu == null || !saveMenu.Visible) { if (confirmSlot >= 0) { confirmSlot = -1; FillOutfits(); } return; }
+            int slot = saveMenu.CurrentSelection;
+            if (confirmSlot >= 0 && confirmSlot != slot) { confirmSlot = -1; FillOutfits(); }
+            if (slot < 0 || slot >= OutfitSlots || outfitNames[slot] == null) return;
+            if (IsControlJustPressed(2, (int)Control.FrontendY)) TriggerEvent("pd_clothing:lua:outfit", "delete", slot, outfitNames[slot]);
+            else if (IsControlJustPressed(2, (int)Control.FrontendX)) TriggerEvent("pd_clothing:lua:outfit", "rename", slot, outfitNames[slot]);
+        }
+
+        /// <summary>An outfit was put on by Lua: take the look afresh (as on opening).</summary>
+        private void OnRefresh()
+        {
+            if (!open) return;
+            committed = Look.Capture(Ped).Normalized(catalog);
+            committed.NoteNow(catalog);
+            committed.Apply(Ped);
+            lastMenu = null;
+            TriggerEvent("pd_clothing:lua:dirty");
         }
 
         private ListMenu NewList(UIMenu menu, string menuName, string group, bool wardrobe)
@@ -499,9 +625,11 @@ namespace ClothingShop
         private async Task OnTick()
         {
             if (!open) return;
-            pool.ProcessMenus();
-            DrawMoney();
             camera.Update(Ped);
+            if (paused) return;                         // the game's keyboard is up (naming an outfit)
+            pool.ProcessMenus();
+            if (!wardrobeMode) DrawMoney();
+            else OutfitKeys();
             Poll();
             await Task.FromResult(0);
         }

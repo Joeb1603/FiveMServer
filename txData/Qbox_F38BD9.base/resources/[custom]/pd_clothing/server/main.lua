@@ -71,8 +71,23 @@ end
 local function endSession(src)
     local session = sessions[src]
     if not session then return end
-    spotsInUse[('%d:%d'):format(session.shop, session.spot)] = nil
+    if session.spot then spotsInUse[('%d:%d'):format(session.shop, session.spot)] = nil end
     sessions[src] = nil
+end
+
+function Clothing.sessionOf(src) return sessions[src] end
+
+--- The apartment wardrobe's session (server/wardrobe.lua checks where the player is): owned clothes only.
+function Clothing.openWardrobe(src, citizenid, ped)
+    local sex = sexOf(ped)
+    if not sex then return nil, 'Only your own character can change clothes.' end
+    local catalog = Clothing.catalog[sex]
+    if not catalog then return nil, 'No catalogue.' end
+    sessions[src] = { wardrobe = true, sex = sex, citizenid = citizenid }
+    local keys = {}
+    for key in pairs(ownedFor(citizenid)) do keys[#keys + 1] = key end
+    for _, key in ipairs(catalog.starters) do keys[#keys + 1] = key end
+    return { sex = sex, owned = table.concat(keys, '\n'), version = catalog.version, cash = 0, bank = 0 }
 end
 
 -- ---- callbacks -------------------------------------------------------------------------------------
@@ -133,7 +148,7 @@ end)
 
 lib.callback.register('pd_clothing:buy', function(src, key, expectedPrice, version)
     local session = sessions[src]
-    if not session then return false, 'You are not in a shop.' end
+    if not session or session.wardrobe then return false, 'You are not in a shop.' end
     local catalog = Clothing.catalog[session.sex]
     if version ~= catalog.version then return false, 'The shop stock changed. Leave and come back in.' end
     local item = type(key) == 'string' and catalog.items[key]

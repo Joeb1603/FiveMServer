@@ -378,6 +378,20 @@ CreateThread(function()
                     break
                 end
             end
+            -- the wardrobe (wardrobe_mp.sc): their WARD_TRIG at its spot; pd_clothing runs the menu
+            local w = cur.entry.wardrobe
+            if sleep ~= 0 and w and w.pos and GetResourceState('pd_clothing') == 'started' then
+                local wp = v3(w.pos)
+                if #(GetEntityCoords(ped) - wp) < 1.2 then
+                    sleep = 0
+                    BeginTextCommandDisplayHelp('WARD_TRIG')            -- "Press ~a~ to change clothes."
+                    AddTextComponentSubstringPlayerName('~INPUT_CONTEXT~')
+                    EndTextCommandDisplayHelp(0, false, false, -1)
+                    if IsControlJustPressed(0, C.CONTEXT) then
+                        exports.pd_clothing:openWardrobe(wp.x, wp.y, wp.z, (w.heading or 0.0) + 0.0)
+                    end
+                end
+            end
             local sh = cur.entry.shower
             if sleep ~= 0 and sh and sh.vareaavec then
                 -- IS_TRIGGER_AREA_OK at the bathroom's middle, alone in the bathroom
@@ -413,6 +427,10 @@ exports('devRest', function(what, arg)
         local side = cur.entry.bed.sides[arg or 1]
         local m = (v3(side.a) + v3(side.b)) * 0.5
         SetEntityCoords(PlayerPedId(), m.x, m.y, m.z - 0.5, false, false, false, false)
+        return true
+    elseif what == 'wardrobe' then
+        local w = v3(cur.entry.wardrobe.pos)
+        SetEntityCoords(PlayerPedId(), w.x, w.y, w.z, false, false, false, false)
         return true
     elseif what == 'shower' then
         local sh = cur.entry.shower

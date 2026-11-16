@@ -143,3 +143,20 @@ AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     for _, inst in pairs(Instances.all()) do Activities.instanceClosed(inst) end
 end)
+
+--- The apartment wardrobe (pd_clothing asks): the player is in the apartment part of an instance and stands
+--- at its wardrobe (their GET_PROPERTY_WARDROBE_LOCATION, data/activities.json `wardrobe`).
+local wardrobeData
+exports('wardrobeAt', function(src)
+    local inst = Instances.of(src)
+    if not inst or inst.members[src] ~= 'house' then return false end
+    if not wardrobeData then
+        local raw = LoadResourceFile(GetCurrentResourceName(), 'data/activities.json')
+        wardrobeData = raw and json.decode(raw) or { properties = {} }
+    end
+    local entry = wardrobeData.properties[('%d:%d'):format(inst.property, inst.variation or 0)]
+        or wardrobeData.properties[tostring(inst.property)]
+    local w = entry and entry.wardrobe and entry.wardrobe.pos
+    if not w then return false end
+    return #(GetEntityCoords(GetPlayerPed(src)) - vector3(w.x, w.y, w.z)) < 3.0
+end)

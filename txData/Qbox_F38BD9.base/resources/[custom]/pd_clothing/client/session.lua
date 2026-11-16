@@ -56,7 +56,7 @@ local function finish(how)
     end
     -- Bought or changed something: save it, also when the session was cut short (it is paid for).
     if s.dirty and DoesEntityExist(s.ped) then saveLook(s.ped) end
-    if how == 'leave' then placePed(s.ped, s.returnTo) end
+    if how == 'leave' and s.mode ~= 'wardrobe' then placePed(s.ped, s.returnTo) end
     DoScreenFadeIn(FADE_MS)
 end
 
@@ -101,6 +101,41 @@ function Clothing.enter(shop)
     s.menu = true
     DoScreenFadeIn(FADE_MS)
 end
+
+--- The apartment wardrobe (pd_property, at the wardrobe of an apartment the player is in): the player stands
+--- at their wardrobe spot facing it, the menu shows owned clothes and the saved outfits, nothing is bought.
+function Clothing.enterWardrobe(spot)
+    if session then return end
+    local ok, reason = canEnter()
+    if not ok then return notify(reason, 'error') end
+    local entered, data = lib.callback.await('pd_clothing:enterWardrobe', false)
+    if not entered then return notify(data or 'You cannot change right now.', 'error') end
+    local ped = cache.ped
+    local here = GetEntityCoords(ped)
+    session = {
+        shop = { tier = 0, brand = 'Wardrobe', banner = '' }, mode = 'wardrobe', spot = spot, ped = ped, data = data,
+        returnTo = vec4(here.x, here.y, here.z, GetEntityHeading(ped)),
+    }
+    fadeOut()
+    setFrozen(ped, true)
+    ClearPedTasksImmediately(ped)
+    placePed(ped, spot)
+    local s = session
+    local opened, why = Clothing.menuOpen(s)
+    if session ~= s then
+        if opened then Clothing.menuClose('abort') end
+        return
+    end
+    if not opened then
+        notify(why, 'error')
+        session.busy = true
+        return finish('leave')
+    end
+    s.menu = true
+    DoScreenFadeIn(FADE_MS)
+end
+
+function Clothing.inWardrobe() return session ~= nil and session.mode == 'wardrobe' end
 
 function Clothing.leave()
     if not session or session.busy then return end

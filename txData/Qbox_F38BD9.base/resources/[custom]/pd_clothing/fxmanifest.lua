@@ -22,6 +22,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/catalog.lua',
     'server/main.lua',
+    'server/wardrobe.lua', -- the apartment wardrobe and saved outfits (pd_property)
     'server/migrate.lua', -- console-only `pd_clothing_migrate`
     'dev/dev_server.lua', -- dev tooling (probe + data dump); inert unless `set pd_devbridge true`
 }
@@ -29,6 +30,7 @@ server_scripts {
 client_scripts {
     'client/session.lua',
     'client/bridge.lua',
+    'client/outfits.lua', -- the apartment wardrobe and saved outfits
     'client/shops.lua',
     'client/fix.lua',
     'client/barber.lua', -- a hat that doesn't go over the new hairstyle stays off after the barber

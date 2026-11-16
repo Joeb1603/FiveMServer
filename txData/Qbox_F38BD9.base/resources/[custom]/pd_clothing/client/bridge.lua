@@ -23,7 +23,7 @@ function Clothing.menuOpen(s)
     end)
     local shop, data = s.shop, s.data
     TriggerEvent('pd_clothing:cs:open', shop.tier, shop.brand, shop.banner, data.sex, data.version, data.owned,
-        data.cash, data.bank, GetGameBuildNumber())
+        data.cash, data.bank, GetGameBuildNumber(), s.mode or 'shop', data.outfits or '')
     local result = Citizen.Await(p)
     waiting = nil
     return result[1], result[2]
