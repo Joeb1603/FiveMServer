@@ -89,6 +89,63 @@ exports('outfits', function()
 end)
 exports('wearOutfit', function(slot) return wear(slot) end)
 
+-- The interaction menu's Style > Accessories: what the character owns per group, and putting one on or taking
+-- a group off, by the shops' try-on rules (C#: client side of ClothingShop.net.dll, Accessories.cs).
+local accessoryWait, accessoryReq = {}, 0
+AddEventHandler('pd_clothing:lua:accessories', function(req, text)
+    local p = accessoryWait[req]
+    if p then accessoryWait[req] = nil p:resolve({ text }) end
+end)
+AddEventHandler('pd_clothing:lua:accessory', function(req, ok, message)
+    local p = accessoryWait[req]
+    if p then accessoryWait[req] = nil p:resolve({ ok, message }) end
+end)
+
+local function askCs(event, ...)
+    accessoryReq = accessoryReq + 1
+    local req = accessoryReq
+    local p = promise.new()
+    accessoryWait[req] = p
+    SetTimeout(3000, function() if accessoryWait[req] then accessoryWait[req] = nil p:resolve({}) end end)
+    TriggerEvent(event, req, ...)
+    return table.unpack(Citizen.Await(p))
+end
+
+local function owned()
+    local data = lib.callback.await('pd_clothing:ownedKeys', false)
+    return data
+end
+
+--- { { name = 'Glasses', items = { {key, name}... }, worn = key or nil }, ... } in their menu's order.
+exports('accessories', function()
+    local data = owned()
+    if not data then return {} end
+    local text = askCs('pd_clothing:cs:accessories', data.sex, GetGameBuildNumber(), data.owned) or ''
+    local groups, byName = {}, {}
+    for _, name in ipairs({ 'Glasses', 'Hats', 'Masks', 'Earrings', 'Watches', 'Bracelets' }) do
+        byName[name] = { name = name, items = {} }
+        groups[#groups + 1] = byName[name]
+    end
+    for line in text:gmatch('[^\n]+') do
+        local a, b, c = line:match('^([^\t]+)\t([^\t]+)\t(.*)$')
+        if a == 'worn' and byName[b] then byName[b].worn = c
+        elseif a and byName[a] then table.insert(byName[a].items, { key = b, name = c }) end
+    end
+    return groups
+end)
+
+--- Puts accessory `key` on, or takes group `none:<Group>` off; saves the look. Returns ok, message.
+exports('wearAccessory', function(key)
+    local data = owned()
+    if not data then return false, 'Your character is not loaded.' end
+    local ok, message = askCs('pd_clothing:cs:accessory', data.sex, GetGameBuildNumber(), data.owned, key)
+    if ok then
+        local ped = PlayerPedId()
+        TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped))
+    end
+    return ok == true, message
+end)
+
 -- The apartment wardrobe (pd_property calls this when the player presses E at it).
 exports('openWardrobe', function(x, y, z, heading)
     CreateThread(function() Clothing.enterWardrobe(vec4(x, y, z, heading)) end)

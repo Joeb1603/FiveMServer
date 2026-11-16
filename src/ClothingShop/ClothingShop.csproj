@@ -46,6 +46,7 @@
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Accessories.cs" />
     <Compile Include="Catalog.cs" />
     <Compile Include="Look.cs" />
     <Compile Include="ShopCamera.cs" />

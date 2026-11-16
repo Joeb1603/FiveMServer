@@ -87,6 +87,14 @@ lib.callback.register('pd_clothing:enterWardrobe', function(src)
     return true, data
 end)
 
+lib.callback.register('pd_clothing:ownedKeys', function(src)
+    local citizenid = citizenidOf(src)
+    local model = GetEntityModel(GetPlayerPed(src))
+    local sex = model == GetHashKey('mp_m_freemode_01') and 'm' or model == GetHashKey('mp_f_freemode_01') and 'f' or nil
+    if not citizenid or not sex then return nil end
+    return { sex = sex, owned = Clothing.ownedKeys(citizenid, sex) }
+end)
+
 lib.callback.register('pd_clothing:outfits', function(src)
     local citizenid = citizenidOf(src)
     return citizenid and names(citizenid) or ''

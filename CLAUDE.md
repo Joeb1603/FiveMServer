@@ -9,6 +9,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 - GTA Online's barber shops (`pd_barber`), whose barbers can be held up too.
 - GTA Online's phone and internet (`pd_phone`): the iFruit on the Up key, held in the hand as in story mode; every website as in Online. Dynasty 8's apartments and garages and the car websites' cars can really be bought (`pd_property`); buying anything else ends on that site's "Purchase Failed" page.
 - GTA Online's apartments and garages (`pd_property`): bought at the building's For Sale sign or on Dynasty 8, walked into through their door cutscene, each owner's copy in its own routing bucket; garages store any street car driven in (or bought on a car website) and give it back as your personal vehicle. There is no car dealer: cars come from the street and the websites, as in Online.
+- GTA Online's Interaction Menu on M (`pd_interaction`), cut down: Style (Accessories, Outfit) and Kill Yourself.
 - Dying respawns you at the PD instantly: no downed state, no hospital, nothing lost.
 - Vanilla-feeling gameplay: no vehicle keys or hotwiring, no bleeding or injuries, no hunger, thirst or stress, the normal weapon wheel and weapon pickups. (vMenu was removed on 2026-11-16: see "vMenu removed" below.)
 
@@ -19,7 +20,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `UltimateQBX/` | FXServer binaries (`FXServer.exe` starts txAdmin) |
 | `txData/default/` | txAdmin profile; logs in `txData/default/logs/` (`fxserver.log` = server console) |
 | `txData/Qbox_F38BD9.base/` | **The live server data**: `server.cfg`, `ox.cfg`, `resources/` |
-| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `pd_clothing`, `pd_guns`, `pd_robbery`, `pd_carmod`, `pd_tattoo`, `pd_barber`, `pd_phone`, `pd_property`, `pd_devbridge` (dev only) |
+| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `pd_clothing`, `pd_guns`, `pd_robbery`, `pd_carmod`, `pd_tattoo`, `pd_barber`, `pd_phone`, `pd_property`, `pd_interaction`, `pd_devbridge` (dev only) |
 | `tools/fivem/` | Dev tooling: RCON, devexec, log readers, lint (see "Live testing") |
 | `tools/clothing/` | Clothing-shop data tooling: raw game dump, the interpreter that runs Rockstar's shop rules, in-game photo measurements, catalogue builder, report, and the plan (`PLAN.md`) |
 | `src/CharacterCreator/` | C# source for the creator (built DLL is copied into `[custom]/CharacterCreator`) |
@@ -33,7 +34,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `src/TattooShop/` | C# source for the tattoo parlour's menu and camera (built DLL is copied into `[custom]/pd_tattoo`) |
 | `tools/barber/` | Barber shop data tooling: what Rockstar's barber script answered, the game's colours, our rules, the builder, the menu driver, report and plan (`PLAN.md`) |
 | `tools/property/` | Apartments and garages data tooling: the game's metadata positions (`dump.py`), Online's property table and every property data function and cutscene of theirs tabulated (`rockstar.py`), our rules, the builder, report and plan (`PLAN.md`) |
-| `src/PropertyMenu/` | C# source of the property script menus (one generic NativeUI menu the Lua fills; built DLL is copied into `[custom]/pd_property`) |
+| `src/PropertyMenu/` | C# source of the generic script menu (one NativeUI menu the Lua fills; its events are named after the resource it runs in; the built DLL is copied into `[custom]/pd_property` and `[custom]/pd_interaction`) |
 | `tools/phone/` | Phone and browser data tooling: what Rockstar's phone and internet scripts send the game's movies (recorded), the game's DLC vehicle list, our rules, the builder, the drive script, report and plan (`PLAN.md`) |
 | `src/BarberShop/` | C# source for the barber's menu, colour bar and browse camera (built DLL is copied into `[custom]/pd_barber`) |
 | `backups/pre-pd-changes/` | Untouched originals of every Qbox/ox/vMenu file we edited (same relative paths) |
@@ -542,6 +543,16 @@ The plan is `tools/property/PLAN.md` (its "Status" section says what is built, c
   - Their activity scenes take map objects (`GET_CLOSEST_OBJECT_OF_TYPE`), which only exist once the interior has streamed in: the search waits for them (up to 10 s).
   - `devGoto` puts the player on the entrance, where the normal walk-in starts by itself: calling `devEnter` as well runs a second entry whose failure leaves the client thinking it is outside.
   - The interpreter learned two things their compiler accepts: keywords in any case (`BREAk`, which used to fall through to the next `CASE`: Dynasty 8 Executive's fourth office was named "Clubhouse 1" until then; the phone data was rebuilt) and `120.00.7307` read as 120.0.
+
+## `pd_interaction` (GTA Online's Interaction Menu)
+
+Their `AM_PI_MENU.sc` / `am_pi_menu_header.sch` and Kill Yourself from `freemode_header.sch`, cut down to Joe's rows. M (their `INPUT_INTERACTION_MENU`, 244, read directly) opens it with the player's name as the title; Backspace goes back, M again closes. Not while the phone is up or `invBusy`.
+
+- **Style** (`PIM_TSTYL`, which this build's text calls "Appearance") > **Accessories** (`PIM_UACCE`: glasses, hats, masks, earrings, watches, bracelets the character owns; left / right picks "None" or an owned item, Enter puts it on or takes the slot off with the clothes shops' try-on rules: pd_clothing's `Accessories.cs` through `exports.pd_clothing:accessories()` / `wearAccessory(key)`, then the look is saved) and **Outfit** (`PIM_TOUTF`: left / right picks a saved outfit, Enter wears it: `exports.pd_clothing:outfits()` / `wearOutfit(slot)`).
+- **Kill Yourself** (`PIM_TKILS`, `$500`): greyed out inside a property, without control or within the cooldown (their `CAN_PLAYER_USE_KILL_YOURSELF`, the parts that apply). The server (`pd_interaction:killYourself`) checks the 5-minute cooldown per character (tunable `isuicidecooldown`), takes `KILL_YOURSELF_COST_NORMAL` ($500, or the cash there is) and runs `exports.pd_property:impound(src)` (their `IMPOUND_PV_ON_KILL_YOURSELF`: a wanted owner in their personal vehicle). The client plays `MP_SUICIDE` `PISTOL` (with a pistol that has ammo, firing at their `Fire` event) or `PILL`, ragdolls at their phase (0.365 / 0.536) and dies; in a vehicle, deep water, the air or a ragdoll it dies at once. pd_core's respawn does the rest.
+- Rows are drawn by `PropertyMenu.net.dll` (the same DLL as pd_property's, events `pd_interaction:cs:*` / `pd_interaction:lua:*`); left / right are read in Lua (`lr` handlers in `client/main.lua`). Text in `< >` is swallowed by GTA's text formatting: the picked item is shown as plain text on the right.
+- Dev: `exports.pd_interaction:devOpen()`, `devState()` (cooldown left, `canKill`).
+- **Not done yet:** Apartment Style (needs the custom apartments' style IPLs in pd_property first), Invite to Apartment, Helmet Visor, Hood and Jacket (need pd_clothing's alternate forms: their `SET_HOODED_JACKET_STATE` per top, measured).
 
 ## CharacterCreator (C# / NativeUI, `src/CharacterCreator`)
 

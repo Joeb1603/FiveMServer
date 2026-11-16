@@ -13,8 +13,8 @@ namespace PropertyMenu
     /// drawn with NativeUI. pd_property's Lua decides the rows and what a choice does (their SETUP_* and
     /// HANDLE_* procedures); this only draws and reports the player's keys.
     ///
-    /// Events: Lua -> C#  pd_property:cs:menu (id, title, rows, index)  pd_property:cs:close  pd_property:cs:dev
-    ///         C# -> Lua  pd_property:lua:menu (id, action, index)  action: select / back / hover
+    /// Events: Lua -> C#  <resource>:cs:menu (id, title, rows, index)  <resource>:cs:close  <resource>:cs:dev
+    ///         C# -> Lua  <resource>:lua:menu (id, action, index)  action: select / back / hover
     /// </summary>
     public class ScriptMenu : BaseScript
     {
@@ -25,12 +25,14 @@ namespace PropertyMenu
         private bool open;
 
         private static int Int(dynamic v) => Convert.ToInt32(v, CultureInfo.InvariantCulture);
+        // Events are named after the resource the DLL runs in (pd_property, pd_interaction), so each has its own.
+        private static readonly string Res = GetCurrentResourceName();
 
         public ScriptMenu()
         {
-            EventHandlers["pd_property:cs:menu"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnMenu);
-            EventHandlers["pd_property:cs:close"] += new Action(Close);
-            EventHandlers["pd_property:cs:dev"] += new Action<dynamic>(OnDev);
+            EventHandlers[Res + ":cs:menu"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnMenu);
+            EventHandlers[Res + ":cs:close"] += new Action(Close);
+            EventHandlers[Res + ":cs:dev"] += new Action<dynamic>(OnDev);
             Exports.Add("menuState", new Func<string>(() => open && menu != null
                 ? $"{id} {menu.CurrentSelection}/{menu.MenuItems.Count}" : "closed"));
         }
@@ -64,9 +66,9 @@ namespace PropertyMenu
             }
             menu.OnItemSelect += (sender, item, chosen) =>
             {
-                if (item.Enabled) TriggerEvent("pd_property:lua:menu", id, "select", chosen);
+                if (item.Enabled) TriggerEvent(Res + ":lua:menu", id, "select", chosen);
             };
-            menu.OnMenuClose += sender => { if (open && sender == menu) { open = false; TriggerEvent("pd_property:lua:menu", id, "back", menu.CurrentSelection); } };
+            menu.OnMenuClose += sender => { if (open && sender == menu) { open = false; TriggerEvent(Res + ":lua:menu", id, "back", menu.CurrentSelection); } };
             pool.Add(menu);
             int index = Int(indexArg);
             menu.RefreshIndex();
@@ -93,7 +95,7 @@ namespace PropertyMenu
             if (menu != null && menu.Visible && menu.CurrentSelection != lastIndex)
             {
                 lastIndex = menu.CurrentSelection;
-                TriggerEvent("pd_property:lua:menu", id, "hover", lastIndex);
+                TriggerEvent(Res + ":lua:menu", id, "hover", lastIndex);
             }
             await System.Threading.Tasks.Task.FromResult(0);
         }
@@ -109,9 +111,9 @@ namespace PropertyMenu
             else if (what == "select")
             {
                 var item = count > 0 ? menu.MenuItems[menu.CurrentSelection] : null;
-                if (item != null && item.Enabled) TriggerEvent("pd_property:lua:menu", id, "select", menu.CurrentSelection);
+                if (item != null && item.Enabled) TriggerEvent(Res + ":lua:menu", id, "select", menu.CurrentSelection);
             }
-            else if (what == "back") { open = false; Tick -= OnTick; menu.Visible = false; TriggerEvent("pd_property:lua:menu", id, "back", menu.CurrentSelection); }
+            else if (what == "back") { open = false; Tick -= OnTick; menu.Visible = false; TriggerEvent(Res + ":lua:menu", id, "back", menu.CurrentSelection); }
             else if (int.TryParse(what, out int row) && row >= 1 && row <= count) menu.CurrentSelection = row - 1;
         }
     }

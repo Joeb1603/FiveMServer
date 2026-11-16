@@ -77,6 +77,16 @@ end
 
 function Clothing.sessionOf(src) return sessions[src] end
 
+--- Owned and starter keys of a character for a body (the interaction menu's accessories).
+function Clothing.ownedKeys(citizenid, sex)
+    local catalog = Clothing.catalog[sex]
+    if not catalog then return nil end
+    local keys = {}
+    for key in pairs(ownedFor(citizenid)) do keys[#keys + 1] = key end
+    for _, key in ipairs(catalog.starters) do keys[#keys + 1] = key end
+    return table.concat(keys, '\n')
+end
+
 --- The apartment wardrobe's session (server/wardrobe.lua checks where the player is): owned clothes only.
 function Clothing.openWardrobe(src, citizenid, ped)
     local sex = sexOf(ped)
