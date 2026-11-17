@@ -28,6 +28,9 @@ exports('devState', function()
         out.moving = s.move ~= nil
     end
     out.inHand = IsPedRunningMobilePhoneTask(PlayerPedId()) == 1 or IsPedRunningMobilePhoneTask(PlayerPedId()) == true
+    out.gaps = P.gaps -- frames each drawing missed while up (browser, phone, camera): a flash on screen
+    out.gapLog = P.gapLog
+    out.frame = GetFrameCount()
     if P.browserState then out.browser = P.browserState() end
     if P.cameraState then out.camera = P.cameraState() end
     if P.callState then out.call = P.callState() end

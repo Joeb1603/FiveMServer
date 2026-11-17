@@ -219,7 +219,7 @@ P.apps.contacts = {
         end
         P.listNav(app)
         if P.pressed(P.C.SELECT) and app.list and #app.list > 0 then
-            local i = P.ask(s.movie, 'GET_CURRENT_SELECTION')
+            local i = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
             local contact = app.list[(i or 0) + 1]
             if contact then
                 P.sound('Menu_Accept')

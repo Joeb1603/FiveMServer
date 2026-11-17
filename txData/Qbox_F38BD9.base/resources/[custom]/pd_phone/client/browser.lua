@@ -30,6 +30,7 @@ local function currentSite() return Citizen.InvokeNative(0x377A5B907F1DA56D, Cit
 local function actionFlag(i) return Citizen.InvokeNative(0x974B1C69FC991E56, i, Citizen.ResultAsInteger()) end
 
 local b -- the open browser (nil when closed)
+local render -- draws the browser for a frame (below); also while a P.ask waits
 
 P.browserOpen = function() return b ~= nil end
 
@@ -63,7 +64,7 @@ local hooks = {
     end,
 }
 
-local function replay(calls) P.replay(b.mov, calls, hooks) end
+local function replay(calls) P.replay(b.mov, calls, hooks, render) end
 
 -- ---- Eyefind --------------------------------------------------------------------------------------------
 
@@ -294,7 +295,7 @@ local function click()
         floats('SET_ANALOG_STICK_INPUT', 0.0, 0.0, 0.0)
         b.scroll = 0.0
     end
-    local i = P.ask(b.mov, 'GET_CURRENT_SELECTION')
+    local i = P.ask(b.mov, 'GET_CURRENT_SELECTION', render)
     noteSelection(i)
     return i
 end
@@ -313,7 +314,7 @@ local function devClick()
     if not d.down and now - d.at >= 250 then -- the movie needs the hover first (its rollover)
         d.down = now
         floats('SET_INPUT_EVENT', EV_CLICK)
-        noteSelection(P.ask(b.mov, 'GET_CURRENT_SELECTION'))
+        noteSelection(P.ask(b.mov, 'GET_CURRENT_SELECTION', render))
     end
     if not d.down or now - d.down < 150 then return end
     b.devClick = nil
@@ -438,7 +439,8 @@ end
 
 local HIDE = { 1, 2, 6, 7, 8, 9, 10, 11, 12, 14, 16, 19, 20, 21, 22 }
 
-local function render()
+render = function()
+    P.drawn('browser')
     SetScriptGfxDrawOrder(1) -- GFX_ORDER_BEFORE_HUD
     DrawScaleformMovieFullscreen(b.mov, 255, 255, 255, 0, 0)
     for _, component in ipairs(HIDE) do HideHudComponentThisFrame(component) end
@@ -518,12 +520,14 @@ function P.openBrowser()
     SetMultiplayerWalletCash()
     SetMultiplayerBankCash()
     StartAudioScene('WEB_GENERAL_BROWSING_SCENE')
+    P.drawnReset('browser')
     render()
     Wait(0)
     goTo('WWW_EYEFIND_INFO')
     replay(W.eyefind.text)
     movieCall('SET_DATA_SLOT_EMPTY')
     eyefind()
+    render() -- this frame too: the loop below only starts on the next one
     CreateThread(function()
         while b and not b.closing do
             render()
@@ -609,7 +613,7 @@ exports('devWeb', function(what, a, c)
     elseif what == 'scroll' then
         b.scroll = (a or 1000) + 0.0 -- as the mouse wheel: positive goes down
     elseif what == 'ask' then -- dev: a movie method's int answer (GET_CURRENT_ROLLOVER...)
-        return P.ask(b.mov, a)
+        return P.ask(b.mov, a, render)
     elseif what == 'call' then -- dev: any movie method, numbers as floats (as their input calls send them)
         floats(a, table.unpack(c or {}))
     elseif what == 'close' then

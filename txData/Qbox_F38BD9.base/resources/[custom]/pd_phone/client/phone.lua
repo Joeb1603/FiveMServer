@@ -304,6 +304,7 @@ local function takeOut()
         Wait(0)
     end
     s.movie = movie
+    P.drawnReset('phone')
     softKeyColours()
     -- Story mode's phone in the hand: the ped's phone animations stay on (Online turns texting off).
     local ped = PlayerPedId()
@@ -340,7 +341,7 @@ end
 P.apps = P.apps or {} -- app key -> { open = function(session) ... }
 
 local function launch()
-    local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION')
+    local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
     s.cursor = slot >= 0 and slot or s.cursor
     local entry
     for _, a in ipairs(P.data.apps) do
@@ -377,10 +378,19 @@ end
 -- ---- every frame --------------------------------------------------------------------------------------
 
 local function draw()
+    P.drawn('phone')
     SetTextRenderId(GetMobilePhoneRenderId())
     SetScriptGfxDrawOrder(4) -- GFX_ORDER_AFTER_HUD
     DrawScaleformMovie(s.movie, 0.1, 0.179, 0.2, 0.356, 255, 255, 255, 255, 0)
     SetTextRenderId(GetDefaultScriptRendertargetRenderId())
+end
+
+--- The phone's screen for one frame, for a wait in the phone's own thread (P.ask).
+P.drawScreen = function()
+    if s.movie then
+        stepMove()
+        draw()
+    end
 end
 
 local function exclusiveControls()

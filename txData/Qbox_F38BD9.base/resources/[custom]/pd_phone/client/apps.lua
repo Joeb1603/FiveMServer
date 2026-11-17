@@ -125,7 +125,7 @@ end
 --- A ringtone preview, as their sub-list plays the highlighted one (a second after it opens, and on every
 --- move).
 local function previewRingtone(s)
-    local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION')
+    local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
     local option = SETTINGS.slotToOption[RINGTONE][tostring(slot)]
     local row = SETTINGS.rows[RINGTONE]
     local ped = PlayerPedId()
@@ -145,7 +145,7 @@ local function sampleVibrate(app)
 end
 
 local function choose(app, s)
-    local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION')
+    local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
     local option = SETTINGS.slotToOption[app.setting][tostring(slot)]
     if option == nil then return end
     local key = SETTINGS.stats[app.setting]
@@ -171,7 +171,7 @@ P.apps.settings = {
         if app.view == 'root' then
             listNav(app)
             if P.pressed(P.C.SELECT) then
-                local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION')
+                local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
                 local setting = SETTINGS.slotToSetting[tostring(slot)]
                 if setting ~= nil then
                     P.sound('Menu_Accept')

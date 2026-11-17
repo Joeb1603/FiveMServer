@@ -87,8 +87,9 @@ function Phone.call(movie, method, ...)
 end
 
 --- Sends a recorded list of calls to a movie. `hooks` may handle the entries that aren't movie methods
---- (GO_TO_WEBSITE) or change a call before it goes (return false to skip it).
-function Phone.replay(movie, calls, hooks)
+--- (GO_TO_WEBSITE) or change a call before it goes (return false to skip it). rame: the caller's drawing,
+--- kept up while a text block it asks for loads.
+function Phone.replay(movie, calls, hooks, frame)
     for _, c in ipairs(calls or {}) do
         local name, params = c[1], c[2]
         if hooks and hooks[name] then
@@ -101,7 +102,7 @@ function Phone.replay(movie, calls, hooks)
         elseif name == 'PLAY_SOUND_FRONTEND' then
             PlaySoundFrontend(-1, params[1][2], params[2][2], true)
         elseif name == 'REQUEST_ADDITIONAL_TEXT' then
-            Phone.wantText(params[1][2])
+            Phone.wantText(params[1][2], frame)
         elseif name ~= 'GO_TO_WEBSITE' then
             BeginScaleformMovieMethod(movie, name)
             for _, p in ipairs(params) do Phone.push(p) end
@@ -110,13 +111,40 @@ function Phone.replay(movie, calls, hooks)
     end
 end
 
---- Asks a movie method for an int answer and waits for it (a few frames).
-function Phone.ask(movie, method)
+--- Asks a movie method for an int answer and waits for it (a few frames). `frame` is called on every frame of
+--- the wait: the caller's own drawing, which would otherwise miss those frames (the browser flashed off for a
+--- moment on every click, the phone's screen on every app launch).
+function Phone.ask(movie, method, frame)
     BeginScaleformMovieMethod(movie, method)
     local ret = EndScaleformMovieMethodReturnValue()
     local deadline = GetGameTimer() + 1000
-    while not IsScaleformMovieMethodReturnValueReady(ret) and GetGameTimer() < deadline do Wait(0) end
+    while not IsScaleformMovieMethodReturnValueReady(ret) and GetGameTimer() < deadline do
+        Wait(0)
+        if frame then frame() end -- this frame's drawing: the caller already drew the one it asked in
+    end
     return GetScaleformMovieMethodReturnValueInt(ret)
+end
+
+-- Dev: frames a per-frame drawing missed while it was up (a flash on screen). Each drawing calls
+-- Phone.drawn(name) when it draws and Phone.drawnReset(name) when it starts; devState reports Phone.gaps.
+Phone.gaps = {}
+Phone.gapLog = {} -- the last few, with the frame they ended on
+local lastDrawn = {}
+
+function Phone.drawn(name)
+    local frame = GetFrameCount()
+    local last = lastDrawn[name]
+    if last and frame - last > 1 then
+        Phone.gaps[name] = (Phone.gaps[name] or 0) + (frame - last - 1)
+        Phone.gapLog[#Phone.gapLog + 1] = ('%s missed %d at frame %d'):format(name, frame - last - 1, frame)
+        if #Phone.gapLog > 20 then table.remove(Phone.gapLog, 1) end
+    end
+    lastDrawn[name] = frame
+end
+
+function Phone.drawnReset(name)
+    lastDrawn[name] = nil
+    Phone.gaps[name] = 0
 end
 
 function Phone.sound(name, set)
@@ -127,7 +155,7 @@ end
 -- REQUEST_ADDITIONAL_TEXT does, and released with the browser.
 local textSlots = {}
 
-function Phone.wantText(block)
+function Phone.wantText(block, frame)
     for slot = 0, 9 do
         if HasThisAdditionalTextLoaded(block, slot) then return true end
     end
@@ -136,7 +164,10 @@ function Phone.wantText(block)
             RequestAdditionalText(block, slot)
             textSlots[#textSlots + 1] = slot
             local deadline = GetGameTimer() + 3000
-            while not HasThisAdditionalTextLoaded(block, slot) and GetGameTimer() < deadline do Wait(0) end
+            while not HasThisAdditionalTextLoaded(block, slot) and GetGameTimer() < deadline do
+                Wait(0)
+                if frame then frame() end
+            end
             return HasThisAdditionalTextLoaded(block, slot)
         end
     end

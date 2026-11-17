@@ -20,7 +20,12 @@ local WIDE_ROT = vector3(-90.3, 0.0, 90.0)
 local WIDE_POS = vector3(1.5, 0.0, -17.0)
 local ROT_STEP = vector3(-1.0, -0.5, 11.0)
 local POS_STEP = vector3(-14.0, 7.0, 12.0)
-local SHUTTER_SWITCH = 500 -- the shutter stays closed this long while the mode changes
+local SHUTTER_SWITCH = 500 -- the shutter stays closed this long after a photo
+-- Their selfie switch: the shutter shut for i_ShutterDelayForSelfieSwitch before the mode changes, then for
+-- i_ShutterDelayForAnimation while the arm and the camera move, so the view opens on the new mode at rest.
+local SELFIE_SWITCH, SELFIE_ANIMATION = 166, 1200
+-- f_GameplayCamRelativePitch / Heading: the selfie camera's place, kept while in selfie mode.
+local SELFIE_PITCH, SELFIE_HEADING = 0.0, 172.0
 
 local function cellCam(on, firstPerson) Citizen.InvokeNative(0x13AD5FB4A6E050F1, on, firstPerson) end -- CELL_CAM_ACTIVATE
 local function selfieMode(on) Citizen.InvokeNative(0x041ACBE09A018963, on) end                      -- CELL_CAM_ACTIVATE_SELFIE_MODE
@@ -87,6 +92,7 @@ local function hideHud()
 end
 
 local function drawMovies()
+    P.drawn('camera')
     DrawScaleformMovieFullscreen(cam.shutter, 255, 255, 255, 255, 0)
     DrawScaleformMovieFullscreen(cam.buttons, 255, 255, 255, 255, 0)
 end
@@ -94,8 +100,9 @@ end
 local function shutterSwitch(change)
     legacy(cam.shutter, 'SHOW_PHOTO_FRAME', 0)
     legacy(cam.shutter, 'CLOSE_SHUTTER')
-    cam.busyUntil = GetGameTimer() + SHUTTER_SWITCH
+    cam.busyUntil = GetGameTimer() + SELFIE_SWITCH
     cam.afterShutter = change
+    cam.thenWait = SELFIE_ANIMATION
 end
 
 local function openCamera(app, s)
@@ -105,6 +112,7 @@ local function openCamera(app, s)
     local deadline = GetGameTimer() + 5000
     while not (HasScaleformMovieLoaded(cam.shutter) and HasScaleformMovieLoaded(cam.buttons)) and GetGameTimer() < deadline do
         Wait(0)
+        P.drawScreen() -- the phone's own loop waits on this: its screen would miss these frames
     end
     legacy(cam.shutter, 'DISPLAY_VIEW', 2)   -- their shutter type in Online
     legacy(cam.shutter, 'CLOSE_SHUTTER')
@@ -127,6 +135,7 @@ local function activate()
     applyFilter()
     buttons()
     cam.stage = 'view'
+    P.drawnReset('camera')
 end
 
 --- Common_Exit: the camera off, the phone back upright, the home screen.
@@ -172,11 +181,19 @@ local function frame()
         cam.busyUntil = nil
         if cam.afterShutter then cam.afterShutter() end
         cam.afterShutter = nil
+        if cam.thenWait then -- the mode changed: the shutter stays shut while the camera gets there
+            cam.busyUntil = GetGameTimer() + cam.thenWait
+            cam.thenWait = nil
+            return
+        end
         legacy(cam.shutter, 'OPEN_SHUTTER')
         legacy(cam.shutter, 'SHOW_PHOTO_FRAME', 1)
         legacy(cam.shutter, 'SHOW_REMAINING_PHOTOS', 1)
         buttons()
         return
+    end
+    if cam.selfie then -- where the player has the selfie camera, for the next switch
+        cam.selfiePitch, cam.selfieHeading = GetGameplayCamRelativePitch(), GetGameplayCamRelativeHeading()
     end
     if P.pressed(C_CANCEL) and P.appBackAllowed() then
         closeCamera(true)
@@ -199,6 +216,10 @@ local function frame()
             shutterSwitch(function()
                 cam.selfie = not cam.selfie
                 selfieMode(cam.selfie)
+                if cam.selfie then -- Set_Up_Selfie_PitchandHeading
+                    SetGameplayCamRelativePitch(cam.selfiePitch or SELFIE_PITCH, 1.0)
+                    SetGameplayCamRelativeHeading(cam.selfieHeading or SELFIE_HEADING)
+                end
             end)
         end
         return
