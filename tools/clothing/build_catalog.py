@@ -28,7 +28,7 @@ from dumpdata import HASH_OF_ZERO, ROOT, SEXES, load_all, load_meta, load_outfit
 from rules import (ALT_VERSION_TAGS, BASE_TOP_OVERRIDES, BENIGN_TAG_PREFIXES, BENIGN_TAGS, BLOCKING_TAGS,
                    FORMAL_WORDS, GROUP_PRICE_FACTOR, GROUPS, HANDLED_TAGS, MENUS, NECK_CHAIN_TAGS,
                    NECK_CHAIN_WORDS, NECK_NONE, NECK_SCARF_TAGS, NECK_SCARF_WORDS, PENDING_TAGS,
-                   SLOT_ALLOWED_TAGS, SOLD_SLOTS, STARTER_ITEMS, TIER_BANDS, MASK_TIER, TIER_NAMES, TIER_SPLIT,
+                   SELL_ONLY_BUILD, SLOT_ALLOWED_TAGS, SOLD_SLOTS, STARTER_ITEMS, TIER_BANDS, MASK_TIER, TIER_NAMES, TIER_SPLIT,
                    UNDER_BLANKS, WRISTS_BARE_ARMS, WRISTS_COVERED_ARMS)
 
 DATA_DIR = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_clothing" / "data"
@@ -1035,10 +1035,19 @@ def build_sex(sex_name: str) -> tuple:
     else:
         print(f"warning: {listed_path.name} missing (python tools/clothing/equipcheck.py {sex_name})")
 
+    # rules.SELL_ONLY_BUILD: how many drawables each slot had on that build (compare_dumps.py --save).
+    old_counts = None
+    if SELL_ONLY_BUILD is not None:
+        old_counts = json.loads((ROOT / "tools" / "clothing" / f"items_{SELL_ONLY_BUILD}.json")
+                                .read_text(encoding="utf-8"))["drawables"][sex_name]
+
     entries = []
     for slot in SOLD_SLOTS:
         for item in sex.slots[slot]:
             stats["seen"] += 1
+            if old_counts is not None and item.drawable >= old_counts[slot]:
+                excluded[f"newer than build {SELL_ONLY_BUILD}: not measured yet"] += 1
+                continue
             name, gxt = display_name(item)
             starter = (slot, item.drawable, item.texture) in starters
             reason = eligible(sex, slot, item, refused, starter)

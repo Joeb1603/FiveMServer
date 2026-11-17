@@ -1,4 +1,4 @@
-#v1 version=a1b2fa1accc5 (written by tools/clothing/build_catalog.py; rows explained there)
+#v1 version=ad01924fb476 (written by tools/clothing/build_catalog.py; rows explained there)
 none	neck	0
 none	under	15
 arms	0	bare
@@ -215,6 +215,7 @@ arms	210	bare
 arms	211	covered
 arms	212	covered
 arms	213	covered
+arms	214	unchecked
 neck	1	0	chain
 neck	1	1	chain
 neck	1	2	chain
@@ -538,6 +539,20 @@ neck	189	1	chain
 neck	189	2	chain
 neck	189	3	chain
 neck	189	4	chain
+neck	192	0	chain
+neck	192	1	chain
+neck	192	2	chain
+neck	193	0	chain
+neck	193	1	chain
+neck	193	2	chain
+neck	194	0	chain
+neck	194	1	chain
+neck	195	0	chain
+neck	195	1	chain
+neck	197	0	chain
+neck	197	1	chain
+neck	198	0	chain
+neck	198	1	chain
 form	0	0	base0	0	bm.c11.0.0
 form	2	0	base2	0	bm.c11.0.0
 form	81	0	ALT_SPECIAL_4	0	bm.c11.0.0
@@ -13923,8 +13938,6 @@ legfit	24	126	x
 legfit	24	137	x
 legfit	24	138	x
 legfit	24	145	x
-legfit	24	149	x
-legfit	24	150	x
 legfit	25	37	1
 legfit	25	44	1
 legfit	25	50	1
@@ -14117,8 +14130,6 @@ legfit	47	96	x
 legfit	47	102	x
 legfit	47	110	x
 legfit	47	138	x
-legfit	47	149	x
-legfit	47	150	x
 legfit	48	37	1
 legfit	48	44	1
 legfit	48	50	1
@@ -14211,8 +14222,6 @@ legfit	49	126	x
 legfit	49	137	x
 legfit	49	138	x
 legfit	49	145	x
-legfit	49	149	x
-legfit	49	150	x
 legfit	50	37	1
 legfit	50	44	1
 legfit	50	50	1
@@ -14325,8 +14334,6 @@ legfit	52	126	x
 legfit	52	137	x
 legfit	52	138	x
 legfit	52	145	x
-legfit	52	149	x
-legfit	52	150	x
 legfit	53	0	x
 legfit	53	1	x
 legfit	53	2	x
@@ -14399,8 +14406,6 @@ legfit	53	126	x
 legfit	53	137	x
 legfit	53	138	x
 legfit	53	145	x
-legfit	53	149	x
-legfit	53	150	x
 legfit	54	84	x
 legfit	54	102	x
 legfit	55	37	1
@@ -14797,8 +14802,6 @@ legfit	107	126	x
 legfit	107	137	x
 legfit	107	138	x
 legfit	107	145	x
-legfit	107	149	x
-legfit	107	150	x
 legfit	116	0	x
 legfit	116	1	x
 legfit	116	2	x
@@ -14871,8 +14874,6 @@ legfit	116	126	x
 legfit	116	137	x
 legfit	116	138	x
 legfit	116	145	x
-legfit	116	149	x
-legfit	116	150	x
 legfit	117	84	x
 legfit	117	102	x
 legfit	118	37	1
@@ -15089,8 +15090,6 @@ legfit	141	96	x
 legfit	141	102	x
 legfit	141	110	x
 legfit	141	138	x
-legfit	141	149	x
-legfit	141	150	x
 legfit	142	0	x
 legfit	142	4	x
 legfit	142	12	x
@@ -15123,8 +15122,6 @@ legfit	142	96	x
 legfit	142	102	x
 legfit	142	110	x
 legfit	142	138	x
-legfit	142	149	x
-legfit	142	150	x
 legfit	143	0	x
 legfit	143	4	x
 legfit	143	12	x
@@ -15157,8 +15154,6 @@ legfit	143	96	x
 legfit	143	102	x
 legfit	143	110	x
 legfit	143	138	x
-legfit	143	149	x
-legfit	143	150	x
 legfit	144	84	x
 legfit	144	102	x
 legfit	146	84	x

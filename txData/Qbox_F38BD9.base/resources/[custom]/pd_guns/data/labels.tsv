@@ -1,4 +1,4 @@
-version	7460a52829
+version	1760b9aca4
 label	BLIP_110	Ammu-Nation
 label	GS_BROWSE_A	Press ~a~ to browse armor.
 label	GS_BROWSE_W	Press ~a~ to browse weapons.
@@ -96,8 +96,8 @@ label	WCD_VAR_SNS	Item available to purchase.
 label	WCD_VAR_SOF	Item available to purchase.
 label	WCT_CLIP1	Default Clip
 label	WCT_CLIP2	Extended Clip
-label	WCT_CLIP_BOX	Box magazine
-label	WCT_CLIP_DRM	Drum magazine
+label	WCT_CLIP_BOX	Box Magazine
+label	WCT_CLIP_DRM	Drum Magazine
 label	WCT_FLASH	Flashlight
 label	WCT_GRIP	Grip
 label	WCT_HVYRFLE_SIG	Iron Sights

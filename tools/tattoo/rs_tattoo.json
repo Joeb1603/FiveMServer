@@ -6336,15 +6336,15 @@
      "dlc": true,
      "enum": 1427,
      "facing": "TATTOO_MP_FM_F",
-     "group": "TG_LEG_LEFT_UPPER_BACK",
-     "groupValue": 70,
+     "group": "TG_LEG_LEFT_UPPER_SLEEVE",
+     "groupValue": 68,
      "label": "TAT_H4_025",
      "menu": 7,
      "order": 650,
      "preset": 2774867064,
      "price": 26700,
      "unlocked": true,
-     "upgrade": 1725561361,
+     "upgrade": 2377621179,
      "zone": 4
     },
     "2926609843:2913864663": {
@@ -20950,15 +20950,15 @@
      "dlc": true,
      "enum": 1416,
      "facing": "TATTOO_MP_FM_F",
-     "group": "TG_LEG_LEFT_UPPER_BACK",
-     "groupValue": 70,
+     "group": "TG_LEG_LEFT_UPPER_SLEEVE",
+     "groupValue": 68,
      "label": "TAT_H4_025",
      "menu": 7,
      "order": 648,
      "preset": 89152577,
      "price": 26700,
      "unlocked": true,
-     "upgrade": 1725561361,
+     "upgrade": 2377621179,
      "zone": 4
     },
     "3093597567:1121411181": {
@@ -29788,10 +29788,6 @@
   ],
   [
    "TG_LEG_LEFT_FULL_SLEEVE",
-   "TG_LEG_LEFT_UPPER_BACK"
-  ],
-  [
-   "TG_LEG_LEFT_FULL_SLEEVE",
    "TG_LEG_LEFT_UPPER_OUTER"
   ],
   [
@@ -29828,10 +29824,6 @@
   ],
   [
    "TG_LEG_LEFT_FULL_BACK",
-   "TG_LEG_LEFT_UPPER_BACK"
-  ],
-  [
-   "TG_LEG_LEFT_FULL_BACK",
    "TG_LEG_LEFT_UPPER_OUTER"
   ],
   [
@@ -29868,10 +29860,6 @@
   ],
   [
    "TG_LEG_LEFT_UPPER_SLEEVE",
-   "TG_LEG_LEFT_UPPER_BACK"
-  ],
-  [
-   "TG_LEG_LEFT_UPPER_SLEEVE",
    "TG_LEG_LEFT_UPPER_OUTER"
   ],
   [
@@ -29891,26 +29879,6 @@
    "TG_LEG_LEFT_UPPER_OUTER"
   ],
   [
-   "TG_LEG_LEFT_UPPER_BACK",
-   "TG_LEG_LEFT_FULL_SLEEVE"
-  ],
-  [
-   "TG_LEG_LEFT_UPPER_BACK",
-   "TG_LEG_LEFT_FULL_BACK"
-  ],
-  [
-   "TG_LEG_LEFT_UPPER_BACK",
-   "TG_LEG_LEFT_UPPER_SLEEVE"
-  ],
-  [
-   "TG_LEG_LEFT_UPPER_BACK",
-   "TG_LEG_LEFT_UPPER_BACK"
-  ],
-  [
-   "TG_LEG_LEFT_UPPER_BACK",
-   "TG_LEG_LEFT_UPPER_OUTER"
-  ],
-  [
    "TG_LEG_LEFT_UPPER_OUTER",
    "TG_LEG_LEFT_FULL_SLEEVE"
   ],
@@ -29925,10 +29893,6 @@
   [
    "TG_LEG_LEFT_UPPER_OUTER",
    "TG_LEG_LEFT_UPPER_FRONT"
-  ],
-  [
-   "TG_LEG_LEFT_UPPER_OUTER",
-   "TG_LEG_LEFT_UPPER_BACK"
   ],
   [
    "TG_LEG_LEFT_UPPER_OUTER",

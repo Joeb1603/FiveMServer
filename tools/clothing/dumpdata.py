@@ -60,9 +60,22 @@ def load_outfits(sex: str) -> list:
     return _read(f"dump_{sex}_outfits")["outfits"]
 
 
+def known_tags():
+    """rules.SELL_ONLY_BUILD: the tag names that build's dump asked about (items_<build>.json), else None. A
+    newer dump asks about more names; an old garment showing one of them would be judged by rules that were never
+    run with it (and left out as "a tag the rules don't understand"), so while only the old build's garments are
+    sold, they are read as that build's dump saw them."""
+    from rules import SELL_ONLY_BUILD
+    if SELL_ONLY_BUILD is None:
+        return None
+    path = ROOT / "tools" / "clothing" / f"items_{SELL_ONLY_BUILD}.json"
+    return set(json.loads(path.read_text(encoding="utf-8"))["tags"]) if path.exists() else None
+
+
 def load_slot(sex: str, slot: str, tag_names=None) -> list:
     """Every item (drawable x colour) of one slot, in drawable/texture order."""
     tag_names = tag_names or load_meta()["tags"]
+    keep = known_tags()
     data = _read(f"dump_{sex}_{slot}")
     out = []
     for row in data["drawables"]:
@@ -75,7 +88,8 @@ def load_slot(sex: str, slot: str, tag_names=None) -> list:
                 variants=[tuple(x) for x in tex.get("vc") or []],
                 forced_props=[tuple(x) for x in tex.get("fp") or []],
                 variant_props=[tuple(x) for x in tex.get("vp") or []],
-                tags=frozenset(tag_names[i - 1] for i in tex.get("tg") or []),  # Lua indexes from 1
+                tags=frozenset(n for n in (tag_names[i - 1] for i in tex.get("tg") or [])  # Lua indexes from 1
+                               if keep is None or n in keep),
                 collection=row.get("col") or "", local_index=row.get("li", -1),
                 base=[tuple(x) for x in tex.get("base") or []],
             ))

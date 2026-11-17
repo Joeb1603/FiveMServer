@@ -7,6 +7,12 @@ anything these rules don't cover yet (unknown tags, items in the catch-all group
 # mask shop only, as Rockstar's mask shop lists them (masks_<sex>.json, build_catalog.mask_entries).
 SOLD_SLOTS = ("c11", "c4", "c6", "p0", "p1", "p2", "p6", "p7")
 
+# Only what the game had on this build is sold (Joe, 2026-11-17: the new clothes wait for their measuring). The
+# server moved to a newer build; every measurement and every answer of Rockstar's rules was made on this one.
+# items_<build>.json (compare_dumps.py --save) has how many drawables each slot had then; newer ones are left out.
+# None sells everything the dump has.
+SELL_ONLY_BUILD = 3258
+
 MENUS = {
     "c11": "Tops", "c8": "Tops", "c4": "Pants", "c6": "Shoes", "p0": "Hats", "p1": "Glasses",
     "p2": "Accessories", "p6": "Accessories", "p7": "Accessories", "c3": "Accessories", "c1": "Masks",

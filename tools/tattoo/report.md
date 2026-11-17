@@ -1,6 +1,6 @@
 # Tattoo parlours: build report
 
-Data version `cd6360ed2c`. Made by `tools/tattoo/build.py` from Rockstar's tattoo shop script (run by `rockstar.py`) and the game's tattoo list (`dump.py`).
+Data version `955951d68b`. Made by `tools/tattoo/build.py` from Rockstar's tattoo shop script (run by `rockstar.py`) and the game's tattoo list (`dump.py`).
 
 ## Shops
 

@@ -1,4 +1,4 @@
-# Gun shop data report (version 7460a52829, game build 3258)
+# Gun shop data report (version 1760b9aca4, game build 3889)
 
 Story price over Online price, middle value: **0.248** (used for weapons and parts story mode never sold).
 
@@ -107,7 +107,7 @@ Story price over Online price, middle value: **0.248** (used for weapons and par
 | `WEAPON_MICROSMG` | Organics Finish | gun_root | $14,500 |
 | `WEAPON_SMG` | Default Clip | WAPClip | default |
 | `WEAPON_SMG` | Extended Clip | WAPClip | $335 |
-| `WEAPON_SMG` | Drum magazine | WAPClip | $5,850 |
+| `WEAPON_SMG` | Drum Magazine | WAPClip | $5,850 |
 | `WEAPON_SMG` | Flashlight | WAPFlshLasr | $525 |
 | `WEAPON_SMG` | Scope | WAPScop | $1,372 |
 | `WEAPON_SMG` | Suppressor | WAPSupp | $2,037 |
@@ -129,7 +129,7 @@ Story price over Online price, middle value: **0.248** (used for weapons and par
 | `WEAPON_ASSAULTSHOTGUN` | Suppressor | WAPSupp | $2,247 |
 | `WEAPON_ASSAULTRIFLE` | Default Clip | WAPClip | default |
 | `WEAPON_ASSAULTRIFLE` | Extended Clip | WAPClip | $322 |
-| `WEAPON_ASSAULTRIFLE` | Drum magazine | WAPClip | $6,000 |
+| `WEAPON_ASSAULTRIFLE` | Drum Magazine | WAPClip | $6,000 |
 | `WEAPON_ASSAULTRIFLE` | Grip | WAPGrip | $397 |
 | `WEAPON_ASSAULTRIFLE` | Flashlight | WAPFlshLasr | $472 |
 | `WEAPON_ASSAULTRIFLE` | Scope | WAPScop | $1,412 |
@@ -137,7 +137,7 @@ Story price over Online price, middle value: **0.248** (used for weapons and par
 | `WEAPON_ASSAULTRIFLE` | Yusuf Amir Luxury Finish | gun_root | $36,000 |
 | `WEAPON_CARBINERIFLE` | Default Clip | WAPClip | default |
 | `WEAPON_CARBINERIFLE` | Extended Clip | WAPClip | $262 |
-| `WEAPON_CARBINERIFLE` | Box magazine | WAPClip | $6,350 |
+| `WEAPON_CARBINERIFLE` | Box Magazine | WAPClip | $6,350 |
 | `WEAPON_CARBINERIFLE` | Grip | WAPGrip | $330 |
 | `WEAPON_CARBINERIFLE` | Flashlight | WAPFlshLasr | $375 |
 | `WEAPON_CARBINERIFLE` | Scope | WAPScop | $1,125 |
@@ -209,7 +209,7 @@ Story price over Online price, middle value: **0.248** (used for weapons and par
 | `WEAPON_GUSENBERG` | Extended Clip | WAPClip | $9,960 |
 | `WEAPON_SPECIALCARBINE` | Default Clip | WAPClip | default |
 | `WEAPON_SPECIALCARBINE` | Extended Clip | WAPClip | $24,937 |
-| `WEAPON_SPECIALCARBINE` | Drum magazine | WAPClip | $6,800 |
+| `WEAPON_SPECIALCARBINE` | Drum Magazine | WAPClip | $6,800 |
 | `WEAPON_SPECIALCARBINE` | Flashlight | WAPFlsh | $6,312 |
 | `WEAPON_SPECIALCARBINE` | Scope | WAPScop | $28,875 |
 | `WEAPON_SPECIALCARBINE` | Suppressor | WAPSupp | $31,250 |
@@ -224,13 +224,13 @@ Story price over Online price, middle value: **0.248** (used for weapons and par
 | `WEAPON_BULLPUPRIFLE` | Gilded Gun Metal Finish | gun_root | $41,500 |
 | `WEAPON_COMBATPDW` | Default Clip | WAPClip_2 | default |
 | `WEAPON_COMBATPDW` | Extended Clip | WAPClip_2 | $9,900 |
-| `WEAPON_COMBATPDW` | Drum magazine | WAPClip_2 | $6,200 |
+| `WEAPON_COMBATPDW` | Drum Magazine | WAPClip_2 | $6,200 |
 | `WEAPON_COMBATPDW` | Flashlight | WAPFlshLasr | $11,350 |
 | `WEAPON_COMBATPDW` | Grip | WAPGrip_2 | $2,400 |
 | `WEAPON_COMBATPDW` | Scope | WAPScop_2 | $11,350 |
 | `WEAPON_COMPACTRIFLE` | Default Clip | WAPClip | default |
 | `WEAPON_COMPACTRIFLE` | Extended Clip | WAPClip | $9,950 |
-| `WEAPON_COMPACTRIFLE` | Drum magazine | WAPClip | $6,650 |
+| `WEAPON_COMPACTRIFLE` | Drum Magazine | WAPClip | $6,650 |
 | `WEAPON_MINISMG` | Default Clip | WAPClip | default |
 | `WEAPON_MINISMG` | Extended Clip | WAPClip | $50 |
 | `WEAPON_RAYPISTOL` | Festive tint | gun_root | $30,000 |
@@ -276,7 +276,7 @@ Story price over Online price, middle value: **0.248** (used for weapons and par
 | `WEAPON_REVOLVER` | Bodyguard Variant | gun_root | $12,150 |
 | `WEAPON_MACHINEPISTOL` | Default Clip | WAPClip | default |
 | `WEAPON_MACHINEPISTOL` | Extended Clip | WAPClip | $9,200 |
-| `WEAPON_MACHINEPISTOL` | Drum magazine | WAPClip | $5,700 |
+| `WEAPON_MACHINEPISTOL` | Drum Magazine | WAPClip | $5,700 |
 | `WEAPON_MACHINEPISTOL` | Suppressor | WAPSupp | $12,100 |
 | `WEAPON_CERAMICPISTOL` | Default Clip | WAPClip | default |
 | `WEAPON_CERAMICPISTOL` | Extended Clip | WAPClip | $500 |
@@ -290,7 +290,7 @@ Story price over Online price, middle value: **0.248** (used for weapons and par
 | `WEAPON_MARKSMANRIFLE` | Yusuf Amir Luxury Finish | gun_root | $43,000 |
 | `WEAPON_HEAVYSHOTGUN` | Default Clip | WAPClip | default |
 | `WEAPON_HEAVYSHOTGUN` | Extended Clip | WAPClip | $9,900 |
-| `WEAPON_HEAVYSHOTGUN` | Drum magazine | WAPClip | $6,500 |
+| `WEAPON_HEAVYSHOTGUN` | Drum Magazine | WAPClip | $6,500 |
 | `WEAPON_HEAVYSHOTGUN` | Flashlight | WAPFlshLasr | $2,400 |
 | `WEAPON_HEAVYSHOTGUN` | Suppressor | WAPSupp_2 | $12,475 |
 | `WEAPON_HEAVYSHOTGUN` | Grip | WAPGrip_2 | $4,375 |

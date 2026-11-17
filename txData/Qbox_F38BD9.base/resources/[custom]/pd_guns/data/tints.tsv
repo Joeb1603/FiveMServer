@@ -1,4 +1,4 @@
-version	7460a52829
+version	1760b9aca4
 tint	WEAPON_MICROSMG	0	0	WM_TINT0	Black tint
 tint	WEAPON_MICROSMG	4	100	WM_TINT4	Army tint
 tint	WEAPON_MICROSMG	1	200	WM_TINT1	Green tint

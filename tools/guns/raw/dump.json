@@ -1,5 +1,5 @@
 {
- "build": 3258,
+ "build": 3889,
  "components": {
   "100416529:1077065191": {
    "hud": {
@@ -6692,8 +6692,8 @@
   "WCD_VAR_SOF": "Item available to purchase.",
   "WCT_CLIP1": "Default Clip",
   "WCT_CLIP2": "Extended Clip",
-  "WCT_CLIP_BOX": "Box magazine",
-  "WCT_CLIP_DRM": "Drum magazine",
+  "WCT_CLIP_BOX": "Box Magazine",
+  "WCT_CLIP_DRM": "Drum Magazine",
   "WCT_FLASH": "Flashlight",
   "WCT_GRIP": "Grip",
   "WCT_HVYRFLE_SIG": "Iron Sights",
@@ -6885,7 +6885,7 @@
     "r": 95,
     "s": 25
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 346403307,
    "tints": 8,
    "valid": true
@@ -6922,7 +6922,7 @@
     "r": 55,
     "s": 100
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 422658457,
    "tints": 8,
    "valid": true
@@ -6956,7 +6956,7 @@
     "r": 5,
     "s": 10
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1609356763,
    "tints": 8,
    "valid": true
@@ -6973,7 +6973,7 @@
     "r": 60,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 377247090,
    "tints": 7,
    "valid": true
@@ -7109,7 +7109,7 @@
     "r": 25,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3170921020,
    "tints": 8,
    "valid": true
@@ -7126,7 +7126,7 @@
     "r": 20,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3194406291,
    "tints": 33,
    "valid": true
@@ -7143,7 +7143,7 @@
     "r": 35,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3178485894,
    "tints": 8,
    "valid": true
@@ -7177,7 +7177,7 @@
     "r": 30,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 403140669,
    "tints": 8,
    "valid": true
@@ -7194,7 +7194,7 @@
     "r": 56,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 574348740,
    "tints": 8,
    "valid": true
@@ -7211,7 +7211,7 @@
     "r": 45,
     "s": 60
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1931114084,
    "tints": 8,
    "valid": true
@@ -7279,7 +7279,7 @@
     "r": 38,
     "s": 50
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2901952492,
    "tints": 8,
    "valid": true
@@ -7330,7 +7330,7 @@
     "r": 100,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 619715967,
    "tints": 33,
    "valid": true
@@ -7350,7 +7350,7 @@
     "r": 90,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2436666926,
    "tints": 33,
    "valid": true
@@ -7387,7 +7387,7 @@
     "r": 95,
     "s": 27
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3942415509,
    "tints": 8,
    "valid": true
@@ -7404,7 +7404,7 @@
     "r": 45,
     "s": 52
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 582296833,
    "tints": 8,
    "valid": true
@@ -7424,7 +7424,7 @@
     "r": 15,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3619125910,
    "tints": 8,
    "valid": true
@@ -7441,7 +7441,7 @@
     "r": 35,
     "s": 55
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2547423399,
    "tints": 33,
    "valid": true
@@ -7458,7 +7458,7 @@
     "r": 100,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3548001216,
    "tints": 8,
    "valid": true
@@ -7475,7 +7475,7 @@
     "r": 45,
     "s": 72
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3006407723,
    "tints": 8,
    "valid": true
@@ -7509,7 +7509,7 @@
     "r": 60,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3555572849,
    "tints": 8,
    "valid": true
@@ -7529,7 +7529,7 @@
     "r": 45,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1026431720,
    "tints": 8,
    "valid": true
@@ -7563,7 +7563,7 @@
     "r": 45,
     "s": 72
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1415744902,
    "tints": 33,
    "valid": true
@@ -7580,7 +7580,7 @@
     "r": 20,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 4221916961,
    "tints": 33,
    "valid": true
@@ -7634,7 +7634,7 @@
     "r": 35,
     "s": 25
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2200574582,
    "tints": 1,
    "valid": true
@@ -7736,7 +7736,7 @@
     "r": 40,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2379721761,
    "tints": 33,
    "valid": true
@@ -7753,7 +7753,7 @@
     "r": 35,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2050882666,
    "tints": 1,
    "valid": true
@@ -7770,7 +7770,7 @@
     "r": 35,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 4116483281,
    "tints": 8,
    "valid": true
@@ -7807,7 +7807,7 @@
     "r": 60,
     "s": 60
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2238602894,
    "tints": 8,
    "valid": true
@@ -7824,7 +7824,7 @@
     "r": 45,
     "s": 55
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 635492121,
    "tints": 8,
    "valid": true
@@ -7841,7 +7841,7 @@
     "r": 20,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2696754462,
    "tints": 8,
    "valid": true
@@ -7935,7 +7935,7 @@
     "r": 85,
     "s": 10
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1652015642,
    "tints": 8,
    "valid": true
@@ -7986,7 +7986,7 @@
     "r": 45,
     "s": 70
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2587382322,
    "tints": 8,
    "valid": true
@@ -8037,7 +8037,7 @@
     "r": 55,
     "s": 100
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2844908264,
    "tints": 7,
    "valid": true
@@ -8091,7 +8091,7 @@
     "r": 20,
     "s": 45
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1380588314,
    "tints": 8,
    "valid": true
@@ -8108,7 +8108,7 @@
     "r": 30,
     "s": 84
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3322144245,
    "tints": 8,
    "valid": true
@@ -8142,7 +8142,7 @@
     "r": 20,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 339962010,
    "tints": 8,
    "valid": true
@@ -8159,7 +8159,7 @@
     "r": 25,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 995074671,
    "tints": 33,
    "valid": true
@@ -8176,7 +8176,7 @@
     "r": 45,
     "s": 60
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 273925117,
    "tints": 8,
    "valid": true
@@ -8193,7 +8193,7 @@
     "r": 40,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2549323539,
    "tints": 8,
    "valid": true
@@ -8210,7 +8210,7 @@
     "r": 25,
     "s": 60
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3238253642,
    "tints": 8,
    "valid": true
@@ -8244,7 +8244,7 @@
     "r": 35,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 914615883,
    "tints": 8,
    "valid": true
@@ -8264,7 +8264,7 @@
     "r": 90,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2583718658,
    "tints": 8,
    "valid": true
@@ -8281,7 +8281,7 @@
     "r": 45,
     "s": 50
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1493691718,
    "tints": 8,
    "valid": true
@@ -8298,7 +8298,7 @@
     "r": 35,
     "s": 30
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 4065179617,
    "tints": 33,
    "valid": true
@@ -8386,7 +8386,7 @@
     "r": 30,
     "s": 80
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1199270117,
    "tints": 8,
    "valid": true
@@ -8403,7 +8403,7 @@
     "r": 45,
     "s": 63
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1668838813,
    "tints": 8,
    "valid": true
@@ -8420,7 +8420,7 @@
     "r": 35,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1927398017,
    "tints": 8,
    "valid": true
@@ -8477,7 +8477,7 @@
     "r": 30,
     "s": 70
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3963421467,
    "tints": 8,
    "valid": true
@@ -8528,7 +8528,7 @@
     "r": 60,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2969831089,
    "tints": 33,
    "valid": true
@@ -8548,7 +8548,7 @@
     "r": 35,
     "s": 15
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 4191177435,
    "tints": 8,
    "valid": true
@@ -8636,7 +8636,7 @@
     "r": 15,
     "s": 50
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1255410010,
    "tints": 8,
    "valid": true
@@ -8659,7 +8659,7 @@
     "r": 10,
     "s": 25
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 222483357,
    "tints": 8,
    "valid": true
@@ -8676,7 +8676,7 @@
     "r": 40,
     "s": 55
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3821393119,
    "tints": 8,
    "valid": true
@@ -8778,7 +8778,7 @@
     "r": 45,
     "s": 65
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1520780799,
    "tints": 33,
    "valid": true
@@ -8863,7 +8863,7 @@
     "r": 25,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1467525553,
    "tints": 8,
    "valid": true
@@ -8880,7 +8880,7 @@
     "r": 35,
     "s": 40
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1166715043,
    "tints": 8,
    "valid": true
@@ -8897,7 +8897,7 @@
     "r": 20,
     "s": 20
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 689760839,
    "tints": 8,
    "valid": true
@@ -8931,7 +8931,7 @@
     "r": 30,
     "s": 80
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 905830540,
    "tints": 8,
    "valid": true
@@ -8999,7 +8999,7 @@
     "r": 20,
     "s": 45
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3924381353,
    "tints": 8,
    "valid": true
@@ -9016,7 +9016,7 @@
     "r": 35,
     "s": 55
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3794909300,
    "tints": 8,
    "valid": true
@@ -9033,7 +9033,7 @@
     "r": 65,
     "s": 98
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 0,
    "tints": 8,
    "valid": true
@@ -9070,7 +9070,7 @@
     "r": 5,
     "s": 10
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1609356763,
    "tints": 8,
    "valid": true
@@ -9087,7 +9087,7 @@
     "r": 100,
     "s": 60
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 0,
    "tints": 8,
    "valid": true
@@ -9121,7 +9121,7 @@
     "r": 65,
     "s": 98
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 0,
    "tints": 8,
    "valid": true
@@ -9138,7 +9138,7 @@
     "r": 5,
     "s": 10
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1609356763,
    "tints": 8,
    "valid": true
@@ -9172,7 +9172,7 @@
     "r": 20,
     "s": 48
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 2716414875,
    "tints": 8,
    "valid": true
@@ -9189,7 +9189,7 @@
     "r": 45,
     "s": 60
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 1762764713,
    "tints": 33,
    "valid": true
@@ -9206,7 +9206,7 @@
     "r": 25,
     "s": 45
    },
-   "maxAmmo": 9999,
+   "maxAmmo": 250,
    "model": 3085098415,
    "tints": 8,
    "valid": true

@@ -1,4 +1,4 @@
-version	04ccd989ea
+version	8938090574
 label	BRD_HP_0	Curly
 label	BRD_HP_1	Curly & Deep Stranger
 label	BRD_HP_2	Handlebar
@@ -365,6 +365,8 @@ label	CLO_VWM_H_0_0	Impotent Rage
 label	CLO_X6F_H_0_0	Buzzcut
 label	CLO_X7F_H_0_0	Knotless Braids
 label	CLO_X7M_H_0_0	Knotless Braids
+label	CLO_X8F_H_0_0	Shaggy Octopus
+label	CLO_X8M_H_0_0	Shoulder Length Tousled
 label	CSHOP_FAIL	Sorry - this item is unavailable.
 label	FACE_COLHILI	Highlights (~1~ of ~1~)
 label	FACE_COLOUR	Color (~1~ of ~1~)
