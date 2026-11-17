@@ -18,16 +18,23 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ### Doors, entering and leaving
 - [ ] Elevator doors don't open and close properly.
+  - Looked at both lift transitions in screenshots (garage to apartment and back): the doors open, you walk through, they shut. Couldn't see what goes wrong; tell me where (which property, which way) and what it looks like.
 - [ ] Apartment garage doors are generally glitchy.
-- [ ] Walking towards the apartment door makes you enter it automatically.
-- [ ] When you enter an apartment, the walls glitch: they go transparent for a second, then come back.
-- [ ] The Exit Apartment menu doesn't go away when you walk away from the door.
+- [x] Walking towards the apartment door makes you enter it automatically.
+  - Online does walk you in; now it says "Press E to enter your apartment / garage" (door locate and buzzer marker). Driving into a garage stays automatic.
+- [x] When you enter an apartment, the walls glitch: they go transparent for a second, then come back.
+  - The apartment's mess entity sets were refreshed (RefreshInterior) every time you walked in, just after the fade, which reloads the interior for a moment. Now only refreshed when the mess actually changed (logged frame by frame: the interior no longer drops out).
+- [x] The Exit Apartment menu doesn't go away when you walk away from the door.
+  - It (and the building's buzzer menu) now closes when you walk 1.5 m away.
 - [ ] Sometimes the camera or the door seems glitchy inside the apartment when walking towards the exit door.
-- [ ] Can't get out of the garage properly: you should be able to leave through the big garage doors, and enter by them, not by the elevator.
+- [x] Can't get out of the garage properly: you should be able to leave through the big garage doors, and enter by them, not by the elevator.
+  - Yes, Online lets you walk out of the big door. Now: "Press E to leave through the garage door" at it, and coming in on foot from the street you stand just inside the big door (no lift scene).
 - [x] Went into the stilt house garage, came down the lift and ended up in another garage of mine.
   - The other garage's cars leaking into the reused bucket (same fix). The lift itself goes to the right house: checked.
-- [ ] Leaving the garage on a bike is glitchy.
-- [ ] You don't automatically get out of the vehicle when you drive it into the garage.
+- [x] Leaving the garage on a bike is glitchy.
+  - The scene's drive-to ran before this client controlled the new bike, so it sat in the doorway for 5 s; now it rolls out, then control comes back.
+- [x] You don't automatically get out of the vehicle when you drive it into the garage.
+  - Now you (and passengers) get out once the fade lifts. (Online leaves you sitting in it.)
 
 ### Garage cars
 - [x] Duplication: two of the same bike in the garage.

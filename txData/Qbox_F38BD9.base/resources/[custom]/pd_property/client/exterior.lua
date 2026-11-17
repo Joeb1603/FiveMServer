@@ -135,7 +135,8 @@ local function walkingIn(ent)
     local l = ent.locatedetails
     local a, b = Prop.vec(l.vpos1), Prop.vec(l.vpos2)
     if not IsEntityInAngledArea(ped, a.x, a.y, a.z, b.x, b.y, b.z, (l.fwidth or 1) + 0.0, false, true, 0) then return false end
-    return Prop.headingOk(GetEntityHeading(ped), l.fenterheading or 0, 30)
+    -- Their 30 degrees auto-entered; for our prompt anything roughly facing the door will do.
+    return Prop.headingOk(GetEntityHeading(ped), l.fenterheading or 0, 90)
 end
 
 local wantedHelpShown = false
@@ -148,6 +149,16 @@ local function wantedHelp(ent)
 end
 
 local onBuzzerNow = false
+
+-- Ours (Joe, 2026-11-17: walking at the door took him in): Online walks you in as soon as you step into the
+-- door's locate or onto the buzzer; here that shows "Press E to enter" and E goes in.
+AddTextEntry('PD_PROP_ENTER_APT', 'Press ~INPUT_CONTEXT~ to enter your apartment.')
+AddTextEntry('PD_PROP_ENTER_GAR', 'Press ~INPUT_CONTEXT~ to enter your garage.')
+
+local function pressToEnter(ent)
+    Prop.helpFrame(ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'PD_PROP_ENTER_GAR' or 'PD_PROP_ENTER_APT')
+    return IsControlJustPressed(0, 51)          -- INPUT_CONTEXT
+end
 
 --- One building, every frame while the player is near it (their LOOP_ENTRANCES).
 local function loopEntrances(building)
@@ -174,10 +185,11 @@ local function loopEntrances(building)
                 elseif #mine > 0 and #others == 0 then
                     if #mine > 1 then
                         Prop.buzzerMenu(building, first, entIndex)
-                    else
+                        return
+                    elseif pressToEnter(ent) then
                         Prop.enter(mine[1], entIndex, ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'garage' or 'house')
+                        return
                     end
-                    return
                 else
                     Prop.helpFrame(ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'MP_PROP_BUZZ1b' or 'MP_PROP_BUZZ1')
                     if IsControlJustPressed(0, 51) then           -- INPUT_CONTEXT
@@ -204,7 +216,7 @@ local function loopEntrances(building)
             nearAny = true
             if Prop.wanted() then
                 wantedHelp(ent)
-            else
+            elseif pressToEnter(ent) then
                 Prop.enter(mine[1], entIndex, ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'garage' or 'house')
                 return
             end
@@ -250,6 +262,7 @@ function Prop.buzzerMenu(building, first, entIndex)
             Prop.me.buzzerHeld = true
         end,
     })
+    Menu.closeWhenAway(1.5)
 end
 
 --- Buzzing another player's apartment (their entry request; answered from inside: interior.lua).

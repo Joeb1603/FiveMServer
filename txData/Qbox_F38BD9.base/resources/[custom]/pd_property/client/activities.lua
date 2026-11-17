@@ -229,28 +229,44 @@ local TIER_DRINK, TIER_SMOKE = { 1, 3, 6 }, { 1, 4, 7 }  -- TIER_1..3_DRINKING /
 local function applyMess(entry, mess)
     if not entry.mess then return true end
     -- Just after the warp the ped may not be in the interior yet: the one at its position, else try again later.
+    -- The interior at the property's own inside spot (known under the entry fade), else the ped's.
+    local state = LocalPlayer.state.pdProperty
+    local e0 = state and Prop.prop(state.property).entrance
+    e0 = e0 and e0['0']
     local interior, until_ = 0, GetGameTimer() + 10000
     while interior == 0 and GetGameTimer() < until_ do
-        local ped = PlayerPedId()
-        interior = GetInteriorFromEntity(ped)
+        if e0 and e0.vinplayerloc then
+            local at = Prop.vec(e0.vinplayerloc)
+            interior = GetInteriorAtCoords(at.x, at.y, at.z)
+        end
         if interior == 0 then
-            local c = GetEntityCoords(ped)
-            interior = GetInteriorAtCoords(c.x, c.y, c.z)
+            local ped = PlayerPedId()
+            interior = GetInteriorFromEntity(ped)
+            if interior == 0 then
+                local c = GetEntityCoords(ped)
+                interior = GetInteriorAtCoords(c.x, c.y, c.z)
+            end
         end
         if interior == 0 then Wait(250) end
     end
     if interior == 0 or not cur then return false end
-    for name in pairs(allMessSets(entry)) do
-        if IsInteriorEntitySetActive(interior, name) then DeactivateInteriorEntitySet(interior, name) end
-    end
     local function tiers(count, limits, sets)
         local on = 0
         for i, limit in ipairs(limits) do if count > limit then on = i end end
         return on > 0 and sets[on] or {}
     end
-    for _, name in ipairs(tiers(mess.drank or 0, TIER_DRINK, entry.mess.drink)) do ActivateInteriorEntitySet(interior, name) end
-    for _, name in ipairs(tiers(mess.smoked or 0, TIER_SMOKE, entry.mess.smoke)) do ActivateInteriorEntitySet(interior, name) end
-    RefreshInterior(interior)
+    local want = {}
+    for _, name in ipairs(tiers(mess.drank or 0, TIER_DRINK, entry.mess.drink)) do want[name] = true end
+    for _, name in ipairs(tiers(mess.smoked or 0, TIER_SMOKE, entry.mess.smoke)) do want[name] = true end
+    -- Only when a set changes: RefreshInterior reloads the whole interior, and its walls vanished for a frame
+    -- or two right after walking in (feedback 2026-11-17).
+    local changed = false
+    for name in pairs(allMessSets(entry)) do
+        local on = IsInteriorEntitySetActive(interior, name) == 1 or IsInteriorEntitySetActive(interior, name) == true
+        if on and not want[name] then DeactivateInteriorEntitySet(interior, name) changed = true end
+        if not on and want[name] then ActivateInteriorEntitySet(interior, name) changed = true end
+    end
+    if changed then RefreshInterior(interior) end
     cur.messInterior = interior
     return true
 end
@@ -282,10 +298,12 @@ end
 local function leave()
     removeHides()
     if cur.messInterior then
+        local changed = false
         for name in pairs(allMessSets(cur.entry)) do
-            if IsInteriorEntitySetActive(cur.messInterior, name) then DeactivateInteriorEntitySet(cur.messInterior, name) end
+            local on = IsInteriorEntitySetActive(cur.messInterior, name)
+            if on == 1 or on == true then DeactivateInteriorEntitySet(cur.messInterior, name) changed = true end
         end
-        RefreshInterior(cur.messInterior)
+        if changed then RefreshInterior(cur.messInterior) end
     end
     cur = nil
 end

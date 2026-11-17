@@ -80,6 +80,14 @@ Prop.boardCar = boardCar
 local function afterDriveOut(net, property, props, withScene, at, seat)
     local veh = boardCar(net, at, seat)
     if veh then
+        -- The car was made by the server: until this client has control, the drive-to task below does nothing
+        -- (feedback 2026-11-17: the bike sat in the doorway for the whole scene).
+        local t = GetGameTimer() + 2500
+        while not NetworkHasControlOfEntity(veh) and GetGameTimer() < t do
+            NetworkRequestControlOfEntity(veh)
+            Wait(0)
+        end
+        FreezeEntityPosition(veh, false)
         if NetworkHasControlOfEntity(veh) and props and next(props) then lib.setVehicleProperties(veh, props) end
         SetVehicleEngineOn(veh, true, true, false)
     end
@@ -263,6 +271,17 @@ local function fakeDriveIn(property, veh)
     RenderScriptCams(false, false, 0, true, false)
 end
 
+-- Ours (Joe, 2026-11-17): after driving into the garage the player gets out of the car (theirs leaves you
+-- sitting in it). Getting back in and accelerating still drives it out.
+local function getOut()
+    local ped = PlayerPedId()
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 and Prop.me.part == 'garage' then
+        Prop.me.exitCooldown = GetGameTimer() + 3000
+        TaskLeaveVehicle(ped, veh, 0)
+    end
+end
+
 function Prop.driveIn(property, entrance, veh)
     if Prop.me.stage ~= 'outside' then return end
     if REFUSED_CLASSES[GetVehicleClass(veh)] then
@@ -303,6 +322,7 @@ function Prop.driveIn(property, entrance, veh)
     SetGameplayCamRelativeHeading(0.0)
     Wait(500)
     Prop.fadeIn(500)
+    getOut()
 end
 
 -- A passenger of a car someone else drove in.
@@ -317,4 +337,5 @@ RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat)
     Prop.me.property, Prop.me.part = property, 'garage'
     Prop.me.exitCooldown = GetGameTimer() + 4000
     Prop.fadeIn(500)
+    getOut()
 end)

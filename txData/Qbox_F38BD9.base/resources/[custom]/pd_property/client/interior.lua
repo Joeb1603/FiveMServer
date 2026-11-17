@@ -59,7 +59,10 @@ function Prop.enter(property, entrance, part, how)
     Prop.me.property, Prop.me.part, Prop.me.entrance = property, a.part, entrance
     -- Their arrival inside (TRAN_ANIM_WALK_INTO_PROPERTY, or into the garage); none when just bought (their
     -- HANDLE_WARP_INTO_HOUSE warps under the fade).
-    local played = how ~= 'bought' and Trans.arrive(property, a.part)
+    -- Ours (Joe, 2026-11-17): in from the street on foot you come through the garage's big door, so the
+    -- 10-car garage's walk out of the lift is left out; their vInPlayerLoc already stands inside that door.
+    local fromStreetToLift = a.part == 'garage' and (Prop.garageSize(property) or 0) >= 10
+    local played = how ~= 'bought' and not fromStreetToLift and Trans.arrive(property, a.part)
     Prop.me.stage = 'inside'
     Prop.me.exitCooldown = GetGameTimer() + 2000
     if not played then
@@ -193,6 +196,7 @@ local function exitMenu()
             Prop.me.exitCooldown = GetGameTimer() + 2000
         end,
     })
+    Menu.closeWhenAway(1.5)
 end
 
 local function inLocate(l, tolerance)
@@ -202,6 +206,8 @@ local function inLocate(l, tolerance)
     if not IsEntityInAngledArea(ped, a.x, a.y, a.z, b.x, b.y, b.z, (l.fwidth or 1) + 0.0, false, true, 0) then return false end
     return tolerance == nil or Prop.headingOk(GetEntityHeading(ped), l.fenterheading or 0, tolerance)
 end
+
+AddTextEntry('PD_GAR_WALKOUT', 'Press ~INPUT_CONTEXT~ to leave through the garage door.')
 
 -- Inside: the exits.
 CreateThread(function()
@@ -216,6 +222,13 @@ CreateThread(function()
                 end
             else
                 if inLocate(p.garage.autoexittoapart, 90) then hit = true end
+                -- On foot, out through the big door the cars use: their bCheckGarageExit (autoExitLoc on foot,
+                -- then SET_PLAYER_EXIT through the garage entrance). Theirs walks you out as you step in;
+                -- ours asks for E, as the entrances do (Joe, 2026-11-17).
+                if not hit and inLocate(p.garage.autoexitloc, nil) then
+                    Prop.helpFrame('PD_GAR_WALKOUT')
+                    if IsControlJustPressed(0, 51) then exitToStreet(true) end
+                end
             end
             if hit then exitMenu() end
             Wait(0)

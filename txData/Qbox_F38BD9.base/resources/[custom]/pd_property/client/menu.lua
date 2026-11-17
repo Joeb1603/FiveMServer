@@ -33,6 +33,23 @@ function Menu.isOpen(id)
     return Menu.current ~= nil and (id == nil or Menu.current.id == id)
 end
 
+--- The menu that was just opened goes away (its back handler runs) once the player walks `range` metres from
+--- where it opened (feedback 2026-11-17: the exit menu stayed up after walking off from the door).
+function Menu.closeWhenAway(range)
+    local m = Menu.current
+    if not m then return end
+    local from = GetEntityCoords(PlayerPedId())
+    CreateThread(function()
+        while Menu.current == m do
+            if #(GetEntityCoords(PlayerPedId()) - from) > (range or 1.5) then
+                if m.handlers.back then m.handlers.back() else Menu.close() end
+                return
+            end
+            Wait(100)
+        end
+    end)
+end
+
 AddEventHandler('pd_property:lua:menu', function(id, action, index)
     queue[#queue + 1] = { id = id, action = action, index = (tonumber(index) or 0) + 1 }
 end)
