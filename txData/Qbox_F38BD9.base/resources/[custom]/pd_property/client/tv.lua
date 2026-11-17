@@ -81,6 +81,9 @@ local function setupScreen()
     if IsNamedRendertargetRegistered(name) then ReleaseNamedRendertarget(name) end
     RegisterNamedRendertarget(name, false)
     if not IsNamedRendertargetLinked(overlayHash) then LinkNamedRendertarget(overlayHash) end
+    -- Ours: the stilt and custom apartments' TV units (apa_mp_h_str_AvUnitS_*) carry the "tvscreen" target in
+    -- their own screen; the overlay put at the unit's origin (on the floor) never showed (checked 2026-11-17).
+    if tvHash and not IsNamedRendertargetLinked(tvHash) then LinkNamedRendertarget(tvHash) end
     cur.renderId, cur.rt = GetNamedRendertargetRenderId(name), name
     AttachTvAudioToEntity(obj)
     restoreStandardChannels()
@@ -102,7 +105,8 @@ local function drawScreen()
     if s.on then
         local pl = PLAYLISTS[s.channel]
         if pl and cur.channelType ~= pl[1] then
-            SetTvChannelPlaylist(pl[1], pl[2], false)
+            -- From the start: without it Weazel's PL_CINEMA_CARTOON stayed black on this build (checked 2026-11-17).
+            SetTvChannelPlaylist(pl[1], pl[2], true)
             SetTvChannel(pl[1])
             cur.channelType = pl[1]
         end
@@ -142,6 +146,10 @@ local function nearestSeat(ped)
     local best, bestDist
     for i, seat in ipairs(cur.tv.seats or {}) do
         local a, b, s = v3(seat.a), v3(seat.b), v3(seat.scenario)
+        -- Ours: some boxes (the stilt houses') are 1 m tall from the floor, which a standing ped's position
+        -- (about 1 m up) sits right on the top of: give the box at least 2 m.
+        if b.z >= a.z and b.z - a.z < 2.0 then b = vector3(b.x, b.y, a.z + 2.0)
+        elseif a.z > b.z and a.z - b.z < 2.0 then a = vector3(a.x, a.y, b.z + 2.0) end
         if IsEntityInAngledArea(ped, a.x, a.y, a.z, b.x, b.y, b.z, (seat.width or 1.0) + 0.0, false, true, 0)
             and DoesScenarioExistInArea(s.x, s.y, s.z, 1.0, true) then
             local d = #(p - s)
@@ -385,3 +393,4 @@ exports('devTv', function(what)
     return { stage = T.stage, seat = T.seat, state = cur and cur.state, renderId = cur and cur.renderId,
              overlay = cur and cur.overlay and DoesEntityExist(cur.overlay), tvChannel = GetTvChannel(), cam = T.camId }
 end)
+

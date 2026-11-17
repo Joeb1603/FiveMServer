@@ -155,4 +155,21 @@ function Carmod.mechanicSays(shopId, what, veh)
     end)
 end
 
+-- Ours: in the country shops the car is worked on where it stopped, and the shop camera can end up right behind
+-- the mechanic (at Beeker's he filled half the screen). While a visit is on, he isn't drawn for this player when
+-- he stands within 2 m of the camera.
+CreateThread(function()
+    while true do
+        local sleep = 500
+        if Carmod.inSession() then
+            sleep = 0
+            local cam = GetFinalRenderedCamCoord()
+            for _, ped in pairs(peds) do
+                if DoesEntityExist(ped) and #(GetEntityCoords(ped) - cam) < 2.0 then SetEntityLocallyInvisible(ped) end
+            end
+        end
+        Wait(sleep)
+    end
+end)
+
 exports('devKeeper', function(shopId) return peds[shopId] end)

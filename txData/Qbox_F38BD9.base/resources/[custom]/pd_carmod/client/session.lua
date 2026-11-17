@@ -124,7 +124,8 @@ end
 
 local function place(veh, at)
     SetEntityCoords(veh, at.x, at.y, at.z, false, false, false, false)
-    SetEntityHeading(veh, at.w)
+    -- The whole rotation, not only the heading: a car that came in on its roof stayed on its roof.
+    SetEntityRotation(veh, 0.0, 0.0, at.w + 0.0, 2, true)
     SetVehicleOnGroundProperly(veh)
 end
 

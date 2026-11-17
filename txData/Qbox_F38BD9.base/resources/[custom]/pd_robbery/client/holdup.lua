@@ -147,25 +147,42 @@ end
 
 local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
 local bagMadeAt = {}    -- post id -> when this client put the bag on the counter
+local walkStarted = {}  -- post id -> when this client sent the clerk to the till
 
---- Emptying the till the plain way: to the till, then the same hands-in-the-drawer loop a player uses.
+--- Emptying the till the plain way: to the till, facing it, then the same hands-in-the-drawer loop a player uses.
 local function simpleEmptying(ped, post)
     if not loadDict(TILL_DICT) then return end
+    if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then return end
     local spot = Rob.tillSpot(post)
     local pos = GetEntityCoords(ped)
     local away = math.sqrt((pos.x - spot.x) ^ 2 + (pos.y - spot.y) ^ 2)
-    if away > 0.35 and not IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then
+    local started = walkStarted[post.id]
+    -- Close enough, or the walk got as near as the counter lets him (a stool or the counter's edge can keep him
+    -- a little short of the spot, and the walk task then never finishes): the till is within reach.
+    local arrived = away <= 0.35 or (away <= 0.75 and started and GetGameTimer() - started > 2500)
+    if not arrived then
         if not taskActive(ped, 'SCRIPT_TASK_GO_STRAIGHT_TO_COORD') then
-            StopAnimTask(ped, DICT, 'wary_loop', -4.0)
-            ClearPedSecondaryTask(ped)
-            SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
+            if not started then
+                StopAnimTask(ped, DICT, 'wary_loop', -4.0)
+                ClearPedSecondaryTask(ped)
+                SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
+                walkStarted[post.id] = GetGameTimer()
+            end
             TaskGoStraightToCoord(ped, spot.x, spot.y, pos.z, 1.0, 5000, post.till.w, 0.1)
         end
         return
     end
-    if not IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then
-        TaskPlayAnim(ped, TILL_DICT, 'loop', 4.0, -4.0, -1, AF_LOOPING, 0.0, false, false, false)
+    -- Face the till before reaching into it (the walk's final heading is skipped when he starts close by).
+    local off = math.abs((GetEntityHeading(ped) - post.till.w + 540.0) % 360.0 - 180.0)
+    if off > 15.0 then
+        if not taskActive(ped, 'SCRIPT_TASK_ACHIEVE_HEADING') then
+            ClearPedTasks(ped)
+            TaskAchieveHeading(ped, post.till.w + 0.0, 800)
+        end
+        return
     end
+    walkStarted[post.id] = nil
+    TaskPlayAnim(ped, TILL_DICT, 'loop', 4.0, -4.0, -1, AF_LOOPING, 0.0, false, false, false)
 end
 
 --- Done: the bag is on the counter, the hands go up.
@@ -359,7 +376,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         removeProp(post, 'bag')
         removeProp(post, 'till')
         if lastState[id] ~= 'idle' then
-            said[id], starting[id] = {}, nil
+            said[id], starting[id], walkStarted[id] = {}, nil, nil
             RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end
     end

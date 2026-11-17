@@ -36,6 +36,7 @@ function Prop.enter(property, entrance, part, how)
         if label then Prop.help(part == 'garage' and 'CUST_GAR_WH' or label) end
         Prop.me.stage = 'outside'
         Prop.me.buzzerCooldown = GetGameTimer() + 2000
+        Prop.me.buzzerHeld = true
         return
     end
     part = r.part
@@ -102,6 +103,8 @@ local function exitToStreet(viaGarageDoor)
     if viaGarageDoor or Prop.isGarageOnly(property) then
         local g = Prop.prop(property).garage
         Prop.warp(Prop.vec(g.vexitplayerpos), g.fexitplayerheading)
+        SetGameplayCamRelativeHeading(0.0)
+        SetGameplayCamRelativePitch(0.0, 1.0)
         Scenes.cleanup()
         Prop.fadeIn(500)
     else
@@ -110,6 +113,7 @@ local function exitToStreet(viaGarageDoor)
     Prop.me.stage = 'outside'
     Prop.me.property, Prop.me.part = nil, nil
     Prop.me.buzzerCooldown = GetGameTimer() + 2000
+    Prop.me.buzzerHeld = true
 end
 
 --- Between the apartment and its garage.
@@ -146,7 +150,8 @@ local function exitMenu()
     if part == 'garage' then
         title = GetLabelText('MP_PROP_GEN2b')
         if hasHouse then
-            rows[#rows + 1] = { text = GetLabelText('MP_PROP_MENU2d') }
+            -- Ours: their row here reads "Exit Apartment" (MP_PROP_MENU2d), which says the opposite of where it goes.
+            rows[#rows + 1] = { text = 'Enter Apartment' }
             actions[#actions + 1] = function() moveTo('house') end
         end
         rows[#rows + 1] = { text = GetLabelText('MP_PROP_GEN2b') == 'GARAGE' and 'Exit Garage' or GetLabelText('MP_PROP_GEN2b') }
@@ -218,6 +223,7 @@ RegisterNetEvent('pd_property:client:kicked', function(why)
     Prop.fadeIn(500)
     Prop.me.stage = 'outside'
     Prop.me.property, Prop.me.part = nil, nil
+    Prop.me.buzzerHeld = true
 end)
 
 -- Dying inside: pd_core takes the player to the PD; out of the instance first.

@@ -382,13 +382,15 @@ CreateThread(function()
             local w = cur.entry.wardrobe
             if sleep ~= 0 and w and w.pos and GetResourceState('pd_clothing') == 'started' then
                 local wp = v3(w.pos)
-                if #(GetEntityCoords(ped) - wp) < 1.2 then
+                local pc = GetEntityCoords(ped)
+                -- Their spot is on the floor; the ped's position is its root, about a metre up.
+                if #(pc.xy - wp.xy) < 1.2 and math.abs(pc.z - wp.z) < 2.0 then
                     sleep = 0
                     BeginTextCommandDisplayHelp('WARD_TRIG')            -- "Press ~a~ to change clothes."
                     AddTextComponentSubstringPlayerName('~INPUT_CONTEXT~')
                     EndTextCommandDisplayHelp(0, false, false, -1)
                     if IsControlJustPressed(0, C.CONTEXT) then
-                        exports.pd_clothing:openWardrobe(wp.x, wp.y, wp.z, (w.heading or 0.0) + 0.0)
+                        exports.pd_clothing:openWardrobe(wp.x, wp.y, pc.z + 0.0, (w.heading or 0.0) + 0.0)  -- stood at the root height it has here
                     end
                 end
             end

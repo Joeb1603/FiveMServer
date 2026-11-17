@@ -81,7 +81,7 @@ namespace CarModShop
             if (at < 0) at = entry.Rows.Count;
             entry.Rows.Insert(at, row);
             int keep = entry.Menu.CurrentSelection;
-            entry.Menu.MenuItems.Insert(at, new UIMenuItem(text, Catalog.Text(description)));
+            InsertItem(entry.Menu, at, new UIMenuItem(text, Catalog.Text(description)));
             entry.Menu.RefreshIndex();
             entry.Menu.CurrentSelection = keep >= at ? keep + 1 : keep;
         }

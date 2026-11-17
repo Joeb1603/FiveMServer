@@ -227,8 +227,19 @@ end
 local TIER_DRINK, TIER_SMOKE = { 1, 3, 6 }, { 1, 4, 7 }  -- TIER_1..3_DRINKING / _SMOKING
 
 local function applyMess(entry, mess)
-    local interior = GetInteriorFromEntity(PlayerPedId())
-    if interior == 0 or not entry.mess then return end
+    if not entry.mess then return true end
+    -- Just after the warp the ped may not be in the interior yet: the one at its position, else try again later.
+    local interior, until_ = 0, GetGameTimer() + 10000
+    while interior == 0 and GetGameTimer() < until_ do
+        local ped = PlayerPedId()
+        interior = GetInteriorFromEntity(ped)
+        if interior == 0 then
+            local c = GetEntityCoords(ped)
+            interior = GetInteriorAtCoords(c.x, c.y, c.z)
+        end
+        if interior == 0 then Wait(250) end
+    end
+    if interior == 0 or not cur then return false end
     for name in pairs(allMessSets(entry)) do
         if IsInteriorEntitySetActive(interior, name) then DeactivateInteriorEntitySet(interior, name) end
     end
@@ -241,6 +252,7 @@ local function applyMess(entry, mess)
     for _, name in ipairs(tiers(mess.smoked or 0, TIER_SMOKE, entry.mess.smoke)) do ActivateInteriorEntitySet(interior, name) end
     RefreshInterior(interior)
     cur.messInterior = interior
+    return true
 end
 
 local function enter(state, entry)
@@ -253,8 +265,7 @@ local function enter(state, entry)
             local r = lib.callback.await('pd_property:actProps', false)
             if cur ~= mine then return end
             if r and r.mess and not mine.messApplied then
-                applyMess(entry, r.mess)
-                mine.messApplied = true
+                mine.messApplied = applyMess(entry, r.mess)
             end
             if r and r.props then
                 mine.props = r.props

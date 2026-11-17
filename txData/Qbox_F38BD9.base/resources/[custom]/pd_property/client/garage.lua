@@ -130,6 +130,7 @@ local function driveOut(veh)
     afterDriveOut(r.net, property, r.props, r.scene, r.at, r.seat)
     Prop.me.stage = 'outside'
     Prop.me.buzzerCooldown = GetGameTimer() + 3000
+    Prop.me.buzzerHeld = true
 end
 
 -- A passenger of a car someone else drove out.
@@ -267,6 +268,7 @@ function Prop.driveIn(property, entrance, veh)
     if REFUSED_CLASSES[GetVehicleClass(veh)] then
         Prop.help('MP_PROP_IVD_VEH')
         Prop.me.buzzerCooldown = GetGameTimer() + 4000
+        Prop.me.buzzerHeld = true
         return
     end
     Prop.me.stage = 'busy'
@@ -278,6 +280,7 @@ function Prop.driveIn(property, entrance, veh)
         if label and DoesTextLabelExist(label) then Prop.help(label) end
         Prop.me.stage = 'outside'
         Prop.me.buzzerCooldown = GetGameTimer() + 4000
+        Prop.me.buzzerHeld = true
         return
     end
     SetEntityInvincible(veh, true)

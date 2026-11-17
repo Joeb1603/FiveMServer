@@ -160,7 +160,9 @@ function openStyle(index)
     local rows = {
         { text = label('PIM_TACCE', 'Accessories'), desc = 'Put on or take off your accessories.' },
         { text = label('PIM_TOUTF', 'Outfit'), right = outfit and outfit.name or '',
-          enabled = outfit ~= nil, desc = outfit and 'Choose with left and right, then select to wear it.' or 'Save outfits at your apartment wardrobe.' },
+          enabled = outfit ~= nil,
+          desc = not outfit and 'Save outfits at your apartment wardrobe.'
+              or (#I.outfits > 1 and 'Choose with left and right, then select to wear it.' or 'Select to wear it.') },
         { text = label('PIM_THELV', 'Helmet Visor'), right = label('PIM_HELV' .. I.pickVisor, I.pickVisor == 1 and 'Up' or 'Down'),
           enabled = visor ~= nil, desc = 'Raise or lower the visor of your helmet.' },
         { text = label('PIM_TCHOOD', 'Hood'), right = label('PM_CHOOD_' .. I.pickHood, ({ [0] = 'Down', 'Up', 'Tucked' })[I.pickHood]),

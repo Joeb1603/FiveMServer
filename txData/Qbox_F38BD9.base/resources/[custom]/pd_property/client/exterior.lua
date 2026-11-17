@@ -147,6 +147,8 @@ local function wantedHelp(ent)
     end
 end
 
+local onBuzzerNow = false
+
 --- One building, every frame while the player is near it (their LOOP_ENTRANCES).
 local function loopEntrances(building)
     local first = Prop.buildingProperties(building)[1]
@@ -162,7 +164,11 @@ local function loopEntrances(building)
         if dist <= ENTRANCE_RANGE and anyone then
             nearAny = true
             drawBuzzerMarker(first, entIndex, ent)
-            if inBuzzer(building, ent) then
+            local onBuzzer = inBuzzer(building, ent)
+            if onBuzzer then onBuzzerNow = true end
+            -- Ours: a buzzer you were put on by leaving (some exit spots are inside it: property 15's garage)
+            -- waits until you have stepped off it, or it took you straight back in.
+            if onBuzzer and not Prop.me.buzzerHeld then
                 if Prop.wanted() then
                     wantedHelp(ent)
                 elseif #mine > 0 and #others == 0 then
@@ -241,6 +247,7 @@ function Prop.buzzerMenu(building, first, entIndex)
             Prop.me.stage = 'outside'
             -- Step off the buzzer so it doesn't open again at once (their exitDoorDelay).
             Prop.me.buzzerCooldown = GetGameTimer() + 2000
+            Prop.me.buzzerHeld = true
         end,
     })
 end
@@ -269,7 +276,9 @@ CreateThread(function()
         end
         if #near > 0 and Prop.me.stage == 'outside' and (Prop.me.buzzerCooldown or 0) < now
             and not IsPlayerDead(PlayerId()) and LocalPlayer.state.isLoggedIn then
+            onBuzzerNow = false
             for _, building in ipairs(near) do loopEntrances(building) end
+            if not onBuzzerNow then Prop.me.buzzerHeld = nil end
             Wait(0)
         else
             Wait(#near > 0 and 0 or 250)

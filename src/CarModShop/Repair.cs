@@ -50,7 +50,7 @@ namespace CarModShop
                     root.Menu.RemoveItemAt(i);
                 }
                 root.Rows.Insert(0, repairRow);
-                root.Menu.MenuItems.Insert(0, new UIMenuItem(Catalog.Text("CMOD_MOD_MNT"), Catalog.Text("CMOD_REPAIR")));
+                InsertItem(root.Menu, 0, new UIMenuItem(Catalog.Text("CMOD_MOD_MNT"), Catalog.Text("CMOD_REPAIR")));
                 root.Menu.RefreshIndex();
                 root.Menu.CurrentSelection = 0;
             }
@@ -77,6 +77,15 @@ namespace CarModShop
             root.Menu.RefreshIndex();
             root.Menu.CurrentSelection = 0;
             Refresh(root);
+        }
+
+        /// <summary>A new row at a place in the list. NativeUI's AddItem is what gives an item its parent and offset
+        /// (an item put straight into MenuItems drew blank when highlighted), so add it, then move it.</summary>
+        private static void InsertItem(UIMenu menu, int at, UIMenuItem item)
+        {
+            menu.AddItem(item);
+            menu.MenuItems.Remove(item);
+            menu.MenuItems.Insert(at, item);
         }
 
         private bool RefreshRepair(Row row, UIMenuItem item)

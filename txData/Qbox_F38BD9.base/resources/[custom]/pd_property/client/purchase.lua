@@ -129,6 +129,7 @@ local function finishPurchase(property, r)
         if reason == 'NO_MONEY' then Prop.help('CUST_GAR_M_NM') end
         Prop.me.stage = 'outside'
         Prop.me.buzzerCooldown = GetGameTimer() + 2000
+        Prop.me.buzzerHeld = true
         return false
     end
     PlaySoundFrontend(-1, 'PROPERTY_PURCHASE', 'HUD_AWARDS', false)
@@ -286,6 +287,7 @@ function Prop.purchaseMenu(building, how)
                 Menu.close()
                 Prop.me.stage = 'outside'
                 Prop.me.buzzerCooldown = GetGameTimer() + 2000
+                Prop.me.buzzerHeld = true
             end,
         }, index)
     end
