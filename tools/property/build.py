@@ -75,7 +75,35 @@ def main() -> None:
     web = vehicles()
     values()
     activities()
+    transitions()
     report(data, web)
+
+
+def transitions() -> None:
+    """data/transitions.json: per apartment (custom ones per style, "83:2") their on-foot transitions inside
+    (transitions.py's recording of GET_TRANS_ANIM_DETAILS), plus the literal numbers of their runner (lift doors,
+    the lift walk-out camera, the medium / low-end garage door's own animation spot)."""
+    path = HERE / "rs_transitions.json"
+    if not path.exists():
+        print("transitions: no rs_transitions.json (python tools/property/transitions.py)")
+        return
+    import transitions as T
+    rs = load("rs_transitions.json")
+    keep = {"TRAN_ANIM_" + k: k for k in T.USED}
+    props = {}
+    for key, exits in rs.items():
+        out = {}
+        for name, d in exits.items():
+            short = keep.get(name)
+            if not short or "error" in d:
+                continue
+            out[short] = {k: d[k] for k in ("dict", "anims", "scene", "walk", "end", "camera", "complete",
+                                             "camInScene", "fadeOutPlayer", "fadeInPlayer", "clones", "keepLast")}
+        props[key] = out
+    data = {"properties": props, "runner": T.RUNNER}
+    data["version"] = hashlib.sha1(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    (OUT / "transitions.json").write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    print(f"transitions {data['version']}: {len(props)} apartments -> {OUT / 'transitions.json'}")
 
 
 def activities() -> None:

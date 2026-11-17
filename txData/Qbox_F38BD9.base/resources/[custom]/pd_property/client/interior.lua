@@ -56,11 +56,16 @@ function Prop.enter(property, entrance, part, how)
     end
     placeInside(property, a.part)
     Scenes.cleanup()
-    Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part, Prop.me.entrance = property, a.part, entrance
+    -- Their arrival inside (TRAN_ANIM_WALK_INTO_PROPERTY, or into the garage); none when just bought (their
+    -- HANDLE_WARP_INTO_HOUSE warps under the fade).
+    local played = how ~= 'bought' and Trans.arrive(property, a.part)
+    Prop.me.stage = 'inside'
     Prop.me.exitCooldown = GetGameTimer() + 2000
-    Wait(250)
-    Prop.fadeIn(500)
+    if not played then
+        Wait(250)
+        Prop.fadeIn(500)
+    end
 end
 
 --- An accepted invite (client/invites.lua): taken in as a guest under a fade (Online warps from the job list).
@@ -97,9 +102,12 @@ local function exitToStreet(viaGarageDoor)
     local property = Prop.me.property
     Prop.me.stage = 'busy'
     Prop.control(false)
+    -- Their TRAN_ANIM_APT_TO_WORLD: out through the apartment's front door (none from the garage: their
+    -- GARAGE_TO_WORLD is never started).
+    if not viaGarageDoor and Prop.me.part == 'house' then Trans.leave(property, 'house', 'world') end
     Prop.fadeOut(500)
     local r = lib.callback.await('pd_property:leave', false)
-    if not r or not r.ok then Prop.fadeIn(500) Prop.control(true) Prop.me.stage = 'inside' return end
+    if not r or not r.ok then Scenes.cleanup() Prop.fadeIn(500) Prop.control(true) Prop.me.stage = 'inside' return end
     Prop.me.stage = 'busy'
     if viaGarageDoor or Prop.isGarageOnly(property) then
         local g = Prop.prop(property).garage
@@ -122,8 +130,11 @@ local function moveTo(part)
     local property = Prop.me.property
     Prop.me.stage = 'busy'
     Prop.control(false)
+    -- Their TRAN_ANIM_APT_TO_GARAGE / GARAGE_TO_APT on the way out of this part.
+    Trans.leave(property, Prop.me.part, part)
     Prop.fadeOut(500)
     local r = lib.callback.await('pd_property:move', false, part)
+    local played = false
     if r and r.ok then
         local p = Prop.prop(property)
         if part == 'garage' then
@@ -132,12 +143,19 @@ local function moveTo(part)
             placeInside(property, 'house')
         end
         Prop.me.part = part
+        Scenes.cleanup()
+        -- And their arrival in the other part (bTransitionedWithinInterior): the front door, the lift or the
+        -- garage door.
+        played = Trans.arrive(property, part)
+    else
+        Scenes.cleanup()
     end
-    Scenes.cleanup()
     Prop.me.stage = 'inside'
     Prop.me.exitCooldown = GetGameTimer() + 2000
-    Wait(250)
-    Prop.fadeIn(500)
+    if not played then
+        Wait(250)
+        Prop.fadeIn(500)
+    end
 end
 
 -- ---- their exit menu ---------------------------------------------------------------------------------

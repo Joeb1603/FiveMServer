@@ -41,6 +41,7 @@ client_scripts {
     'client/util.lua',
     'client/menu.lua',
     'client/scenes.lua',
+    'client/transitions.lua',
     'client/exterior.lua',
     'client/interior.lua',
     'client/doors.lua',
@@ -66,4 +67,5 @@ files {
     'NativeUI.dll',
     'data/property.json',
     'data/activities.json',
+    'data/transitions.json',
 }

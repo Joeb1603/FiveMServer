@@ -20,7 +20,9 @@ end)
 --- Open the exit menu wherever the player stands inside.
 exports('devExitMenu', function()
     if Prop.me.stage ~= 'inside' then return false end
-    TriggerEvent('pd_property:client:devExitMenu')
+    -- On a thread of this resource: opening the C# menu from inside another resource's export call crashed the
+    -- game (poppedRuntime == runtime, as the barber's bridge found).
+    CreateThread(function() TriggerEvent('pd_property:client:devExitMenu') end)
     return true
 end)
 
