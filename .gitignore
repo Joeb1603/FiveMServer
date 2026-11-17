@@ -75,3 +75,6 @@ Desktop.ini
 
 # Python virtual environment (tools/fivem/pad.py: vgamepad)
 .venv/
+
+# Play-test sweep output (screenshots, results.jsonl)
+/tools/playtest/out/

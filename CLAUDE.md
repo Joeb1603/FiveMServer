@@ -36,6 +36,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `tools/property/` | Apartments and garages data tooling: the game's metadata positions (`dump.py`), Online's property table and every property data function and cutscene of theirs tabulated (`rockstar.py`), our rules, the builder, report and plan (`PLAN.md`) |
 | `src/PropertyMenu/` | C# source of the generic script menu (one NativeUI menu the Lua fills; its events are named after the resource it runs in; the built DLL is copied into `[custom]/pd_property` and `[custom]/pd_interaction`) |
 | `tools/phone/` | Phone and browser data tooling: what Rockstar's phone and internet scripts send the game's movies (recorded), the game's DLC vehicle list, our rules, the builder, the drive script, report and plan (`PLAN.md`) |
+| `tools/playtest/` | End-to-end play-testing with real input: how it's done (`README.md`), what each pass found (`FINDINGS.md`), and the sweeps over every robbery post, property entrance, apartment activity and car mod shop |
 | `src/BarberShop/` | C# source for the barber's menu, colour bar and browse camera (built DLL is copied into `[custom]/pd_barber`) |
 | `backups/pre-pd-changes/` | Untouched originals of every Qbox/ox/vMenu file we edited (same relative paths) |
 | `backups/db/` | `mariadb-dump` snapshots taken before each DB wipe |
