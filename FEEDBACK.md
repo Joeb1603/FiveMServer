@@ -1,0 +1,100 @@
+# Play-test feedback
+
+Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close to his. Items marked **(question)** ask how something should be (or how GTA does it) rather than report a bug. Tick an item off (`[x]`) once it is fixed and checked in game.
+
+## Los Santos Customs (`pd_carmod`)
+
+- [ ] The car's wheels can still be turned (steered) while in the shop.
+- [ ] **(question)** Is respray only available once the vehicle has been repaired? (Their `CMM_MAINTAIN` hides it until repair is paid: check that this is what GTA does.)
+- [ ] Selling the vehicle just spits you out inside Los Santos Customs.
+- [ ] The LSC door looks weird from the inside.
+- [ ] The garage door shuts very quickly, and there is no opening animation when you leave. Once the opening animation didn't play at all when it opened.
+- [ ] The mechanic's menu doesn't come up until he has finished talking. Is that right? It should come up sooner.
+- [ ] Previewing horns is too short.
+- [ ] Wheel colour just says "Free" before you have custom wheels. It should be greyed out, and if clicked say to get wheels first, if that is what real GTA does.
+- [ ] The whole wheel menu seems bugged: every row shows a notification saying it'll be done next time you leave. That notification isn't wanted.
+
+## Apartments and garages (`pd_property`)
+
+### Doors, entering and leaving
+- [ ] Elevator doors don't open and close properly.
+- [ ] Apartment garage doors are generally glitchy.
+- [ ] Walking towards the apartment door makes you enter it automatically.
+- [ ] When you enter an apartment, the walls glitch: they go transparent for a second, then come back.
+- [ ] The Exit Apartment menu doesn't go away when you walk away from the door.
+- [ ] Sometimes the camera or the door seems glitchy inside the apartment when walking towards the exit door.
+- [ ] Can't get out of the garage properly: you should be able to leave through the big garage doors, and enter by them, not by the elevator.
+- [ ] Went into the stilt house garage, came down the lift and ended up in another garage of mine.
+- [ ] Leaving the garage on a bike is glitchy.
+- [ ] You don't automatically get out of the vehicle when you drive it into the garage.
+
+### Garage cars
+- [ ] Duplication: two of the same bike in the garage.
+- [ ] Another car duplicated when going back into the garage with the bike.
+- [ ] **(question)** Should the personal vehicle always have a blip? After getting it back from Mors Mutual it couldn't be found on the map.
+
+### Activities
+- [ ] Wine bottle is still there when you pick it up to drink.
+- [ ] Stilt apartment: the wine glass doesn't fill with wine.
+- [ ] Whiskey bottle doesn't move and whiskey doesn't go into the glass.
+- [ ] The prompt to drink is still shown while you are drinking.
+- [ ] Using the bong while holding a gun: the gun should be put away.
+- [ ] Shower door opens again too late.
+- [ ] The telescope had fallen over somehow.
+- [ ] No floor circle for changing clothes, the shower etc. Ideally there should be one for every interaction.
+
+### Eclipse Towers
+- [ ] The view out of the window is janky: you can see the building ledge.
+
+## Wardrobe and clothes (`pd_clothing`)
+
+- [ ] Arrows still show under Bracelet in the wardrobe and it says "Owned": that doesn't make sense.
+- [ ] Accessories should be split into categories, not all on one page.
+- [ ] Maybe a "None" option for masks.
+- [ ] You can still wear a bowtie with the white office shirt unbuttoned.
+- [ ] The camera goes through the wall in the wardrobe menu.
+- [ ] Rename outfit doesn't work.
+- [ ] Some very bad mask clipping.
+
+## Interaction Menu (`pd_interaction`)
+
+- [ ] Option for an automatic bike helmet.
+- [ ] Toggle for "safe" tattoos: when off, overlapping tattoos can be worn.
+- [ ] Quick GPS to owned properties.
+
+## Shop robberies (`pd_robbery`)
+
+- [ ] Ammu-Nation robbery is buggy: after walking around a bit, the clerk wasn't facing the register when getting the money out, and the till played no animation.
+- [ ] Clothing shop robbery didn't line up, and the assistant got scared again once the till was emptied.
+- [ ] Where a shop has several tills, make the second one robbable by the player.
+- [ ] Putting the gun away should let shopkeepers serve you again straight away; at the moment there seems to be a delay.
+- [ ] Walking into a barber's with a gun drawn, the barber is completely unfazed and casually walks over and starts emptying the till.
+
+## Tattoo parlours (`pd_tattoo`)
+
+- [ ] Looking at a head tattoo and zooming zooms into the chest.
+- [ ] No need for the "new item" stars.
+
+## Barbers (`pd_barber`)
+
+- [ ] The floor circle at one of the barbers was in the air.
+- [ ] No need for the "new item" stars.
+- [ ] **(question)** No eyebrows: has the character always had none, or did it happen when clicking the Eyebrows menu?
+- [ ] **(question)** Should hair, beard and eyebrow colour be linked by default?
+
+## Phone and Dynasty 8 (`pd_phone`)
+
+- [ ] An owned property shows the OWNED banner but its card still says BUY: it should say SELL.
+
+## Ammu-Nation (`pd_guns`)
+
+- [ ] Option to buy the maximum number of sticky bombs.
+
+## HUD and notifications
+
+- [ ] Notifications in the top right cover the money.
+- [ ] Annoying green pop-up when you spend money.
+
+## New features
+
+- [ ] With a pistol (any kind) out, a single-player-style carjacking at gunpoint when stealing a car.
