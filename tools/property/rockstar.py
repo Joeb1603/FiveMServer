@@ -211,9 +211,12 @@ class Realty(phone.Phone):
                 put("GET_INTERIOR_SYNC_SCENE_LOCATION", f"{p}:{el}", self.func("GET_INTERIOR_SYNC_SCENE_LOCATION", p, el, -1))
             for door in range(0, 12):
                 for var in ([-1] + list(range(1, 9)) if self.script.call("IS_PROPERTY_CUSTOM_APARTMENT", p) else [-1]):
+                    # [location, door, their return value]. FALSE still fills a door: the high-end entrance,
+                    # which INIT_PROPERTY_DOORS doesn't add to the door system (SERVER_CREATE_DOORS puts a frozen
+                    # copy of it in its place instead).
                     r = self.outs("GET_PROPERTY_INTERIOR_DOORS", [Struct(), Struct()], p, door, -1, var)
-                    if r[0]:
-                        put("GET_PROPERTY_INTERIOR_DOORS", f"{p}:{door}:{var}", r[1:])
+                    if not empty(r[2].get("doormodel") if isinstance(r[2], dict) else None):
+                        put("GET_PROPERTY_INTERIOR_DOORS", f"{p}:{door}:{var}", r[1:] + [bool(r[0])])
             for var in VARIATIONS:
                 put("GET_PROPERTY_INTERIOR_NAME", f"{var}:{p}", self.func("GET_PROPERTY_INTERIOR_NAME", var, p))
                 put("GET_MP_PROPERTY_INTERIOR_VALUE", f"{var}:{p}", self.func("GET_MP_PROPERTY_INTERIOR_VALUE", var, p))

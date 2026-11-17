@@ -169462,7 +169462,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "10:1:-1": [
     {
@@ -169487,7 +169488,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "11:0:-1": [
     {
@@ -169512,7 +169514,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "11:1:-1": [
     {
@@ -169537,7 +169540,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "12:0:-1": [
     {
@@ -169562,7 +169566,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "12:1:-1": [
     {
@@ -169587,7 +169592,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "13:0:-1": [
     {
@@ -169612,7 +169618,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "13:1:-1": [
     {
@@ -169637,7 +169644,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "14:0:-1": [
     {
@@ -169662,7 +169670,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "14:1:-1": [
     {
@@ -169687,7 +169696,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "15:0:-1": [
     {
@@ -169712,7 +169722,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "15:1:-1": [
     {
@@ -169737,7 +169748,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "16:0:-1": [
     {
@@ -169762,7 +169774,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "16:1:-1": [
     {
@@ -169787,7 +169800,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "17:0:-1": [
     {
@@ -169812,7 +169826,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "17:1:-1": [
     {
@@ -169837,7 +169852,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "18:0:-1": [
     {
@@ -169862,7 +169878,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "18:1:-1": [
     {
@@ -169887,7 +169904,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "19:0:-1": [
     {
@@ -169912,7 +169930,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "19:1:-1": [
     {
@@ -169937,7 +169956,64 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "1:0:-1": [
+    {
+     "vloc": {
+      "x": -776.7022,
+      "y": 339.3779,
+      "z": 207.7347
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -90.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -988019512,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -776.7022,
+      "y": 339.3779,
+      "z": 207.7347
+     }
+    },
+    false
+   ],
+   "1:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -19433410,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "1:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 611959682,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "20:0:-1": [
     {
@@ -169962,7 +170038,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "20:1:-1": [
     {
@@ -169987,7 +170064,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "21:0:-1": [
     {
@@ -170012,7 +170090,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "21:1:-1": [
     {
@@ -170037,7 +170116,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "22:0:-1": [
     {
@@ -170062,7 +170142,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "22:1:-1": [
     {
@@ -170087,7 +170168,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "23:0:-1": [
     {
@@ -170112,7 +170194,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "23:1:-1": [
     {
@@ -170137,7 +170220,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "24:0:-1": [
     {},
@@ -170151,7 +170235,8 @@
       "y": -1004.0712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "24:1:-1": [
     {},
@@ -170165,7 +170250,8 @@
       "y": -1005.5712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "26:0:-1": [
     {},
@@ -170179,7 +170265,8 @@
       "y": -1004.0712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "26:1:-1": [
     {},
@@ -170193,7 +170280,8 @@
       "y": -1005.5712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "27:0:-1": [
     {},
@@ -170207,7 +170295,8 @@
       "y": -1004.0712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "27:1:-1": [
     {},
@@ -170221,7 +170310,8 @@
       "y": -1005.5712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "29:0:-1": [
     {
@@ -170246,7 +170336,64 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "2:0:-1": [
+    {
+     "vloc": {
+      "x": -779.3144,
+      "y": 317.8746,
+      "z": 176.91748
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 90.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -764341280,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -779.3144,
+      "y": 317.8746,
+      "z": 176.91748
+     }
+    },
+    false
+   ],
+   "2:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -473385329,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "2:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -185673509,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "30:0:-1": [
     {
@@ -170271,7 +170418,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "31:0:-1": [
     {
@@ -170296,7 +170444,624 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "34:0:-1": [
+    {
+     "vloc": {
+      "x": -1456.81761,
+      "y": -520.50374,
+      "z": 57.04276
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -55.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 1703774689,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -1456.81761,
+      "y": -520.50374,
+      "z": 57.04276
+     }
+    },
+    false
+   ],
+   "34:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 2004233650,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "34:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1671071856,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "35:0:-1": [
+    {
+     "vloc": {
+      "x": -901.63497,
+      "y": -459.68415,
+      "z": 126.6482
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 117.55617
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -830146412,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -901.63497,
+      "y": -459.68415,
+      "z": 126.6482
+     }
+    },
+    false
+   ],
+   "35:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1508071484,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "35:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -202128527,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "36:0:-1": [
+    {
+     "vloc": {
+      "x": -896.65163,
+      "y": -430.46836,
+      "z": 121.72086
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -63.30931
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -543027142,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -896.65163,
+      "y": -430.46836,
+      "z": 121.72086
+     }
+    },
+    false
+   ],
+   "36:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1309994222,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "36:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1539409995,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "37:0:-1": [
+    {
+     "vloc": {
+      "x": -884.52454,
+      "y": -446.83388,
+      "z": 95.57488
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -153.0807
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -1512292413,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -884.52454,
+      "y": -446.83388,
+      "z": 95.57488
+     }
+    },
+    false
+   ],
+   "37:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1353821529,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "37:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1116672276,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "38:0:-1": [
+    {
+     "vloc": {
+      "x": -18.01363,
+      "y": -582.78101,
+      "z": 90.22859
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -110.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 2137748850,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -18.01363,
+      "y": -582.78101,
+      "z": 90.22859
+     }
+    },
+    false
+   ],
+   "38:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 843176732,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "38:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 612384665,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "39:0:-1": [
+    {
+     "vloc": {
+      "x": -16.84281,
+      "y": -607.77567,
+      "z": 100.34662
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 160.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -1948134943,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -16.84281,
+      "y": -607.77567,
+      "z": 100.34662
+     }
+    },
+    false
+   ],
+   "39:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1718096563,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "39:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 441085620,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "3:0:-1": [
+    {
+     "vloc": {
+      "x": -779.405,
+      "y": 317.8782,
+      "z": 223.3715
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 90.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -1425306965,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -779.405,
+      "y": 317.8782,
+      "z": 223.3715
+     }
+    },
+    false
+   ],
+   "3:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -830811767,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "3:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -2066923989,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "40:0:-1": [
+    {
+     "vloc": {
+      "x": -916.98513,
+      "y": -384.7735,
+      "z": 85.59426
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 116.92611
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 1412017297,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -916.98513,
+      "y": -384.7735,
+      "z": 85.59426
+     }
+    },
+    false
+   ],
+   "40:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1483386009,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "40:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1177684008,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "41:0:-1": [
+    {
+     "vloc": {
+      "x": -913.20262,
+      "y": -366.33477,
+      "z": 109.55406
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -62.55307
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": -876436157,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -913.20262,
+      "y": -366.33477,
+      "z": 109.55406
+     }
+    },
+    false
+   ],
+   "41:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -568276505,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "41:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -270963368,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "42:0:-1": [
+    {
+     "vloc": {
+      "x": -598.9485,
+      "y": 64.3555,
+      "z": 108.1408
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -90.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 964599753,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -598.9485,
+      "y": 64.3555,
+      "z": 108.1408
+     }
+    },
+    false
+   ],
+   "42:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1194670902,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "42:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 350017154,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "43:0:-1": [
+    {
+     "vloc": {
+      "x": -602.4177,
+      "y": 42.962,
+      "z": 93.7399
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 90.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 2145373079,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -602.4177,
+      "y": 42.962,
+      "z": 93.7399
+     }
+    },
+    false
+   ],
+   "43:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 767305549,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "43:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1660752338,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "44:0:-1": [
     {
@@ -170321,7 +171086,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "45:0:-1": [
     {
@@ -170346,7 +171112,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "46:0:-1": [
     {
@@ -170371,7 +171138,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "47:0:-1": [
     {},
@@ -170385,7 +171153,8 @@
       "y": -1004.0712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "47:1:-1": [
     {},
@@ -170399,7 +171168,8 @@
       "y": -1005.5712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "48:0:-1": [
     {
@@ -170424,7 +171194,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "49:0:-1": [
     {
@@ -170449,7 +171220,64 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "4:0:-1": [
+    {
+     "vloc": {
+      "x": -777.1694,
+      "y": 339.77009,
+      "z": 160.1153
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -90.00003
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 1812390306,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -777.1694,
+      "y": 339.77009,
+      "z": 160.1153
+     }
+    },
+    false
+   ],
+   "4:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1426890882,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "4:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1716929301,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "54:0:-1": [
     {},
@@ -170463,7 +171291,8 @@
       "y": -1004.0712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "54:1:-1": [
     {},
@@ -170477,7 +171306,8 @@
       "y": -1005.5712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "56:0:-1": [
     {},
@@ -170491,7 +171321,8 @@
       "y": -1004.0712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "56:1:-1": [
     {},
@@ -170505,7 +171336,8 @@
       "y": -1005.5712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "57:0:-1": [
     {},
@@ -170519,7 +171351,8 @@
       "y": -1004.0712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "57:1:-1": [
     {},
@@ -170533,7 +171366,8 @@
       "y": -1005.5712,
       "z": -100.0
      }
-    }
+    },
+    true
    ],
    "58:0:-1": [
     {
@@ -170558,7 +171392,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "59:0:-1": [
     {
@@ -170583,7 +171418,64 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "5:0:-1": [
+    {
+     "vloc": {
+      "x": -264.64471,
+      "y": -967.71787,
+      "z": 77.3451
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 160.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 307234054,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -264.64471,
+      "y": -967.71787,
+      "z": 77.3451
+     }
+    },
+    false
+   ],
+   "5:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 547594669,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "5:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -393236090,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "60:0:-1": [
     {
@@ -170608,7 +171500,64 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "61:0:-1": [
+    {
+     "vloc": {
+      "x": -777.9681,
+      "y": 324.2937,
+      "z": 212.1467
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 90.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_heist_apart2_door",
+     "idoorhash": -286391918,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -777.9681,
+      "y": 324.2937,
+      "z": 212.1467
+     }
+    },
+    false
+   ],
+   "61:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 940774363,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "61:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1297170007,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "61:3:-1": [
     {
@@ -170634,7 +171583,64 @@
       "y": 322.9964,
       "z": 212.1467
      }
-    }
+    },
+    true
+   ],
+   "62:0:-1": [
+    {
+     "vloc": {
+      "x": -1456.83611,
+      "y": -535.1597,
+      "z": 74.1938
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -145.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_heist_apart2_door",
+     "idoorhash": -168761098,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -1456.83611,
+      "y": -535.1597,
+      "z": 74.1938
+     }
+    },
+    false
+   ],
+   "62:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -945419167,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "62:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1435577869,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "62:3:-1": [
     {
@@ -170660,7 +171666,64 @@
       "y": -534.42215,
       "z": 74.1938
      }
-    }
+    },
+    true
+   ],
+   "63:0:-1": [
+    {
+     "vloc": {
+      "x": -918.56927,
+      "y": -368.85984,
+      "z": 114.4242
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -63.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_heist_apart2_door",
+     "idoorhash": -427770621,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -918.56927,
+      "y": -368.85984,
+      "z": 114.4242
+     }
+    },
+    false
+   ],
+   "63:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -146710908,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "63:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 168985638,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "63:3:-1": [
     {
@@ -170686,7 +171749,64 @@
       "y": -367.70031,
       "z": 114.4242
      }
-    }
+    },
+    true
+   ],
+   "64:0:-1": [
+    {
+     "vloc": {
+      "x": -610.104,
+      "y": 58.3045,
+      "z": 98.3497
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -90.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_heist_apart2_door",
+     "idoorhash": 614639156,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -610.104,
+      "y": 58.3045,
+      "z": 98.3497
+     }
+    },
+    false
+   ],
+   "64:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 4742528,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "64:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1189112495,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "64:3:-1": [
     {
@@ -170712,7 +171832,64 @@
       "y": 59.6018,
       "z": 98.3497
      }
-    }
+    },
+    true
+   ],
+   "65:0:-1": [
+    {
+     "vloc": {
+      "x": -24.52486,
+      "y": -596.92185,
+      "z": 80.1804
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 69.88
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_heist_apart2_door",
+     "idoorhash": -25072288,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -24.52486,
+      "y": -596.92185,
+      "z": 80.1804
+     }
+    },
+    false
+   ],
+   "65:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 213125573,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "65:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -632511241,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "65:3:-1": [
     {
@@ -170738,7 +171915,8 @@
       "y": -598.13723,
       "z": 80.1804
      }
-    }
+    },
+    true
    ],
    "66:0:-1": [
     {
@@ -170763,7 +171941,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "66:1:-1": [
     {
@@ -170788,7 +171967,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "67:0:-1": [
     {
@@ -170813,7 +171993,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "67:1:-1": [
     {
@@ -170838,7 +172019,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "68:0:-1": [
     {
@@ -170863,7 +172045,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "68:1:-1": [
     {
@@ -170888,7 +172071,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "69:0:-1": [
     {
@@ -170913,7 +172097,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "69:1:-1": [
     {
@@ -170938,7 +172123,64 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "6:0:-1": [
+    {
+     "vloc": {
+      "x": -278.54109,
+      "y": -940.62263,
+      "z": 92.6247
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -19.99999
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 2088400825,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -278.54109,
+      "y": -940.62263,
+      "z": 92.6247
+     }
+    },
+    false
+   ],
+   "6:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1762578658,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "6:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 18186481,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "70:0:-1": [
     {
@@ -170963,7 +172205,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "70:1:-1": [
     {
@@ -170988,7 +172231,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "71:0:-1": [
     {
@@ -171013,7 +172257,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "71:1:-1": [
     {
@@ -171038,7 +172283,8 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "72:0:-1": [
     {
@@ -171063,7 +172309,8 @@
       "y": -1001.621,
       "z": -98.8586
      }
-    }
+    },
+    true
    ],
    "72:1:-1": [
     {
@@ -171088,7 +172335,2136 @@
       "y": -1004.79999,
       "z": -98.85
      }
-    }
+    },
+    true
+   ],
+   "73:0:-1": [
+    {
+     "vloc": {
+      "x": -173.755,
+      "y": 498.325,
+      "z": 137.805
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 11.1
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": -1460027314,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -173.755,
+      "y": 498.325,
+      "z": 137.805
+     }
+    },
+    false
+   ],
+   "73:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -244002493,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "73:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 70940366,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "74:0:-1": [
+    {
+     "vloc": {
+      "x": 342.77834,
+      "y": 437.44546,
+      "z": 149.5321
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -63.4
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 846454886,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": 342.77834,
+      "y": 437.44546,
+      "z": 149.5321
+     }
+    },
+    false
+   ],
+   "74:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 691981820,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "74:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 572407739,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "75:0:-1": [
+    {
+     "vloc": {
+      "x": -757.67301,
+      "y": 618.60089,
+      "z": 144.292
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -71.4
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": -1633827731,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -757.67301,
+      "y": 618.60089,
+      "z": 144.292
+     }
+    },
+    false
+   ],
+   "75:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1962733868,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "75:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 323300798,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "76:0:-1": [
+    {
+     "vloc": {
+      "x": -682.22579,
+      "y": 593.37823,
+      "z": 145.5311
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 40.6
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": -1748602699,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -682.22579,
+      "y": 593.37823,
+      "z": 145.5311
+     }
+    },
+    false
+   ],
+   "76:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -281209535,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "76:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -870740,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "77:0:-1": [
+    {
+     "vloc": {
+      "x": 117.7951,
+      "y": 560.5258,
+      "z": 184.4464
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 6.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 1824983607,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": 117.7951,
+      "y": 560.5258,
+      "z": 184.4464
+     }
+    },
+    false
+   ],
+   "77:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 2129637000,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "77:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1076113650,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "78:0:-1": [
+    {
+     "vloc": {
+      "x": -571.16197,
+      "y": 662.29834,
+      "z": 145.9814
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -14.5
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": -357142528,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -571.16197,
+      "y": 662.29834,
+      "z": 145.9814
+     }
+    },
+    false
+   ],
+   "78:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1842673303,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "78:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1076009779,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "79:0:-1": [
+    {
+     "vloc": {
+      "x": -740.24519,
+      "y": 594.4656,
+      "z": 146.4098
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -29.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": -1359441186,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -740.24519,
+      "y": 594.4656,
+      "z": 146.4098
+     }
+    },
+    false
+   ],
+   "79:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 223235980,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "79:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -798370368,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "7:0:-1": [
+    {
+     "vloc": {
+      "x": -1456.81761,
+      "y": -520.50374,
+      "z": 69.67038
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -55.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": "hei_v_ilev_fh_heistdoor2",
+     "idoorhash": 1093602492,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -1456.81761,
+      "y": -520.50374,
+      "z": 69.67038
+     }
+    },
+    false
+   ],
+   "7:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1269899712,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "7:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1066928498,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "80:0:-1": [
+    {
+     "vloc": {
+      "x": -859.30418,
+      "y": 691.84063,
+      "z": 153.0023
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 4.5
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 1130335617,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -859.30418,
+      "y": 691.84063,
+      "z": 153.0023
+     }
+    },
+    false
+   ],
+   "80:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1300960342,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "80:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1608333562,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "81:0:-1": [
+    {
+     "vloc": {
+      "x": -1289.19266,
+      "y": 450.20275,
+      "z": 98.044
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 759521893,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -1289.19266,
+      "y": 450.20275,
+      "z": 98.044
+     }
+    },
+    false
+   ],
+   "81:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 470695927,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "81:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 163486552,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "82:0:-1": [
+    {
+     "vloc": {
+      "x": 374.38119,
+      "y": 424.06819,
+      "z": 146.0498
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": -14.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 646296176,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": 374.38119,
+      "y": 424.06819,
+      "z": 146.0498
+     }
+    },
+    false
+   ],
+   "82:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 2093768452,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "82:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1954939809,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:0:-1": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:1": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:2": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:3": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 1398355146,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:4": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:5": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -711771128,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:6": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:7": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 1398355146,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:0:8": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 271619062,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 188.0627
+     }
+    },
+    false
+   ],
+   "83:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:2": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:3": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:4": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:5": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:6": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:7": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:1:8": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1002892066,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:2": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:3": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:4": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:5": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:6": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:7": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "83:2:8": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 764235439,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:0:-1": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:1": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:2": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:3": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 1398355146,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:4": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:5": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -711771128,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:6": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:7": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 1398355146,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:0:8": [
+    {
+     "vloc": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 180.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": -1847717964,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -782.4497,
+      "y": 317.5156,
+      "z": 217.7877
+     }
+    },
+    false
+   ],
+   "84:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:2": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:3": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:4": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:5": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:6": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:7": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:1:8": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -1155571146,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:2": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:3": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:4": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:5": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:6": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:7": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "84:2:8": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": 1776271284,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:0:-1": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:1": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -658026477,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:2": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:3": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 1398355146,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:4": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:5": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": -711771128,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:6": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:7": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 1398355146,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:0:8": [
+    {
+     "vloc": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     },
+     "vrot": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     }
+    },
+    {
+     "busestatesystem": true,
+     "doormodel": 103339342,
+     "idoorhash": 384722883,
+     "thedoordefaultstate": 1,
+     "vcoords": {
+      "x": -778.5566,
+      "y": 340.2328,
+      "z": 196.8355
+     }
+    },
+    false
+   ],
+   "85:1:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:2": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:3": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:4": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:5": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:6": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:7": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:1:8": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -586058742,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1004.0712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:-1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:1": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:2": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:3": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:4": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:5": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:6": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:7": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
+   ],
+   "85:2:8": [
+    {},
+    {
+     "busestatesystem": true,
+     "doormodel": "v_ilev_garageliftdoor",
+     "idoorhash": -815834970,
+     "thedoordefaultstate": 5,
+     "vcoords": {
+      "x": 239.0922,
+      "y": -1005.5712,
+      "z": -100.0
+     }
+    },
+    false
    ],
    "8:0:-1": [
     {
@@ -171113,7 +174489,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "8:1:-1": [
     {
@@ -171138,7 +174515,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ],
    "9:0:-1": [
     {
@@ -171163,7 +174541,8 @@
       "y": -1003.079,
       "z": -99.1045
      }
-    }
+    },
+    true
    ],
    "9:1:-1": [
     {
@@ -171188,7 +174567,8 @@
       "y": -999.6905,
       "z": -98.85
      }
-    }
+    },
+    true
    ]
   },
   "GET_PROPERTY_INTERIOR_NAME": {

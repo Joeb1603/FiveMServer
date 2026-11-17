@@ -43,6 +43,7 @@ client_scripts {
     'client/scenes.lua',
     'client/exterior.lua',
     'client/interior.lua',
+    'client/doors.lua',
     'client/garage.lua',
     'client/purchase.lua',
     'client/webcar.lua',
