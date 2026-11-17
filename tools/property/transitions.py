@@ -42,6 +42,8 @@ RUNNER = {
     "liftDoors": [{"closed": [239.0922, -1004.0810, -99.99], "open": [239.0922, -1003.3510, -99.99], "rot": [0, 0, -90]},
                   {"closed": [239.0922, -1005.5712, -99.999], "open": [239.0922, -1006.3110, -99.999], "rot": [0, 0, 90]}],
     "liftModel": "v_ilev_garageliftdoor", "liftSpeed": 0.4,
+    # MAINTAIN_ELEVATOR_DOORS (50938): FORCE_ROOM_FOR_ENTITY(door, garageInterior, GET_HASH_KEY("GtaMloRoom001")).
+    "liftRoom": "GtaMloRoom001",
     "liftHide": {"pos": [239.299789, -1004.821838, -98.666542], "radius": 5.0},
     # TRANS_ANIM_WALK_OUT_OF_GARAGE_ELEVATOR (36747): the clone's start, their camera and its 5.6 s turn, the chime
     # 600 ms in, then the doors open and the clone walks out (10 s at most).

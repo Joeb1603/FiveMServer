@@ -113,6 +113,10 @@ function Lift.make()
         local obj = CreateObjectNoOffset(model, c.x, c.y, c.z, false, false, true)   -- their bForceToBeObject: a door model is otherwise turned into a door and not made
         SetEntityRotation(obj, d.rot[1] + 0.0, d.rot[2] + 0.0, d.rot[3] + 0.0, 2, true)
         FreezeEntityPosition(obj, true)
+        -- Their FORCE_ROOM_FOR_ENTITY(door, garageInterior, "GtaMloRoom001"): an object outside the room the
+        -- camera is in isn't drawn.
+        local interior = GetInteriorAtCoords(c.x, c.y, c.z)
+        if interior ~= 0 then ForceRoomForEntity(obj, interior, joaat(R.liftRoom or 'GtaMloRoom001')) end
         lift.doors[i] = { obj = obj, closed = c, opened = v3(d.open) }
     end
     RequestScriptAudioBank('LIFTS', false)

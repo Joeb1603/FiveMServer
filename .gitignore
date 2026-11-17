@@ -78,3 +78,6 @@ Desktop.ini
 
 # Play-test sweep output (screenshots, results.jsonl)
 /tools/playtest/out/
+
+# record.py frames and OBS state
+tools/fivem/frames/
