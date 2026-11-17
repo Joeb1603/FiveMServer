@@ -14,7 +14,7 @@ set mysql_connection_string "mysql://USER:PASSWORD@localhost/Qbox_F38BD9?charset
 endpoint_add_tcp "0.0.0.0:30120"
 endpoint_add_udp "0.0.0.0:30120"
 
-sv_enforceGameBuild 3258
+sv_enforceGameBuild 3889
 
 # pd_core: dev tooling (tools/fivem). Local dev only, never on a public server.
 # rcon_password lets tools/fivem/rcon.py run console commands; pd_devbridge lets
