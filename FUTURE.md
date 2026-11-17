@@ -2,6 +2,17 @@
 
 Ideas Joe has parked for later. None of them is a next step: don't start one unless he asks.
 
+## Record the game window to test what moves (noted 2026-11-17)
+
+**Why.** `tools/fivem/screenshot.py` lags (two shots a second apart can be the same frame), so the middle of a scene, a camera cut or a one-frame flash is rarely caught: the property transitions (`pd_property/client/transitions.lua`) were checked through a camera and position log instead, and the lift doors sliding were never seen. A recording of the game frames, with frames pulled out at the moments the log marks, would show them.
+
+**The work.**
+
+1. OBS Studio is installed on Joe's PC (no ffmpeg). Joe turns on its WebSocket server once (*Tools > WebSocket Server Settings*) and gives the password (or switches authentication off).
+2. Through the WebSocket: a scene with only a **Game Capture** source on the FiveM game window (it reads the game's own frames, so other windows on top or the game not being in front don't matter, as long as it isn't minimised; it also gets the whole 1920x1080 frame although most of the window lies off the 1024x768 desktop), output at 1920x1080. Window Capture struggles with a window partly off screen; desktop capture of this game comes out black (as `screenshot.py --window` does).
+3. `tools/fivem/record.py start|stop|frames <video> <ms...>`: start and stop the recording over the WebSocket, then pull frames at given times with ffmpeg (`imageio-ffmpeg` in the repo's `.venv` brings its own), for reading with Read.
+4. Use it for the "test the transitions" rule in CLAUDE.md: record a transition while a devexec thread logs the camera, then look at frames at the scene start, its middle, each cut and the hand-back. First job: every apartment type's transitions (only Eclipse Towers Apt 31 was tried).
+
 ## Sell the clothes newer than build 3258 (noted 2026-11-17)
 
 **Why.** The server runs build 3889 since 2026-11-17, but the clothes shops still sell only the garments build 3258 had (`SELL_ONLY_BUILD = 3258` in `tools/clothing/rules.py`). The four later updates added about 85 tops, 33 trousers, 13 shoes, 26 hats, 98 decals and more per sex; none of them has been measured, and Rockstar's rule tables (`mix_`, `swaps_`, `neck_`...) don't know them.
