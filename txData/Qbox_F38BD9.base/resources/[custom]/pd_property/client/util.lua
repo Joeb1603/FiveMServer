@@ -57,25 +57,50 @@ function Prop.control(on)
     SetPlayerControl(PlayerId(), on, 0)
 end
 
---- Teleport and wait for the collision (and the interior) to stream in.
-function Prop.warp(pos, heading)
+--- Teleport and wait for the collision (and the interior) to stream in. outside = out to the street (some street
+--- spots, such as 79's garage exit, lie within a neighbouring house's interior bounds: the position can't tell).
+--- Returns where the player was put (outside: stood on the ground under the spot).
+function Prop.warp(pos, heading, outside)
     local ped = PlayerPedId()
     FreezeEntityPosition(ped, true)
     SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
     if heading then SetEntityHeading(ped, heading + 0.0) end
     local interior = GetInteriorAtCoords(pos.x, pos.y, pos.z)
-    if interior ~= 0 then
+    outside = outside or interior == 0
+    if not outside then
         PinInteriorInMemory(interior)
         local t = GetGameTimer() + 5000
         while not IsInteriorReady(interior) and GetGameTimer() < t do Wait(0) end
+    else
+        -- Out of an interior: the ped kept the interior's room, and with it ignored the street's collision (it
+        -- stood half a second outside a stilt house, then sank through the driveway).
+        ClearRoomForEntity(ped)
+        -- Out to the street: a load scene, as their NET_WARP_TO_COORD does. Collision alone said "loaded" while the
+        -- hillside round a stilt house (a long way from the garage interior) wasn't there yet, and the player fell
+        -- through the world after the fade.
+        NewLoadSceneStartSphere(pos.x, pos.y, pos.z, 50.0, 0)
+        local t = GetGameTimer() + 10000
+        while not IsNewLoadSceneLoaded() and GetGameTimer() < t do Wait(0) end
+        NewLoadSceneStop()
     end
     RequestCollisionAtCoord(pos.x, pos.y, pos.z)
-    local t = GetGameTimer() + 5000
+    local t = GetGameTimer() + 8000
     while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do
         RequestCollisionAtCoord(pos.x, pos.y, pos.z)
         Wait(0)
     end
+    if outside then
+        -- Their outside spots are where the feet go (they warp with SET_ENTITY_COORDS); ours puts the root there.
+        -- Some are below the surface (79's garage exit: 0.4 m under its driveway), which left the player in the
+        -- ground to fall through it: stand them on the ground under the spot instead.
+        local ok, gz = GetGroundZFor_3dCoord(pos.x, pos.y, pos.z + 3.0, false)
+        if ok and math.abs(gz - pos.z) < 3.0 then
+            pos = vector3(pos.x, pos.y, gz + 1.0)
+            SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
+        end
+    end
     FreezeEntityPosition(ped, false)
+    return pos
 end
 
 -- ---- the scene tool (SceneTool_public.sch) -------------------------------------------------------------

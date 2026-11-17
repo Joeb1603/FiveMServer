@@ -186,6 +186,7 @@ local function startHoldUp(post, src, witnesses)
         return
     end
     post.rate = R.rateMin
+    post.emptyingAt = now
     cue(post, 'begin')
     Clerks.setState(post, 'emptying')
     -- Somebody who stood about with a weapon out had him worried already: his finger was on the button.
@@ -390,6 +391,8 @@ end
 
 -- ---- the clock ----------------------------------------------------------------------------------------------
 
+local TILL_WALK_MAX_MS = 10000
+
 local function aimedAt(rob, now)
     for src, at in pairs(rob.aim) do
         if now - at <= AIM_FRESH_MS then return true, src end
@@ -419,6 +422,19 @@ local function tickPost(post, now, dt)
     if not rob then return end
     alarmChecks(post, now)
     if post.state == 'emptying' then
+        -- Ours: in shops without their scene he first walks to the till (the salon's hairdresser about 5 s to the
+        -- reception desk); the clock starts once the server sees him there, or after TILL_WALK_MAX_MS whatever
+        -- the clients do, so a till far from the clerk doesn't run out while he is still on his way.
+        if not Rob.hasScene(post.def) and not rob.atTill then
+            local spot = Rob.tillSpot(post.def)
+            local c = ped and GetEntityCoords(ped)
+            if (c and math.sqrt((c.x - spot.x) ^ 2 + (c.y - spot.y) ^ 2) <= 0.9)
+                or now - (post.emptyingAt or now) >= TILL_WALK_MAX_MS then
+                rob.atTill = true
+            else
+                return
+            end
+        end
         -- Their speed rule: base plus how loud the robbers are, a bit more while he is aimed at.
         rob.shout = math.max(0.0, rob.shout - R.shoutDecay * dt / R.shoutDecayMs)
         local rate = math.max(R.rateMin, rob.shout + R.rateBase)

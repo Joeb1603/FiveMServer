@@ -814,6 +814,15 @@ namespace ClothingShop
             }
             list.Menu.CurrentSelection = Math.Max(0, Math.Min(selection, list.Rows.Count - 1));
             list.Menu.UpdateDescription();
+            if (garment == null)
+            {
+                // A "none" row (No Jacket, No Hat...) was chosen: it may have gone from the list, and the row that
+                // took its place must not be tried on until the player moves (it put the jacket straight back on).
+                var now = CurrentRow(list);
+                lastSelection = list.Menu.CurrentSelection;
+                lastListIndex = now?.List?.Index ?? -1;
+                return;
+            }
             lastSelection = -1; // preview whatever is highlighted now
         }
 

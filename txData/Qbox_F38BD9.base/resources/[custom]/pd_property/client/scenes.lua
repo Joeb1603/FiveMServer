@@ -158,7 +158,7 @@ function Scenes.walkOut(property, entrance)
     elseif exit then
         pos, heading = Prop.vec(exit.voutplayerloc), exit.foutplayerheading or 0.0
     end
-    if pos then Prop.warp(pos, heading) end
+    if pos then pos = Prop.warp(pos, heading, true) end
     Prop.fadeIn(500)
     frontDoor(property, entrance, 'out')
     Prop.endCams()

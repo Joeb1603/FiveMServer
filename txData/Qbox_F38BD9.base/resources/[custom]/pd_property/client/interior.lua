@@ -18,6 +18,7 @@ local function placeInside(property, part)
         Prop.warp(Prop.vec(p.garage.vinplayerloc), p.garage.finplayerheading)
     else
         local e0 = p.entrance and p.entrance['0']
+        Prop.extraIpls(property, Prop.vec(e0.vinplayerloc))
         Prop.warp(Prop.vec(e0.vinplayerloc), e0.finplayerheading)
     end
     SetGameplayCamRelativeHeading(0.0)
@@ -102,7 +103,7 @@ local function exitToStreet(viaGarageDoor)
     Prop.me.stage = 'busy'
     if viaGarageDoor or Prop.isGarageOnly(property) then
         local g = Prop.prop(property).garage
-        Prop.warp(Prop.vec(g.vexitplayerpos), g.fexitplayerheading)
+        Prop.warp(Prop.vec(g.vexitplayerpos), g.fexitplayerheading, true)
         SetGameplayCamRelativeHeading(0.0)
         SetGameplayCamRelativePitch(0.0, 1.0)
         Scenes.cleanup()

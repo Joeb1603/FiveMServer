@@ -62,8 +62,65 @@ CreateThread(function()
     end
 end)
 
+-- ---- the stilt houses' extra IPLs ----------------------------------------------------------------------
+-- Their GET_EXTERNAL_IPL_REQUIRED_BY_PROPERTY (net_realty_new.sch), requested by AM_MP_PROPERTY_INT while
+-- someone is inside (ARE_PROPERTY_EXTRA_IPLS_REQUESTED) and removed after; property 79 (their
+-- PROPERTY_STILT_APT_8_A) also gets `apa_stilt_ch2_09c_int`. Without them 74, 75, 76 and 79 have no interior.
+local STILT_IPLS = {
+    [73] = { 'apa_stilt_ch2_05e_ext1' },
+    [74] = { 'apa_stilt_ch2_04_ext1' },
+    [75] = { 'apa_stilt_ch2_09b_ext3' },
+    [76] = { 'apa_stilt_ch2_09c_ext2' },
+    [77] = { 'apa_stilt_ch2_05c_ext1' },
+    [78] = { 'apa_stilt_ch2_09c_ext3' },
+    [79] = { 'apa_stilt_ch2_09c_ext1', 'apa_stilt_ch2_09c_int' },
+    [80] = { 'apa_stilt_ch2_09b_ext2' },
+    [81] = { 'apa_stilt_ch2_12b_ext1' },
+    [82] = { 'apa_stilt_ch2_04_ext2' },
+}
+local stiltOn                      -- the property whose IPLs are on
+
+local function stiltIpls(property)
+    for prop, ipls in pairs(STILT_IPLS) do
+        for _, ipl in ipairs(ipls) do
+            if prop == property then
+                if not IsIplActive(ipl) then RequestIpl(ipl) end
+            elseif IsIplActive(ipl) then
+                RemoveIpl(ipl)
+            end
+        end
+    end
+    stiltOn = property
+end
+
+--- Before warping into a property: its extra IPLs on, and wait (up to 5 s) for the interior to exist at `at`.
+function Prop.extraIpls(property, at)
+    if not STILT_IPLS[property] then return end
+    stiltIpls(property)
+    local t = GetGameTimer() + 5000
+    while GetInteriorAtCoords(at.x, at.y, at.z) == 0 and GetGameTimer() < t do Wait(50) end
+end
+
+-- Off again once the player has left that property and is 100 m from its door: removing them swaps the house's
+-- outside model, and done the moment the player stood outside it dropped them through the ground.
+CreateThread(function()
+    while true do
+        if stiltOn then
+            local state = LocalPlayer.state.pdProperty
+            if (not state or state.property ~= stiltOn) and Prop.me.stage == 'outside' then
+                local door = Prop.prop(stiltOn).entrance['0'].locatedetails.vpos1
+                local here = GetEntityCoords(PlayerPedId())
+                if #(here - Prop.vec(door)) > 100.0 then stiltIpls(nil) end
+            end
+        end
+        Wait(1000)
+    end
+end)
+
 AddEventHandler('onResourceStop', function(name)
-    if name == GetCurrentResourceName() and active then Prop.customStyle(nil) end
+    if name ~= GetCurrentResourceName() then return end
+    if active then Prop.customStyle(nil) end
+    if stiltOn then stiltIpls(nil) end
 end)
 
 -- ---- Apartment Style (for pd_interaction) ------------------------------------------------------------

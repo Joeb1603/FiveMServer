@@ -8,6 +8,7 @@ read the data with the resource; the server refuses a client on another version)
 import gzip
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import proprules as R
@@ -24,6 +25,31 @@ def load(name: str):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+FIXED_ENTRIES = []
+
+
+def fix_entries(properties: dict) -> None:
+    """proprules.ENTRY_*: an arrival point far from the property's own exit comes from their buzzer's inside spot."""
+    for pid, p in properties.items():
+        house = p.get("house") or {}
+        exit0 = (house.get("exits") or {}).get("0")
+        e0 = (p.get("entrance") or {}).get("0") or {}
+        loc, buzz = e0.get("vinplayerloc"), house.get("buzzerenter") or {}
+        if not exit0 or not loc or not buzz.get("vinsideplayerpos"):
+            continue
+        a = exit0["autoexitloc"]["vpos1"]
+        far = math.dist((a["x"], a["y"], a["z"]), (loc["x"], loc["y"], loc["z"]))
+        if far <= R.ENTRY_MAX_FROM_EXIT_M:
+            continue
+        inside, heading = buzz["vinsideplayerpos"], buzz["finsideplayerheading"]
+        r = math.radians(heading)
+        # Facing the door is (-sin, cos) of their heading; inward is the other way.
+        e0["vinplayerloc"] = {"x": round(inside["x"] + R.ENTRY_INWARD_M * math.sin(r), 4),
+                              "y": round(inside["y"] - R.ENTRY_INWARD_M * math.cos(r), 4), "z": inside["z"]}
+        e0["finplayerheading"] = round((heading + 180.0 + 180.0) % 360.0 - 180.0, 4)
+        FIXED_ENTRIES.append((pid, round(far)))
+
+
 def main() -> None:
     rs = load("rs_property.json")
     scenes = load("rs_scenes.json")
@@ -31,6 +57,7 @@ def main() -> None:
     labels = json.loads(labels_path.read_text(encoding="utf-8")) if labels_path.exists() else {}
 
     properties = {k: v for k, v in rs["properties"].items() if int(k) in R.SOLD}
+    fix_entries(properties)
     data = {
         "properties": properties,
         "tables": rs["tables"],
@@ -169,6 +196,11 @@ def report(data: dict, web: dict) -> None:
         lines.append(f"| {pid} | {names.get(name, name)} | {t['GET_PROPERTY_BUILDING'][pid]} | "
                      f"{t['GET_PROPERTY_SIZE_TYPE'][pid]} | {t['GET_PROPERTY_GARAGE_SIZE'][pid]} | "
                      f"${t['GET_MP_PROPERTY_VALUE'][pid]:,} | {styles or ''} |")
+    if FIXED_ENTRIES:
+        lines += ["", "## Arrival points moved (proprules.ENTRY_*)", "",
+                  "Their arrival point was this far from the property's own exit; ours is their buzzer's inside "
+                  "spot, a little further in.", ""]
+        lines += [f"- {pid}: {far} m" for pid, far in FIXED_ENTRIES]
     lines += ["", "## Scenes with a shot of their own (others use their default placers)", ""]
     for n in sorted(data["scenes"], key=int):
         own = sum(1 for v in data["scenes"][n].values() if v["ok"])

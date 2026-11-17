@@ -35,6 +35,7 @@ namespace CarModShop
         private float zoom;                    // 0..1, their fCamZoomAlpha
         private bool zoomToggle, dragging, big;
         private float lastCursorX, lastCursorY;
+        private float clipped = -1f;           // ours: the distance the walls leave (see Place)
 
         /// <summary>The shop's interior: "v_carmod3" (country) and "v_carmod" (airport) limit the turn.</summary>
         public string Interior = "";
@@ -59,7 +60,8 @@ namespace CarModShop
             userAngle = userHeight = 0f;
             zoom = 0f;
             zoomToggle = dragging = false;
-            Place(veh);
+            clipped = -1f;
+            Place(veh, 1f);
             SetCamActive(cam, true);
             RenderScriptCams(true, false, 0, true, false);
         }
@@ -202,7 +204,7 @@ namespace CarModShop
             height += (targetHeight + userHeight - height) * k;
             radius += (targetRadius - radius) * k;
             look += (targetLook - look) * k;
-            Place(veh);
+            Place(veh, k);
         }
 
         private static float Delta(float from, float to)
@@ -213,14 +215,34 @@ namespace CarModShop
             return d;
         }
 
-        private void Place(int veh)
+        /// <summary>Ours: their camera has no collision, so a car stopped against a wall or the shop door (the
+        /// country shops) put it inside the wall. A line from the car out to the camera stops it 0.3 m short of
+        /// whatever it meets; it comes in at once and eases back out (k, the frame's easing) when clear.</summary>
+        private float Clear(int veh, Vector3 car, float z, float sin, float cos, float k)
+        {
+            float want = radius;
+            var from = new Vector3(car.X, car.Y, z);
+            var to = new Vector3(car.X - radius * sin, car.Y + radius * cos, z);
+            int test = StartExpensiveSynchronousShapeTestLosProbe(from.X, from.Y, from.Z, to.X, to.Y, to.Z, 1 | 16, veh, 7);
+            bool hit = false;
+            Vector3 end = Vector3.Zero, normal = Vector3.Zero;
+            int entity = 0;
+            GetShapeTestResult(test, ref hit, ref end, ref normal, ref entity);
+            if (hit) want = Math.Max(0.6f, (end - from).Length() - 0.3f);
+            clipped = clipped < 0f || want < clipped ? want : clipped + (want - clipped) * k;
+            return Math.Min(clipped, radius);
+        }
+
+        private void Place(int veh, float k)
         {
             Vector3 car = GetEntityCoords(veh, true);
             float ground = car.Z - GetEntityHeightAboveGround(veh);
             float heading = GetEntityHeading(veh) + angle;
             double rad = heading * Math.PI / 180.0;
+            float sin = (float)Math.Sin(rad), cos = (float)Math.Cos(rad);
+            float r = Clear(veh, car, ground + height, sin, cos, k);
             // Their GET_OFFSET_FROM_COORD_AND_HEADING_IN_WORLD_COORDS(car, heading, <<0, radius, 0>>).
-            var pos = new Vector3(car.X - radius * (float)Math.Sin(rad), car.Y + radius * (float)Math.Cos(rad), ground + height);
+            var pos = new Vector3(car.X - r * sin, car.Y + r * cos, ground + height);
             SetCamCoord(cam, pos.X, pos.Y, pos.Z);
             Vector3 at = GetOffsetFromEntityInWorldCoords(veh, look.X, look.Y, look.Z);
             PointCamAtCoord(cam, at.X, at.Y, at.Z);
