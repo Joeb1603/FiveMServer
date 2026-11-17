@@ -177,6 +177,11 @@ local function simpleHandsup(ped, post, state)
             bagMadeAt[post.id] = GetGameTimer()
             local bag = CreateObject(model, post.bag.x, post.bag.y, post.bag.z + 0.25, true, true, false)
             PlaceObjectOnGroundProperly(bag)
+            -- Under the mask stall's awning it snaps up onto the cap ledge: then it goes on the measured surface.
+            if GetEntityCoords(bag).z > post.bag.z + 0.3 then
+                local low = GetModelDimensions(model)
+                SetEntityCoordsNoOffset(bag, post.bag.x, post.bag.y, post.bag.z - low.z, false, false, false)
+            end
             FreezeEntityPosition(bag, true)
             SetEntityInvincible(bag, true)
             TriggerServerEvent('pd_robbery:server:props', post.id, NetworkGetNetworkIdFromEntity(bag))

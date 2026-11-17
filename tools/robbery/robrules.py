@@ -109,5 +109,15 @@ BARBER_LAYOUT = {
     "v_hairdresser": {"till": (3.824, 4.295, 0.861), "tillTurn": 78.9, "bag": (4.033, 5.749, 1.13)},
 }
 
+# The mask stall (ours: GTA Online doesn't let you rob it), in the assistant's frame (Rockstar's spot,
+# tools/clothing/maskshop.json). The stall has no till of its own: pd_clothing (client/maskclerk.lua) hides its
+# hat rack and puts a market table (top 0.84 m above his floor, 0.6-1.2 m out, 0.0-1.5 m right) with a till
+# (prop_till_01, 0.3 m right, 0.88 m out) in its place, so the bag on it is in reach from the pavement (1.9 m).
+# Nobody can walk round the table (the mask rack stands in front of the gap at its left end: a ped walked there
+# got stuck), so a robber empties the till by hand from the pavement, across the table: "front" metres in
+# front of the till (pd_robbery's Rob.tillSpot). Measured with a height grid like
+# snippets/robbery_clothes_probe.lua's.
+MASK_LAYOUT = {"till": (0.3, 0.88, 0.96), "tillTurn": 0.0, "bag": (1.0, 0.9, 0.86), "front": 0.75}
+
 # Stores Rockstar calls by number, by the name on the sign.
 KIND_LABELS = {"247": "24/7", "liquor": "Rob's Liquor", "gas": "LTD Gasoline"}

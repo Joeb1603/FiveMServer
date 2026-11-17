@@ -23,9 +23,10 @@ Clothing.layouts = {
     },
     -- Vespucci Movie Masks, in world coordinates (the shop's origin is 0,0,0): Rockstar's mask stand
     -- (their GET_CLOTHES_SHOP_LOCATE_DATA, tools/clothing/maskshop.json), the customer facing out of the
-    -- stall the way their assistant faces, so the camera has the open side. Not checked in game yet.
+    -- stall the way their assistant faces, so the camera has the open side. Their browse spot (-1335.80,
+    -- -1278.68) is under the mask rack, so the circle stands 1.4 m out in front of it (checked in game).
     mask = {
-        circle = vec3(-1335.80, -1278.68, 4.85),
+        circle = vec3(-1336.88, -1279.57, 4.85),
         spots = { vec4(-1337.04, -1279.69, 4.85, 129.3) }, -- in front of the mask table
     },
 }

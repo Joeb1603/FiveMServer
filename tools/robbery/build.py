@@ -224,6 +224,29 @@ def main():
             "0", "24", "0", "-", name,
         ])
         report.append(f"| {post} | `{f[2]}` | {area} | {name} | {f[12]} |")
+    # The mask stall (ours: GTA Online doesn't let you rob it): a clothes post with Rockstar's spot for the assistant
+    # (tools/clothing/maskshop.json) and our measured till and bag (MASK_LAYOUT). Open air: room 0.
+    mask_layout = getattr(rules, "MASK_LAYOUT", None)
+    if mask_layout:
+        report += ["", "## Mask shop", "", "| id | key | shop | assistant |", "|---|---|---|---|"]
+        shop = json.loads((ROOT / "tools" / "clothing" / "maskshop.json").read_text(encoding="utf-8"))["shops"][0]
+        post += 1
+        pos, facing = shop["pos"], shop["heading"]
+        till, bag = in_frame(pos, facing, mask_layout["till"]), in_frame(pos, facing, mask_layout["bag"])
+        # pd_clothing lists the stall at 0,0,0 (its layout is in world coordinates): find it by its brand
+        _, sign, area = next(n for n in names if n[1] == "Vespucci Movie Masks")
+        clerk = [pos[0], pos[1], pos[2] + 1.0]
+        rows.append([
+            "post", str(post), "clothes", shop["key"], area, shop["model"].lower(),
+            *map(num, bag), "0",
+            *map(num, clerk), num(facing),
+            *map(num, bag), "0",
+            *map(num, till), num((facing + mask_layout["tillTurn"]) % 360.0),
+            *map(num, clerk), num(facing),
+            "0", "0", "0", "0", *map(num, shop["coords"]),
+            "0", "24", "0", "-", sign, num(mask_layout["front"]),
+        ])
+        report.append(f"| {post} | `{shop['key']}` | {sign}, {area} | {shop['model']} |")
     rules.KIND_LABELS.setdefault("barber", "Barber")
     rules.KIND_LABELS.setdefault("tattoo", "Tattoo Parlor")
     rules.KIND_LABELS.setdefault("guns", "Ammu-Nation")

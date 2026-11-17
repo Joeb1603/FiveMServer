@@ -444,7 +444,8 @@ CreateThread(function()
             if s.movie then
                 draw()
                 if state == 'up' then
-                    exclusiveControls()
+                    -- the browser (and the menus over it) read their own keys while the phone stays in the hand
+                    if not (P.browserOpen and P.browserOpen()) then exclusiveControls() end
                     titlebar(false)
                     if GetGameTimer() - (s.signalAt or 0) > 5000 then
                         s.signalAt = GetGameTimer()

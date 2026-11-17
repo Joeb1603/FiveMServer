@@ -281,8 +281,49 @@ local function clearWanted()
     notify('Wanted level cleared', 'success')
 end
 
+-- The map waypoint's ground: probe from high up until the collision there has loaded.
+local function teleportToWaypoint()
+    local blip = GetFirstBlipInfoId(8)
+    if not DoesBlipExist(blip) then return notify('Set a waypoint on the map first', 'error') end
+    local wp = GetBlipInfoIdCoord(blip)
+    local ped = cache.ped
+    local veh = GetVehiclePedIsIn(ped, false)
+    local ent = (veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped) and veh or ped
+    DoScreenFadeOut(250)
+    while not IsScreenFadedOut() do Wait(0) end
+    FreezeEntityPosition(ent, true)
+    local groundZ
+    for z = 1000.0, 0.0, -50.0 do
+        SetEntityCoordsNoOffset(ent, wp.x, wp.y, z, false, false, false)
+        RequestCollisionAtCoord(wp.x, wp.y, z)
+        local t = GetGameTimer() + 1000
+        while not HasCollisionLoadedAroundEntity(ent) and GetGameTimer() < t do Wait(0) end
+        local found, gz = GetGroundZFor_3dCoord(wp.x, wp.y, z, false)
+        if found then groundZ = gz break end
+    end
+    SetEntityCoordsNoOffset(ent, wp.x, wp.y, (groundZ or 200.0) + 1.0, false, false, false)
+    if ent == veh then SetVehicleOnGroundProperly(veh) end
+    FreezeEntityPosition(ent, false)
+    DoScreenFadeIn(250)
+    if not groundZ then notify('No ground found there: dropped from 200 m', 'inform') end
+end
+
+-- A networked T20 where the player stands, with the player in the driver's seat.
+local function spawnT20()
+    local model = joaat('t20')
+    if not pcall(lib.requestModel, model, 10000) then return notify('Could not load the T20', 'error') end
+    local ped = cache.ped
+    local pos = GetEntityCoords(ped)
+    local veh = CreateVehicle(model, pos.x, pos.y, pos.z + 0.5, GetEntityHeading(ped), true, false)
+    SetModelAsNoLongerNeeded(model)
+    if veh == 0 then return notify('Could not spawn the T20', 'error') end
+    SetVehicleOnGroundProperly(veh)
+    SetVehicleEngineOn(veh, true, true, false)
+    TaskWarpPedIntoVehicle(ped, veh, -1)
+end
+
 -- The main page: quick switches and actions first, then Tools and the feature categories.
-local QUICK = 5 -- rows before the categories: the quick ones, then Tools
+local QUICK = 7 -- rows before the categories: the quick ones, then Tools
 
 openMain = function()
     local options = {
@@ -291,6 +332,8 @@ openMain = function()
         { label = 'Always show the minimap', icon = 'map', checked = PD.debugHud.showMinimap, close = false, description = 'Also on foot. Only for you, until you reconnect' },
         { label = 'Show shop floor circles', icon = 'circle-dot', checked = PD.shopCircles(), close = false, description = 'The blue circles at the clothes and gun shop counters. Only for you; remembered' },
         { label = 'Give me money and guns', icon = 'sack-dollar', description = '$100,000 cash and bank, and a pistol, SMG, carbine, shotgun, sniper rifle, knife and grenades with full ammo' },
+        { label = 'Teleport to waypoint', icon = 'location-dot', description = 'The waypoint set on the map; takes your car along when you drive' },
+        { label = 'Spawn a T20', icon = 'car', description = 'Where you stand, with you in the driver seat' },
         { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, ticks' },
     }
     for _, cat in ipairs(PD.testCategories) do
@@ -313,6 +356,8 @@ openMain = function()
     }, function(selected)
         if selected == 1 then clearWanted(); openMain()
         elseif selected == 5 then giveLoadout(); openMain()
+        elseif selected == 6 then teleportToWaypoint()
+        elseif selected == 7 then spawnT20()
         elseif selected == QUICK + 1 then openTools()
         else openCategory(PD.testCategories[selected - QUICK - 1]) end
     end)

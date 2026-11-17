@@ -496,7 +496,7 @@ local function shutdown()
     end
 end
 
---- Opens the browser (the Internet app). The phone has already gone away, at once, as theirs does.
+--- Opens the browser (the Internet app). The phone stays in the hand (P.apps.internet below).
 function P.openBrowser()
     if b then return end
     b = { held = {}, scroll = 0.0, health = GetEntityHealth(PlayerPedId()), loading = false }
@@ -553,13 +553,43 @@ function P.openBrowser()
     end)
 end
 
+-- Ours (Joe's ask): their appInternet puts the phone away at once (HANG_UP_AND_PUT_AWAY_PHONE(TRUE), in story
+-- mode too). Here it stays in the hand, turned sideways as their landscape apps turn it
+-- (CELL_HORIZONTAL_MODE_TOGGLE), while the screen phone slides out of the way under the full-screen browser;
+-- closing the browser brings it back up on the home screen.
+local UP_ROT = vector3(-90.0, 0.0, 0.0)
+local SLIDE_MS = 350.0
+
 P.apps.internet = {
-    open = function()
-        P.putAway(true)
+    open = function(app, s)
+        app.noTransition = true
+        P.horizontalMode(true)
+        if not s.hidden then
+            local start, finish = P.positions()
+            P.startMove(finish, start, UP_ROT, UP_ROT, SLIDE_MS, false)
+        end
         CreateThread(function()
-            while P.state() ~= 'away' do Wait(0) end
             P.openBrowser()
+            app.browsing = b ~= nil
+            if not app.browsing then app.done = true end
         end)
+    end,
+    frame = function(app, s)
+        if app.browsing and not b then app.browsing, app.done = false, true end
+        if app.done and not s.move then
+            app.done = nil
+            P.horizontalMode(false)
+            if not s.hidden then
+                local start, finish = P.positions()
+                P.startMove(start, finish, UP_ROT, UP_ROT, SLIDE_MS + 100.0, true)
+            end
+            P.backToHome()
+        end
+    end,
+    close = function(instant)
+        P.horizontalMode(false)
+        -- the phone put away (death, a shop...) closes the browser with it
+        if instant == true and b then close() end
     end,
 }
 

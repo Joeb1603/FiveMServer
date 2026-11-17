@@ -169,7 +169,7 @@ local function grabTill(post)
 
         -- Their scene: stand at the till facing it, weapon away, enter / loop / exit, a hand-held camera
         -- drifting round for six seconds; money on two beats of every loop.
-        local spot = Rob.tillSpot(post)
+        local spot = Rob.tillSpot(post, true)
         local weapon = GetSelectedPedWeapon(ped)
         SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
         SetEntityCoords(ped, spot.x, spot.y, GetEntityCoords(ped).z - 1.0, false, false, false, false)
@@ -251,7 +251,7 @@ local function prompts(post, state, ped, pos)
     end
     -- The till, when the clerk can't empty it any more.
     if state.till == 'full' and (state.state == 'dead' or state.state == 'flee') then
-        local spot = Rob.tillSpot(post)
+        local spot = Rob.tillSpot(post, true)
         if math.abs(pos.x - spot.x) <= 0.6 and math.abs(pos.y - spot.y) <= 0.6 and math.abs(pos.z - spot.z) <= 1.2 then
             help('FHU_MANR')
             if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post) end
@@ -388,5 +388,5 @@ exports('devTill', function()
 end)
 exports('devTillSpot', function()
     local post = Rob.near()
-    return post and Rob.tillSpot(post) or false
+    return post and Rob.tillSpot(post, true) or false
 end)

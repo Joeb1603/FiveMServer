@@ -288,13 +288,19 @@ function openMain(index)
     end
     rows[#rows + 1] = { text = label('PIM_TSTYL', 'Style'), desc = 'Change your accessories and outfit.' }
     actions[#actions + 1] = function() I.outfit = 1 I.pickVisor, I.pickHood, I.pickJacket = nil, nil, nil openStyle(1) end
+    I.styleRow = #rows
+    -- ours (client/seat.lua): select or left / right switches it
+    local seatRow = #rows + 1
+    rows[seatRow] = { text = 'Driver Seat', right = Seat.enabled() and 'On' or 'Off',
+        desc = 'When on, getting in on the passenger side of a car nobody is driving moves you over to the driver seat.' }
+    actions[seatRow] = function() Seat.set(not Seat.enabled()) openMain(seatRow) end
     rows[#rows + 1] = { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
         enabled = canKill(), desc = 'Suicide' }
     actions[#actions + 1] = function() if canKill() then CreateThread(killYourself) end end
-    I.styleRow = #rows - 1
     Menu.open('main', GetPlayerName(PlayerId()), rows, {
         select = function(i) if actions[i] then actions[i]() end end,
         back = function() Menu.close() end,
+        lr = function(i) if i == seatRow then actions[i]() end end,
     }, index)
 end
 

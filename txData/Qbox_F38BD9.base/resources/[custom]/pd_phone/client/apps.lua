@@ -37,9 +37,70 @@ local function listApp(key)
     }
 end
 
-for _, key in ipairs({ 'contacts', 'texts', 'email', 'joblist', 'quickjob', 'boss' }) do
+for _, key in ipairs({ 'contacts', 'texts', 'joblist', 'quickjob', 'boss' }) do
     P.apps[key] = listApp(key)
 end
+
+-- ---- email ---------------------------------------------------------------------------------------------
+
+-- Their appMPEmail turns the phone to landscape (RotatePhoneToWidescreen: 350 ms, no bounce, to <<-90, 0, 90>>,
+-- 10 left and 20 up from where it was, scaled 500 -> 575 so the text is readable) and back on leaving
+-- (RotatePhoneToPortrait_and_Exit). The phone in the hand turns too (story mode's
+-- CellphoneFirstPersonHorizontalModeToggle, which their email calls once the turn is done).
+local EMAIL_ROT = vector3(-90.0, 0.0, 90.0)
+local EMAIL_OFFSET = vector3(-10.0, 20.0, 0.0)
+local TURN_MS = 350.0
+
+local function emailTurn(app, s)
+    local t = app.turn
+    local f = math.min(1.0, (GetGameTimer() - t.t0) / TURN_MS)
+    local a = math.sin(math.rad(f * 90.0))
+    local k = t.out and a or 1.0 - a -- 0 portrait .. 1 landscape
+    if not s.hidden then
+        local pos = app.from + (app.to - app.from) * k
+        local rot = app.rot + (EMAIL_ROT - app.rot) * k
+        SetMobilePhonePosition(pos.x, pos.y, pos.z)
+        SetMobilePhoneRotation(rot.x, rot.y, rot.z, 0)
+    end
+    SetMobilePhoneScale(500.0 + 75.0 * k)
+    if f < 1.0 then return false end
+    app.turn = nil
+    if t.out then P.horizontalMode(true) end
+    return true
+end
+
+P.apps.email = {
+    open = function(app, s)
+        P.replay(s.movie, P.data.screens.email)
+        app.noTransition = true -- no first-person slide while it is turned
+        local pos, rot = GetMobilePhonePosition(), GetMobilePhoneRotation(0)
+        app.from = vector3(pos.x, pos.y, pos.z)
+        app.to = app.from + EMAIL_OFFSET
+        app.rot = vector3(rot.x, rot.y, rot.z)
+        app.turn = { t0 = GetGameTimer(), out = true }
+    end,
+    frame = function(app, s)
+        if app.turn then
+            if emailTurn(app, s) and app.leaving then P.backToHome() end
+            return
+        end
+        listNav(app)
+        if P.pressed(P.C.CANCEL) and P.appBackAllowed() then
+            P.horizontalMode(false)
+            app.leaving = true
+            app.turn = { t0 = GetGameTimer(), out = false }
+        end
+    end,
+    close = function(_, app)
+        SetMobilePhoneScale(500.0)
+        P.horizontalMode(false)
+        local _, s = P.session()
+        if app and app.from and not (s and s.hidden) then
+            SetMobilePhonePosition(app.from.x, app.from.y, app.from.z)
+            SetMobilePhoneRotation(app.rot.x, app.rot.y, app.rot.z, 0)
+        end
+    end,
+}
 
 -- ---- settings ------------------------------------------------------------------------------------------
 

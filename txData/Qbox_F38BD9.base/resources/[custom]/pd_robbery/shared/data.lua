@@ -51,6 +51,7 @@ local function load()
                 dayFrom = n(f[34]), dayTo = n(f[35]),
                 safe = n(f[36]) > 0 and n(f[36]) or nil, safeKind = f[37] ~= '-' and f[37] or nil,
                 sign = f[38] and f[38] ~= '-' and f[38] or nil,           -- the shop's own name, where it has one
+                front = f[39] and n(f[39]) or nil,                        -- ours: a robber empties it from the front, this far out
                 looks = {}, boxes = {}, hides = {},
             }
         elseif kind == 'look' then
@@ -108,8 +109,13 @@ function Rob.hasScene(post)
 end
 
 --- Where somebody stands to empty a post's till: half a metre behind it, on the clerk's side (their offset).
-function Rob.tillSpot(post)
+--- A robber (`robber` true) at a post with a `front` distance stands that far in front of it instead (ours: the
+--- mask stall's till is on a table that can't be walked round, so it is emptied across the table).
+function Rob.tillSpot(post, robber)
     local h = math.rad(post.till.w)
+    if robber and post.front then
+        return vec3(post.till.x - post.front * math.sin(h), post.till.y + post.front * math.cos(h), post.till.z)
+    end
     return vec3(post.till.x + 0.5 * math.sin(h), post.till.y - 0.5 * math.cos(h), post.till.z)
 end
 
