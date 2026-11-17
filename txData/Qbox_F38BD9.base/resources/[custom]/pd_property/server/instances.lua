@@ -82,7 +82,9 @@ local function close(inst, why)
     if Garage then Garage.instanceClosed(inst) end
     if Activities then Activities.instanceClosed(inst) end
     byKey[inst.key] = nil
-    freeBuckets[#freeBuckets + 1] = inst.bucket
+    -- To the back of the queue (it is popped from the end): a just-closed bucket is not handed straight to
+    -- the next instance, so anything still arriving in it can't show up in someone else's property.
+    table.insert(freeBuckets, 1, inst.bucket)
 end
 
 --- A player leaves (exit, death, logout, drop, a kick). Empties close; an owner leaving the game takes the

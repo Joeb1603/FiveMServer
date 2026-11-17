@@ -48,6 +48,17 @@ end
 
 function PV.of(citizenid) return current[citizenid] end
 
+-- Where your personal vehicle is, for its blip while it is too far away to be streamed to you (their PV blip
+-- shows across the map; a car the client doesn't have can't carry an entity blip).
+lib.callback.register('pd_property:pvWhere', function(src)
+    local cid = Owned.citizenidOf(src)
+    local pv = cid and current[cid]
+    if not pv or not DoesEntityExist(pv.entity) then return nil end
+    if GetEntityRoutingBucket(pv.entity) ~= GetPlayerRoutingBucket(src) then return nil end
+    local c = GetEntityCoords(pv.entity)
+    return { x = c.x, y = c.y, z = c.z, net = NetworkGetNetworkIdFromEntity(pv.entity) }
+end)
+
 --- No personal vehicle out any more (it was destroyed): forgotten, nothing deleted or flagged here.
 function PV.forget(citizenid) current[citizenid] = nil end
 

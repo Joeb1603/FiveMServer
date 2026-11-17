@@ -119,7 +119,7 @@ local function scrap(citizenid, id)
     for _, inst in pairs(Instances.all and Instances.all() or {}) do
         for display, c in pairs(inst.cars or {}) do
             if c.id == id then
-                if DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
+                if c.entity and DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
                 inst.cars[display] = nil
             end
         end

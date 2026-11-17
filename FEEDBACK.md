@@ -24,14 +24,17 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 - [ ] The Exit Apartment menu doesn't go away when you walk away from the door.
 - [ ] Sometimes the camera or the door seems glitchy inside the apartment when walking towards the exit door.
 - [ ] Can't get out of the garage properly: you should be able to leave through the big garage doors, and enter by them, not by the elevator.
-- [ ] Went into the stilt house garage, came down the lift and ended up in another garage of mine.
+- [x] Went into the stilt house garage, came down the lift and ended up in another garage of mine.
+  - The other garage's cars leaking into the reused bucket (same fix). The lift itself goes to the right house: checked.
 - [ ] Leaving the garage on a bike is glitchy.
 - [ ] You don't automatically get out of the vehicle when you drive it into the garage.
 
 ### Garage cars
-- [ ] Duplication: two of the same bike in the garage.
-- [ ] Another car duplicated when going back into the garage with the bike.
-- [ ] **(question)** Should the personal vehicle always have a blip? After getting it back from Mors Mutual it couldn't be found on the map.
+- [x] Duplication: two of the same bike in the garage.
+  - Fixed: a garage car made after its instance closed (its spawn still waiting) was never deleted, and landed in the bucket the next instance got straight away. Spots are now reserved before the car is made, a late car is deleted, a closed bucket goes to the back of the queue, and a 10 s sweep deletes any garage car its instance doesn't know.
+- [x] Another car duplicated when going back into the garage with the bike. (Same cause as above.)
+- [x] **(question)** Should the personal vehicle always have a blip? After getting it back from Mors Mutual it couldn't be found on the map.
+  - Yes, as in Online. The blip only existed while the car was streamed in (about 400 m); now it shows from anywhere (the server says where it is).
 
 ### Activities
 - [ ] Wine bottle is still there when you pick it up to drink.

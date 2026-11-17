@@ -16,6 +16,16 @@ local function removeBlip()
     blip, blipVeh = nil, nil
 end
 
+local function dress(b)
+    SetBlipSprite(b, RADAR_TRACE_GANG_VEHICLE)
+    SetBlipPriority(b, BLIPPRIORITY_HIGH)
+    SetBlipAsShortRange(b, false)
+    BeginTextCommandSetBlipName('PVEHICLE')
+    EndTextCommandSetBlipName(b)
+end
+
+local lastAsk = 0
+
 CreateThread(function()
     while true do
         local cid = myCitizenid()
@@ -26,17 +36,33 @@ CreateThread(function()
             end
         end
         local ped = PlayerPedId()
-        if pv and not IsPedInVehicle(ped, pv, false) and not LocalPlayer.state.pdProperty then
+        if LocalPlayer.state.pdProperty or (pv and IsPedInVehicle(ped, pv, false)) then
+            removeBlip()
+        elseif pv then
             if blipVeh ~= pv then
                 removeBlip()
                 blip = AddBlipForEntity(pv)
-                SetBlipSprite(blip, RADAR_TRACE_GANG_VEHICLE)
-                SetBlipPriority(blip, BLIPPRIORITY_HIGH)
-                BeginTextCommandSetBlipName('PVEHICLE')
-                EndTextCommandSetBlipName(blip)
+                dress(blip)
                 blipVeh = pv
             end
-        else
+        elseif cid and GetGameTimer() - lastAsk > 2000 then
+            -- Not streamed to us (far away, e.g. just claimed at the Mors Mutual lot): a blip where the server
+            -- says it is, moved every 2 s, until the car itself streams in.
+            lastAsk = GetGameTimer()
+            local at = lib.callback.await('pd_property:pvWhere', false)
+            if at then
+                if blipVeh ~= 'far' then
+                    removeBlip()
+                    blip = AddBlipForCoord(at.x, at.y, at.z)
+                    dress(blip)
+                    blipVeh = 'far'
+                else
+                    SetBlipCoords(blip, at.x, at.y, at.z)
+                end
+            elseif blipVeh == 'far' then
+                removeBlip()
+            end
+        elseif blipVeh ~= 'far' then
             removeBlip()
         end
         Wait(500)

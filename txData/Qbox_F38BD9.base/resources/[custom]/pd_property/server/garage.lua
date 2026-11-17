@@ -98,11 +98,25 @@ function Garage.displays(property, slot, cycles)
     return out
 end
 
+-- One car per spot, ever (feedback 2026-11-17: a bike and a car duplicated, and the stilt house's garage
+-- showed the other garage's cars). makeCar waits, so the spot is reserved before it starts; a car made after
+-- its instance closed (its bucket may already belong to the next instance) is deleted at once.
+local function alive(inst) return not inst.closed and Instances.get(inst.key) == inst end
+
 local function spawnOne(inst, car)
+    if not alive(inst) or inst.cars[car.display] then return end
     local pos, heading = spotOf(inst.property, inst.slot, car.display)
     if not pos then return end
+    inst.cars[car.display] = { pending = true, id = car.id }
     local veh = makeCar(car.hash ~= 0 and car.hash or car.model, pos, heading, inst.bucket)
-    if not veh then return end
+    if not veh then
+        if inst.cars[car.display] and inst.cars[car.display].pending then inst.cars[car.display] = nil end
+        return
+    end
+    if not alive(inst) or not (inst.cars[car.display] and inst.cars[car.display].pending) then
+        DeleteEntity(veh)
+        return
+    end
     SetVehicleNumberPlateText(veh, car.plate)
     local st = Entity(veh).state
     st:set('vehicleid', car.id, true)
@@ -133,8 +147,9 @@ function Garage.membersChanged(inst)
 end
 
 function Garage.instanceClosed(inst)
+    inst.closed = true
     for _, c in pairs(inst.cars or {}) do
-        if DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
+        if c.entity and DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
     end
     inst.cars = {}
     inst.carsMade = false
@@ -143,9 +158,28 @@ end
 --- A car of this instance's garage, by entity: its display slot and record.
 function Garage.carOf(inst, veh)
     for display, c in pairs(inst.cars or {}) do
-        if c.entity == veh then return display, c end
+        if c.entity and c.entity == veh then return display, c end
     end
 end
+
+-- Safety net: a garage car whose instance is gone, or that its instance doesn't know (a spot made twice),
+-- is deleted. Checked every 10 s.
+CreateThread(function()
+    while true do
+        Wait(10000)
+        for _, veh in ipairs(GetAllVehicles()) do
+            local st = Entity(veh).state.pdGarageCar
+            if st then
+                local inst = Instances.get(st.key)
+                local c = inst and not inst.closed and inst.cars and inst.cars[st.display]
+                if not c or (c.entity and c.entity ~= veh) then
+                    print(('[pd_property] deleting a stray garage car (%s, spot %s)'):format(tostring(st.key), tostring(st.display)))
+                    DeleteEntity(veh)
+                end
+            end
+        end
+    end
+end)
 
 -- Where a car comes out: their scene 6 start for the building when it has one, else the first of their
 -- exit spots (garage.vCarExitLoc, highest weight first) with nothing on it.
@@ -381,9 +415,9 @@ lib.callback.register('pd_property:arriveByCar', function(src)
         end
     end
     local t = GetGameTimer() + 8000
-    while not inst.cars[p.display] and GetGameTimer() < t do Wait(50) end
+    while not (inst.cars[p.display] and inst.cars[p.display].entity) and GetGameTimer() < t do Wait(50) end
     local car = inst.cars[p.display]
-    local net = car and NetworkGetNetworkIdFromEntity(car.entity) or nil
+    local net = car and car.entity and NetworkGetNetworkIdFromEntity(car.entity) or nil
     local spot, spotHeading = spotOf(p.property, p.slot, p.display)
     local at = spot and { x = spot.x, y = spot.y, z = spot.z, h = spotHeading } or nil
     -- Each rider's client warps itself to the spot and into its seat (the server can't seat them in a car
