@@ -62,6 +62,16 @@ local function sellValue(veh, record, props)
     return math.max(0, car + parts)
 end
 
+--- The same value for a saved car from its record alone (vehicle storage's Sell): { model, props, price }.
+LSC = {}
+function LSC.recordValue(record)
+    local model = (record.model or ''):lower()
+    local v = values[model]
+    local car = record.price and math.floor(record.price * CAR_SALE_MODIFIER) or (v and v.sell or 0)
+    local ok, parts = pcall(exports.pd_carmod.partsValue, exports.pd_carmod, model, record.props or {})
+    return math.max(0, car + (ok and parts or 0))
+end
+
 local function lastSale(player)
     return player.PlayerData.metadata and player.PlayerData.metadata.pd_last_car_sale or 0
 end
@@ -173,5 +183,7 @@ lib.callback.register('pd_property:lscSell', function(src, net, props)
     if not bought then player.Functions.SetMetaData('pd_last_car_sale', os.time()) end
     DeleteEntity(veh)
     if value > 0 then player.Functions.AddMoney('bank', value, 'pd-property-lsc-sale') end
+    -- A garage spot may have come free: stored cars move in.
+    if record and Storage then Storage.fill(citizenid, src) end
     return { ok = true, label = 'CMOD_SEL', value = value }
 end)

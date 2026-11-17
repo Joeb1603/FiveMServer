@@ -98,8 +98,9 @@ local function modelExtras(model)
     return out
 end
 
-local function feed(picture, label)
-    BeginTextCommandThefeedPost('DELVIRL')
+local function feed(picture, label, stored)
+    -- Ours for a car that went into vehicle storage (client/sell.lua's PD_STOR_DEL).
+    BeginTextCommandThefeedPost(stored and 'PD_STOR_DEL' or 'DELVIRL')
     AddTextComponentSubstringTextLabel(label)
     EndTextCommandThefeedPostMessagetext(picture, picture, false, 0, GetLabelText('DELPURCN'), '')
     EndTextCommandThefeedPostTicker(false, true)
@@ -114,7 +115,9 @@ AddEventHandler('pd_property:client:webBuyVehicle', function(site, from, clicks,
         if cancelled[request] then return end
         if not o or not o.ok then reply(false, o and o.reason or 'NOT_SAFE') return end
         local slot, display
-        if o.auto then
+        if o.storage then
+            slot = 'storage'          -- no garage of yours takes it: vehicle storage (ours)
+        elseif o.auto then
             slot, display = o.auto.slot, o.auto.display
         else
             local waiting = true
@@ -129,6 +132,6 @@ AddEventHandler('pd_property:client:webBuyVehicle', function(site, from, clicks,
             o.version)
         if not r or not r.ok then reply(false, r and r.reason or 'NOT_SAFE') return end
         reply(true, nil, r.success)
-        feed(r.picture, r.label)
+        feed(r.picture, r.label, r.stored)
     end)
 end)

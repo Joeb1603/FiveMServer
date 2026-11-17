@@ -139,6 +139,99 @@ local BUY_ON = {
 
 local function vehicleSite(site) return W.vehicleSites[tostring(site)] end
 
+-- ---- Dynasty 8: the properties you own (ours) ----------------------------------------------------------
+-- Online leaves them off the map (POPULATE_MP_PROPERTY_SITE_PIN_MAP); here they stay, with a red "OWNED"
+-- banner on the picture (param 13 of POPULATE_MP_PROPERTY_PIN's SET_DATA_SLOT), and their Purchase Property
+-- sells them (pd_property's Alert screen; pd_property:client:webSell).
+
+AddTextEntry('PD_D8_OWNED', 'OWNED')
+local D8_LISTING_URL = 'WWW_DYNASTY8REALESTATE_COM_S_LOS_D_SANTOS'
+local BANNER_PARAM = 13
+local PRICE_PARAM = 5
+
+--- The properties this character owns (pd_property's pdOwned state bag): { [property] = what selling it
+--- pays, or true }.
+local function ownedProperties()
+    local out = {}
+    for _, e in ipairs(LocalPlayer.state.pdOwned or {}) do out[e.p] = e.t or true end
+    return out
+end
+
+-- The details page's button is the game's text label DYN_PURCHASEPROP, which the movie reads each time that
+-- page is built: on a property you own it reads "SELL PROPERTY" (set as the card or pin is clicked, before the
+-- page is built). The listing's "BUY" (DYN_BUY) is read once when the site loads and is shared by every card,
+-- so it stays.
+local PURCHASE_LABEL = 'DYN_PURCHASEPROP'
+local SELL_TEXT = 'SELL PROPERTY'
+local purchaseText = GetLabelText(PURCHASE_LABEL)
+if purchaseText == SELL_TEXT or purchaseText == 'NULL' then purchaseText = 'PURCHASE PROPERTY' end
+local purchaseIsSell = nil
+
+local function setPurchaseLabel(sell)
+    sell = sell and true or false
+    if purchaseIsSell == sell then return end
+    purchaseIsSell = sell
+    AddTextEntry(PURCHASE_LABEL, sell and SELL_TEXT or purchaseText)
+end
+
+AddEventHandler('onResourceStop', function(name)
+    if name == GetCurrentResourceName() then AddTextEntry(PURCHASE_LABEL, purchaseText) end
+end)
+
+--- The label for one of the listing's slots (nil: not a property).
+local function labelForSlot(slot)
+    local slots = W.propertySites['18'] and W.propertySites['18'].slots or {}
+    local property = slot and slot >= 0 and slots[tostring(slot)]
+    if not property then return end
+    setPurchaseLabel(ownedProperties()[property] and GetResourceState('pd_property') == 'started')
+end
+
+--- On Dynasty 8's listing the details page is built as the click lands, before GET_CURRENT_SELECTION
+--- answers: so the label follows the property under the cursor (the movie's GET_CURRENT_ROLLOVER: a card,
+--- its BUY button or its pin give its slot), asked without waiting about ten times a second.
+local function followRollover()
+    if b.site ~= 18 or b.page ~= 2 or b.loading then b.rollover = nil return end
+    local r = b.rollover
+    if r and r.ret then
+        if not IsScaleformMovieMethodReturnValueReady(r.ret) then
+            if GetGameTimer() < r.deadline then return end
+            r.ret = nil
+        else
+            labelForSlot(GetScaleformMovieMethodReturnValueInt(r.ret))
+            r.ret = nil
+        end
+        r.next = GetGameTimer() + 100
+        return
+    end
+    if r and GetGameTimer() < r.next then return end
+    BeginScaleformMovieMethod(b.mov, 'GET_CURRENT_ROLLOVER')
+    b.rollover = { ret = EndScaleformMovieMethodReturnValue(), deadline = GetGameTimer() + 1000 }
+end
+
+--- Dynasty 8's listing calls with the owned properties' banner set.
+local function dynasty8Listing(listing)
+    local owned = ownedProperties()
+    if next(owned) == nil then return listing.calls end
+    local out = {}
+    for i, c in ipairs(listing.calls) do
+        local slot = c[1] == 'SET_DATA_SLOT' and c[2][1] and c[2][1][2]
+        local property = slot and listing.slots[tostring(slot)]
+        if property and owned[property] and c[2][BANNER_PARAM] then
+            local params = {}
+            for j, p in ipairs(c[2]) do params[j] = p end
+            params[BANNER_PARAM] = { 'l', 'PD_D8_OWNED', {} }
+            -- Ours: the price is what selling it pays (the card and the details page show param 5).
+            if type(owned[property]) == 'number' and params[PRICE_PARAM] and params[PRICE_PARAM][1] == 'i' then
+                params[PRICE_PARAM] = { 'i', owned[property] }
+            end
+            out[i] = { c[1], params }
+        else
+            out[i] = c
+        end
+    end
+    return out
+end
+
 --- What a page gets from their script when the browser arrives on it. `refresh`: the same page again after
 --- its site's movie loaded (data only, none of the purchase triggers).
 local function pageChanged(site, from, to, refresh)
@@ -163,7 +256,7 @@ local function pageChanged(site, from, to, refresh)
     end
     local listing = W.propertySites[key]
     if listing and (to == 1 or to == 2) then -- DO_STATIC_SITE_CHECKS: the listing, on its pages 1 and 2
-        replay(listing.calls)
+        replay(site == 18 and dynasty8Listing(listing) or listing.calls)
     end
     if site == 18 and to == 23 then -- WWW_DYNASTY8REALESTATE_COM's error page, with the reason it failed
         replay(W.dynasty8Errors and W.dynasty8Errors[b.d8Fail or 'MPSFR_NOT_SAFE'] or W.dynasty8Error)
@@ -190,7 +283,15 @@ local function pageChanged(site, from, to, refresh)
     if site == 18 then
         local index = b.d8Property
         local custom = index and contains(W.customisable, index)
-        if to == 4 and index and ((from == 21 and not custom) or (from == 27 and custom)) then
+        local sellable = index and to == 4 and (from == 21 or from == 27) and ownedProperties()[index]
+            and GetResourceState('pd_property') == 'started'
+        if sellable then
+            -- Ours: Purchase Property on a property you own sells it (pd_property asks first).
+            b.buying = true
+            b.buyRequest = (b.buyRequest or 0) + 1
+            b.selling = true
+            TriggerEvent('pd_property:client:webSell', index, b.buyRequest)
+        elseif to == 4 and index and ((from == 21 and not custom) or (from == 27 and custom)) then
             if GetResourceState('pd_property') == 'started' and W.buysOk and W.buysOk.apartment then
                 -- A real purchase (pd_property): their trade-in menu over the browser if needed, the server
                 -- charges, then their success page or the site's error page with the reason.
@@ -283,6 +384,7 @@ local function noteSelection(i)
     if b.site == 18 and b.page == 2 then
         local slots = W.propertySites['18'] and W.propertySites['18'].slots or {}
         b.d8Property = slots[tostring(i)] or b.d8Property
+        labelForSlot(i)
     end
 end
 
@@ -537,6 +639,7 @@ function P.openBrowser()
                 if b.waitFrames <= 0 then b.waitFrames = nil end
             elseif not b.loading then
                 followPages()
+                followRollover()
             end
             if b.pending and GetGameTimer() >= b.pending.at then
                 local url = b.pending.url
@@ -549,6 +652,7 @@ function P.openBrowser()
             if mustClose() then close() end
             Wait(0)
         end
+        setPurchaseLabel(false)
         if b then
             RemoveMultiplayerWalletCash()
             RemoveMultiplayerBankCash()
@@ -645,6 +749,21 @@ AddEventHandler('pd_phone:client:webBoughtVehicle', function(request, ok, reason
     if v and buy.outcome ~= nil then
         replay(v.failOutcomes[buy.outcome + 1])
         b.expectFailUrl = true
+    end
+end)
+
+-- pd_property's answer to a Dynasty 8 sale (ours): sold or cancelled, back to the listing (redrawn, the
+-- banner gone after a sale; page 4, where the purchase button lands, is a blank holding page GO_BACK can't
+-- leave, and the details page has no URL of its own); refused, the site's error page.
+AddEventHandler('pd_phone:client:webSold', function(request, ok, reason)
+    if not b or b.buyRequest ~= request then return end
+    b.buying = false
+    b.selling = false
+    if ok or reason == 'CANCELED' then
+        queueGo(D8_LISTING_URL)
+    else
+        b.d8Fail = 'MPSFR_NOT_SAFE'
+        replay(W.buys.apartment)
     end
 end)
 

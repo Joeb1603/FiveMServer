@@ -73,7 +73,8 @@ function Owned.publish(src)
     local out = {}
     if citizenid then
         for slot, entry in pairs(Owned.get(citizenid)) do
-            out[#out + 1] = { s = slot, p = entry.property, v = entry.variation }
+            -- t: what selling it pays (Dynasty 8 shows it on an owned listing)
+            out[#out + 1] = { s = slot, p = entry.property, v = entry.variation, t = Owned.tradeIn(citizenid, slot) }
         end
         table.sort(out, function(a, b) return a.s < b.s end)
     end
@@ -158,8 +159,84 @@ function Owned.buy(src, property, slot, variation)
     if old and Instances then Instances.closeFor(citizenid, slot, 'traded') end
     if old and Garage then Garage.tradedIn(citizenid, slot, old.property, property) end
     Owned.publish(src)
+    -- A new garage takes the cars waiting in vehicle storage.
+    if Storage then Storage.fill(citizenid, src) end
     return true, { slot = slot, price = price, tradeIn = tradeIn, replaced = old and old.property or nil }
 end
+
+-- ---- selling (ours: Online only has the trade-in) -------------------------------------------------------
+
+local SELL_COOLDOWN_MS = 2000
+local lastSell = {}
+
+--- What selling an owned slot would give and do: { slot, property, price, cars, moved, stored } or nil.
+function Owned.sellInfo(citizenid, slot)
+    local entry = Owned.get(citizenid)[slot]
+    if not entry then return nil end
+    local cars = Garage and #Garage.vehiclesOf(citizenid, slot) or 0
+    local moved, stored = 0, 0
+    if Garage and cars > 0 then moved, stored = Garage.saleOutcome(citizenid, slot) end
+    return { slot = slot, property = entry.property, price = Owned.tradeIn(citizenid, slot), cars = cars,
+             moved = moved, stored = stored }
+end
+
+--- Sell an owned slot for half what was paid (the trade-in value), to the bank. how: 'menu' (the owner
+--- inside it, the Interaction Menu) or 'web' (Dynasty 8, from outside it). Anyone inside is walked out;
+--- its cars go to free spots in the other garages, else into vehicle storage.
+function Owned.sell(src, slot, how)
+    local citizenid = citizenidOf(src)
+    slot = math.tointeger(tonumber(slot))
+    if not citizenid or not slot then return false, 'NOT_SAFE' end
+    local now = GetGameTimer()
+    if lastSell[src] and now - lastSell[src] < SELL_COOLDOWN_MS then return false, 'NOT_SAFE' end
+    local list = Owned.get(citizenid)
+    local entry = list[slot]
+    if not entry then return false, 'NOT_OWNED' end
+    local ped = GetPlayerPed(src)
+    if ped == 0 or GetEntityHealth(ped) <= 0 then return false, 'NOT_SAFE' end
+    if (Player(src).state.pdWanted or 0) > 0 then return false, 'WANTED' end
+    local inst = Instances and Instances.of(src)
+    if how == 'menu' then
+        if not inst or inst.owner ~= citizenid or inst.slot ~= slot or Player(src).state.pdProperty == nil
+            or Player(src).state.pdProperty.guest then
+            return false, 'NOT_SAFE'
+        end
+    elseif how == 'web' then
+        if inst and inst.owner == citizenid and inst.slot == slot then return false, 'NOT_SAFE' end
+    else
+        return false, 'NOT_SAFE'
+    end
+    lastSell[src] = now
+    local price = Owned.tradeIn(citizenid, slot)
+    local player = exports.qbx_core:GetPlayer(src)
+    local ok, err = pcall(MySQL.query.await, 'DELETE FROM pd_property_owned WHERE citizenid = ? AND slot = ?', { citizenid, slot })
+    if not ok then
+        print(('^1[pd_property] sale write failed for %s: %s^7'):format(citizenid, tostring(err)))
+        return false, 'NOT_SAFE'
+    end
+    list[slot] = nil
+    if Instances then Instances.closeFor(citizenid, slot, 'sold') end
+    local moved, stored = 0, 0
+    if Garage then moved, stored = Garage.sold(citizenid, slot) end
+    if price > 0 then player.Functions.AddMoney('bank', price, 'pd-property-sale') end
+    Owned.publish(src)
+    if Storage then Storage.fill(citizenid, src) end
+    return true, { slot = slot, property = entry.property, price = price, moved = moved, stored = stored }
+end
+
+lib.callback.register('pd_property:sellInfo', function(src, slot)
+    local citizenid = citizenidOf(src)
+    slot = math.tointeger(tonumber(slot))
+    return citizenid and slot and Owned.sellInfo(citizenid, slot) or nil
+end)
+
+lib.callback.register('pd_property:sell', function(src, slot, how)
+    local ok, result = Owned.sell(src, slot, how)
+    if ok then return { ok = true, price = result.price, property = result.property, moved = result.moved, stored = result.stored } end
+    return { ok = false, reason = result }
+end)
+
+AddEventHandler('playerDropped', function() lastSell[source] = nil end)
 
 --- Dev / test menu: give a property for free (pd_core's test menu, devexec). Picks the first offered slot.
 function Owned.grant(src, property, variation)
@@ -176,6 +253,7 @@ function Owned.grant(src, property, variation)
     if not slot then return false end
     store(citizenid, slot, property, variation, Owned.price(property))
     Owned.publish(src)
+    if Storage then Storage.fill(citizenid, src) end
     return true, slot
 end
 exports('devGrant', function(src, property, variation) return Owned.grant(src, property, variation) end)

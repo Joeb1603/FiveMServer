@@ -4,12 +4,12 @@
 --     colour their site picked: the page's default (SET_VEHICLE_DEFAULT_COLOUR), then each button clicked on
 --     it (PICK_VEHICLE_COLOUR_FROM_BUTTON_INT and the armour / country / livery pickers);
 --   * their checks in order: the money (VSFR_NO_MONEY), a vehicle for a garage at all (aircraft, boats and big
---     vehicles go to Pegasus, which isn't here: VSFR_NOT_SAFE), a garage that takes it
---     (DOES_PLAYER_OWN_VEHICLE_STORAGE_FOR_VEHICLE_MODEL: the property in owned slot 0; hangar, facility and
---     warehouse vehicles: VSFR_NO_STORAGE);
---   * where it goes: with one property, its first free spot (CHECK_ONLY_ONE_SUITABLE_PROPERTY); otherwise, or
---     when that garage is full, their replace menu (HANDLE_REPLACE_MP_SV_MENU: a property, then a spot; a
---     spot with a car in it replaces that car after their warning);
+--     vehicles go to Pegasus, which isn't here: VSFR_NOT_SAFE), hangar, facility and warehouse vehicles
+--     (VSFR_NO_STORAGE); ours: with no garage that takes it (theirs needs the property in owned slot 0:
+--     DOES_PLAYER_OWN_VEHICLE_STORAGE_FOR_VEHICLE_MODEL) it goes into vehicle storage (server/storage.lua);
+--   * where it goes: with one garage that takes it, its first free spot (CHECK_ONLY_ONE_SUITABLE_PROPERTY);
+--     otherwise, or when that garage is full, their replace menu (HANDLE_REPLACE_MP_SV_MENU: a property, then
+--     a spot; a spot with a car in it replaces that car after their warning);
 --   * the car is saved with the set-up their CONFIGURE_STRUCT_FOR_BUYABLE_VEHICLE gave (data/vehicles.json,
 --     tools/property/build.py), the model's own extras with theirs on top, insured unless it is a bicycle
 --     (INSURE_MP_SAVED_VEHICLE_PRIVATE); the money comes from the bank, then the wallet (their
@@ -65,15 +65,14 @@ local function garagesFor(citizenid, buy)
     return out
 end
 
---- What a purchase can't get past before the menus (their order), or nil.
-local function refusal(src, citizenid, buy)
+--- What a purchase can't get past before the menus (their order), or nil. Ours: with no garage that can
+--- take it (their owned slot 0 rule is gone, as slots can be sold), it isn't refused: it goes into vehicle
+--- storage (server/storage.lua).
+local function refusal(src, _citizenid, buy)
     local cash, bank = money(src)
     if buy.price > cash + bank then return 'NO_MONEY' end
     if buy.refuse == 'pegasus' then return 'NOT_SAFE' end
     if buy.refuse == 'storage' then return 'NO_STORAGE' end
-    local list = Owned.get(citizenid)
-    if not list[Prop.APT_SLOTS[1]] then return 'NO_STORAGE' end
-    if #garagesFor(citizenid, buy) == 0 then return 'NO_STORAGE' end
 end
 
 --- The spots of one garage as their replace menu lists them: { display, id, hash, flags } (id nil = empty).
@@ -96,21 +95,20 @@ lib.callback.register('pd_property:vehicleOffer', function(src, site, from, clic
     if not citizenid or not buy then return { ok = false, reason = 'NOT_SAFE' } end
     local why = refusal(src, citizenid, buy)
     if why then return { ok = false, reason = why } end
-    local list = Owned.get(citizenid)
     local garages = {}
     for _, g in ipairs(garagesFor(citizenid, buy)) do
         garages[#garages + 1] = { slot = g.slot, property = g.property,
                                   empty = Garage.emptyDisplay(citizenid, g.slot, g.property, buy.cycle),
                                   spots = spotsOf(citizenid, g.slot, g.property, buy.cycle) }
     end
-    -- CHECK_ONLY_ONE_SUITABLE_PROPERTY: owning only the property in slot 0, it goes there if there's room.
+    -- CHECK_ONLY_ONE_SUITABLE_PROPERTY: with one garage that can take it, it goes there if there's room
+    -- (theirs: the property in owned slot 0, the only one owned).
     local auto
-    local first = Prop.APT_SLOTS[1]
-    if not list[Prop.APT_SLOTS[2]] and garages[1] and garages[1].slot == first and garages[1].empty then
-        auto = { slot = first, display = garages[1].empty }
+    if #garages == 1 and garages[1].empty then
+        auto = { slot = garages[1].slot, display = garages[1].empty }
     end
     return { ok = true, label = v.label, price = buy.price, model = buy.model, cycle = buy.cycle,
-             auto = auto, garages = garages, version = data.version }
+             auto = auto, garages = garages, storage = #garages == 0 or nil, version = data.version }
 end)
 
 --- A car their purchase replaces (the spot's old car): out of the world if it's out, then deleted with its
@@ -142,19 +140,26 @@ lib.callback.register('pd_property:vehicleBuy', function(src, site, from, clicks
     if not citizenid or not buy then return { ok = false, reason = 'NOT_SAFE' } end
     local why = refusal(src, citizenid, buy)
     if why then return { ok = false, reason = why } end
-    slot, display = tonumber(slot), tonumber(display)
-    local entry = slot and Owned.get(citizenid)[slot]
-    if not entry or not display then return { ok = false, reason = 'NOT_SAFE' } end
-    local okGarage = false
-    for _, g in ipairs(garagesFor(citizenid, buy)) do if g.slot == slot then okGarage = true end end
-    if not okGarage or not contains(Garage.displays(entry.property, slot, buy.cycle), display) then
-        return { ok = false, reason = 'NOT_SAFE' }
+    local toStorage = slot == 'storage'
+    local entry, replaced
+    if toStorage then
+        -- Only when no garage of theirs can take it (else their replace menu decides).
+        if #garagesFor(citizenid, buy) > 0 then return { ok = false, reason = 'NOT_SAFE' } end
+        slot, display = nil, nil
+    else
+        slot, display = tonumber(slot), tonumber(display)
+        entry = slot and Owned.get(citizenid)[slot]
+        if not entry or not display then return { ok = false, reason = 'NOT_SAFE' } end
+        local okGarage = false
+        for _, g in ipairs(garagesFor(citizenid, buy)) do if g.slot == slot then okGarage = true end end
+        if not okGarage or not contains(Garage.displays(entry.property, slot, buy.cycle), display) then
+            return { ok = false, reason = 'NOT_SAFE' }
+        end
+        for _, c in ipairs(Garage.vehiclesOf(citizenid, slot)) do
+            if c.display == display then replaced = c.id end
+        end
+        if replaced and Instances.anyoneIn(citizenid, slot) then return { ok = false, reason = 'NOT_SAFE' } end
     end
-    local replaced
-    for _, c in ipairs(Garage.vehiclesOf(citizenid, slot)) do
-        if c.display == display then replaced = c.id end
-    end
-    if replaced and Instances.anyoneIn(citizenid, slot) then return { ok = false, reason = 'NOT_SAFE' } end
 
     -- The money: bank first, then the wallet.
     local cash, bank, player = money(src)
@@ -198,11 +203,13 @@ lib.callback.register('pd_property:vehicleBuy', function(src, site, from, clicks
         ON DUPLICATE KEY UPDATE display = VALUES(display), flags = VALUES(flags), price = VALUES(price)]],
         { id, citizenid, display, flags, buy.price })
     -- Someone already in that garage sees it on its spot.
-    for _, inst in pairs(Instances.all and Instances.all() or {}) do
-        if inst.owner == citizenid and inst.slot == slot and inst.carsMade then Garage.spawnFor(inst, true) end
+    if slot then
+        for _, inst in pairs(Instances.all and Instances.all() or {}) do
+            if inst.owner == citizenid and inst.slot == slot and inst.carsMade then Garage.spawnFor(inst, true) end
+        end
     end
-    return { ok = true, success = v.success, label = v.label, property = entry.property, display = display,
-             replaced = replaced ~= nil, picture = data.sites[tostring(site)].picture }
+    return { ok = true, success = v.success, label = v.label, property = entry and entry.property, display = display,
+             replaced = replaced ~= nil, stored = toStorage or nil, picture = data.sites[tostring(site)].picture }
 end)
 
 AddEventHandler('playerDropped', function() lastBuy[source] = nil end)

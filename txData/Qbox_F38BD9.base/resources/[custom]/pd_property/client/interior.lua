@@ -215,10 +215,16 @@ end)
 RegisterNetEvent('pd_property:client:kicked', function(why)
     if Prop.me.stage ~= 'inside' and Prop.me.stage ~= 'busy' then return end
     local property = Prop.me.property
+    -- The seller is 'busy' (client/sell.lua) and gets the sale's own message; a guest is told.
+    local guestOfSale = why == 'sold' and Prop.me.stage == 'inside'
     Menu.close()
     Prop.me.stage = 'busy'
     Prop.fadeOut(500)
     if why == 'owner_left' then Prop.help('MP_PROP_PUR_KICK2') end
+    if guestOfSale then
+        AddTextEntry('PD_SOLD_KICK', 'The owner sold this property.')
+        Prop.help('PD_SOLD_KICK')
+    end
     if property then Scenes.walkOut(property, 0) end
     Scenes.cleanup()
     Prop.fadeIn(500)

@@ -272,6 +272,107 @@ local function openInvite(index)
     }, index)
 end
 
+-- ---- Vehicle Storage (ours, pd_property's server/storage.lua) ----------------------------------------
+-- The stored cars; one picked: Move to Garage (a garage, then a spot: an empty spot takes it, a car on the
+-- spot swaps into storage) or Sell (LSC's value, select again to confirm).
+
+local openStorage
+
+local function money(n)
+    local s = tostring(math.floor(n or 0)):reverse():gsub('(%d%d%d)', '%1,'):reverse()
+    if s:sub(1, 1) == ',' then s = s:sub(2) end
+    return '$' .. s
+end
+
+local function openSpots(car, g, gIndex, carIndex)
+    local rows, spots = {}, {}
+    for _, sp in ipairs(g.spots) do
+        if sp.cycle == car.cycle then
+            spots[#spots + 1] = sp
+            rows[#rows + 1] = { text = sp.id and ('%s (%s)'):format(sp.name, sp.plate) or 'Empty',
+                                right = sp.id and (sp.out and 'Out' or 'Swap') or '', enabled = not sp.out,
+                                desc = sp.id and ('Your %s goes into storage in its place.'):format(sp.name)
+                                    or ('Your %s moves into this spot.'):format(car.name) }
+        end
+    end
+    if #rows == 0 then rows[1] = { text = 'No spots for this vehicle', enabled = false } end
+    Menu.open('storageSpots', g.name, rows, {
+        select = function(i)
+            local sp = spots[i]
+            if not sp or sp.out then return end
+            local ok, why = property():storageSwap(car.id, g.slot, sp.display)
+            if ok then
+                lib.notify({ description = ('Your %s moved into %s.'):format(car.name, g.name), type = 'success' })
+                openStorage(1)
+            else
+                lib.notify({ description = why == 'OCCUPIED' and 'Someone is in that garage right now.'
+                    or "That vehicle can't be moved there.", type = 'error' })
+                openSpots(car, g, gIndex, carIndex)
+            end
+        end,
+        back = function() openStorage(carIndex, car.id) end,
+    })
+end
+
+local function openGarages(car, carIndex, s)
+    local rows = {}
+    for i, g in ipairs(s.garages) do
+        rows[i] = { text = g.name, enabled = not g.busy, desc = g.busy and 'Someone is in this garage right now.' or 'Pick a spot in this garage.' }
+    end
+    Menu.open('storageGarages', 'Move to Garage', rows, {
+        select = function(i)
+            local g = s.garages[i]
+            if g and not g.busy then openSpots(car, g, i, carIndex) end
+        end,
+        back = function() openStorage(carIndex, car.id) end,
+    })
+end
+
+local function openCar(car, carIndex, s, confirming)
+    local hasGarage = #s.garages > 0
+    local rows = {
+        { text = 'Move to Garage', enabled = hasGarage,
+          desc = hasGarage and 'Put it in a garage spot. A car already there swaps into storage.' or 'You need a garage first.' },
+        { text = 'Sell', right = money(car.value),
+          desc = confirming and 'Select again to sell this vehicle.' or "Sell it for what Los Santos Customs would pay." },
+    }
+    Menu.open('storageCar', ('%s (%s)'):format(car.name, car.plate), rows, {
+        select = function(i)
+            if i == 1 and hasGarage then
+                openGarages(car, carIndex, s)
+            elseif i == 2 then
+                if not confirming then openCar(car, carIndex, s, true) return end
+                local ok, value = property():storageSell(car.id)
+                if ok then
+                    lib.notify({ description = ('Sold your %s for %s.'):format(car.name, money(value)), type = 'success' })
+                    openStorage(1)
+                else
+                    openCar(car, carIndex, s)
+                end
+            end
+        end,
+        back = function() openStorage(carIndex) end,
+    }, confirming and 2 or 1)
+end
+
+function openStorage(index, carId)
+    local p = property()
+    local s = p and p:storageList()
+    if not s or #s.cars == 0 then openMain(1) return end
+    if carId then
+        for i, c in ipairs(s.cars) do if c.id == carId then openCar(c, i, s) return end end
+    end
+    local rows = {}
+    for i, c in ipairs(s.cars) do
+        rows[i] = { text = c.name, right = c.plate,
+                    desc = "In vehicle storage. It moves into a garage of yours by itself when a spot is free." }
+    end
+    Menu.open('storage', 'Vehicle Storage', rows, {
+        select = function(i) if s.cars[i] then openCar(s.cars[i], i, s) end end,
+        back = function() openMain(1) end,
+    }, index)
+end
+
 -- ---- the main page -----------------------------------------------------------------------------------
 
 function openMain(index)
@@ -287,6 +388,22 @@ function openMain(index)
     if p and state and state.part == 'house' and not state.guest then
         rows[#rows + 1] = { text = label('PIM_INVAP', 'Invite to Apartment'), desc = 'Invite players to your apartment.' }
         actions[#actions + 1] = function() openInvite(1) end
+    end
+    -- ours: the owner inside their own apartment or garage, on foot
+    local sale = p and state and not state.guest and not IsPedInAnyVehicle(PlayerPedId(), false) and p:sellInfoHere()
+    if sale then
+        rows[#rows + 1] = { text = 'Sell Property', right = money(sale.price),
+            desc = ('Sell %s for half what you paid. Its vehicles move to your other garages, or into vehicle storage.'):format(sale.name) }
+        actions[#actions + 1] = function()
+            Menu.close()
+            CreateThread(function() p:sellHere() end)
+        end
+    end
+    local stored = p and p:storageList()
+    if stored and #stored.cars > 0 then
+        rows[#rows + 1] = { text = 'Vehicle Storage', right = tostring(#stored.cars),
+            desc = 'Vehicles with no garage spot. They move into a garage by themselves when a spot is free.' }
+        actions[#actions + 1] = function() openStorage(1) end
     end
     rows[#rows + 1] = { text = label('PIM_TSTYL', 'Style'), desc = 'Change your accessories and outfit.' }
     actions[#actions + 1] = function() I.outfit = 1 I.pickVisor, I.pickHood, I.pickJacket = nil, nil, nil openStyle(1) end

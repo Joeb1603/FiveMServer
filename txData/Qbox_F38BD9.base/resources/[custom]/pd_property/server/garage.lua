@@ -219,7 +219,8 @@ lib.callback.register('pd_property:driveOut', function(src, netId)
 end)
 
 --- The owner traded an owned slot in for another property: the cars stay in the slot's display range;
---- those beyond the new property's room go (their MOVE_VEHICLES_BETWEEN_SLOTS: to other garages first).
+--- those beyond the new property's room go (their MOVE_VEHICLES_BETWEEN_SLOTS: to other garages first),
+--- else into vehicle storage (server/storage.lua).
 function Garage.tradedIn(citizenid, slot, _oldProperty, newProperty)
     local s = rangeOf(slot)
     if not s then return end
@@ -228,9 +229,32 @@ function Garage.tradedIn(citizenid, slot, _oldProperty, newProperty)
     for _, d in ipairs(Garage.displays(newProperty, slot, true)) do keep[d] = true end
     for _, c in ipairs(Garage.vehiclesOf(citizenid, slot)) do
         if not keep[c.display] then
-            MySQL.query.await('UPDATE pd_property_vehicles SET display = NULL WHERE vehicle_id = ?', { c.id })
+            local _, display = Storage.place(citizenid, Storage.isCycle(c.model, c.hash), slot)
+            MySQL.query.await('UPDATE pd_property_vehicles SET display = ? WHERE vehicle_id = ?', { display, c.id })
         end
     end
+end
+
+--- The owner sold this slot: each car goes to a free spot in another garage, else into vehicle storage.
+--- Returns how many moved and how many were stored.
+function Garage.sold(citizenid, slot)
+    local moved, stored = 0, 0
+    for _, c in ipairs(Garage.vehiclesOf(citizenid, slot)) do
+        local _, display = Storage.place(citizenid, Storage.isCycle(c.model, c.hash), slot)
+        MySQL.query.await('UPDATE pd_property_vehicles SET display = ? WHERE vehicle_id = ?', { display, c.id })
+        if display then moved = moved + 1 else stored = stored + 1 end
+    end
+    return moved, stored
+end
+
+--- What a sale of this slot would do with its cars: { moved, stored } (nothing is changed).
+function Garage.saleOutcome(citizenid, slot)
+    local moved, stored, taken = 0, 0, {}
+    for _, c in ipairs(Garage.vehiclesOf(citizenid, slot)) do
+        local _, display = Storage.place(citizenid, Storage.isCycle(c.model, c.hash), slot, taken)
+        if display then moved = moved + 1 taken[display] = true else stored = stored + 1 end
+    end
+    return moved, stored
 end
 
 -- ---- driving in ---------------------------------------------------------------------------------------
