@@ -52,6 +52,19 @@ function Clerks.ped(post)
     return nil
 end
 
+--- The clerk's health as a client last sent it, or nil while there is none to go by. A ped no client
+--- simulates reads 0 on the server (owner -1), and so does a new one until its first sync arrives: a clerk
+--- made while the player near him was still loading the area after a long teleport, or with no player in
+--- his routing bucket, used to count as killed within a second (the Ponsonbys assistant, 2026-11-17).
+function Clerks.health(post)
+    local ped = Clerks.ped(post)
+    if not ped or NetworkGetEntityOwner(ped) == -1 then return nil end
+    local health = GetEntityHealth(ped)
+    if health >= 100 then post.synced = true end
+    if not post.synced then return nil end
+    return health
+end
+
 local function hour()
     local time = GlobalState.currentTime    -- Renewed-Weathersync's clock
     return type(time) == 'table' and tonumber(time.hour) or 12
@@ -75,7 +88,7 @@ local function spawn(post)
     end
     if SetEntityOrphanMode then SetEntityOrphanMode(ped, 2) end   -- stays when the client simulating him leaves
     post.look = Rob.isDay(def, hour()) and 'day' or 'night'
-    post.ped, post.net = ped, NetworkGetNetworkIdFromEntity(ped)
+    post.ped, post.net, post.synced = ped, NetworkGetNetworkIdFromEntity(ped), nil
     Entity(ped).state:set('pdClerk', { post = post.id, look = post.look }, true)
     publish(post)
 end
@@ -83,7 +96,7 @@ end
 local function remove(post)
     local ped = Clerks.ped(post)
     if ped then DeleteEntity(ped) end
-    post.ped, post.net = nil, nil
+    post.ped, post.net, post.synced = nil, nil, nil
 end
 
 --- Starts the store's cooldown, if it isn't running yet.
@@ -126,7 +139,8 @@ local function tick(post, nearest)
         publish(post)
     end
 
-    if ped and post.state ~= 'dead' and GetEntityHealth(ped) < 100 then
+    local health = Clerks.health(post)
+    if health and post.state ~= 'dead' and health < 100 then
         local was = post.state
         Clerks.cooldown(post)
         Clerks.setState(post, 'dead')
@@ -150,7 +164,9 @@ CreateThread(function()
         local coords = {}
         for _, src in ipairs(GetPlayers()) do
             local ped = GetPlayerPed(src)
-            if ped ~= 0 then coords[#coords + 1] = GetEntityCoords(ped) end
+            -- Only players in the clerks' routing bucket (0): someone in a property instance can't see or
+            -- simulate a clerk, so a clerk made for them would stand there with no client to run him.
+            if ped ~= 0 and GetPlayerRoutingBucket(src) == 0 then coords[#coords + 1] = GetEntityCoords(ped) end
         end
         for _, post in pairs(Clerks.posts) do
             local nearest = math.huge

@@ -402,10 +402,9 @@ end
 Rob.aimedAt = aimedAt
 
 local function tickPost(post, now, dt)
-    local ped = Clerks.ped(post)
-    if ped then
-        -- Hurt but alive: he runs.
-        local health = GetEntityHealth(ped)
+    -- Hurt but alive: he runs. (Only health a client has sent: see Clerks.health.)
+    local health = Clerks.health(post)
+    if health then
         if post.health and health < post.health and health >= 100 then flee(post) end
         post.health = health
     end
@@ -427,6 +426,7 @@ local function tickPost(post, now, dt)
         -- the clients do, so a till far from the clerk doesn't run out while he is still on his way.
         if not Rob.hasScene(post.def) and not rob.atTill then
             local spot = Rob.tillSpot(post.def)
+            local ped = Clerks.ped(post)
             local c = ped and GetEntityCoords(ped)
             if (c and math.sqrt((c.x - spot.x) ^ 2 + (c.y - spot.y) ^ 2) <= 0.9)
                 or now - (post.emptyingAt or now) >= TILL_WALK_MAX_MS then
