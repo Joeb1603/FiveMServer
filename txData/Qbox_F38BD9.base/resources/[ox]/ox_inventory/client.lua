@@ -753,24 +753,7 @@ local function registerCommands()
 		RegisterCommand('steal', openNearbyInventory, false)
 	end
 
-	local function openGlovebox(vehicle)
-		if not IsPedInAnyVehicle(playerPed, false) or not NetworkGetEntityIsNetworked(vehicle) then return end
-
-		if IsEntityDead(vehicle) then return end
-
-		local vehicleHash = GetEntityModel(vehicle)
-		local vehicleClass = GetVehicleClass(vehicle)
-		local checkVehicle = Vehicles.Storage[vehicleHash]
-
-		-- No storage or no glovebox
-		if (checkVehicle == 0 or checkVehicle == 2) or (not Vehicles.glovebox[vehicleClass] and not Vehicles.glovebox.models[vehicleHash]) then return end
-
-		local isOpen = client.openInventory('glovebox', { netid = NetworkGetNetworkIdFromEntity(vehicle) })
-
-		if isOpen then
-			currentInventory.entity = vehicle
-		end
-	end
+	-- pd_core: no gloveboxes (2026-11-18): openGlovebox and the I / K paths into it are gone.
 
 	local primary = lib.addKeybind({
 		name = 'pd_inv', -- pd_core: renamed from 'inv' so the I default replaces a saved F2 (stock Qbox key, clashes with vMenu noclip)
@@ -779,11 +762,6 @@ local function registerCommands()
 		onPressed = function()
 			if invOpen then
 				return client.closeInventory()
-			end
-
-			local canOpenGlovebox = (not client.gloveboxseatrestriction and cache.vehicle) or (cache.vehicle and (cache.seat == -1 or cache.seat == 0))
-			if canOpenGlovebox then
-				return openGlovebox(cache.vehicle)
 			end
 
 			local closest = lib.points.getClosestPoint()
@@ -800,49 +778,9 @@ local function registerCommands()
 		end
 	})
 
-	lib.addKeybind({
-		name = 'inv2',
-		description = locale('open_secondary_inventory'),
-		defaultKey = client.keys[2],
-		onPressed = function(self)
-            if primary:getCurrentKey() == self:getCurrentKey() then
-                return warn(("secondary inventory keybind '%s' disabled (keybind cannot match primary inventory keybind)"):format(self:getCurrentKey()))
-            end
-
-			if invOpen then
-				return client.closeInventory()
-			end
-
-			if invBusy or not canOpenInventory() then
-				return lib.notify({ id = 'inventory_player_access', type = 'error', description = locale('inventory_player_access') })
-			end
-
-			if StashTarget then
-				return client.openInventory('stash', StashTarget)
-			end
-
-			local canOpenGlovebox = (not client.gloveboxseatrestriction and cache.vehicle) or (cache.vehicle and (cache.seat == -1 or cache.seat == 0))
-			if canOpenGlovebox then
-				return openGlovebox(cache.vehicle)
-			end
-
-			local entity, entityType = Utils.Raycast(2|16)
-
-			if not entity then return end
-
-			if not shared.target and entityType == 3 then
-				local model = GetEntityModel(entity)
-
-				if Inventory.Dumpsters:includes(model) then
-					return Inventory.OpenDumpster(entity)
-				end
-			end
-
-			if entityType ~= 2 then return end
-
-			Inventory.OpenTrunk(entity)
-		end
-	})
+	-- pd_core: no secondary inventory key (was 'inv2' on K, 2026-11-18). It opened the glovebox (gone), bins
+	-- (gone), stashes aimed at with ox_target (gone) and the boot, which opens with E now
+	-- (modules/inventory/client.lua, a GTA help prompt behind the car).
 
 	lib.addKeybind({
 		name = 'reloadweapon',

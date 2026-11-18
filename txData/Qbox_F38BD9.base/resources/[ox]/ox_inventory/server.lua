@@ -163,6 +163,9 @@ local function openInventory(source, invType, data, ignoreSecurityChecks)
                     if #(GetEntityCoords(playerPed) - GetEntityCoords(entity)) > 16 then return end
                 end
 
+                -- pd_core: no gloveboxes (the client no longer opens them).
+                if invType == 'glovebox' then return end
+
                 if invType == 'glovebox' then
                     if not ignoreSecurityChecks and GetVehiclePedIsIn(playerPed, false) ~= entity then
                         return
@@ -207,6 +210,8 @@ local function openInventory(source, invType, data, ignoreSecurityChecks)
                 right = Inventory(('evidence-%s'):format(data))
             end
         elseif invType == 'dumpster' then
+            -- pd_core: no searchable bins (modules/inventory/client.lua lists no bin models).
+            if true then return end
             if shared.networkdumpsters then
                 local dumpsterId = getDumpsterFromCoords(data --[[@as vector3]])
                 right = dumpsterId and Inventory(('dumpster-%s'):format(dumpsterId))

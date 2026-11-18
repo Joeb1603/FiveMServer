@@ -2,7 +2,10 @@ if not lib then return end
 
 local Inventory = {}
 
-Inventory.Dumpsters = lib.array:new(218085040, 666561306, -58485588, -206690185, 1511880420, 682791951)
+-- pd_core: no searchable bins (2026-11-18). Without ox_target, K opened the six dumpster models
+-- (218085040, 666561306, -58485588, -206690185, 1511880420, 682791951) as storage; with no models listed
+-- nothing counts as a bin. The server refuses a 'dumpster' inventory too (server.lua).
+Inventory.Dumpsters = lib.array:new()
 
 if shared.networkdumpsters then
     -- Make sure dumpsters are frozen to ensure persistent position across clients
@@ -103,6 +106,44 @@ function Inventory.OpenTrunk(entity)
     else
         SetVehicleDoorOpen(entity, door --[[@as number]], false, false)
     end
+end
+
+-- pd_core: the boot opens with E (was the K key). Standing behind a car whose boot can be opened, GTA's own
+-- help text says so; E opens it. Checked a few times a second, drawn every frame while it applies.
+if not shared.target then
+    AddTextEntry('PD_INV_BOOT', 'Press ~INPUT_CONTEXT~ to access the boot.')
+    local CONTEXT = 38
+    local bootCar
+
+    CreateThread(function()
+        while true do
+            local car
+            if not cache.vehicle and not IsPedDeadOrDying(cache.ped, true) and not LocalPlayer.state.invOpen
+                and not LocalPlayer.state.invBusy and not IsPauseMenuActive() then
+                local near = lib.getClosestVehicle(GetEntityCoords(cache.ped), 6.0, false)
+                if near and Inventory.CanAccessTrunk(near) then car = near end
+            end
+            bootCar = car
+            Wait(car and 100 or 300)
+        end
+    end)
+
+    CreateThread(function()
+        while true do
+            if bootCar then
+                BeginTextCommandDisplayHelp('PD_INV_BOOT')
+                EndTextCommandDisplayHelp(0, false, false, -1)
+                if IsControlJustReleased(0, CONTEXT) then
+                    local car = bootCar
+                    bootCar = nil
+                    Inventory.OpenTrunk(car)
+                end
+                Wait(0)
+            else
+                Wait(100)
+            end
+        end
+    end)
 end
 
 if shared.target then
