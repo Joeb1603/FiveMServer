@@ -638,10 +638,14 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
 - **`ox_lib/resource/settings.lua`:** notifications default to `top` (was `top-right`); a player's own choice in ox_lib's settings still wins.
 - **`ox_inventory`:**
   - `data/shops.lua`: `return {}`, so there are no inventory shops. The 24/7 and liquor counters, YouTool, the police armoury, the medicine cabinet and the black market went with ox_target; Ammu-Nation is `pd_guns`.
-  - `data/items.lua`:
-    - The items' `status` effects removed (no hunger or thirst), and the Sprunk text no longer mentions thirst.
-    - Added `markedbills`, `microwave`, `tablet`, `iphone`, `samsungphone`, `laptop`, `heavyarmor`, `police_stormram`, `medikit` (for robbery resources and shops since removed; harmless).
-    - Items whose resource is gone (`radio`, the drugs, `stickynote`...) stay and do nothing.
+  - `data/items.lua`: only `money` (cash: qbx_core keeps it as this item, `inventory:accounts`).
+    - The other 113 items went on 2026-11-18 with the resources that used them: food and drink, drugs and weed, robbery tools and loot, licences and ID, the phone, radio, fireworks, diving gear and the rest.
+    - The full list as it was is in `deprecated/resources/[ox]/ox_inventory/data/items.lua`, and their 84 pictures in its `web/images/`.
+    - The characters' inventories were cleaned to cash and weapon items, after a dump.
+    - `data/weapons.lua` is untouched: ox_inventory works out the weapon wheel from it.
+  - `data/crafting.lua`: `return {}` (its debug bench made lockpicks; in `deprecated/` too).
+  - `ox.cfg`: `inventory:randomloot false` and empty `vehicleloot` / `dumpsterloot` (no loot in NPC cars or bins).
+  - Still there, unused by us: the weapon licence counter in the Adam's Apple Ammu-Nation (`data/licenses.lua`), and the police lockers and MRPD evidence locker (`data/stashes.lua`, `data/evidence.lua`, police groups only).
   - `client.lua`: the hotbar keys 1-5 and the F1 hotbar toggle no longer bail out when `EnableWeaponWheel` is on. `weaponWheel(true)` used to kill the whole hotbar; weapon and ammo items stay blocked, as intended.
   - **Keybinds renamed** (`inv` → `pd_inv`, `hotbar` → `pd_hotbar`):
     - FiveM saves a player's key per command name, so a changed default never reaches anyone who already joined.
