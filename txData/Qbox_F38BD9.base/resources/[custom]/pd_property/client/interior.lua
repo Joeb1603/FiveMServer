@@ -273,17 +273,23 @@ AddEventHandler('onResourceStop', function(name)
     for _, m in ipairs(hidden.models) do RemoveModelHide(hidden.pos.x, hidden.pos.y, hidden.pos.z, hidden.radius, joaat(m), false) end
 end)
 
--- No weapons out inside: their interior loop sets the weapon to unarmed every frame (AM_MP_PROPERTY_INT,
--- "Setting current weapontype to unarmed"). Feedback 2026-11-17: the bong was used with a gun in hand.
+-- No weapon in hand while an apartment activity plays (drinks, bong, bed, shower, a TV seat, a radio), from the
+-- walk to it until it is over, and no switching to one meanwhile. Theirs keeps the player unarmed everywhere
+-- inside (AM_MP_PROPERTY_INT, "Setting current weapontype to unarmed" every frame); ours, Joe's ask
+-- (2026-11-18): a gun may be out in a property, only never during an animation that doesn't use it.
+-- The door, lift and garage cutscenes play on a clone, which has no weapon.
+local WEAPON_CONTROLS = { 14, 15, 16, 17, 37, 157, 158, 159, 160, 161, 162, 163, 164, 165 }
 CreateThread(function()
+    local UNARMED = joaat('WEAPON_UNARMED')
     while true do
-        if Prop.me.stage == 'inside' or (Prop.me.stage == 'busy' and Prop.me.property) then
+        if Prop.activityRunning or Prop.restBusy or Prop.tvBusy or Prop.radioBusy then
             local ped = PlayerPedId()
             local _, weapon = GetCurrentPedWeapon(ped, true)
-            if weapon ~= joaat("WEAPON_UNARMED") and weapon ~= joaat("OBJECT") then SetCurrentPedWeapon(ped, joaat("WEAPON_UNARMED"), true) end
+            if weapon ~= UNARMED then SetCurrentPedWeapon(ped, UNARMED, true) end
+            for _, c in ipairs(WEAPON_CONTROLS) do DisableControlAction(0, c, true) end
             Wait(0)
         else
-            Wait(500)
+            Wait(100)
         end
     end
 end)

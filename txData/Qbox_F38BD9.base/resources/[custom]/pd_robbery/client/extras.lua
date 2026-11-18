@@ -155,6 +155,9 @@ local function search(post, clerk)
             DisableControlAction(0, 25, true)   -- aim
             DisableControlAction(0, 21, true)   -- sprint
             DisableControlAction(0, 22, true)   -- jump
+            -- and no weapon out again until it is over (the wheel, scrolling, the number keys)
+            for _, c in ipairs({ 14, 15, 16, 17, 37, 157, 158, 159, 160, 161, 162, 163, 164, 165 }) do DisableControlAction(0, c, true) end
+            if GetSelectedPedWeapon(ped) ~= joaat('WEAPON_UNARMED') then SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true) end
             if IsEntityDead(ped) or not DoesEntityExist(clerk) or #(GetEntityCoords(ped) - GetEntityCoords(clerk)) > R.searchRange + 0.6 then
                 aborted = true
                 break

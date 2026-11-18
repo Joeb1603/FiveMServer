@@ -500,7 +500,7 @@ local function run(entry, act)
     local ok = lib.callback.await('pd_property:actRequest', false, e)
     if not ok or not loadDict(dict) then running = nil Prop.activityRunning = false return end
     ClearHelp(true)
-    SetCurrentPedWeapon(ped, joaat("WEAPON_UNARMED"), true)     -- as interior.lua keeps it inside (theirs)
+    SetCurrentPedWeapon(ped, joaat("WEAPON_UNARMED"), true)     -- and interior.lua keeps it away until the end
     -- Walk to the first animation's starting point.
     local tox = toxLevel(entry, e)
     local s, r = v3(act.scene), v3(act.sceneRot)

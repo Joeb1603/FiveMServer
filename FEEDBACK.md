@@ -72,7 +72,7 @@ Checked by eye on 2026-11-18 (OBS works through the virtual display): the LSC do
 - [x] The prompt to drink is still shown while you are drinking.
   - A frame between pressing E and the drink starting showed it again; fixed.
 - [x] Using the bong while holding a gun: the gun should be put away.
-  - As Online: no weapon out anywhere inside a property (their interior script holsters it every frame).
+  - The gun may be out in a property (2026-11-18, Joe), but every activity (drinks, bong, bed, shower, TV seat, radio) puts it away and it can't be drawn until the activity is over; a robbery search too. Checked with a pistol: the bed and the bong, real E, drawing it mid-animation is undone.
 - [x] Shower door opens again too late.
   - Their own timing puts you outside the shower (phase 0.5 / 0.55) before its door opens (0.76 / 0.8); only their stilt houses wait until 0.89. Now 0.89 everywhere (ours), so the door opens first.
 - [ ] The telescope had fallen over somehow.
