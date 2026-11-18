@@ -142,4 +142,5 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## New features
 
-- [ ] With a pistol (any kind) out, a single-player-style carjacking at gunpoint when stealing a car.
+- [x] With a pistol (any kind) out, a single-player-style carjacking at gunpoint when stealing a car.
+  - With a pistol of any kind in hand, F at a slow car an NPC is driving: you hold the gun on the driver, they get out with a hand up and run, passengers too, and you get in. Any other weapon: GTA's usual pull-out jack. Tried on a parked Asea.

@@ -34,5 +34,6 @@ client_scripts {
     'client/death.lua',
     'client/gta.lua',
     'client/police.lua',
+    'client/carjack.lua',
     'client/testmenu.lua',
 }
