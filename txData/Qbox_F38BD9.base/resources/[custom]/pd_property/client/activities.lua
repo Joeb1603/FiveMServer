@@ -145,14 +145,27 @@ end
 local function findMapProps(entry, mine)
     mine.mapFound = {}
     local wanted = mapColumns(entry)
+    -- The instance (and this) starts while the player still watches the door cutscene outside, so the
+    -- interior's objects aren't streamed yet: wait until they are in, then give it 10 s. Searching at once
+    -- timed out and left half the map's bottles out (feedback 2026-11-17: the wine never poured).
+    local w = GetGameTimer() + 40000
+    while Prop.me.stage ~= 'inside' and GetGameTimer() < w and cur == mine do Wait(250) end
     local t = GetGameTimer() + 10000
     repeat
         local missing = 0
         for _, m in ipairs(wanted) do
             if not mine.mapFound[m.name] then
                 local hash = GetHashKey(m.model)
-                local obj = GetClosestObjectOfType(m.scene.x, m.scene.y, m.scene.z, 10.0, hash, false, false, false)
-                if obj ~= 0 and not NetworkGetEntityIsNetworked(obj) then
+                -- Their GET_CLOSEST_OBJECT_OF_TYPE, but only the map's own (not networked) objects: the closest
+                -- could be a networked copy, and then the map's bottle was never taken over.
+                local obj, best = 0, 10.0
+                for _, o in ipairs(GetGamePool('CObject')) do
+                    if GetEntityModel(o) == hash and not NetworkGetEntityIsNetworked(o) then
+                        local dist = #(GetEntityCoords(o) - m.scene)
+                        if dist < best then obj, best = o, dist end
+                    end
+                end
+                if obj ~= 0 then
                     local p = GetEntityCoords(obj)
                     m.pos, m.rot = p, GetEntityRotation(obj, 2)
                     CreateModelHideExcludingScriptObjects(p.x, p.y, p.z, 0.25, hash, true)
@@ -177,6 +190,7 @@ end
 --- Make every prop as their host does, and report them.
 local function makeProps(entry)
     local made = {}
+    local key = cur.key
     for _, o in ipairs(entry.objects or {}) do
         local hash = GetHashKey(o.model)
         if o.name and loadModel(hash) then
@@ -193,7 +207,7 @@ local function makeProps(entry)
                 PlayEntityAnim(obj, o.anim[2], o.anim[1], INSTANT_BLEND_IN, false, true, false, 0.0, 0)
             end
             SetModelAsNoLongerNeeded(hash)
-            made[o.name] = NetworkGetNetworkIdFromEntity(obj)
+            made[o.name] = obj
         end
     end
     for name, m in pairs(cur.mapFound or {}) do
@@ -203,10 +217,23 @@ local function makeProps(entry)
             SetEntityRotation(obj, m.rot.x, m.rot.y, m.rot.z, 2, true)
             FreezeEntityPosition(obj, true)
             SetModelAsNoLongerNeeded(hash)
-            made[name] = NetworkGetNetworkIdFromEntity(obj)
+            made[name] = obj
         end
     end
-    TriggerServerEvent('pd_property:server:actPropsMade', made)
+    -- A new object has no network id for a moment; reading it at once gave 0 for some of them, and those
+    -- props were dropped (the stilt house's wine bottle and pour: the glass never filled).
+    local t = GetGameTimer() + 3000
+    local nets = {}
+    for name, obj in pairs(made) do
+        while not NetworkGetEntityIsNetworked(obj) and GetGameTimer() < t do Wait(0) end
+        if NetworkGetEntityIsNetworked(obj) then
+            Entity(obj).state:set('pdActProp', key, true)    -- the server deletes any it doesn't list
+            nets[name] = NetworkGetNetworkIdFromEntity(obj)
+        else
+            DeleteEntity(obj)
+        end
+    end
+    TriggerServerEvent('pd_property:server:actPropsMade', nets)
 end
 
 RegisterNetEvent('pd_property:client:actProps', function(key, props)
@@ -472,6 +499,8 @@ local function run(entry, act)
     local dict = act.dict
     local ok = lib.callback.await('pd_property:actRequest', false, e)
     if not ok or not loadDict(dict) then running = nil Prop.activityRunning = false return end
+    ClearHelp(true)
+    SetCurrentPedWeapon(ped, joaat("WEAPON_UNARMED"), true)     -- as interior.lua keeps it inside (theirs)
     -- Walk to the first animation's starting point.
     local tox = toxLevel(entry, e)
     local s, r = v3(act.scene), v3(act.sceneRot)
@@ -697,6 +726,9 @@ CreateThread(function()
                         ClearHelp(true)
                         cur.helpShown[act.enumName] = nil
                         local entry_ = cur.entry
+                        -- Set before the thread starts: a frame in between showed the prompt again, and it
+                        -- stayed up through the whole drink (feedback 2026-11-17).
+                        running = act.enumName
                         CreateThread(function() run(entry_, act) end)
                         break
                     end
@@ -726,6 +758,8 @@ exports('devActivities', function()
     for _, act in ipairs(cur.entry.activities) do
         out.activities[#out.activities + 1] = { act.enumName, act.prompt, act.areaA, act.areaB }
     end
+    out.mapFound = {}
+    for name, m in pairs(cur.mapFound or {}) do out.mapFound[name] = m.pos and { m.pos.x, m.pos.y, m.pos.z } or true end
     out.drunk = Drunk.state()
     out.mess = {}
     for name in pairs(allMessSets(cur.entry)) do

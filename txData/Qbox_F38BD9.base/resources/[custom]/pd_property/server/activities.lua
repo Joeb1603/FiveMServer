@@ -51,9 +51,11 @@ lib.callback.register('pd_property:actProps', function(src)
     local act = actOf(inst)
     act.mess = act.mess or messOf(inst)                -- read once per opening, as their server's copy
     if act.props then return { props = act.props, mess = act.mess } end
-    if act.creator and act.creator ~= src and inst.members[act.creator] == 'house'
-        and GetGameTimer() - act.since < CREATE_TIMEOUT then
-        return { wait = true }
+    -- Anyone, the maker included, waits while a maker is at it or its report is being checked: the maker
+    -- asking again used to be told to make a second (and third) set of props.
+    if act.checking or (act.creator and inst.members[act.creator] == 'house'
+        and GetGameTimer() - act.since < CREATE_TIMEOUT) then
+        return { wait = true, mess = act.mess }
     end
     act.creator, act.since = src, GetGameTimer()
     return { create = true, mess = act.mess }
@@ -64,16 +66,34 @@ RegisterNetEvent('pd_property:server:actPropsMade', function(props)
     local inst = inHouse(src)
     if not inst or type(props) ~= 'table' then return end
     local act = actOf(inst)
-    if act.creator ~= src or act.props then return end
+    if act.creator ~= src or act.props or act.checking then return end
+    act.checking = true
+    -- The report arrives before the server has heard of most of the objects the client just made: wait for
+    -- each (up to 5 s). Checking at once kept one prop of a dozen, so the bottles and glasses their scenes
+    -- animate were missing (feedback 2026-11-17: a bottle that didn't move, a glass that didn't fill).
     local clean, count = {}, 0
+    local deadline = GetGameTimer() + 5000
+    local pending = {}
     for name, net in pairs(props) do
-        local ent = type(name) == 'string' and NetworkGetEntityFromNetworkId(tonumber(net) or 0) or 0
-        if ent ~= 0 and DoesEntityExist(ent) and GetEntityType(ent) == 3 and GetEntityRoutingBucket(ent) == inst.bucket then
-            clean[name] = net
-            count = count + 1
-        end
+        if type(name) == 'string' and tonumber(net) then pending[name] = tonumber(net) end
+        count = count + 1
         if count >= 64 then break end
     end
+    while next(pending) and GetGameTimer() < deadline do
+        for name, net in pairs(pending) do
+            local ent = NetworkGetEntityFromNetworkId(net)
+            if ent ~= 0 and DoesEntityExist(ent) then
+                if GetEntityType(ent) == 3 and GetEntityRoutingBucket(ent) == inst.bucket then clean[name] = net end
+                pending[name] = nil
+            end
+        end
+        if next(pending) then Wait(100) end
+    end
+    act.checking = nil
+    if inst.act ~= act then return end
+    local kept, lost = 0, {}
+    for name in pairs(props) do if clean[name] then kept = kept + 1 else lost[#lost + 1] = name end end
+    if #lost > 0 then print(('[pd_property] activity props: kept %d, lost %s'):format(kept, table.concat(lost, ', '))) end
     act.props = clean
     for member, part in pairs(inst.members) do
         if part == 'house' then TriggerClientEvent('pd_property:client:actProps', member, inst.key, clean) end
@@ -142,6 +162,31 @@ end
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     for _, inst in pairs(Instances.all()) do Activities.instanceClosed(inst) end
+end)
+
+-- Safety net: an activity prop (state bag pdActProp = instance key) that its instance doesn't list is
+-- deleted, unless that instance is still waiting for its maker's report. Before the report waited for its
+-- objects, most props were left out of the list, never deleted, and piled up in the bucket (a second wine
+-- bottle on the counter, feedback 2026-11-17).
+CreateThread(function()
+    while true do
+        Wait(10000)
+        for _, obj in ipairs(GetAllObjects()) do
+            local key = Entity(obj).state.pdActProp
+            if key then
+                local inst = Instances.get(key)
+                local act = inst and inst.act
+                local keep = false
+                if act and not act.props then
+                    keep = true                                        -- still being made / reported
+                elseif act and act.props then
+                    local net = NetworkGetNetworkIdFromEntity(obj)
+                    for _, n in pairs(act.props) do if n == net then keep = true break end end
+                end
+                if not keep then DeleteEntity(obj) end
+            end
+        end
+    end
 end)
 
 --- The apartment wardrobe (pd_clothing asks): the player is in the apartment part of an instance and stands

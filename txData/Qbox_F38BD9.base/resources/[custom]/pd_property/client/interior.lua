@@ -209,6 +209,21 @@ end
 
 AddTextEntry('PD_GAR_WALKOUT', 'Press ~INPUT_CONTEXT~ to leave through the garage door.')
 
+-- No weapons out inside: their interior loop sets the weapon to unarmed every frame (AM_MP_PROPERTY_INT,
+-- "Setting current weapontype to unarmed"). Feedback 2026-11-17: the bong was used with a gun in hand.
+CreateThread(function()
+    while true do
+        if Prop.me.stage == 'inside' or (Prop.me.stage == 'busy' and Prop.me.property) then
+            local ped = PlayerPedId()
+            local _, weapon = GetCurrentPedWeapon(ped, true)
+            if weapon ~= joaat("WEAPON_UNARMED") and weapon ~= joaat("OBJECT") then SetCurrentPedWeapon(ped, joaat("WEAPON_UNARMED"), true) end
+            Wait(0)
+        else
+            Wait(500)
+        end
+    end
+end)
+
 -- Inside: the exits.
 CreateThread(function()
     while true do

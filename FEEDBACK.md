@@ -44,13 +44,17 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
   - Yes, as in Online. The blip only existed while the car was streamed in (about 400 m); now it shows from anywhere (the server says where it is).
 
 ### Activities
-- [ ] Wine bottle is still there when you pick it up to drink.
-- [ ] Stilt apartment: the wine glass doesn't fill with wine.
-- [ ] Whiskey bottle doesn't move and whiskey doesn't go into the glass.
-- [ ] The prompt to drink is still shown while you are drinking.
-- [ ] Using the bong while holding a gun: the gun should be put away.
+- [x] Wine bottle is still there when you pick it up to drink.
+  - Most activity props never made it: the server checked the objects before it had heard of them, the client read their network ids before they had one, and it searched for the map's bottles while you were still outside watching the door cutscene. The ones left out were never deleted either, so copies piled up in the bucket (a second bottle on the counter). All three fixed; leftovers are swept; checked in Eclipse Towers (whiskey) and the stilt house (wine: bottle, pour and glass all move).
+- [x] Stilt apartment: the wine glass doesn't fill with wine. (Same cause: the pour prop was missing.)
+- [x] Whiskey bottle doesn't move and whiskey doesn't go into the glass. (Same cause.)
+- [x] The prompt to drink is still shown while you are drinking.
+  - A frame between pressing E and the drink starting showed it again; fixed.
+- [x] Using the bong while holding a gun: the gun should be put away.
+  - As Online: no weapon out anywhere inside a property (their interior script holsters it every frame).
 - [ ] Shower door opens again too late.
 - [ ] The telescope had fallen over somehow.
+  - Not seen again. Likely the piled-up activity props (above) knocking things about; those are gone now. Tell me if it happens again.
 - [ ] No floor circle for changing clothes, the shower etc. Ideally there should be one for every interaction.
 
 ### Eclipse Towers
