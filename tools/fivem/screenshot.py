@@ -5,7 +5,7 @@
     python tools/fivem/screenshot.py --window        # capture the FiveM window from the desktop
 
 Default (the server's [standalone]/screencapture, via pd_devbridge devshot): the game's own frame,
-works fullscreen/minimised/behind other windows, but has NO NUI (qbx_hud icons, ox_lib menus,
+works fullscreen/minimised/behind other windows, but has NO NUI (ox_lib menus,
 inventory, phone, notifications). Use --window when those matter.
 --window: exactly what's on the monitor, NUI included, but the FiveM window must be visible.
 Images go to pd_devbridge/results/ (gitignored); --keep N prunes older shots (default 20).

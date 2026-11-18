@@ -1,14 +1,3 @@
-return {
-	{
-		coords = vec3(458.97, -982.79, 30.68),
-		target = { -- qtarget support
-			name = 'mrpd_evidence', -- name of zone must be uniuqe
-			loc = vec3(459.07, -984.07, 30.69),
-			length = 1.4,
-			width = 3.2,
-			heading = 0,
-			minZ = 29.09,
-			maxZ = 31.89
-		}
-	}
-}
+-- pd_core: no evidence lockers (Mission Row's, for the police job). Removed 2026-11-18;
+-- the file as it was is in deprecated/resources/[ox]/ox_inventory/data/evidence.lua.
+return {}

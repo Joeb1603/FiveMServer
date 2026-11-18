@@ -337,10 +337,9 @@ def write_report(shops, cars, pages, reach, missing, label_rows, version, bennys
                   f"{len(bennys_reach)} pages.", "", "Accepted: " + ", ".join(accepted), "", "| Upgrade to | Price |", "|---|---|"]
         for model, price in sorted(set(ups)):
             lines.append(f"| {model} | {price:,} |" if isinstance(price, int) else f"| {model} | {price} |")
-        # The custom models Benny's makes out of another car: the dealer doesn't sell these
-        # (qbx_vehicleshop's blocklist, a pd_core edit: keep it in step with this list).
+        # The custom models Benny's makes out of another car (the car websites don't sell them either).
         made = sorted({u for m, c in b_cars.items() if c.get("root") for u in upgrades_of(bennys, m) if u != m})
-        lines += ["", "Made only at Benny's (qbx_vehicleshop blocklist): " + ", ".join(f"'{m}'" for m in made)]
+        lines += ["", "Made only at Benny's: " + ", ".join(f"'{m}'" for m in made)]
         refused_b = Counter(c.get("refused") for c in b_cars.values() if c.get("refused"))
         lines += ["", "| Benny's refusal | Cars |", "|---|---|"] + [f"| {w} | {n} |" for w, n in refused_b.most_common()]
     no_text = [r[1] for r in label_rows if not r[2]]

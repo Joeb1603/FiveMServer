@@ -196,7 +196,6 @@ openTools = function()
     local options = {
         { label = 'Heal me', icon = 'heart-pulse', description = 'Full health' },
         { label = 'Set time', icon = 'clock', values = { '08:00', '12:00', '18:00', '23:00', '03:00' }, defaultIndex = 2 },
-        { label = 'Make me unemployed', icon = 'user-slash' },
         { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts pd_robbery: every clerk comes back' },
         { label = 'Clear all Tested ticks', icon = 'eraser' },
     }
@@ -214,9 +213,8 @@ openTools = function()
             ClearPedBloodDamage(cache.ped)
             notify('Healed', 'success')
         elseif selected == 2 then tool('time', hours[scrollIndex or 2])
-        elseif selected == 3 then tool('unemployed')
-        elseif selected == 4 then tool('restart')
-        elseif selected == 5 then
+        elseif selected == 3 then tool('restart')
+        elseif selected == 4 then
             for _, f in ipairs(PD.testFeatures) do setTested(f.id, false) end
             notify('All ticks cleared', 'success')
         end

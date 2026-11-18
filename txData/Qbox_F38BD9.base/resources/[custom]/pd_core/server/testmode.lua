@@ -1,14 +1,10 @@
--- Test menu server side. Admin only (the 'admin' ace + Qbox /optin, same gate as qbx_adminmenu).
+-- Test menu server side. Admin only (the 'admin' ace + Qbox /optin).
 -- Clients send a feature id (or a tool name); everything granted comes from shared/testfeatures.lua.
 -- All state is per source.
 
 
 local function isAdmin(src)
     return IsPlayerAceAllowed(src, 'admin') and exports.qbx_core:IsOptin(src)
-end
-
-local function getPlayer(src)
-    return exports.qbx_core:GetPlayer(src)
 end
 
 lib.callback.register('pd_core:test:canUse', function(src)
@@ -19,18 +15,6 @@ end)
 
 ---------------------------------------------------------------- setup helpers
 
-local function topUpItems(src, items)
-    for name, count in pairs(items) do
-        local have = exports.ox_inventory:GetItemCount(src, name) or 0
-        if have < count then
-            local ok, err = exports.ox_inventory:AddItem(src, name, count - have)
-            if not ok then
-                exports.qbx_core:Notify(src, ('Could not give %s (%s)'):format(name, tostring(err)), 'error')
-            end
-        end
-    end
-end
-
 local function topUpMoney(src, money)
     for account, amount in pairs(money) do
         local have = exports.qbx_core:GetMoney(src, account) or 0
@@ -38,13 +22,6 @@ local function topUpMoney(src, money)
             exports.qbx_core:AddMoney(src, account, amount - have, 'pd_core test menu')
         end
     end
-end
-
-local function grantLicences(src, licences)
-    local player = getPlayer(src)
-    local current = player.PlayerData.metadata.licences or {}
-    for k, v in pairs(licences) do current[k] = v end
-    exports.qbx_core:SetMetadata(src, 'licences', current)
 end
 
 local function setTime(hour)
@@ -74,15 +51,7 @@ lib.callback.register('pd_core:test:setup', function(src, id, opt)
     local setup = feature.setup or {}
     local extra = {}
 
-    if setup.job then
-        local name, grade, duty = setup.job[1], setup.job[2] or 0, setup.job[3]
-        local ok, err = exports.qbx_core:SetJob(src, name, grade)
-        if ok == false then return false, ('SetJob failed: %s'):format(err and (err.message or err.code) or '?') end
-        if duty ~= nil then exports.qbx_core:SetJobDuty(src, duty) end
-    end
-    if setup.items then topUpItems(src, setup.items) end
     if setup.money then topUpMoney(src, setup.money) end
-    if setup.licences then grantLicences(src, setup.licences) end
     if setup.time then setTime(setup.time) end
 
     if setup.special then
@@ -102,11 +71,6 @@ tools.time = function(_, hour)
     if type(hour) ~= 'number' or hour < 0 or hour > 23 then return false, 'Bad hour' end
     setTime(math.floor(hour))
     return true, ('Time set to %02d:00'):format(math.floor(hour))
-end
-
-tools.unemployed = function(src)
-    exports.qbx_core:SetJob(src, 'unemployed', 0)
-    return true, 'You are unemployed'
 end
 
 tools.restart = function()
