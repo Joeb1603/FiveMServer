@@ -165,6 +165,17 @@ end
 --- Is page `pid` reachable from the car's menu at this kind of shop? (The server only accepts rows a car's
 --- own menu has there.)
 local reachable = {}
+local wheelColour
+function Carmod.wheelColourPages()
+    if not wheelColour then
+        wheelColour = {}
+        for id, page in pairs(Carmod.pages) do
+            if page.menu == 'CMM_WHEEL_COL' then wheelColour[id] = true end
+        end
+    end
+    return wheelColour
+end
+
 function Carmod.reaches(model, pid, kind)
     kind = kind or 'lsc'
     local car = Carmod.carsOf[kind][model]
@@ -179,7 +190,14 @@ function Carmod.reaches(model, pid, kind)
             if page and not set[id] then
                 set[id] = true
                 for _, row in pairs(page.rows) do
-                    if row.opens then stack[#stack + 1] = row.opens end
+                    if row.opens then
+                        stack[#stack + 1] = row.opens
+                    elseif row.label == 'CMOD_MOD_WCL' then
+                        -- Their Wheel Color only opens once custom wheels are on (the crawl walked every car on
+                        -- its stock wheels, so the row opens nothing in our data): the menu then opens the
+                        -- shared wheel colour page (Carmod.wheelColourPages).
+                        for wid in pairs(Carmod.wheelColourPages()) do stack[#stack + 1] = wid end
+                    end
                 end
             end
         end

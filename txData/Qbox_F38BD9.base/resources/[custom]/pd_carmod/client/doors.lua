@@ -12,6 +12,7 @@ local NEAR = 90.0
 
 local registered = {} -- door hash -> true
 local applied = {}    -- shop id -> the state last applied ('none' for nil)
+local snapPending = {} -- shop id -> true: 'shut' waits for the fade to snap the door closed
 
 local function hashOf(shopId, i) return joaat(('pd_carmod_door_%d_%d'):format(shopId, i)) end
 
@@ -24,7 +25,10 @@ local function apply(shopId, state)
         elseif state == 'shut' then
             DoorSystemSetHoldOpen(h, false)
             DoorSystemSetDoorState(h, DOOR_LOCKED, false, true)
-            DoorSystemSetOpenRatio(h, 0.0, false, true)
+            -- Theirs snaps it shut (ratio 0) under the intro's fade. The server says 'shut' as the car is
+            -- accepted, while it is still braking in view: snapping then made the door slam down (feedback
+            -- 2026-11-17). Until the screen is faded, it rolls down at its rate; the thread snaps it then.
+            if IsScreenFadedOut() then DoorSystemSetOpenRatio(h, 0.0, false, true) else snapPending[shopId] = true end
         elseif state == 'locked' then
             DoorSystemSetHoldOpen(h, false)
             DoorSystemSetDoorState(h, DOOR_LOCKED, false, true)
@@ -91,6 +95,13 @@ local function unregister(shopId)
     applied[shopId] = nil
 end
 
+-- A state this client applies at once, ahead of the server's (the outro's open door), for up to 3 s.
+local local_ = {}
+function Carmod.doorNow(shopId, state)
+    local_[shopId] = { state = state, untilMs = GetGameTimer() + 3000 }
+    if registered[hashOf(shopId, 1)] then apply(shopId, state) end
+end
+
 CreateThread(function()
     while true do
         local here = GetEntityCoords(cache.ped)
@@ -99,7 +110,13 @@ CreateThread(function()
                 if #(here - shop.doors[1].pos) < NEAR then
                     register(id, shop)
                     local state = GlobalState['pdCarmod:door:' .. id] or freeOrLocked(shop, id)
-                    if applied[id] ~= state then apply(id, state) end
+                    if local_[id] and (local_[id].untilMs < GetGameTimer() or state == local_[id].state) then local_[id] = nil end
+                    if local_[id] then state = local_[id].state end
+                    if applied[id] ~= state then snapPending[id] = nil apply(id, state) end
+                    if snapPending[id] and applied[id] == 'shut' and IsScreenFadedOut() then
+                        for i in ipairs(shop.doors) do DoorSystemSetOpenRatio(hashOf(id, i), 0.0, false, true) end
+                        snapPending[id] = nil
+                    end
                 elseif applied[id] then
                     unregister(id)
                 end

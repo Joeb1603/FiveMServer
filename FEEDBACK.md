@@ -4,15 +4,23 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## Los Santos Customs (`pd_carmod`)
 
-- [ ] The car's wheels can still be turned (steered) while in the shop.
+- [x] The car's wheels can still be turned (steered) while in the shop.
+  - Steering and handbrake are off during the visit (held A: steering angle stays 0).
 - [ ] **(question)** Is respray only available once the vehicle has been repaired? (Their `CMM_MAINTAIN` hides it until repair is paid: check that this is what GTA does.)
-- [ ] Selling the vehicle just spits you out inside Los Santos Customs.
+  - Yes: their menu hides Respray (and Benny's upgrades) while the car needs repairing; that's GTA's own rule, left as it is. Untick if you'd rather have it always shown.
+- [x] Selling the vehicle just spits you out inside Los Santos Customs.
+  - Now you're put outside the shop door under the fade (checked at Burton).
 - [ ] The LSC door looks weird from the inside.
-- [ ] The garage door shuts very quickly, and there is no opening animation when you leave. Once the opening animation didn't play at all when it opened.
+- [x] The garage door shuts very quickly, and there is no opening animation when you leave. Once the opening animation didn't play at all when it opened.
+  - The door was snapped shut as soon as the car was accepted (still in view), and opened before the fade-out on leaving, so it was already up when the outro began. Now it rolls down at its own speed until the screen fades, and is only opened once the car is in place for the outro. The roll itself wasn't caught on camera (screenshots lag); look at it next time.
 - [ ] The mechanic's menu doesn't come up until he has finished talking. Is that right? It should come up sooner.
-- [ ] Previewing horns is too short.
-- [ ] Wheel colour just says "Free" before you have custom wheels. It should be greyed out, and if clicked say to get wheels first, if that is what real GTA does.
-- [ ] The whole wheel menu seems bugged: every row shows a notification saying it'll be done next time you leave. That notification isn't wanted.
+  - The menu doesn't wait for him: it opens when their intro ends (the car has stopped and the intro camera has finished moving), as in GTA. Opening it earlier would cut the intro camera off. Left as GTA's; say if you want it earlier anyway.
+- [x] Previewing horns is too short.
+  - Every horn played 1 s; now their own length per horn (1 to 15 s).
+- [x] Wheel colour just says "Free" before you have custom wheels. It should be greyed out, and if clicked say to get wheels first, if that is what real GTA does.
+  - It is what GTA does: greyed out with "Fit custom wheels first." on stock wheels. And with custom wheels it now opens the colours (it never did: every car's menu was recorded on stock wheels). Checked: rim bought, colour page opened, colour bought.
+- [x] The whole wheel menu seems bugged: every row shows a notification saying it'll be done next time you leave. That notification isn't wanted.
+  - Gone (it followed every purchase on an owned car).
 
 ## Apartments and garages (`pd_property`)
 

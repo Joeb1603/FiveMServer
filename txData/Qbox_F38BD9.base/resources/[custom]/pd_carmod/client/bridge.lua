@@ -36,8 +36,9 @@ AddEventHandler('pd_carmod:lua:buy', function(request, page, index, price)
         local ok, data = lib.callback.await('pd_carmod:buy', false, page, index, price, s.data.version)
         if ok then
             s.bought = true
-            local message = data.saved and 'Done. It will be on the car next time you take it out.' or nil
-            TriggerEvent('pd_carmod:cs:result', request, true, message, data.cash, data.bank)
+            -- (A "Done. It will be on the car next time you take it out." note used to follow every purchase on
+            -- an owned car; Joe didn't want it, 2026-11-17.)
+            TriggerEvent('pd_carmod:cs:result', request, true, nil, data.cash, data.bank)
         else
             TriggerEvent('pd_carmod:cs:result', request, false, data or 'That did not work.', nil, nil)
         end

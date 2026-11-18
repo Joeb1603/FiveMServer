@@ -179,16 +179,21 @@ local function finish(how)
     local s = session
     if not s then return end
     if s.menu then Carmod.menuClose(how) end
-    TriggerServerEvent('pd_carmod:server:exit')
+    local withOutro = how == 'leave' and DoesEntityExist(s.veh) and s.shop.outro
+    -- The server opens the door on exit: with an outro, only once the car is in place under the fade, so the
+    -- door rolls up on camera (feedback 2026-11-17: it was already open when the outro began).
+    if not withOutro then TriggerServerEvent('pd_carmod:server:exit') end
     ambience(s, false)
     if how == 'leave' then
         -- Theirs: goodbye after a purchase; otherwise, three times in four, the time-waster line.
         Carmod.mechanicSays(s.shop.id, (not s.bought and math.random(0, 100) > 25) and 'waste' or 'bye')
     end
-    if how == 'leave' and DoesEntityExist(s.veh) and s.shop.outro then
+    if withOutro then
         fadeOut()
         place(s.veh, s.shop.outro.car)
         holdCar(s.veh, false)
+        TriggerServerEvent('pd_carmod:server:exit')
+        Carmod.doorNow(s.shop.id, 'open')          -- this client at once, not 250 ms + a round trip later
         -- The car drives out along their outro route while their outro camera watches.
         drive(s.veh, s.shop.outro)
         local cleanup = cutscene(s.shop.outro, nil)
@@ -197,6 +202,24 @@ local function finish(how)
         cleanup()
     else
         session = nil
+    end
+    if s.sold then
+        -- Sold (Online's Sell page): the car is gone and the player was left standing where it was, inside the
+        -- shop (feedback 2026-11-17). Out to the street, 6 m out from the middle of the entry box, facing away.
+        local e = s.shop.entry
+        local mid = (e.a + e.b) / 2
+        local h = math.rad(s.shop.facing.heading or 0.0)
+        local out = mid - vector3(-math.sin(h), math.cos(h), 0.0) * 6.0
+        local ped = cache.ped
+        if IsPedInAnyVehicle(ped, false) then ClearPedTasksImmediately(ped) end
+        SetEntityCoords(ped, out.x, out.y, out.z + 1.0, false, false, false, false)
+        local t = GetGameTimer() + 3000
+        RequestCollisionAtCoord(out.x, out.y, out.z)
+        while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(0) end
+        local ok, gz = GetGroundZFor_3dCoord(out.x, out.y, out.z + 3.0, false)
+        if ok then SetEntityCoords(ped, out.x, out.y, gz, false, false, false, false) end
+        SetEntityHeading(ped, (s.shop.facing.heading or 0.0) + 180.0)
+        SetGameplayCamRelativeHeading(0.0)
     end
     RenderScriptCams(false, false, 0, true, false)
     Carmod.doneWithText()
@@ -353,6 +376,11 @@ CreateThread(function()
                 DisableControlAction(0, 200, true) -- pause menu (Esc): Esc/Backspace go back in the menu
                 DisableControlAction(0, 71, true)  -- accelerate
                 DisableControlAction(0, 72, true)  -- brake
+                -- Steering too (feedback 2026-11-17: the front wheels turned while browsing)
+                DisableControlAction(0, 59, true)  -- INPUT_VEH_MOVE_LR
+                DisableControlAction(0, 63, true)  -- INPUT_VEH_MOVE_LEFT_ONLY
+                DisableControlAction(0, 64, true)  -- INPUT_VEH_MOVE_RIGHT_ONLY
+                DisableControlAction(0, 76, true)  -- INPUT_VEH_HANDBRAKE
                 DisableControlAction(0, 86, true)  -- horn (the menu plays horns itself)
                 DisableControlAction(0, 0, true)   -- next camera
                 EnableControlAction(0, 249, true)  -- push to talk

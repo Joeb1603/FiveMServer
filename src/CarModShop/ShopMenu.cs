@@ -181,6 +181,14 @@ namespace CarModShop
                 item.SetRightLabel("");
                 if (RefreshRepair(row, item)) continue;
                 if (RefreshService(row, item)) continue;
+                if (IsWheelColourRow(row))
+                {
+                    // Their Wheel Color is only available with custom wheels on (CMM_WHEELS_MAIN's builder).
+                    bool ok = HasCustomWheels();
+                    item.Enabled = ok;
+                    item.Description = ok ? "" : "Fit custom wheels first.";
+                    continue;
+                }
                 if (row.Locked) { item.SetRightBadge(UIMenuItem.BadgeStyle.Lock); continue; }
                 if (row.Opens != null) continue;
                 if (row.Upgrade != null)
@@ -197,6 +205,16 @@ namespace CarModShop
 
         private Shown Visible() => shown.LastOrDefault(s => s.Menu.Visible);
 
+        // The crawl walked every car on its stock wheels, where their Wheel Color opens nothing; with custom
+        // wheels theirs opens the wheel colour list, which is one page shared by every car.
+        private static bool IsWheelColourRow(Row row) => row.Opens == null && row.Label == "CMOD_MOD_WCL";
+
+        private bool HasCustomWheels() =>
+            GetVehicleMod(veh, 23) != -1 || GetVehicleMod(veh, 24) != -1;        // MOD_WHEELS, MOD_REAR_WHEELS
+
+        private static string WheelColourPage() =>
+            Catalog.Pages.Where(p => p.Value.Menu == "CMM_WHEEL_COL").Select(p => p.Key).OrderBy(k => k).FirstOrDefault();
+
         private void Select(Shown entry, int index)
         {
             if (index < 0 || index >= entry.Rows.Count || pending != 0) return;
@@ -204,10 +222,22 @@ namespace CarModShop
             if (row == repairRow) { SelectRepair(); return; }
             if (IsService(row)) { SelectService(entry, index, row); return; }
             if (row.Locked) { Notify("That isn't available."); return; }
-            if (row.Opens != null)
+            string opens = row.Opens;
+            if (IsWheelColourRow(row))
+            {
+                if (!HasCustomWheels())
+                {
+                    Notify("Fit custom wheels first.");
+                    PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+                    return;
+                }
+                opens = WheelColourPage();
+                if (opens == null) return;
+            }
+            if (opens != null)
             {
                 Page next;
-                if (!Catalog.Pages.TryGetValue(row.Opens, out next)) return;
+                if (!Catalog.Pages.TryGetValue(opens, out next)) return;
                 if (Catalog.IsNeonColourPage(next) && !CarState.HasNeon(veh, backup))
                 {
                     Notify(Catalog.Text("CMOD_NOKIT"));      // theirs: no colour without a neon kit
@@ -322,8 +352,32 @@ namespace CarModShop
             foreach (var key in row.Effect.Keys)
             {
                 if (key.StartsWith("n") || key == "xe" || key == "t22") SetVehicleLights(veh, 2); // see lights and neons
-                if (key == "m14") StartVehicleHorn(veh, 1000, (uint)GetHashKey("HELDDOWN"), false);
+                if (key == "m14") StartVehicleHorn(veh, HornTime(row.Effect[key].Length > 0 ? row.Effect[key][0] : -1), (uint)GetHashKey("HELDDOWN"), false);
             }
+        }
+
+        // Their preview length per horn (carmod_shop_core's SWITCH on CARMOD_HORN_ENUM, whose ordinal is the horn
+        // mod index + 1; stock and the air horns 1 s). It used to be 1 s for every horn, which cut the musical
+        // and the long horns short (feedback 2026-11-17).
+        private static readonly int[] HornTimes = {
+            1000,                                   // HORN_STOCK
+            1960, 1790, 1990, 2400,                 // INDEP 1-4
+            2000, 2000, 1500, 2500,                 // HIPSTER 1-4
+            1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000,   // BUSINESS2 scale C0..C1
+            5500, 5500, 5500, 4500, 4500, 4500, 4500,         // BUSINESS1 1-7
+            4000, 2500, 5000, 4000, 2500, 5000,     // LUXE 1-3 full, preview
+            5500, 9500, 5500, 9500,                 // LOWRIDER 1-2 full, preview
+            10500, 7000, 10500, 7000,               // HALLOWEEN 1-2 full, preview
+            15000, 10000, 10000, 15000, 10000, 10000,  // XM15 1-3 full, preview
+            1000, 1000, 1000,                       // TRUCK, COP, CLOWN
+            3500, 5500, 4500, 4500, 4500,           // MUSICAL 1-5
+            4500,                                   // SAD_TROMBONE
+        };
+
+        private static int HornTime(int modIndex)
+        {
+            int ordinal = modIndex + 1;
+            return ordinal >= 0 && ordinal < HornTimes.Length ? HornTimes[ordinal] : 1000;
         }
 
         private void Unpreview()

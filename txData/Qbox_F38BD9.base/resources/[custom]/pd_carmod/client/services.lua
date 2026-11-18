@@ -21,7 +21,10 @@ AddEventHandler('pd_carmod:lua:service', function(request, what)
         if what == 'sell' then DoScreenFadeOut(500) end
         local r = lib.callback.await(CALLBACKS[what], false, s.net, lib.getVehicleProperties(s.veh)) or {}
         if r.ok then s.bought = true end
-        if what == 'sell' and r.ok then return end   -- the car is gone: the visit ends by itself
+        if what == 'sell' and r.ok then
+            s.sold = true                            -- the visit ends by itself (the car is gone); finish puts
+            return                                   -- the player outside the door (session.lua)
+        end
         if what == 'sell' then DoScreenFadeIn(500) end
         local st = r.ok and state(s) or nil
         TriggerEvent('pd_carmod:cs:serviceResult', request, r.ok == true, r.label, st, st and st.cash, st and st.bank)
