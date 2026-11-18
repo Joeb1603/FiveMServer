@@ -253,6 +253,11 @@ def main():
     rules.KIND_LABELS.setdefault("clothes", "Clothes shop")
     for kind, label in rules.KIND_LABELS.items():
         rows.append(["label", kind, label])
+    # Ours: the stores' second register, emptied by hand during a hold-up (second_tills.py, measured in game).
+    second = HERE / "second_tills.json"
+    if second.exists():
+        for post, t in sorted(json.loads(second.read_text(encoding="utf-8")).items(), key=lambda kv: int(kv[0])):
+            rows.append(["till2", post, *map(num, t[:3]), num(heading(t[3]))])
 
     body = "\n".join("\t".join(row) for row in rows)
     version = hashlib.sha1(body.encode("utf-8")).hexdigest()[:10]

@@ -32,6 +32,7 @@ local function publish(post)
         rate = post.rate,           -- speed of the till scene
         bag = post.bag,             -- nil | 'ready' (on the counter) | 'taken'
         till = post.till,           -- nil | 'full' (can be emptied by hand) | 'busy' | 'empty'
+        till2 = post.rob and post.rob.till2,   -- ours: the second register, the same values
         cue = post.cue,             -- counters that go up when he should say something (see server/robbery.lua)
         arms = post.arms,           -- what he fights with: { weapon, accuracy }
         scene = post.scene,         -- network id of the till scene, so any client can follow it

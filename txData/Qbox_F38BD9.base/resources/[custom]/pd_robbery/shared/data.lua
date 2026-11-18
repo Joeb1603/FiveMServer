@@ -54,6 +54,10 @@ local function load()
                 front = f[39] and n(f[39]) or nil,                        -- ours: a robber empties it from the front, this far out
                 looks = {}, boxes = {}, hides = {},
             }
+        elseif kind == 'till2' then
+            -- Ours: the store's other register (tools/robbery/second_tills.py), emptied by hand in a hold-up.
+            local post = Rob.posts[n(f[2])]
+            if post then post.till2 = vec4(n(f[3]), n(f[4]), n(f[5]), n(f[6])) end
         elseif kind == 'look' then
             local parts = {}
             for i = 5, 13, 2 do parts[#parts + 1] = { n(f[i]), n(f[i + 1]) } end
@@ -111,6 +115,14 @@ end
 --- Where somebody stands to empty a post's till: half a metre behind it, on the clerk's side (their offset).
 --- A robber (`robber` true) at a post with a `front` distance stands that far in front of it instead (ours: the
 --- mask stall's till is on a table that can't be walked round, so it is emptied across the table).
+--- Where a robber stands to empty the store's second till (behind it, as for the first).
+function Rob.till2Spot(post)
+    local t = post.till2
+    if not t then return nil end
+    local h = math.rad(t.w)
+    return vec3(t.x + 0.5 * math.sin(h), t.y - 0.5 * math.cos(h), t.z)
+end
+
 function Rob.tillSpot(post, robber)
     local h = math.rad(post.till.w)
     if robber and post.front then

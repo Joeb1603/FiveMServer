@@ -71,6 +71,8 @@ local function begin(post, src)
         aim = {},       -- src -> time of their last "aiming at him" report
         wanted = {},    -- src -> what each player who took part has had from the police: { streak, stars }
         grabs = 0,      -- handfuls taken from the till by hand
+        -- ours: the store's second register, by hand, any time during the hold-up (server/till2.lua)
+        till2 = post.def.till2 and 'full' or nil, grabs2 = 0,
     }
     post.rob = rob
     Clerks.cooldown(post)
@@ -550,6 +552,55 @@ end
 RegisterNetEvent('pd_robbery:server:tillEnd', function(id)
     local post = Clerks.posts[tonumber(id) or 0]
     if post then releaseTill(post, source) end
+end)
+
+-- ---- ours: the store's second register --------------------------------------------------------------------
+-- Joe, 2026-11-17: "if there are multiple tills make the second one robbable by the player". Any time during a
+-- hold-up (the robbery has begun and the store hasn't reopened), the robber can empty the other register by
+-- hand with the same scene and the same money as the first one by hand. Once per robbery.
+
+local function till2Ok(post, src)
+    local rob = post.rob
+    if not rob or not post.def.till2 or post.state == 'idle' or post.state == 'wary' then return nil end
+    local player, ped = robber(src, post)
+    if not player or #(GetEntityCoords(ped) - post.def.till2.xyz) > R.tillRange then return nil end
+    return rob
+end
+
+lib.callback.register('pd_robbery:till2Start', function(src, id)
+    local post = Clerks.posts[tonumber(id) or 0]
+    local rob = post and till2Ok(post, src)
+    if not rob or rob.till2 ~= 'full' then return false end
+    rob.till2, rob.till2By, rob.lastGrab2 = 'busy', src, GetGameTimer()
+    Clerks.publish(post)
+    wanted(src, post)
+    return true
+end)
+
+lib.callback.register('pd_robbery:till2Grab', function(src, id)
+    local post = Clerks.posts[tonumber(id) or 0]
+    local rob = post and till2Ok(post, src)
+    if not rob or rob.till2 ~= 'busy' or rob.till2By ~= src or rob.grabs2 >= R.tillGrabs then return false end
+    local now = GetGameTimer()
+    if now - rob.lastGrab2 < 400 then return false end
+    rob.grabs2, rob.lastGrab2 = rob.grabs2 + 1, now
+    local low = math.floor(R.cashMin * rob.factor * R.tillShare / R.tillGrabs + 0.5)
+    local high = math.floor(R.cashMax * rob.factor * R.tillShare / R.tillGrabs + 0.5)
+    local amount = math.min(math.random(low, high), math.floor(R.cashCap * rob.factor / R.tillGrabs))
+    if rob.grabs2 >= R.tillGrabs then
+        rob.till2, rob.till2By = 'empty', nil
+        Clerks.publish(post)
+    end
+    return pay(src, amount, 'store robbery: second till')
+end)
+
+RegisterNetEvent('pd_robbery:server:till2End', function(id)
+    local post = Clerks.posts[tonumber(id) or 0]
+    local rob = post and post.rob
+    if not rob or rob.till2 ~= 'busy' or rob.till2By ~= source then return end
+    rob.till2By = nil
+    rob.till2 = rob.grabs2 >= R.tillGrabs and 'empty' or 'full'
+    Clerks.publish(post)
 end)
 
 AddEventHandler('playerDropped', function()

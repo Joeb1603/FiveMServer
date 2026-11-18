@@ -103,7 +103,8 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
   - Once he started emptying the till he was never checked again, so a turn or a nudge left him at it facing the wrong way; now he squares up again (and stops watching you while he does it). In the shops without Rockstar's hold-up scene (Ammu-Nation, clothes, tattoo, barber) the map's till has no drawer to open: only the 24/7s, Rob's and LTD have the till animation, from their scene.
 - [ ] Clothing shop robbery didn't line up, and the assistant got scared again once the till was emptied.
   - Ran one at Ponsonbys: she reaches into the counter by the screen, and when done puts her hands up (every hold-up ends that way, as GTA's). Was "scared again" the hands-up, or something else (a scream, the startled jump replaying)? And which shop didn't line up? The facing fix above (she squares up to the till again) may be what you saw.
-- [ ] Where a shop has several tills, make the second one robbable by the player.
+- [x] Where a shop has several tills, make the second one robbable by the player.
+  - 14 of the 20 hold-up stores have a second register (found in game, tools/robbery/second_tills.py; the Rob's Liquors have one). During a hold-up, stand behind it and press E: the same empty-it-by-hand scene and money as the first till by hand, once per robbery. Tried at the Strawberry 24/7.
 - [x] Putting the gun away should let shopkeepers serve you again straight away; at the moment there seems to be a delay.
   - It was 10 s after the last time a weapon was seen; now 1 s after you put it away (the server checks).
 - [x] Walking into a barber's with a gun drawn, the barber is completely unfazed and casually walks over and starts emptying the till.

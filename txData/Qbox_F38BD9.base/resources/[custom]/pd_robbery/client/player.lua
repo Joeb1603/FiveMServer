@@ -154,11 +154,13 @@ end
 
 -- ---- the till, by hand --------------------------------------------------------------------------------------
 
-local function grabTill(post)
+--- which = 2: the store's second register (ours), else the post's till.
+local function grabTill(post, which)
+    local second = which == 2
     if busy then return end
     busy = true
     CreateThread(function()
-        if not lib.callback.await('pd_robbery:tillStart', false, post.id) then
+        if not lib.callback.await(second and 'pd_robbery:till2Start' or 'pd_robbery:tillStart', false, post.id) then
             busy = false
             return
         end
@@ -169,11 +171,12 @@ local function grabTill(post)
 
         -- Their scene: stand at the till facing it, weapon away, enter / loop / exit, a hand-held camera
         -- drifting round for six seconds; money on two beats of every loop.
-        local spot = Rob.tillSpot(post, true)
+        local spot = second and Rob.till2Spot(post) or Rob.tillSpot(post, true)
+        local till = second and post.till2 or post.till
         local weapon = GetSelectedPedWeapon(ped)
         SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
         SetEntityCoords(ped, spot.x, spot.y, GetEntityCoords(ped).z - 1.0, false, false, false, false)
-        SetEntityHeading(ped, GetHeadingFromVector_2d(post.till.x - spot.x, post.till.y - spot.y))
+        SetEntityHeading(ped, GetHeadingFromVector_2d(till.x - spot.x, till.y - spot.y))
         local sequence = OpenSequenceTask()
         TaskPlayAnim(0, TILL_DICT, 'enter', 8.0, -8.0, 4000, AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
         TaskPlayAnim(0, TILL_DICT, 'loop', 8.0, -8.0, 4000, AF_LOOPING | AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
@@ -206,7 +209,7 @@ local function grabTill(post)
                 if beat and not inBeat and not grabbing then
                     grabbing = true
                     CreateThread(function()
-                        local amount = lib.callback.await('pd_robbery:tillGrab', false, post.id)
+                        local amount = lib.callback.await(second and 'pd_robbery:till2Grab' or 'pd_robbery:tillGrab', false, post.id)
                         if amount and amount > 0 then
                             PlaySoundFrontend(-1, 'ROBBERY_MONEY_TOTAL', 'HUD_FRONTEND_CUSTOM_SOUNDSET', true)
                             lib.notify({ id = 'pd_robbery_cash', type = 'success', description = ('You grabbed $%d.'):format(amount) })
@@ -229,7 +232,7 @@ local function grabTill(post)
             if weapon ~= joaat('WEAPON_UNARMED') then SetCurrentPedWeapon(ped, weapon, true) end
             SetPedUsingActionMode(ped, true, -1, 0)
         end
-        TriggerServerEvent('pd_robbery:server:tillEnd', post.id)
+        TriggerServerEvent(second and 'pd_robbery:server:till2End' or 'pd_robbery:server:tillEnd', post.id)
         RemoveAnimDict(TILL_DICT)
         busy = false
     end)
@@ -239,6 +242,15 @@ end
 
 local function prompts(post, state, ped, pos)
     if busy then return end
+    -- Ours: the store's second register, by hand, any time during the hold-up.
+    if state.till2 == 'full' and post.till2 then
+        local spot2 = Rob.till2Spot(post)
+        if math.abs(pos.x - spot2.x) <= 0.6 and math.abs(pos.y - spot2.y) <= 0.6 and math.abs(pos.z - spot2.z) <= 1.2 then
+            help('FHU_MANR')
+            if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post, 2) end
+            return
+        end
+    end
     -- The bag on the counter.
     if state.bag == 'ready' and state.state ~= 'emptying' then
         local bag = Rob.prop(post, 'bag')
