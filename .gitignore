@@ -61,8 +61,8 @@ Desktop.ini
 # Robbery audit contact sheets (tools/robbery/shopcheck.py)
 /tools/robbery/audit/
 
-# Local copies of stock resources we removed (their history is in git)
-/backups/removed-resources/
+# Stock resources we removed, kept to see how an old feature worked (their history is in git)
+/deprecated/
 
 # Tattoo parlour menu screenshots (tools/tattoo/menu.py)
 /tools/tattoo/audit/

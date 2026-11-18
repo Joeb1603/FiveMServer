@@ -81,7 +81,6 @@ specials.dealer = function(src)
     return true, nil, { teleport = dealerCoords }
 end
 
-specials.bossmenu = function() return true, nil, { bossmenu = true } end
 specials.scrapcar = function() return true, nil, { scrapcar = true } end
 
 ---------------------------------------------------------------- setup

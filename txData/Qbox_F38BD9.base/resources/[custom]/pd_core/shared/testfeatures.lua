@@ -22,86 +22,9 @@ PD = PD or {}
 local robberyRestart = { 'qbx_bankrobbery', 'qbx_jewelery', 'qbx_houserobbery', 'qbx_storerobbery', 'qbx_truckrobbery', 'pd_robbery' }
 PD.testRestartable = robberyRestart
 
-PD.testCategories = { 'Jobs', 'Robberies', 'Drugs', 'Property', 'Vehicles', 'Economy & misc' }
+PD.testCategories = { 'Robberies', 'Drugs', 'Property', 'Vehicles', 'Economy & misc' }
 
 PD.testFeatures = {
-    ---------------------------------------------------------------- Jobs
-    {
-        id = 'bus', cat = 'Jobs', label = 'Bus driver',
-        setup = { job = { 'bus', 0 } },
-        tp = vec4(462.22, -641.15, 28.45, 175.0),
-        steps = { 'E at the depot to take a bus. The NPC route starts automatically.', 'Pick up and drop off at each stop; you are paid cash per pickup.' },
-    },
-    {
-        id = 'garbage', cat = 'Jobs', label = 'Garbage collector',
-        setup = { job = { 'garbage', 0 }, money = { bank = 1000 } },
-        tp = vec4(-322.24, -1546.02, 30.02, 0.0),
-        steps = { 'Talk to the NPC (ox_target): Request Route ($250 deposit).', 'Collect the bags at each stop, then return the truck and Collect Paycheck (deposit refunded).' },
-    },
-    {
-        id = 'taxi', cat = 'Jobs', label = 'Taxi',
-        setup = { job = { 'taxi', 0, true } },
-        tp = vec4(895.3, -179.35, 75.0, 240.0),
-        steps = { 'E at the garage to take a cab.', 'Radial (Z) > Taxi: NPC mission, meter on/off.', 'Drive the NPC to the destination to get paid. Return the cab in the parking zone.' },
-    },
-    {
-        id = 'tow', cat = 'Jobs', label = 'Tow truck',
-        setup = { job = { 'tow', 0 }, money = { bank = 1000 } },
-        tp = vec4(471.39, -1311.03, 29.21, 115.0),
-        extraTp = { { label = 'Flatbed rental', coords = vec4(489.65, -1331.82, 29.33, 300.0) } },
-        steps = { 'Rent a flatbed at the rental zone ($250, refunded on return).', '/npc (or radial) toggles NPC jobs. /tow attaches the car; deliver to the drop-off.', 'Collect your payslip at HQ.' },
-    },
-    {
-        id = 'trucker', cat = 'Jobs', label = 'Trucker',
-        setup = { job = { 'trucker', 0 }, money = { bank = 1000 } },
-        tp = vec4(153.0, -3211.68, 5.91, 270.0),
-        extraTp = { { label = 'Truck storage', coords = vec4(141.12, -3204.31, 5.85, 270.0) } },
-        steps = { 'Rent a truck at the storage marker ($250).', 'Drive to each store: E at the back of the truck to take a box, E at the store to deliver.', 'Do not change job mid-route: trucker events kick players who are not truckers.' },
-    },
-    {
-        id = 'news', cat = 'Jobs', label = 'News reporter',
-        setup = { job = { 'reporter', 0 } },
-        tp = vec4(-598.4, -929.85, 24.0, 90.0),
-        extraTp = {
-            { label = 'Van garage', coords = vec4(-557.0, -925.25, 24.0, 270.0) },
-            { label = 'Helipad', coords = vec4(-583.08, -930.55, 36.83, 90.0) },
-        },
-        steps = { 'Take the van or the helicopter.', '/newscam, /newsmic, /newsbmic.' },
-    },
-    {
-        id = 'recycle', cat = 'Jobs', label = 'Recycling centre',
-        tp = vec4(56.0, 6471.9, 31.0, 45.0),
-        steps = { 'Walk into the entrance (it teleports you inside).', 'E to clock in, pick up packages, drop them at the drop point for materials.' },
-    },
-    {
-        id = 'vineyard', cat = 'Jobs', label = 'Vineyard',
-        setup = { job = { 'vineyard', 0 } },
-        tp = vec4(-1877.0, 2132.0, 128.0, 0.0),
-        extraTp = { { label = 'Processing', coords = vec4(-1928.8, 2059.75, 141.0, 0.0) } },
-        steps = { 'E at the grape spots to pick grapes.', 'At processing: 16 grapes make grape juice, 23 grape juice makes wine.' },
-    },
-    {
-        id = 'diving', cat = 'Jobs', label = 'Diving (coral)',
-        setup = { items = { diving_gear = 1, diving_fill = 2 } },
-        tp = vec4(-1684.13, -1068.91, 13.15, 0.0),
-        steps = { 'Use the diving gear item to put it on (diving fill refills it).', 'The coral area is random (check the blip / message). E on each coral.', 'Sell coral to the NPC where you land.' },
-    },
-    {
-        id = 'bossmenu', cat = 'Jobs', label = 'Boss menu (management)', needs2p = true,
-        setup = { job = { 'police', 4, true }, special = 'bossmenu' },
-        steps = {
-            'Set me up makes you police Chief and opens the boss menu.',
-            'Employee list, change grade, fire. Hiring needs a second player nearby.',
-            'Society money is in Renewed-Banking (bank / ATM, society account).',
-        },
-    },
-    {
-        id = 'cityhall', cat = 'Jobs', label = 'City hall (job centre + ID)',
-        setup = { licences = { weapon = true }, money = { cash = 500 } },
-        tp = vec4(-262.79, -964.18, 30.22, 200.0),
-        steps = { 'E at the clerk.', 'Job centre: take any public job.', 'Licences: ID card, driver licence and weapon licence cards ($50 cash each).' },
-    },
-
     ---------------------------------------------------------------- Robberies
     {
         id = 'store_holdup', cat = 'Robberies', label = 'Store robbery: hold up the clerk',
@@ -256,15 +179,6 @@ PD.testFeatures = {
     },
 
     ---------------------------------------------------------------- Drugs
-    {
-        id = 'cornerselling', cat = 'Drugs', label = 'Corner selling',
-        setup = { items = { ['weed_white-widow'] = 20, cokebaggy = 10 } },
-        steps = {
-            'Go somewhere with pedestrians (e.g. Grove Street).',
-            'Radial (Z) > Corner Selling. NPCs walk up; accept or decline offers.',
-            'Stay within 10m of where you started. (Its 15% police alert per sale went to player cops; there is no police job now.)',
-        },
-    },
     {
         id = 'dealer', cat = 'Drugs', label = 'Dealer deliveries + shop',
         setup = { special = 'dealer' },
@@ -509,9 +423,9 @@ PD.testFeatures = {
         },
     },
     {
-        id = 'ui', cat = 'Economy & misc', label = 'Radial, emotes, scoreboard, HUD',
+        id = 'ui', cat = 'Economy & misc', label = 'Emotes, scoreboard, HUD',
         steps = {
-            'Z: radial menu. F5 or /e <name>: emotes (X cancels, H hands up, Y point, U ragdoll).',
+            'F5 or /e <name>: emotes (X cancels, H hands up, Y point, U ragdoll).',
             'HOME: scoreboard. F9: HUD settings. J: crouch.',
         },
     },

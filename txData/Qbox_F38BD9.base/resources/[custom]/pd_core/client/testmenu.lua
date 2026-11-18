@@ -115,10 +115,6 @@ local function runSetup(feature)
     end
     if extra.scrapcar then spawnScrapCar() end
     notify(('Set up: %s'):format(feature.label), 'success')
-    if extra.bossmenu then
-        exports.qbx_management:OpenBossMenu('job')
-        return false -- the boss menu takes over; don't reopen ours
-    end
 end
 
 local function showSteps(feature)
