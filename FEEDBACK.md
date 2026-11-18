@@ -90,9 +90,12 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## Interaction Menu (`pd_interaction`)
 
-- [ ] Option for an automatic bike helmet.
-- [ ] Toggle for "safe" tattoos: when off, overlapping tattoos can be worn.
-- [ ] Quick GPS to owned properties.
+- [x] Option for an automatic bike helmet.
+  - Interaction Menu: "Auto Bike Helmet" On/Off (On is the game's normal behaviour), kept per player.
+- [x] Toggle for "safe" tattoos: when off, overlapping tattoos can be worn.
+  - Interaction Menu: "Safe Tattoos" On/Off, per character; the parlour's server and menu follow it (off: nothing is taken off or hidden).
+- [x] Quick GPS to owned properties.
+  - Interaction Menu: "GPS" lists each of your properties' apartment and garage entrances; picking one sets the waypoint.
 
 ## Shop robberies (`pd_robbery`)
 
@@ -127,7 +130,8 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## Ammu-Nation (`pd_guns`)
 
-- [ ] Option to buy the maximum number of sticky bombs.
+- [x] Option to buy the maximum number of sticky bombs.
+  - On any throwable's hook, X / Space switches between one and as many as you can carry (the row shows "x10" and the total). Bought 25 sticky bombs that way.
 
 ## HUD and notifications
 

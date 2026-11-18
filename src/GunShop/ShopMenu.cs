@@ -253,6 +253,12 @@ namespace GunShop
                     break;
                 case "nade":
                     if (AmmoNow(w) >= w.MaxAmmo) right = Full;
+                    else if (nadeFull)
+                    {
+                        int count = w.MaxAmmo - AmmoNow(w);
+                        wallItem.Text = Catalog.Text(w.Label, w.Name) + " x" + count.ToString(CultureInfo.InvariantCulture);
+                        right = Money(w.Price * count);
+                    }
                     break;
                 case "parachute":
                     if (HasPedGotWeapon(Ped, w.Hash, false)) { right = ""; badge = UIMenuItem.BadgeStyle.Tick; }
@@ -348,6 +354,7 @@ namespace GunShop
             }
             if (menu != null) ReadTurn(dt);
             ToggleAmmo(menu);
+            ToggleNades(menu);
 
             pool.ProcessMenus();
             wall.Update(dt, current, turn);
@@ -522,6 +529,28 @@ namespace GunShop
             partsMenu.UpdateDescription();
         }
 
+        // Ours (Joe, 2026-11-17: "option to buy max sticky bombs"): on a throwable's hook X / Space switches between
+        // one and as many as you can carry, each at the single price (server: buyers.nadefull).
+        private bool nadeFull;
+        private InstructionalButton nadeButton;
+        private bool nadeButtonShown;
+
+        private void ToggleNades(UIMenu menu)
+        {
+            bool onNade = menu == wallMenu && current != null && current.Weapon != null && current.Weapon.Kind == "nade";
+            if (nadeButton == null) nadeButton = new InstructionalButton(Control.FrontendX, "Buy One / Max");
+            if (onNade != nadeButtonShown)
+            {
+                if (onNade) wallMenu.AddInstructionalButton(nadeButton); else wallMenu.RemoveInstructionalButton(nadeButton);
+                nadeButtonShown = onNade;
+            }
+            if (!onNade || pendingRequest != 0) return;
+            if (!IsDisabledControlJustPressed(2, AmmoToggle) && !IsControlJustPressed(2, AmmoToggle)) return;
+            nadeFull = !nadeFull;
+            PlaySoundFrontend(-1, "WEAPON_SELECT_OTHER", "HUD_AMMO_SHOP_SOUNDSET", false);
+            RefreshWallItem();
+        }
+
         private void Buy(string kind, Weapon w, string sub, int price, string name, string sound)
         {
             if (pendingRequest != 0) return;
@@ -552,6 +581,7 @@ namespace GunShop
                     return;
                 case "nade":
                     if (AmmoNow(w) >= w.MaxAmmo) Refuse("You cannot carry any more of those.");
+                    else if (nadeFull) Buy("nadefull", w, "", w.Price * (w.MaxAmmo - AmmoNow(w)), name, "WEAPON_AMMO_PURCHASE");
                     else Buy("weapon", w, "", w.Price, name, "WEAPON_AMMO_PURCHASE");
                     return;
                 case "parachute":

@@ -64,6 +64,7 @@ namespace TattooShop
         public ShopMenu()
         {
             EventHandlers["pd_tattoo:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
+            EventHandlers["pd_tattoo:cs:safe"] += new Action<dynamic>(on => Catalog.Safe = on == true);
             EventHandlers["pd_tattoo:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_tattoo:cs:close"] += new Action<dynamic>(how => Close(false));
             EventHandlers["pd_tattoo:cs:dev"] += new Action<dynamic, dynamic>(OnDev);

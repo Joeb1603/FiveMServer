@@ -3,6 +3,21 @@
 -- Prices, which body a tattoo is for and which tattoos a new one takes off come from this side's copy of
 -- the data (Rockstar's own rule, shared/data.lua).
 
+
+-- Ours (Joe, 2026-11-17): the Interaction Menu's "Safe Tattoos". On (the default, GTA's rule): a tattoo takes
+-- off the worn ones it overlaps. Off: they stay on. Kept per character in qbx metadata pd_safe_tattoos.
+local function safeTattoos(src)
+    local player = exports.qbx_core:GetPlayer(src)
+    local v = player and player.PlayerData.metadata and player.PlayerData.metadata.pd_safe_tattoos
+    return v ~= false
+end
+
+RegisterNetEvent('pd_tattoo:server:safe', function(on)
+    local player = exports.qbx_core:GetPlayer(source)
+    if player and type(on) == 'boolean' then player.Functions.SetMetaData('pd_safe_tattoos', on) end
+end)
+exports('safeTattoos', function(src) return safeTattoos(src) end)
+
 local BUY_COOLDOWN_MS = 150
 
 local sessions = {}  -- source -> { shop, citizenid, sex }
@@ -154,7 +169,7 @@ lib.callback.register('pd_tattoo:enter', function(src, shopId)
 
     sessions[src] = { shop = shopId, citizenid = citizenid, sex = sex }
     local cash, bank = money(src)
-    return true, { state = snapshot(stateOf(citizenid), sex), version = Tattoo.version, sex = sex, cash = cash, bank = bank,
+    return true, { state = snapshot(stateOf(citizenid), sex), version = Tattoo.version, sex = sex, cash = cash, bank = bank, safe = safeTattoos(src),
                    who = citizenid }
 end)
 
@@ -181,7 +196,8 @@ lib.callback.register('pd_tattoo:buy', function(src, key, expectedPrice, version
         if price ~= expectedPrice or price < 0 then return { false, 'That price is out of date.' } end
         local account, why = pay(src, price, 'tattoo parlour')
         if not account then return { false, why } end
-        local removed = Tattoo.removedBy(wornList(state, session.sex), key)
+        -- Their overlap rule, unless the player switched Safe Tattoos off (pd_interaction; ours)
+        local removed = safeTattoos(src) and Tattoo.removedBy(wornList(state, session.sex), key) or {}
         local done, err = pcall(function()
             MySQL.prepare.await([[INSERT INTO pd_tattoo_owned (citizenid, tattoo, current, price) VALUES (?, ?, 1, ?)
                 ON DUPLICATE KEY UPDATE current = 1]], { citizenid, key, price })

@@ -81,13 +81,16 @@ namespace TattooShop
 
         /// <summary>Their ADD_TATTOOS_NO_OVERLAP while trying one on: a worn tattoo whose place overlaps the
         /// one shown is hidden.</summary>
+        /// <summary>The Interaction Menu's Safe Tattoos (ours): off, nothing hides or takes off anything.</summary>
+        public static bool Safe = true;
+
         public static bool Hides(Tattoo shown, Tattoo worn) =>
-            worn != shown && Overlap(worn, shown) && (!worn.Dlc || worn.Upgrade);
+            Safe && worn != shown && Overlap(worn, shown) && (!worn.Dlc || worn.Upgrade);
 
         /// <summary>Their purchase: these worn tattoos come off (REMOVE_TATTOOS_IN_SAME_UPGRADE_GROUP too).
         /// The server works it out the same way (shared/data.lua).</summary>
         public static bool Removes(Tattoo bought, Tattoo worn) =>
-            worn != bought && Overlap(worn, bought) && (bought.Upgrade || !worn.Dlc || worn.Upgrade);
+            Safe && worn != bought && Overlap(worn, bought) && (bought.Upgrade || !worn.Dlc || worn.Upgrade);
 
         private static List<string[]> Lines(string text)
         {

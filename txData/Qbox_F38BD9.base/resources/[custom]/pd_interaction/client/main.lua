@@ -375,6 +375,8 @@ end
 
 -- ---- the main page -----------------------------------------------------------------------------------
 
+local openGps
+
 function openMain(index)
     local rows, actions = {}, {}
     local p = property()
@@ -408,19 +410,57 @@ function openMain(index)
     rows[#rows + 1] = { text = label('PIM_TSTYL', 'Style'), desc = 'Change your accessories and outfit.' }
     actions[#actions + 1] = function() I.outfit = 1 I.pickVisor, I.pickHood, I.pickJacket = nil, nil, nil openStyle(1) end
     I.styleRow = #rows
-    -- ours (client/seat.lua): select or left / right switches it
-    local seatRow = #rows + 1
-    rows[seatRow] = { text = 'Driver Seat', right = Seat.enabled() and 'On' or 'Off',
-        desc = 'When on, getting in on the passenger side of a car nobody is driving moves you over to the driver seat.' }
-    actions[seatRow] = function() Seat.set(not Seat.enabled()) openMain(seatRow) end
+    -- ours: GPS to your properties (pd_property's ownedPlaces)
+    if GetResourceState('pd_property') == 'started' then
+        local places = exports.pd_property:ownedPlaces() or {}
+        if #places > 0 then
+            rows[#rows + 1] = { text = 'GPS', desc = 'Set a waypoint to one of your properties.' }
+            local gpsRow = #rows
+            actions[gpsRow] = function() openGps(places, gpsRow) end
+        end
+    end
+    -- ours: switches, select or left / right flips them (client/seat.lua, helmet.lua, tattoo.lua)
+    local toggles = {}
+    local function toggle(text, on, desc, set)
+        rows[#rows + 1] = { text = text, right = on and 'On' or 'Off', desc = desc }
+        local i = #rows
+        actions[i] = function() set(not on) openMain(i) end
+        toggles[i] = true
+    end
+    toggle('Driver Seat', Seat.enabled(),
+        'When on, getting in on the passenger side of a car nobody is driving moves you over to the driver seat.', Seat.set)
+    toggle('Auto Bike Helmet', Helmet.enabled(),
+        'When on, you put a helmet on when you get on a motorbike.', Helmet.set)
+    toggle('Safe Tattoos', SafeTattoos.enabled(),
+        'When on, a new tattoo takes off the ones it overlaps (as GTA does). When off, tattoos can overlap.', SafeTattoos.set)
     rows[#rows + 1] = { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
         enabled = canKill(), desc = 'Suicide' }
     actions[#actions + 1] = function() if canKill() then CreateThread(killYourself) end end
     Menu.open('main', GetPlayerName(PlayerId()), rows, {
         select = function(i) if actions[i] then actions[i]() end end,
         back = function() Menu.close() end,
-        lr = function(i) if i == seatRow then actions[i]() end end,
+        lr = function(i) if toggles[i] then actions[i]() end end,
     }, index)
+end
+
+-- ---- GPS (ours) ----------------------------------------------------------------------------------------
+
+openGps = function(places, back)
+    local rows = {}
+    for _, pl in ipairs(places) do
+        rows[#rows + 1] = { text = pl.name, right = pl.kind == 'garage' and 'Garage' or 'Apartment',
+            desc = 'Set a waypoint here.' }
+    end
+    Menu.open('gps', 'GPS', rows, {
+        select = function(i)
+            local pl = places[i]
+            if not pl then return end
+            SetNewWaypoint(pl.x + 0.0, pl.y + 0.0)
+            PlaySoundFrontend(-1, 'WAYPOINT_SET', 'HUD_FRONTEND_DEFAULT_SOUNDSET', false)
+            Menu.close()
+        end,
+        back = function() openMain(back) end,
+    }, 1)
 end
 
 CreateThread(function()

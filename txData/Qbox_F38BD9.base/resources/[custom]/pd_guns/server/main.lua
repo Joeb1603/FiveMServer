@@ -215,6 +215,25 @@ function buyers.weapon(_, state, citizenid, key, _, ammoNow)
     end
 end
 
+-- Ours (Joe, 2026-11-17: "option to buy max sticky bombs"): a throwable filled up to what the game lets you
+-- carry, each one at the single price (theirs only sells throwables one at a time).
+function buyers.nadefull(_, state, citizenid, key, _, ammoNow)
+    local weapon = Guns.weapons[key]
+    if not weapon or weapon.kind ~= 'nade' then return false, 'That is not sold here.' end
+    local ammoType = weapon.ammoType
+    local have = clampAmmo(ammoType, ammoNow)
+    if have >= weapon.maxAmmo then return false, 'You cannot carry any more of those.' end
+    local count = weapon.maxAmmo - have
+    return weapon.price * count, function()
+        MySQL.insert.await('INSERT IGNORE INTO pd_guns_owned (citizenid, weapon, item, price) VALUES (?, ?, ?, ?)',
+            { citizenid, key, '', weapon.price })
+        state.weapons[key] = state.weapons[key] or { comps = {}, tints = {} }
+        state.ammo[ammoType] = weapon.maxAmmo
+        saveAmmo(citizenid, ammoType, weapon.maxAmmo)
+        return { setAmmo = { [tostring(ammoType)] = weapon.maxAmmo } }
+    end
+end
+
 -- Their "Full Ammo" (GET_AMMO_MULTIPLIER_FOR_FULL_AMMO, story mode): as many packs as it takes to fill
 -- up (at least one), each at the pack's price; the last one may overfill (the game caps it).
 function buyers.ammofull(_, state, citizenid, key, _, ammoNow)

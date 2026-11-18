@@ -68,6 +68,24 @@ function Prop.refreshBlips()
     end
 end
 
+--- For pd_interaction's GPS row (ours): every entrance of every property you own, { { name, kind = 'house' |
+--- 'garage', x, y, z }, ... }, in owned-slot order.
+exports('ownedPlaces', function()
+    local out = {}
+    for _, e in ipairs(LocalPlayer.state.pdOwned or {}) do
+        local property = e.p
+        local name = GetLabelText(Prop.nameLabel(property))
+        local p = Prop.prop(property)
+        for i, ent in ipairs(Prop.entrances(property)) do
+            local raw = p.vbliplocation and p.vbliplocation[tostring(i - 1)]
+            local pos = Prop.isZero(raw) and Prop.vec(ent.ventrancemarkerloc) or Prop.vec(raw)
+            out[#out + 1] = { name = name, kind = ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'garage' or 'house',
+                              x = pos.x, y = pos.y, z = pos.z }
+        end
+    end
+    return out
+end)
+
 AddStateBagChangeHandler('pdOwned', nil, function()
     SetTimeout(200, Prop.refreshBlips)
 end)

@@ -27,6 +27,7 @@ function Tattoo.menuOpen(s)
         if waiting == p then p:resolve({ false, 'The parlour did not respond.' }) end
     end)
     local data = s.data
+    TriggerEvent('pd_tattoo:cs:safe', data.safe ~= false)   -- the Interaction Menu's Safe Tattoos (ours)
     TriggerEvent('pd_tattoo:cs:open', s.shop.id, s.clone, data.version, data.sex, ownedText(data.state), data.cash, data.bank, data.who)
     local result = Citizen.Await(p)
     waiting = nil
