@@ -19,10 +19,10 @@
 
 PD = PD or {}
 
-local robberyRestart = { 'qbx_bankrobbery', 'qbx_jewelery', 'qbx_houserobbery', 'qbx_storerobbery', 'qbx_truckrobbery', 'pd_robbery' }
+local robberyRestart = { 'pd_robbery' }
 PD.testRestartable = robberyRestart
 
-PD.testCategories = { 'Robberies', 'Drugs', 'Property', 'Vehicles', 'Economy & misc' }
+PD.testCategories = { 'Robberies', 'Property', 'Vehicles', 'Economy & misc' }
 
 PD.testFeatures = {
     ---------------------------------------------------------------- Robberies
@@ -34,7 +34,7 @@ PD.testFeatures = {
             'Aim at the clerk: he fills a bag from the till. Shouting into your mic or a shot near him hurries him up.',
             'When his hands go up, E by the bag takes the cash. 2 stars, more for stores robbed in a row.',
             'Kill him or scare him off before the bag has anything in it, then go behind the counter: E at the till empties it by hand.',
-            'Stop aiming and a clerk with a hidden gun draws it. Stand next to him while his hands are up and E searches him: that takes the gun.',
+            'Stop aiming and a clerk with a hidden gun draws it and fights. There is nothing to do about that but keep him covered.',
             'The store is shut for 10 minutes afterwards; Tools > Reset robbery cooldowns reopens everything.',
         },
     },
@@ -45,8 +45,8 @@ PD.testFeatures = {
         extraTp = { { label = 'Alamo Tattoo Studio, Sandy Shores', coords = vec4(1864.4, 3747.77, 33.04, 27.6) } },
         steps = {
             'Like a 24/7: aim at the artist and he goes to the till and fills a bag. Hands up, E by the bag takes the cash.',
-            'He may have a gun (a 24/7 clerk\'s chance): stop aiming and he draws it. Search him first (E next to him) to take it.',
-            'No safe in a parlour. While it is going on (and until everyone has left), the parlour does not serve.',
+            'He may have a gun (a 24/7 clerk\'s chance): stop aiming and he draws it.',
+            'While it is going on (and until everyone has left), the parlour does not serve.',
         },
     },
     {
@@ -56,150 +56,10 @@ PD.testFeatures = {
         extraTp = { { label = 'Bob Mulet salon, Rockford Hills (the hairdresser walks to reception)', coords = vec4(-817.34, -185.09, 37.57, 312.1) } },
         steps = {
             'Like a 24/7: aim at the barber and she goes to the till and fills a bag. Hands up, E by the bag takes the cash.',
-            "She may have a gun (a 24/7 clerk's chance): stop aiming and she draws it. Search her first (E next to her) to take it.",
-            'No safe. While it is going on (and until everyone has left), the shop does not cut hair.',
+            "She may have a gun (a 24/7 clerk's chance): stop aiming and she draws it.",
+            'While it is going on (and until everyone has left), the shop does not cut hair.',
         },
     },
-    {
-        id = 'store_safe_keypad', cat = 'Robberies', label = 'Store robbery: safe code and keypad safe',
-        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
-        tp = vec4(31.19, -1339.27, 29.5, 270.0),
-        extraTp = { { label = 'The clerk', coords = vec4(26.82, -1345.52, 29.5, 92.9) } },
-        steps = {
-            'Hold up the clerk. Once the register is done, keep aiming and press E: he writes the safe code on a note (Sticky Note in your inventory).',
-            'He may say he does not know, or write a wrong code. Fire a shot near him (or shout at him once he has answered) and ask again: a liar then gives the real one. A clerk who really does not know may run.',
-            'E at the safe, type the code. Codes change every 20 minutes.',
-        },
-    },
-    {
-        id = 'store_safe_padlock', cat = 'Robberies', label = 'Store robbery: padlock safe',
-        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
-        tp = vec4(-1220.85, -916.05, 11.33, 120.0),
-        extraTp = { { label = 'The clerk', coords = vec4(-1222.83, -906.01, 12.33, 215.9) } },
-        steps = { 'Hold up the clerk of this store and make him write the combination down.', 'E at the safe: safecracker minigame (rotate to each number).' },
-    },
-    {
-        id = 'fleeca', cat = 'Robberies', label = 'Fleeca bank',
-        setup = { items = { electronickit = 1, trojan_usb = 1 } },
-        tp = vec4(146.92, -1046.11, 29.36, 250.0),
-        extraTp = {
-            { label = 'Fleeca Alta (Hawick Ave)', coords = vec4(311.15, -284.49, 54.16, 250.0) },
-            { label = 'Fleeca Burton', coords = vec4(-353.82, -55.37, 49.03, 250.0) },
-            { label = 'Fleeca Del Perro', coords = vec4(-1210.77, -336.57, 37.78, 300.0) },
-            { label = 'Fleeca Great Ocean', coords = vec4(-2956.55, 481.74, 15.69, 0.0) },
-            { label = 'Fleeca Route 68', coords = vec4(1175.96, 2712.87, 38.09, 90.0) },
-        },
-        steps = {
-            'Use the electronic kit standing at the vault panel (where you land). The trojan USB is used with it.',
-            'Win the mhacking minigame; the vault door opens after a delay.',
-            'E on the 8 lockers inside (no drill needed at Fleeca).',
-            'One bank robbery at a time server-wide. Tools > Reset robbery cooldowns to repeat.',
-        },
-    },
-    {
-        id = 'paleto', cat = 'Robberies', label = 'Paleto bank',
-        setup = { items = { security_card_01 = 1, thermite = 2, lighter = 1, drill = 1 } },
-        tp = vec4(-105.61, 6472.03, 31.62, 45.0),
-        extraTp = { { label = 'Thermite gate', coords = vec4(-106.11, 6475.36, 31.62, 45.0) } },
-        steps = { 'Use the security card (red) at the panel to open the vault.', 'Use thermite at the gate (needs a lighter), win the minigame.', 'Drill the lockers (E, hold for 15s+).' },
-    },
-    {
-        id = 'pacific', cat = 'Robberies', label = 'Pacific Standard',
-        setup = { items = { security_card_02 = 1, electronickit = 1, trojan_usb = 1, thermite = 3, lighter = 1, drill = 1 } },
-        tp = vec4(261.95, 223.11, 106.28, 250.0),
-        extraTp = {
-            { label = 'Vault hack (downstairs)', coords = vec4(253.25, 228.44, 101.68, 70.0) },
-            { label = 'Thermite door 1', coords = vec4(252.55, 221.15, 101.68, 160.0) },
-            { label = 'Thermite door 2', coords = vec4(261.15, 215.21, 101.68, 160.0) },
-        },
-        steps = {
-            'Use the blue security card at the upstairs door.',
-            'Downstairs: electronic kit at the vault panel, win mhacking.',
-            'Thermite the two inner doors, drill the 10 lockers.',
-        },
-    },
-    {
-        id = 'powerstation', cat = 'Robberies', label = 'Power stations (blackout)',
-        setup = { items = { thermite = 13, lighter = 1 } },
-        tp = vec4(708.92, 117.49, 80.95, 0.0),
-        extraTp = {
-            { label = 'Station 2', coords = vec4(670.23, 128.14, 80.95, 0.0) },
-            { label = 'Station 3', coords = vec4(692.17, 160.28, 80.94, 0.0) },
-            { label = 'Station (Palmer-Taylor)', coords = vec4(2835.24, 1505.68, 24.72, 0.0) },
-        },
-        steps = { 'Use thermite within 1.5m of a station and win the minigame.', 'Each hit disables bank alarms; 13 hits cause a city blackout for 10 minutes.' },
-    },
-    {
-        id = 'jewelery', cat = 'Robberies', label = 'Vangelico jewellery store',
-        setup = { items = { electronickit = 1 }, pedWeapons = { 'WEAPON_PUMPSHOTGUN' } },
-        tp = vec4(-624.3, -215.22, 52.54, 118.0),
-        extraTp = { { label = 'Inside (vitrines)', coords = vec4(-626.83, -235.35, 38.05, 30.0) } },
-        steps = {
-            'E at the electrical box on the roof (where you land): voltlab minigame, unlocks the door.',
-            'Inside, hold a shotgun/SMG/rifle and press E at each vitrine to smash it.',
-            'First smash triggers the alarm. Resets after 45 min (or Reset robbery cooldowns).',
-        },
-    },
-    {
-        id = 'houserobbery', cat = 'Robberies', label = 'House robbery',
-        setup = { items = { lockpick = 3, advancedlockpick = 2, screwdriverset = 1 }, time = 23 },
-        tp = vec4(495.25, -1823.31, 28.87, 50.0),
-        extraTp = {
-            { label = 'House 7 (Vespucci)', coords = vec4(-884.14, -1072.51, 2.53, 30.0) },
-            { label = 'House 16 (Vinewood Hills)', coords = vec4(-1009.5, 479.12, 79.59, 330.0) },
-            { label = 'House 22 (mansion)', coords = vec4(-174.65, 502.47, 137.42, 190.0) },
-        },
-        steps = {
-            'Only works between 22:00 and 05:00 (Set me up sets 23:00).',
-            'Use the lockpick (needs the screwdriver set) or advanced lockpick within 3m of the door.',
-            'Inside: E at search spots and on loose props. (Its police alert after ~20-30s went to player cops; there is no police job now.)',
-            'A house stays robbed until the resource restarts.',
-        },
-    },
-    {
-        id = 'truckrobbery', cat = 'Robberies', label = 'Armoured truck',
-        setup = { job = { 'unemployed', 0 }, money = { bank = 2000 }, items = { WEAPON_STICKYBOMB = 1 } },
-        tp = vec4(960.78, -216.25, 75.25, 1.8),
-        steps = {
-            'Cops can\'t do this mission: Set me up makes you unemployed.',
-            'ox_target the dealer: start the mission ($500 bank). Drive to the blip; the truck spawns within 250m.',
-            'Kill the 4 guards, plant the sticky bomb on the back (from inventory), wait 30s, loot.',
-            '45 minute cooldown (Reset robbery cooldowns to repeat). The guards count as cops, so expect stars.',
-        },
-    },
-    {
-        id = 'prison', cat = 'Robberies', label = 'Prison (jail + breakout)',
-        setup = { special = 'jail' },
-        steps = {
-            'WARNING: jailing confiscates your inventory and makes you unemployed. Checkout returns items; breaking out loses them.',
-            'Set me up jails you for 5 minutes and then gives you 2 trojan USBs for the breakout.',
-            'Inside: canteen, doctor, /jailtime. Breakout: hack the terminals (ox_target), then leave the area.',
-            'Tools > Release me from jail ends it early.',
-        },
-    },
-
-    ---------------------------------------------------------------- Drugs
-    {
-        id = 'dealer', cat = 'Drugs', label = 'Dealer deliveries + shop',
-        setup = { special = 'dealer' },
-        steps = {
-            'Set me up creates the test dealer "PDTest" where you are standing (open all day), or moves you to it.',
-            'E to knock. Then E = dealer shop (cash), G = start a delivery mission.',
-            'Blocked for now: the delivery address comes by mail, and nothing receives mail since npwd was removed (the phone\'s Email app is not hooked up yet).',
-            'Deliver within 5 minutes (E at the spot) to get paid and gain dealer rep (unlocks more stock).',
-        },
-    },
-    {
-        id = 'weed', cat = 'Drugs', label = 'Weed growing',
-        setup = { items = { ['weed_og-kush_seed'] = 2, weed_nutrition = 5, empty_weed_bag = 32 } },
-        steps = {
-            'Use a seed on open ground (or inside your property).',
-            'Use nutrition on it to feed it.',
-            'Growing takes ~2 real days, so use Tools > Fast-grow my plants (within 15m).',
-            'At the final stage, harvest (E) with at least 16 empty weed bags.',
-        },
-    },
-
     ---------------------------------------------------------------- Property
     {
         id = 'apartment', cat = 'Property', label = 'Apartment or garage (GTA Online)',
@@ -281,59 +141,7 @@ PD.testFeatures = {
             'Wanted: refused. A police car: refused.',
         },
     },
-    {
-        id = 'carwash', cat = 'Vehicles', label = 'Car wash',
-        setup = { money = { cash = 100 } },
-        tp = vec4(25.29, -1391.96, 29.33, 270.0),
-        steps = { 'Drive a dirty car into the wash point and press E ($20).' },
-    },
-    {
-        id = 'scrapyard', cat = 'Vehicles', label = 'Scrapyard',
-        setup = { special = 'scrapcar' },
-        tp = vec4(2403.51, 3127.95, 48.15, 250.0),
-        extraTp = { { label = 'Scrap point', coords = vec4(2351.5, 3132.96, 48.2, 0.0) } },
-        steps = {
-            'E at the list point: the wanted list comes by mail, which nothing receives for now (npwd removed; the phone\'s Email app is not hooked up yet).',
-            'Set me up spawns a car that is on the current wanted list next to you.',
-            'Drive it into the scrap zone and press E. Owned cars can\'t be scrapped.',
-        },
-    },
-    {
-        id = 'streetrace', cat = 'Vehicles', label = 'Street race',
-        setup = { money = { cash = 2000 } },
-        steps = { 'Set a waypoint more than 500m away, then /createrace <stake>.', 'Other players press H within 15m of the start to join.', '/startrace, /stoprace, /quitrace.' },
-    },
-    {
-        id = 'laprace', cat = 'Vehicles', label = 'Lap races',
-        steps = {
-            '/races opens the lap race menu.',
-            'Create track (admin): the editor shows its keys on screen; place checkpoints, then save.',
-            'Set up a race on a track, Join it, drive to the start, Start my race.',
-        },
-    },
-
     ---------------------------------------------------------------- Economy & misc
-    {
-        id = 'bank', cat = 'Economy & misc', label = 'Banks + ATMs',
-        tp = vec4(149.46, -1042.09, 29.37, 340.0),
-        steps = { 'ox_target the teller or any ATM.', 'Deposit, withdraw, transfer, society accounts. /givecash to give cash to a nearby player.' },
-    },
-    {
-        id = 'pawnshop', cat = 'Economy & misc', label = 'Pawn shop',
-        setup = { items = { goldchain = 3, rolex = 2, diamond_ring = 2, ['10kgoldchain'] = 2 } },
-        tp = vec4(412.34, 314.81, 103.13, 210.0),
-        steps = { 'Walk into the shop zone: sell items or melt jewellery into gold bars / diamonds.', 'Prices are random per server start.' },
-    },
-    {
-        id = 'shops', cat = 'Economy & misc', label = '24/7, liquor, YouTool',
-        setup = { money = { cash = 500 } },
-        tp = vec4(25.7, -1347.3, 29.5, 270.0),
-        extraTp = {
-            { label = 'Liquor (Morningwood)', coords = vec4(-1393.41, -606.62, 30.32, 120.0) },
-            { label = 'YouTool (Strawberry)', coords = vec4(342.99, -1298.26, 32.51, 170.0) },
-        },
-        steps = { 'ox_target the counter to open the shop.' },
-    },
     {
         id = 'ammunation', cat = 'Economy & misc', label = 'Ammu-Nation',
         setup = { money = { cash = 5000 } },
@@ -373,12 +181,6 @@ PD.testFeatures = {
         },
     },
     {
-        id = 'blackmarket', cat = 'Economy & misc', label = 'Black market (arms)',
-        setup = { items = { black_money = 100000 } },
-        tp = vec4(309.09, -913.75, 56.46, 0.0),
-        steps = { 'ox_target the spot. Paid in black money.' },
-    },
-    {
         id = 'clothing', cat = 'Economy & misc', label = 'Clothing shops (pd_clothing)', needs2p = true,
         setup = { money = { cash = 5000, bank = 50000 } },
         tp = vec4(425.3, -807.06, 29.49, 90.0),
@@ -411,22 +213,6 @@ PD.testFeatures = {
             'Snapmatic: the camera viewfinder (selfie, filters, zoom); a photo only flashes, nothing is saved.',
             'Internet: the browser, full screen. Every site as in Online; buying anything ends on that site\'s "Purchase Failed" page.',
             'The phone won\'t come out while dead, underwater, aiming, or in a shop.',
-        },
-    },
-    {
-        id = 'gadgets', cat = 'Economy & misc', label = 'Fireworks, binoculars, harness',
-        setup = { items = { firework1 = 2, firework2 = 2, firework3 = 2, firework4 = 2, lighter = 1, binoculars = 1, harness = 1 } },
-        steps = {
-            'Fireworks: use one (needs the lighter), it fires after 5s.',
-            'Binoculars: use the item, BACKSPACE to exit.',
-            'Seatbelt: B in a car. The harness item is a better seatbelt (loses durability).',
-        },
-    },
-    {
-        id = 'ui', cat = 'Economy & misc', label = 'Emotes, scoreboard, HUD',
-        steps = {
-            'F5 or /e <name>: emotes (X cancels, H hands up, Y point, U ragdoll).',
-            'HOME: scoreboard. F9: HUD settings. J: crouch.',
         },
     },
 }

@@ -23,11 +23,9 @@ Commands, chained with `+`:
     state                what the client sees         server      what the server knows
     reopen               end the post's cooldown      cash        the player's cash
     money <n>            set the player's cash        wanted [n]  show / set the wanted level
-    demand               ask for the safe code (needs `aim` running)        search    search the clerk (stand `near` first)
     dry                  report pulling the trigger on an empty gun         near      stand within reach of the clerk
-    roll <post> <what>   fix the post's next rolls: honest liar falsenote clueless armed unarmed clear
-    rolls                the rolls of this robbery   notes   the safe-code notes the player holds
-    safecode <safe>      the real note text of a qbx safe      weapons | disarm   the player's guns / take them all away
+    roll <post> <what>   fix the post's next roll: armed unarmed fights gives clear
+    rolls                the roll of this robbery    weapons | disarm   the player's guns / take them all away
     safe | unsafe        the police ignore the player and nothing hurts them (a wanted player standing still
                          in a store gets shot by the cops who turn up), or back to normal
     view [fwd side up]   a fixed camera on the clerk for screenshots (metres from him)   unview   back to the game's camera
@@ -189,12 +187,6 @@ def run(command: list):
             live.lua(f"local id = PlayerId() if {int(args[0])} == 0 then ClearPlayerWantedLevel(id) else SetPlayerWantedLevel(id, {int(args[0])}, false) "
                      "SetPlayerWantedLevelNow(id, false) end Wait(300) return true")
         return live.lua("return GetPlayerWantedLevel(PlayerId())")
-    if name == "demand":
-        return live.lua("return exports.pd_robbery:devDemand()", timeout=20.0)
-    if name == "search":
-        live.lua("return exports.pd_robbery:devSearch()")
-        time.sleep(5.0)
-        return "done"
     if name == "dry":
         return live.lua("return exports.pd_robbery:devClaim('dry')")
     if name == "roll":
@@ -203,12 +195,6 @@ def run(command: list):
     if name == "rolls":
         info = live.lua(f"return exports.pd_robbery:devRolls({current_post()})", target="server")
         return " ".join(f"{k}={v}" for k, v in sorted(info.items())) if info else info
-    if name == "notes":
-        return live.lua("local out = {} for _, slot in pairs(exports.ox_inventory:Search(tonumber(GetPlayers()[1]), 'slots', 'stickynote') or {}) do "
-                        "out[#out + 1] = (slot.metadata and slot.metadata.label or '?') .. ' / ' .. (slot.metadata and slot.metadata.description or '?') end "
-                        "return out", target="server")
-    if name == "safecode":
-        return live.lua(f"local post = exports.pd_robbery:devPost({current_post()}) return exports.qbx_storerobbery:PdSafeNote({args[0]})", target="server")
     if name == "weapons":
         return live.lua("local p, out = PlayerPedId(), {} for _, w in ipairs({'PISTOL','COMBATPISTOL','MICROSMG','COMBATMG','BAT','ASSAULTRIFLE','SAWNOFFSHOTGUN','PUMPSHOTGUN'}) do "
                         "if HasPedGotWeapon(p, joaat('WEAPON_' .. w), false) then out[#out + 1] = w end end return table.concat(out, ' ')")

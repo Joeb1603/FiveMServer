@@ -36,7 +36,6 @@ local function publish(post)
         cue = post.cue,             -- counters that go up when he should say something (see server/robbery.lua)
         arms = post.arms,           -- what he fights with: { weapon, accuracy }
         scene = post.scene,         -- network id of the till scene, so any client can follow it
-        act = post.act,             -- 'writing' while he writes the safe code down
     }
 end
 Clerks.publish = publish

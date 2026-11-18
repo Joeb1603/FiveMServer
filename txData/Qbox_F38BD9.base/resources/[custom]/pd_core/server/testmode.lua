@@ -2,7 +2,6 @@
 -- Clients send a feature id (or a tool name); everything granted comes from shared/testfeatures.lua.
 -- All state is per source.
 
-local DEALER_NAME = 'PDTest'
 
 local function isAdmin(src)
     return IsPlayerAceAllowed(src, 'admin') and exports.qbx_core:IsOptin(src)
@@ -54,15 +53,6 @@ end
 
 local specials = {}
 
-specials.jail = function(src)
-    if GetResourceState('xt-prison') ~= 'started' then return false, 'xt-prison is not running' end
-    local jailed = exports['xt-prison']:PdJailPlayer(src, 5)
-    if not jailed then return false, 'Jailing failed' end
-    Wait(1000)
-    topUpItems(src, { trojan_usb = 2 })
-    return true
-end
-
 -- Any of Dynasty 8's apartments and garages (pd_property, GTA Online's), given free in the next empty
 -- slot; you are then put at its building's front door.
 specials.apartment = function(src, opt)
@@ -74,14 +64,6 @@ specials.apartment = function(src, opt)
     return true, nil, at and { teleport = at } or nil
 end
 
-specials.dealer = function(src)
-    local player = getPlayer(src)
-    local coords = GetEntityCoords(GetPlayerPed(src))
-    local dealerCoords = exports.qbx_drugs:PdEnsureDealer(DEALER_NAME, coords, 0, 23, player.PlayerData.citizenid)
-    return true, nil, { teleport = dealerCoords }
-end
-
-specials.scrapcar = function() return true, nil, { scrapcar = true } end
 
 ---------------------------------------------------------------- setup
 
@@ -114,31 +96,7 @@ end)
 
 ---------------------------------------------------------------- tools
 
-local function fastGrow(src)
-    local okLoad, weedShared = pcall(require, '@qbx_weed.config.shared')
-    if not okLoad or not weedShared then return false, 'Could not read qbx_weed config' end
-    local pos = GetEntityCoords(GetPlayerPed(src))
-    local plants = MySQL.query.await('SELECT id, sort, coords FROM weed_plants') or {}
-    local grown = 0
-    for i = 1, #plants do
-        local c = json.decode(plants[i].coords)
-        local plantConfig = weedShared.plants[plants[i].sort]
-        if c and plantConfig and #(pos - vec3(c.x, c.y, c.z)) <= 15.0 then
-            MySQL.update.await('UPDATE weed_plants SET stage = ?, stageProgress = 0, health = 100, food = 100 WHERE id = ?', { #plantConfig.stages, plants[i].id })
-            grown += 1
-        end
-    end
-    TriggerClientEvent('qbx_weed:client:refreshPlantStats', -1)
-    if grown == 0 then return false, 'No plants within 15m' end
-    return true, ('%d plant(s) fully grown'):format(grown)
-end
-
 local tools = {}
-
-tools.heal = function(src)
-    exports.qbx_medical:Revive(src)
-    return true, 'Healed'
-end
 
 tools.time = function(_, hour)
     if type(hour) ~= 'number' or hour < 0 or hour > 23 then return false, 'Bad hour' end
@@ -151,13 +109,6 @@ tools.unemployed = function(src)
     return true, 'You are unemployed'
 end
 
-tools.release = function(src)
-    local state = Player(src).state
-    if not state.jailTime or state.jailTime <= 0 then return false, 'You are not in jail' end
-    local released = lib.callback.await('xt-prison:client:exitJail', src, true)
-    return released and true or false, released and 'Released' or 'Release failed'
-end
-
 tools.restart = function()
     for i = 1, #PD.testRestartable do
         local res = PD.testRestartable[i]
@@ -168,7 +119,6 @@ tools.restart = function()
     return true, 'Robbery resources restarted (cooldowns reset)'
 end
 
-tools.fastgrow = fastGrow
 -- Money for testing the shops: cash and bank topped up to $100,000 each (the guns are given client-side).
 tools.loadout = function(src)
     topUpMoney(src, { cash = 100000, bank = 100000 })

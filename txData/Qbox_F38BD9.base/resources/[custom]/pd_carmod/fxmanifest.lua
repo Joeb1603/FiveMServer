@@ -38,4 +38,11 @@ client_scripts {
 files {
     'NativeUI.dll',
     'data/*.tsv',
+    'carcols_gen9.meta',
+    'carmodcols_gen9.meta',
 }
+
+-- The gen9 paint and mod colour lists and their paint ramps (stream/, stream_enhanced/), taken over from
+-- qbx_customs when it was removed: the respray pages' newer paints come from them.
+data_file 'CARCOLS_GEN9_FILE' 'carcols_gen9.meta'
+data_file 'CARMODCOLS_GEN9_FILE' 'carmodcols_gen9.meta'

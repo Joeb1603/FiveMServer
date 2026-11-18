@@ -108,6 +108,8 @@ Each milestone ends with a commit after its checks pass.
 
 ## Status
 
+**2026-11-18: simplified (Joe's ask).** The safe-code demand, the notes, the stores' safes (`qbx_storerobbery` and `safecracker` were removed) and searching the clerk are gone. The clerk can still have a hidden gun and draw it; nothing takes it off him. `build.py` no longer reads qbx's safes (the safe columns of `stores.tsv` stay, empty), and `robrules.py` lost the code, liar, search and wallet numbers. The milestones below describe the full version; its code is in git history.
+
 **M0 done (spikes and data).**
 - Data: `rockstar.py holdups` runs their store set-up for the 20 hold-up points (day and night), boxes, doors, the weapon roll and the tunables; `dump.py scenes` asks the game where clerk, bag and till start in each scene and how long the animations run; `build.py` writes `pd_robbery/data/stores.tsv` and `report.md`. 19 of the 20 stores have a qbx safe; the Sandy Shores 24/7 (post 1) has none.
 - The interpreter learned two things for their hold-up script: one-line `#IF X ... #ENDIF`, and a number added to a vector (it goes on every component). Clothing and gun answers are unchanged.

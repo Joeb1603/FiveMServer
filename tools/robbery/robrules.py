@@ -51,17 +51,8 @@ OURS = {
     # less), and the longest a robbed store stays as it is with players still in it. Theirs is two minutes
     # (igb_smashandgrab_store_cooldown); a store pays $1,000-2,000, so ours is longer.
     "cooldownMs": 600000,
-    # The safe code. Out of 100 clerks: this many know it; of those, this many lie about it; a liar
-    # writes a false code this often and otherwise says he doesn't know.
-    "knowsCode": 70, "liar": 40, "liarFalseNote": 50,
-    "boltChance": 25,           # a clerk who really doesn't know runs for the back room this often when intimidated
-    "writeMs": 6000,            # how long he takes to write the note
-    # Searching him.
-    "searchMs": 3000, "searchRange": 1.6,
-    "walletChance": 50, "walletMin": 20, "walletMax": 120,
-    "takenGunAmmo": 24,         # rounds that come with a gun taken off him
     # How near the server wants the player to be for each action (metres, allowing for lag).
-    "bagRange": 3.0, "tillRange": 2.0, "demandRange": 8.0,
+    "bagRange": 3.0, "tillRange": 2.0,
     # A clerk exists while a player is within spawnRange of his post and is removed beyond despawnRange.
     "spawnRange": 80.0, "despawnRange": 120.0,
 }

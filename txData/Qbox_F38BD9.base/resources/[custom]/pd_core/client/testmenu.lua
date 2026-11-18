@@ -10,11 +10,6 @@ local MENU_MAIN, MENU_CAT, MENU_FEAT, MENU_TOOLS = 'pd_test_main', 'pd_test_cat'
 -- Dynasty 8's apartments and garages (pd_property): their names are the game's MP_PROP_n labels.
 local PROPERTY_COUNT = 85
 
-local scrapList = {}
-RegisterNetEvent('qbx_scrapyard:client:setNewVehicles', function(list)
-    scrapList = type(list) == 'table' and list or {}
-end)
-
 local function notify(msg, kind)
     exports.qbx_core:Notify(msg, kind or 'inform')
 end
@@ -66,23 +61,6 @@ local function teleportTo(coords)
     PD.fadeIn(300)
 end
 
-local function spawnScrapCar()
-    if #scrapList == 0 then
-        return notify('No scrapyard list yet: rejoin, or wait for the hourly list', 'error')
-    end
-    local model = scrapList[math.random(#scrapList)]
-    local hash = joaat(model)
-    if not IsModelInCdimage(hash) then return notify(('Model %s not found'):format(model), 'error') end
-    lib.requestModel(hash, 10000)
-    local pos = GetOffsetFromEntityInWorldCoords(cache.ped, 0.0, 5.0, 0.0)
-    local veh = CreateVehicle(hash, pos.x, pos.y, pos.z, GetEntityHeading(cache.ped), true, false)
-    SetModelAsNoLongerNeeded(hash)
-    SetVehicleNumberPlateText(veh, 'PDTEST')
-    SetVehicleOnGroundProperly(veh)
-    TaskWarpPedIntoVehicle(cache.ped, veh, -1)
-    notify(('Spawned %s (on the wanted list)'):format(model), 'success')
-end
-
 local function runSetup(feature)
     local opt
     if feature.setup and feature.setup.special == 'apartment' then
@@ -93,13 +71,6 @@ local function runSetup(feature)
         })
         if not input then return end
         opt = input[1]
-    elseif feature.setup and feature.setup.special == 'jail' then
-        local ok = lib.alertDialog({
-            header = 'Jail yourself?',
-            content = 'Your inventory is confiscated and your job set to unemployed. Checkout returns the items; breaking out loses them.',
-            centered = true, cancel = true,
-        })
-        if ok ~= 'confirm' then return end
     end
 
     local ok, msg, extra = lib.callback.await('pd_core:test:setup', false, feature.id, opt)
@@ -113,7 +84,6 @@ local function runSetup(feature)
         local c = extra.teleport
         teleportTo(vec4(c.x, c.y, c.z, GetEntityHeading(cache.ped)))
     end
-    if extra.scrapcar then spawnScrapCar() end
     notify(('Set up: %s'):format(feature.label), 'success')
 end
 
@@ -224,12 +194,10 @@ end
 
 openTools = function()
     local options = {
-        { label = 'Heal / revive me', icon = 'heart-pulse' },
+        { label = 'Heal me', icon = 'heart-pulse', description = 'Full health' },
         { label = 'Set time', icon = 'clock', values = { '08:00', '12:00', '18:00', '23:00', '03:00' }, defaultIndex = 2 },
         { label = 'Make me unemployed', icon = 'user-slash' },
-        { label = 'Release me from jail', icon = 'door-open' },
-        { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts the bank, jewellery, house, store and truck robbery resources' },
-        { label = 'Fast-grow my plants', icon = 'seedling', description = 'Weed plants within 15m go to the final stage' },
+        { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts pd_robbery: every clerk comes back' },
         { label = 'Clear all Tested ticks', icon = 'eraser' },
     }
     local hours = { 8, 12, 18, 23, 3 }
@@ -241,13 +209,14 @@ openTools = function()
         onSelected = rememberOn('tools'),
         onClose = backOnBackspace(function() openMain() end),
     }, function(selected, scrollIndex)
-        if selected == 1 then tool('heal')
+        if selected == 1 then
+            SetEntityHealth(cache.ped, GetEntityMaxHealth(cache.ped))
+            ClearPedBloodDamage(cache.ped)
+            notify('Healed', 'success')
         elseif selected == 2 then tool('time', hours[scrollIndex or 2])
         elseif selected == 3 then tool('unemployed')
-        elseif selected == 4 then tool('release')
-        elseif selected == 5 then tool('restart')
-        elseif selected == 6 then tool('fastgrow')
-        elseif selected == 7 then
+        elseif selected == 4 then tool('restart')
+        elseif selected == 5 then
             for _, f in ipairs(PD.testFeatures) do setTested(f.id, false) end
             notify('All ticks cleared', 'success')
         end
@@ -319,18 +288,17 @@ local function spawnT20()
 end
 
 -- The main page: quick switches and actions first, then Tools and the feature categories.
-local QUICK = 7 -- rows before the categories: the quick ones, then Tools
+local QUICK = 6 -- rows before the categories: the quick ones, then Tools
 
 openMain = function()
     local options = {
         { label = 'Clear my wanted level', icon = 'shield-halved' },
         { label = 'Show wanted stars and police blips', icon = 'star', checked = PD.debugHud.showWanted, close = false, description = 'Only for you, until you reconnect' },
-        { label = 'Always show the minimap', icon = 'map', checked = PD.debugHud.showMinimap, close = false, description = 'Also on foot. Only for you, until you reconnect' },
         { label = 'Show shop floor circles', icon = 'circle-dot', checked = PD.shopCircles(), close = false, description = 'The blue circles at the clothes and gun shop counters. Only for you; remembered' },
         { label = 'Give me money and guns', icon = 'sack-dollar', description = '$100,000 cash and bank, and a pistol, SMG, carbine, shotgun, sniper rifle, knife and grenades with full ammo' },
         { label = 'Teleport to waypoint', icon = 'location-dot', description = 'The waypoint set on the map; takes your car along when you drive' },
         { label = 'Spawn a T20', icon = 'car', description = 'Where you stand, with you in the driver seat' },
-        { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, jail release, cooldown reset, ticks' },
+        { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, cooldown reset, ticks' },
     }
     for _, cat in ipairs(PD.testCategories) do
         local done, total = countTested(cat)
@@ -346,14 +314,13 @@ openMain = function()
         onClose = backOnBackspace(nil),
         onCheck = function(selected, checked)
             if selected == 2 then PD.setShowWanted(checked)
-            elseif selected == 3 then PD.setShowMinimap(checked)
-            elseif selected == 4 then PD.setShopCircles(checked) end
+            elseif selected == 3 then PD.setShopCircles(checked) end
         end,
     }, function(selected)
         if selected == 1 then clearWanted(); openMain()
-        elseif selected == 5 then giveLoadout(); openMain()
-        elseif selected == 6 then teleportToWaypoint()
-        elseif selected == 7 then spawnT20()
+        elseif selected == 4 then giveLoadout(); openMain()
+        elseif selected == 5 then teleportToWaypoint()
+        elseif selected == 6 then spawnT20()
         elseif selected == QUICK + 1 then openTools()
         else openCategory(PD.testCategories[selected - QUICK - 1]) end
     end)

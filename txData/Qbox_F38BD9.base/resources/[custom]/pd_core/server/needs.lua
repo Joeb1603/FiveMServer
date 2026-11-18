@@ -1,7 +1,6 @@
--- No hunger, thirst or stress. qbx_core's decay rates are 0 and qbx_hud's stress is off, but food,
--- drink, drugs, the admin menu, qbx_medical and values saved before this all still write these
--- player state bags. Whatever writes them, put them straight back: full, full, calm. That also keeps
--- qbx_core's starvation damage (health taken at 0) and qbx_hud's stress blur from ever running.
+-- No hunger, thirst or stress. qbx_core's decay rates are 0, but food, drink and values saved before
+-- this can still write these player state bags. Whatever writes them, put them straight back: full,
+-- full, calm. That also keeps qbx_core's starvation damage (health taken at 0) from ever running.
 
 local PINNED = { hunger = 100, thirst = 100, stress = 0 }
 

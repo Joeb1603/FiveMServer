@@ -235,7 +235,7 @@ function Clerks.onReopen(post)
     deleteProp(post, 'till')
     post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.cue, post.arms = nil, nil, nil, nil, nil, nil
-    post.scene, post.act = nil, nil
+    post.scene = nil
 end
 
 AddEventHandler('pd_robbery:server:clerkDied', function(id, was)

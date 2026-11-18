@@ -419,7 +419,7 @@ function openMain(index)
             actions[gpsRow] = function() openGps(places, gpsRow) end
         end
     end
-    -- ours: switches, select or left / right flips them (client/seat.lua, helmet.lua, tattoo.lua)
+    -- ours: switches, select or left / right flips them (client/helmet.lua, tattoo.lua)
     local toggles = {}
     local function toggle(text, on, desc, set)
         rows[#rows + 1] = { text = text, right = on and 'On' or 'Off', desc = desc }
@@ -427,8 +427,6 @@ function openMain(index)
         actions[i] = function() set(not on) openMain(i) end
         toggles[i] = true
     end
-    toggle('Driver Seat', Seat.enabled(),
-        'When on, getting in on the passenger side of a car nobody is driving moves you over to the driver seat.', Seat.set)
     toggle('Auto Bike Helmet', Helmet.enabled(),
         'When on, you put a helmet on when you get on a motorbike.', Helmet.set)
     toggle('Safe Tattoos', SafeTattoos.enabled(),

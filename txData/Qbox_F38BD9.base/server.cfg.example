@@ -55,8 +55,6 @@ setr qbx:motd ""
 # illenium-appearance locale config
 setr illenium-appearance:locale "en"
 
-# pd_core: scully point key moved off B (B is the qbx_seatbelt key)
-setr scully_emotemenu:pointKey "SEMICOLON" # pd_core: B is seatbelt, Y is cruise control
 
 # Renewed-Weathersync config
 setr weather_disablecd true
@@ -64,10 +62,7 @@ setr weather_disablecd true
 # Import Ox Resources Config
 exec ox.cfg
 
-# loadscreen config
-setr loadscreen:externalShutdown true
-set loadscreen:primaryColor "#f1e542"
-set loadscreen:shadowColor "#1a18077f"
+# pd_core: loadscreen removed (2026-11-18): FiveM's own loading screen
 
 # These resources will start by default
 ensure mapmanager
@@ -78,12 +73,10 @@ ensure baseevents
 # Qbox & Extra stuff
 ensure ox_lib
 ensure qbx_core
-ensure ox_target
 ensure [ox]
 ensure [qbx]
 ensure [standalone]
 ensure [voice]
-ensure [assets]
 
 # Custom gamemode: police-station creator/spawn, hidden wanted level, instant respawn
 # pd_core: qbx_spawn removed (was stopped here); it is in deprecated/resources/[qbx]/qbx_spawn

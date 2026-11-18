@@ -1,7 +1,7 @@
 -- Normal single-player-style GTA: ambient police and the regular weapon wheel.
 
--- qbx_smallresources/qbx_ignore hard-codes random cops and distant sirens off; turn them back on.
--- Re-applied periodically in case qbx_smallresources is restarted.
+-- Random cops, distant sirens and the 5-star cap are GTA's defaults. qbx_smallresources (removed) used to
+-- switch them off; this keeps them on whatever another resource does.
 CreateThread(function()
     while true do
         SetCreateRandomCops(true)

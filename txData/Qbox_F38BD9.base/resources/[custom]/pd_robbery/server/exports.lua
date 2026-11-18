@@ -1,7 +1,7 @@
 -- What other resources ask: is anybody serving at this counter? A store whose clerk is dead, has run off
 -- or is being held up sells nothing until a new clerk turns up.
 
-local SHOP_RANGE = 8.0   -- an ox_inventory shop location belongs to the post this near its clerk
+local SHOP_RANGE = 8.0   -- a shop counter belongs to the post this near its clerk
 
 local function serving(post)
     return post.state == 'idle'
@@ -27,19 +27,6 @@ end)
 exports('canServeAt', function(coords, range)
     local post = Clerks.postAt(coords, range or SHOP_RANGE)
     return not post or serving(post)
-end)
-
--- The stores' own shops (ox_inventory): no buying while nobody is serving.
-CreateThread(function()
-    while GetResourceState('ox_inventory') ~= 'started' do Wait(500) end
-    exports.ox_inventory:registerHook('openShop', function(payload)
-        if type(payload.coords) ~= 'vector3' then return end
-        local post = Clerks.postAt(payload.coords, SHOP_RANGE)
-        if post and not serving(post) then
-            exports.qbx_core:Notify(payload.source, 'There is nobody to serve you.', 'error')
-            return false
-        end
-    end, {})
 end)
 
 -- Console, dev only (inert unless the dev bridge is on): reopen a post at once, as if its cooldown was over.

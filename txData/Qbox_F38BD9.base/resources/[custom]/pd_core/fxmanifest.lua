@@ -31,6 +31,7 @@ client_scripts {
     'client/join.lua',
     'client/creator_bridge.lua',
     'client/wanted.lua',
+    'client/money.lua',
     'client/death.lua',
     'client/gta.lua',
     'client/police.lua',

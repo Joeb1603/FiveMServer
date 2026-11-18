@@ -22,7 +22,6 @@ server_scripts {
 client_scripts {
     'client/menu.lua',
     'client/style.lua',
-    'client/seat.lua',
     'client/helmet.lua',
     'client/tattoo.lua',
     'client/main.lua',

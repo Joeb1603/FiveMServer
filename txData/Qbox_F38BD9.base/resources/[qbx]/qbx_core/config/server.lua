@@ -60,23 +60,14 @@ return {
     ---@alias ColumnName string
     ---@type [TableName, ColumnName][]
     characterDataTables = {
-        -- pd_core: {'properties', 'owner'} removed with qbx_properties (pd_property's tables cascade on players)
-        {'bank_accounts_new', 'id'},
+        -- pd_core: {'properties', 'owner'} removed with qbx_properties (pd_property's tables cascade on players);
+        -- {'bank_accounts_new', 'id'} (Renewed-Banking) and the npwd_* rows removed with those resources
         {'playerskins', 'citizenid'},
         {'player_mails', 'citizenid'},
         {'player_outfits', 'citizenid'},
         {'player_vehicles', 'citizenid'},
         {'player_groups', 'citizenid'},
         {'players', 'citizenid'},
-        {'npwd_calls', 'identifier'},
-        {'npwd_darkchat_channel_members', 'user_identifier'},
-        {'npwd_marketplace_listings', 'identifier'},
-        {'npwd_messages_participants', 'participant'},
-        {'npwd_notes', 'identifier'},
-        {'npwd_phone_contacts', 'identifier'},
-        {'npwd_phone_gallery', 'identifier'},
-        {'npwd_twitter_profiles', 'identifier'},
-        {'npwd_match_profiles', 'identifier'},
     }, -- Rows to be deleted when the character is deleted
 
     server = {
@@ -114,31 +105,26 @@ return {
     },
 
     persistence = {
-        lockState = 'lock', -- 'lock' : vehicle will be locked when spawned, 'unlock' : vehicle will be unlocked when spawned
+        lockState = 'unlock', -- pd_core: no keys or locks (was 'lock'; qbx_vehiclekeys removed)
     },
 
-    giveVehicleKeys = function(src, plate, vehicle)
-        return exports.qbx_vehiclekeys:GiveKeys(src, vehicle)
+    -- pd_core: qbx_vehiclekeys removed (no keys, no locks, as in GTA): nothing to give or lock.
+    giveVehicleKeys = function()
+        return true
     end,
 
-    setVehicleLock = function(vehicle, state)
-        exports.qbx_vehiclekeys:SetLockState(vehicle, state)
+    setVehicleLock = function() end,
+
+    -- pd_core: Renewed-Banking removed. Society accounts only paid society paychecks, which are off.
+    getSocietyAccount = function()
+        return 0
     end,
 
-    getSocietyAccount = function(accountName)
-        return exports['Renewed-Banking']:getAccountMoney(accountName)
+    removeSocietyMoney = function()
+        return false
     end,
 
-    removeSocietyMoney = function(accountName, payment)
-        return exports['Renewed-Banking']:removeAccountMoney(accountName, payment)
-    end,
-
-    ---Paycheck function
-    ---@param player Player Player object
-    ---@param payment number Payment amount
-    sendPaycheck = function (player, payment)
-        player.Functions.AddMoney('bank', payment)
-        Notify(player.PlayerData.source, locale('info.received_paycheck', payment))
-        TriggerEvent('qbx_core:server:onPaycheck', player.PlayerData.source, payment)
-    end,
+    -- pd_core: no paychecks (GTA Online has none). Was: AddMoney('bank', payment), a "received your
+    -- paycheck" notification and the qbx_core:server:onPaycheck event.
+    sendPaycheck = function() end,
 }
