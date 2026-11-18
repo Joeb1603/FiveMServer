@@ -226,7 +226,7 @@ namespace TattooShop
                     int price = PriceOf(t);
                     item.SetRightLabel(price > 0 ? Catalog.Text("ITEM_COST", price.ToString("N0", CultureInfo.InvariantCulture)) : Catalog.Text("ITEM_FREE"));
                 }
-                bool isNew = !viewed.Contains(t.Key);
+                bool isNew = false;   // no "new" stars (Joe, 2026-11-17); theirs: !viewed.Contains(t.Key)
                 item.SetLeftBadge(isNew ? UIMenuItem.BadgeStyle.Star : UIMenuItem.BadgeStyle.None);
                 unseen |= isNew;
                 item.Description = Description(t);

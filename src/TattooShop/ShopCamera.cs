@@ -19,7 +19,8 @@ namespace TattooShop
     {
         private const float Fov = 52f, NearClip = 0.7f;
         private static readonly Vector3 Offset = new Vector3(-0.1f, 1.3129f, 0.5072f);
-        private const float LegDrop = 0.8058f, LookUp = 0.25f, HeadZoomUp = 0.07f;
+        private const float LegDrop = 0.8058f, LookUp = 0.25f;
+        private const float HeadZoomCamUp = 0.4f, HeadZoomLookUp = 0.62f - LookUp;   // ours (theirs: 0.07 both)
         private const int RightX = 220 /* INPUT_SCRIPT_RIGHT_AXIS_X */, CursorX = 239, CursorAccept = 237;
         private const int ZoomPad = 207 /* FRONTEND_LT */, ZoomKey = 209 /* FRONTEND_LS: Left Shift */;
 
@@ -178,8 +179,11 @@ namespace TattooShop
                 float zoomed = zone == "legs" ? 38f : zone == "arms" ? 36f : zone == "head" ? 30f : 34f;
                 if (zone == "head")
                 {
-                    pos.Z = Cosine(pos.Z, pos.Z + HeadZoomUp, zoom);
-                    lookAt.Z = Cosine(lookAt.Z, lookAt.Z + HeadZoomUp, zoom);
+                    // Theirs lifts the shot only HeadZoomUp (0.07 m) from 0.25 m above the middle: zoomed in, the
+                    // head tattoos were framed on the chest (feedback 2026-11-17). Ours: the shot goes up to the
+                    // head (0.62 m above the middle), the camera 0.4 m with it.
+                    pos.Z = Cosine(pos.Z, pos.Z + HeadZoomCamUp, zoom);
+                    lookAt.Z = Cosine(lookAt.Z, lookAt.Z + HeadZoomLookUp, zoom);
                 }
                 fov = Cosine(Fov, zoomed, zoom);
             }

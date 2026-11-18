@@ -298,7 +298,7 @@ namespace BarberShop
                     item.SetRightLabel("");
                     if (Has(r)) item.SetRightBadge(HairBadge(r.Menu) ? UIMenuItem.BadgeStyle.Barber : UIMenuItem.BadgeStyle.Makeup);
                     else item.SetRightLabel(Money(r.Price));
-                    bool isNew = !viewed.Contains(ViewKey(r));
+                    bool isNew = false;   // no "new" stars (Joe, 2026-11-17); theirs: !viewed.Contains(ViewKey(r))
                     item.SetLeftBadge(isNew ? UIMenuItem.BadgeStyle.Star : UIMenuItem.BadgeStyle.None);
                     unseen |= isNew;
                 }

@@ -784,17 +784,12 @@ RegisterNetEvent('hud:client:ShowAccounts', function(type, amount)
     end
 end)
 
-RegisterNetEvent('hud:client:OnMoneyChange', function(type, amount, isMinus)
+RegisterNetEvent('hud:client:OnMoneyChange', function(type, amount, isMinus) -- luacheck: ignore
     cashAmount = QBX.PlayerData.money.cash
     bankAmount = QBX.PlayerData.money.bank
-    SendNUIMessage({
-        action = 'updatemoney',
-        cash = cashAmount,
-        bank = bankAmount,
-        amount = amount,
-        minus = isMinus,
-        type = type
-    })
+    -- pd_core: no pop-up of the cash / bank and the +/- amount on every change (Joe, 2026-11-17: "annoying green
+    -- popup when you spend money"). The figures stay up to date for when the HUD shows them.
+    -- SendNUIMessage({ action = 'updatemoney', cash = cashAmount, bank = bankAmount, amount = amount, minus = isMinus, type = type })
 end)
 
 -- Stress Gain

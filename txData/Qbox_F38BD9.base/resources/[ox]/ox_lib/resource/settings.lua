@@ -22,7 +22,9 @@ end
 
 local settings = {
     default_locale = GetConvar('ox:locale', 'en'),
-    notification_position = safeGetKvp(GetResourceKvpString, 'notification_position', 'top-right'),
+    -- pd_core: default 'top' (was 'top-right', where notifications covered the HUD's cash and bank). A player who
+    -- picked a position in ox_lib's settings keeps theirs.
+    notification_position = safeGetKvp(GetResourceKvpString, 'notification_position', 'top'),
     notification_audio = safeGetKvp(GetResourceKvpInt, 'notification_audio') == 1
 }
 

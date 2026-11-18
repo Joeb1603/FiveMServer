@@ -72,8 +72,12 @@ local function circleOf(shop)
     if shop.circle == nil then
         local a, b = shop.entry.a, shop.entry.b
         local x, y = (a.x + b.x) / 2, (a.y + b.y) / 2
-        local found, z = GetGroundZFor_3dCoord(x, y, math.max(a.z, b.z) + 1.0, false)
+        -- From just above the box's floor: from 1 m above its top the probe hit a shop's ceiling and the circle
+        -- floated in the air (feedback 2026-11-17).
+        local low = math.min(a.z, b.z)
+        local found, z = GetGroundZFor_3dCoord(x, y, low + 1.2, false)
         if not found then return nil end   -- not streamed in yet: try again next frame
+        if z > low + 1.0 or z < low - 1.5 then z = low end
         shop.circle = vec3(x, y, z)
     end
     return shop.circle

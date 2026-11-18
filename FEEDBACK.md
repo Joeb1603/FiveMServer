@@ -108,19 +108,22 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## Tattoo parlours (`pd_tattoo`)
 
-- [ ] Looking at a head tattoo and zooming zooms into the chest.
-- [ ] No need for the "new item" stars.
+- [x] Looking at a head tattoo and zooming zooms into the chest.
+  - Their zoom only lifts the shot 7 cm from chest height; ours aims it at the head. Not looked at in game yet.
+- [x] No need for the "new item" stars. (Gone.)
 
 ## Barbers (`pd_barber`)
 
-- [ ] The floor circle at one of the barbers was in the air.
-- [ ] No need for the "new item" stars.
+- [x] The floor circle at one of the barbers was in the air.
+  - The floor was found from 1 m above the top of the shop's box, about ceiling height, so in some shops it found the ceiling. Now it looks from just above the floor. Not checked at every barber.
+- [x] No need for the "new item" stars. (Gone.)
 - [ ] **(question)** No eyebrows: has the character always had none, or did it happen when clicking the Eyebrows menu?
 - [ ] **(question)** Should hair, beard and eyebrow colour be linked by default?
 
 ## Phone and Dynasty 8 (`pd_phone`)
 
 - [ ] An owned property shows the OWNED banner but its card still says BUY: it should say SELL.
+  - Not possible the way the site works: the movie reads the cards' "BUY" text once for all cards when the site loads, so one card can't say something else. Its details page does say SELL PROPERTY.
 
 ## Ammu-Nation (`pd_guns`)
 
@@ -128,8 +131,10 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## HUD and notifications
 
-- [ ] Notifications in the top right cover the money.
-- [ ] Annoying green pop-up when you spend money.
+- [x] Notifications in the top right cover the money.
+  - Two things: ox_lib's notifications now default to the top middle (anyone who picked a position keeps theirs), and the game's own "cash / bank" corner display the phone's browser switched on read GTA's stats ($0) and could stay on: it now shows your real money while browsing and always goes away after.
+- [x] Annoying green pop-up when you spend money.
+  - qbx_hud's cash/bank pop-up on every change is off.
 
 ## New features
 

@@ -619,6 +619,12 @@ function P.openBrowser()
     floats('SET_BROWSER_SKIN', 1.0) -- Online's
     movieCall('HIDE_CURSOR')
     SetPedConfigFlag(PlayerPedId(), 445, true) -- PCF_UseKinematicModeWhenStationary
+    -- The game's own money display reads its wallet and bank stats, which nothing here sets: it showed
+    -- "cash $0 bank $0" (feedback 2026-11-17). The player's real money goes into them first (cfx's money example).
+    local data = exports.qbx_core:GetPlayerData()
+    local money = data and data.money or {}
+    StatSetInt(joaat('MP0_WALLET_BALANCE'), math.floor(money.cash or 0), true)
+    StatSetInt(joaat('BANK_BALANCE'), math.floor(money.bank or 0), true)
     SetMultiplayerWalletCash()
     SetMultiplayerBankCash()
     StartAudioScene('WEB_GENERAL_BROWSING_SCENE')
@@ -653,11 +659,9 @@ function P.openBrowser()
             Wait(0)
         end
         setPurchaseLabel(false)
-        if b then
-            RemoveMultiplayerWalletCash()
-            RemoveMultiplayerBankCash()
-            shutdown()
-        end
+        RemoveMultiplayerWalletCash()       -- always: left on, it stayed in the corner after the browser
+        RemoveMultiplayerBankCash()
+        if b then shutdown() end
     end)
 end
 
