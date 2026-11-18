@@ -410,7 +410,17 @@ local function tickPost(post, now, dt)
     end
 
     if post.state == 'wary' then
+        -- The weapon put away: he serves again a moment later, not WARY_MS after the last time a client said a
+        -- weapon was out (feedback 2026-11-17: there seemed to be a delay). The server sees the weapon itself.
+        local rp = post.robber and GetPlayerPed(post.robber)
+        if rp and rp ~= 0 and armed(rp) then
+            post.unarmedAt = nil
+        else
+            post.unarmedAt = post.unarmedAt or now
+            if now - post.unarmedAt >= 1000 then post.waryUntil = now end
+        end
         if now >= (post.waryUntil or 0) then
+            post.unarmedAt = nil
             post.robber = nil
             Clerks.setState(post, 'idle')
         end

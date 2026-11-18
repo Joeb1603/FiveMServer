@@ -148,14 +148,37 @@ end
 local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
 local bagMadeAt = {}    -- post id -> when this client put the bag on the counter
 local walkStarted = {}  -- post id -> when this client sent the clerk to the till
+local scared = {}       -- post id -> the clerk was given the scared walk
+
+--- Ours: in the shops without their scene the clerk walks to the till; with a gun on him that walk was a calm
+--- stroll (feedback 2026-11-17: the barber casually walked over). He walks scared, a little faster.
+local function scaredWalk(ped, on)
+    if on then
+        local set = IsPedMale(ped) and 'move_m@scared' or 'move_f@scared'
+        RequestAnimSet(set)
+        local t = GetGameTimer() + 1000
+        while not HasAnimSetLoaded(set) and GetGameTimer() < t do Wait(0) end
+        if HasAnimSetLoaded(set) then SetPedMovementClipset(ped, set, 0.25) end
+    else
+        ResetPedMovementClipset(ped, 0.25)
+    end
+end
 
 --- Emptying the till the plain way: to the till, facing it, then the same hands-in-the-drawer loop a player uses.
 local function simpleEmptying(ped, post)
     if not loadDict(TILL_DICT) then return end
-    if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then return end
     local spot = Rob.tillSpot(post)
     local pos = GetEntityCoords(ped)
     local away = math.sqrt((pos.x - spot.x) ^ 2 + (pos.y - spot.y) ^ 2)
+    if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then
+        -- Turned or pushed off the till while at it (the robber walking round the counter, a bump): stop and
+        -- square up to it again. Before, the loop was never checked again once it started, and he emptied the
+        -- till facing the wrong way (feedback 2026-11-17).
+        local off = math.abs((GetEntityHeading(ped) - post.till.w + 540.0) % 360.0 - 180.0)
+        if off <= 25.0 and away <= 0.9 then return end
+        StopAnimTask(ped, TILL_DICT, 'loop', -4.0)
+        ClearPedTasks(ped)
+    end
     local started = walkStarted[post.id]
     -- Close enough, or the walk got as near as the counter lets him (a stool or the counter's edge can keep him
     -- a little short of the spot, and the walk task then never finishes): the till is within reach.
@@ -165,10 +188,13 @@ local function simpleEmptying(ped, post)
             if not started then
                 StopAnimTask(ped, DICT, 'wary_loop', -4.0)
                 ClearPedSecondaryTask(ped)
+                TaskClearLookAt(ped)            -- the wary state's look at the robber turned him off the till
                 SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
+                scaredWalk(ped, true)
+                scared[post.id] = true
                 walkStarted[post.id] = GetGameTimer()
             end
-            TaskGoStraightToCoord(ped, spot.x, spot.y, pos.z, 1.0, 5000, post.till.w, 0.1)
+            TaskGoStraightToCoord(ped, spot.x, spot.y, pos.z, 1.5, 5000, post.till.w, 0.1)
         end
         return
     end
@@ -229,16 +255,20 @@ function behaviours.idle(ped, post, state)
         StopAnimTask(ped, DICT, 'wary_loop', -4.0)
         ClearFacialIdleAnimOverride(ped)
     end
+    if scared[post.id] then scaredWalk(ped, false) scared[post.id] = nil end
     baseIdle(ped, post, state)
 end
 
 --- A weapon is out: he watches whoever holds it.
-function behaviours.wary(ped, _, state)
+function behaviours.wary(ped, post, state)
     if not loadDict(DICT) then return end
     if not IsEntityPlayingAnim(ped, DICT, 'wary_loop', 3) then
         TaskPlayAnim(ped, DICT, 'wary_loop', 4.0, -4.0, -1, AF_LOOPING | AF_UPPERBODY | AF_SECONDARY, 0.0, false, false, false)
         TaskLookAtEntity(ped, robberPed(state), -1, 2048, 3)
+        -- Ours: the face shows it too (the loop alone barely read on the barbers: feedback 2026-11-17).
+        SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
     end
+    if not Rob.hasScene(post) then scared[post.id] = true end
 end
 
 --- Filling the bag: their scene, at the speed the server gives.

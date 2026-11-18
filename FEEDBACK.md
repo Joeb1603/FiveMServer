@@ -84,7 +84,7 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 - [x] The camera goes through the wall in the wardrobe menu.
   - It stops 0.3 m short of walls (shops too). Checked by turning it round behind you in the Eclipse Towers wardrobe.
 - [x] Rename outfit doesn't work.
-  - The key was read as an enabled control, which NativeUI switches off while its menu is up. Fixed; renamed an outfit with real keys. (On a keyboard the Rename key is Space, Delete is Tab: the button hints show them.)
+  - The key was read as an enabled control, which NativeUI switches off while its menu is up. Fixed; renamed an outfit with real keys. (On a keyboard the Rename key is Space: the button hints show it.)
 - [ ] Some very bad mask clipping.
   - Which masks, and with what (hair, hat, top)? A screenshot or the mask's name would let me find the rule.
 
@@ -96,11 +96,15 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## Shop robberies (`pd_robbery`)
 
-- [ ] Ammu-Nation robbery is buggy: after walking around a bit, the clerk wasn't facing the register when getting the money out, and the till played no animation.
+- [x] Ammu-Nation robbery is buggy: after walking around a bit, the clerk wasn't facing the register when getting the money out, and the till played no animation.
+  - Once he started emptying the till he was never checked again, so a turn or a nudge left him at it facing the wrong way; now he squares up again (and stops watching you while he does it). In the shops without Rockstar's hold-up scene (Ammu-Nation, clothes, tattoo, barber) the map's till has no drawer to open: only the 24/7s, Rob's and LTD have the till animation, from their scene.
 - [ ] Clothing shop robbery didn't line up, and the assistant got scared again once the till was emptied.
+  - Ran one at Ponsonbys: she reaches into the counter by the screen, and when done puts her hands up (every hold-up ends that way, as GTA's). Was "scared again" the hands-up, or something else (a scream, the startled jump replaying)? And which shop didn't line up? The facing fix above (she squares up to the till again) may be what you saw.
 - [ ] Where a shop has several tills, make the second one robbable by the player.
-- [ ] Putting the gun away should let shopkeepers serve you again straight away; at the moment there seems to be a delay.
-- [ ] Walking into a barber's with a gun drawn, the barber is completely unfazed and casually walks over and starts emptying the till.
+- [x] Putting the gun away should let shopkeepers serve you again straight away; at the moment there seems to be a delay.
+  - It was 10 s after the last time a weapon was seen; now 1 s after you put it away (the server checks).
+- [x] Walking into a barber's with a gun drawn, the barber is completely unfazed and casually walks over and starts emptying the till.
+  - Her wary animation was playing but barely shows; now a stressed face too, and in shops without their scene the walk to the till is a scared walk, a little faster.
 
 ## Tattoo parlours (`pd_tattoo`)
 
