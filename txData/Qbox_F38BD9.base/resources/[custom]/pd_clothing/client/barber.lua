@@ -38,7 +38,7 @@ local function check_hat()
     local hats = table_for(sex)[GetPedDrawableVariation(ped, 2)]
     if not hats or not hats[('%d:%d'):format(hat, GetPedPropTextureIndex(ped, 0))] then return end
     ClearPedProp(ped, 0)
-    TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped))
+    TriggerServerEvent('illenium-appearance:server:saveAppearance', HeadShrink.appearance(ped))
     lib.notify({ title = 'Barber', description = 'Your hat does not go over this hairstyle, so you left it off.' })
 end
 

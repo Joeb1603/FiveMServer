@@ -72,7 +72,8 @@ end
 --- it fits the new hair), so a save mid-visit never loses it.
 local function saveLook(s)
     local ped = s.ped
-    local appearance = exports['illenium-appearance']:getPedAppearance(ped)
+    local appearance = GetResourceState('pd_clothing') == 'started' and exports.pd_clothing:appearance(ped)
+        or exports['illenium-appearance']:getPedAppearance(ped)
     local st = s.stripped
     if st and appearance then
         for _, p in ipairs(appearance.props or {}) do
@@ -95,6 +96,8 @@ end
 local function makeClone(shop, ped)
     local clone = ClonePed(ped, false, false, false)
     if not clone or clone == 0 then return nil end
+    -- the mask is off: the clone gets the real head, not the small one a mask puts on (pd_clothing)
+    if GetResourceState('pd_clothing') == 'started' then exports.pd_clothing:dressHead(clone) end
     local at = shop.anim.pos
     SetEntityCoordsNoOffset(clone, at.x, at.y, at.z, false, false, false)
     SetEntityHeading(clone, shop.anim.rot.z)

@@ -244,6 +244,30 @@ CreateThread(function()
     end
 end)
 
+-- Their CULL_MODEL_NAMES_OF_BUILDING (net_realty_new.sch), called by AM_MP_PROPERTY_INT every frame while the
+-- player is in a large apartment through its front door: the building's own exterior models (the tower round
+-- the shell, its emissive windows, its LODs) are culled, occlusion is off and decals aren't drawn. Without it the
+-- tower showed half-drawn outside the windows: a floating slab of the balcony below with nothing under it
+-- (feedback 2026-11-18, Eclipse Towers). Their table per property is recorded by tools/property/rockstar.py
+-- (`CULL_MODEL_NAMES_OF_BUILDING`: models, shadow-culled models, occlusion off). Not while walking out (busy).
+CreateThread(function()
+    while true do
+        local me = Prop.me
+        local cull = me.stage == 'inside' and me.part == 'house' and me.property
+            and Prop.sizeType(me.property) == Prop.PROP_SIZE_TYPE_LARGE_APT
+            and Prop.t('CULL_MODEL_NAMES_OF_BUILDING', me.property)
+        if cull then
+            SetDisableDecalRenderingThisFrame()
+            for _, m in ipairs(cull[1] or {}) do EnableExteriorCullModelThisFrame(type(m) == 'string' and joaat(m) or m) end
+            for _, m in ipairs(cull[2] or {}) do EnableShadowCullModelThisFrame(type(m) == 'string' and joaat(m) or m) end
+            if cull[3] then DisableOcclusionThisFrame() end
+            Wait(0)
+        else
+            Wait(250)
+        end
+    end
+end)
+
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() or not hidden then return end
     for _, m in ipairs(hidden.models) do RemoveModelHide(hidden.pos.x, hidden.pos.y, hidden.pos.z, hidden.radius, joaat(m), false) end

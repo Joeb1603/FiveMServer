@@ -7,9 +7,9 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 Fixed items are ticked, each with a note on what it was and how it was checked. Still open, each with a note and a question for you:
 
 - Things I couldn't reproduce or see: lift doors, apartment garage doors, the camera/door at the exit, the LSC door from inside, the fallen telescope, the clothes shop robbery's line-up.
-- Decisions for you: the bowtie over the open-collar shirt (Rockstar allows it), mask clipping (which masks?), respray only after repair (GTA's rule), the mechanic's menu timing (GTA's), linking hair/beard/eyebrow colours (GTA doesn't), Dynasty 8's card label (the site can't do it).
+- Decisions for you: the bowtie over the open-collar shirt (Rockstar allows it), respray only after repair (GTA's rule), the mechanic's menu timing (GTA's), linking hair/beard/eyebrow colours (GTA doesn't), Dynasty 8's card label (the site can't do it).
 
-Checked by eye on 2026-11-18 (OBS works through the virtual display): the LSC door now rolls up on camera; the head tattoo zoom frames the head (and Page Down now zooms on a keyboard, as the hint says); all seven barber circles sit on the floor. Eclipse Towers' window: what shows is the tower's own balcony edge outside the glass, part of the building, not something added; it can't be hidden without hiding the building.
+Checked by eye on 2026-11-18 (OBS works through the virtual display): the LSC door now rolls up on camera; the head tattoo zoom frames the head (and Page Down now zooms on a keyboard, as the hint says); all seven barber circles sit on the floor. Masks and the Eclipse Towers window were fixed after that (see their items).
 
 ## Los Santos Customs (`pd_carmod`)
 
@@ -82,7 +82,8 @@ Checked by eye on 2026-11-18 (OBS works through the virtual display): the LSC do
 
 ### Eclipse Towers
 - [x] The view out of the window is janky: you can see the building ledge.
-  - Ported their exterior hides (the roof vents and air-con units on the tower's lower roof, while you're inside; also one prop each at two stilt houses). Not checked by eye: look out of the window next time.
+  - Ported their exterior hides (the roof vents and air-con units on the tower's lower roof, while you're inside; also one prop each at two stilt houses).
+  - The floating balcony slab was the tower itself, half drawn round the apartment. Rockstar culls the building's own exterior models every frame while you're inside (`CULL_MODEL_NAMES_OF_BUILDING`, for every high-end, custom and stilt apartment), which wasn't ported. Now it is; checked from the telescope window: the slab is gone and the view down is clean, and walking out the tower is back.
 
 ## Wardrobe and clothes (`pd_clothing`)
 
@@ -99,9 +100,8 @@ Checked by eye on 2026-11-18 (OBS works through the virtual display): the LSC do
   - It stops 0.3 m short of walls (shops too). Checked by turning it round behind you in the Eclipse Towers wardrobe.
 - [x] Rename outfit doesn't work.
   - The key was read as an enabled control, which NativeUI switches off while its menu is up. Fixed; renamed an outfit with real keys. (On a keyboard the Rename key is Space: the button hints show it.)
-- [ ] Some very bad mask clipping.
-  - Looked at 30 masks on your character (2026-11-18). On a clone of you, without glasses, all of them fit the head cleanly. What clips: your sunglasses show over masks if both end up on (the shops and Interaction Menu don't allow it: putting one on takes the other off, Rockstar's rule); long hair spills out of the full-head masks (hockey, skull); and tight cloth masks with an open face (balaclava 52) show more cheek because your head mixes in the wider parent face (shape mix 0.68; at 0 it's covered). Which masks did you see it on, and how did you put them on? A screenshot would settle it.
-  - Which masks, and with what (hair, hat, top)? A screenshot or the mask's name would let me find the rule.
+- [x] Some very bad mask clipping.
+  - Rockstar's rule was missing: while a mask tagged `SHRINK_HEAD` is on (145 masks per sex: balaclavas, ski masks and most of the rest), GTA Online gives the player the model's small default head and no face features, and puts the character's own head back when it comes off. Ported (`pd_clothing/client/headshrink.lua`); saves always keep the real head. Checked: the Black Tight Ski (52) covers the cheeks completely, on the player and in the mask shop's preview, and the real head comes back when the mask comes off.
 
 ## Interaction Menu (`pd_interaction`)
 

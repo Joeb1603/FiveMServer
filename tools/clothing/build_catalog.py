@@ -1203,6 +1203,27 @@ def write_catalog(sex_name: str, entries: list, build: int, rules: list) -> str:
     return version
 
 
+def write_shrinkhead() -> int:
+    """data/shrinkhead.tsv: every mask colour tagged SHRINK_HEAD, for client/headshrink.lua. Rockstar's
+    SET_PED_COMP_ITEM_CURRENT_MP gives the player the small default head (and no face features) while one is
+    worn, so the mask doesn't clip through a wide face. Read from the raw dump (every drawable, not only the
+    sold ones: a mask worn from anywhere counts). Rows: sex, drawable, textures (comma list)."""
+    meta = load_meta()
+    tags = meta["tags"]
+    rows = []
+    for sex_name in SEXES:
+        with gzip.open(ROOT / "tools" / "clothing" / "raw" / f"dump_{sex_name}_c1.json.gz", "rt", encoding="utf-8") as f:
+            data = json.load(f)
+        for row in data["drawables"]:
+            tex = [t["t"] for t in row["tx"] if "SHRINK_HEAD" in (tags[i - 1] for i in t.get("tg") or [])]
+            if tex:
+                rows.append(f"{sex_name}\t{row['d']}\t{','.join(str(t) for t in tex)}")
+    with open(DATA_DIR / "shrinkhead.tsv", "w", encoding="utf-8", newline="\n") as f:
+        f.write(f"#v1 build={meta['build']} (written by tools/clothing/build_catalog.py: masks tagged SHRINK_HEAD)\n")
+        f.write("\n".join(rows) + "\n")
+    return len(rows)
+
+
 def report_sex(lines: list, sex_name: str, entries, stats, excluded, unknown_tags, none_under) -> None:
     label = "Male" if sex_name == "m" else "Female"
     lines.append(f"## {label}\n")
@@ -1290,6 +1311,7 @@ def main() -> None:
         report_equip(lines, sex, neck)
         print(f"{sex_name}: {stats['sellable']} sellable of {stats['seen']} (version {version}); "
               f"excluded {sum(excluded.values())}; neck {dict(neck)}; unchecked arms {dict(stats['unaudited_arms'])}")
+    print(f"shrinkhead: {write_shrinkhead()} masks")
     with open(REPORT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     print(f"report: {REPORT}")

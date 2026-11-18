@@ -43,7 +43,7 @@ RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function() CreateThread(repair)
 -- The menu changed the ped: save it, and say what came off (if anything did).
 AddEventHandler('pd_clothing:lua:fixed', function(lost)
     if Clothing.inSession() then return end
-    local appearance = exports['illenium-appearance']:getPedAppearance(cache.ped)
+    local appearance = HeadShrink.appearance(cache.ped)
     TriggerServerEvent('illenium-appearance:server:saveAppearance', appearance)
     if type(lost) == 'string' and lost ~= '' then
         lib.notify({ title = 'Clothes', description = ('Your %s came off: it does not go with the rest of your outfit.'):format(lost) })

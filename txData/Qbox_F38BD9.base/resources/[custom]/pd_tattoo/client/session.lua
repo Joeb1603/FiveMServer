@@ -58,6 +58,8 @@ local function makeClone(shop, ped, sex)
     ResetPedVisibleDamage(clone)
     for _, c in ipairs(UNDRESSED[sex] or UNDRESSED.m) do SetPedComponentVariation(clone, c[1], c[2], c[3], 0) end
     ClearAllPedProps(clone)
+    -- no mask on the clone: its real head, not the small one a mask puts on the player (pd_clothing)
+    if GetResourceState('pd_clothing') == 'started' then exports.pd_clothing:dressHead(clone) end
     local deadline = GetGameTimer() + CLONE_READY_MS
     while GetGameTimer() < deadline and not (HasPedHeadBlendFinished(clone) and HaveAllStreamingRequestsCompleted(clone)) do
         Wait(0)

@@ -28,6 +28,7 @@ server_scripts {
 }
 
 client_scripts {
+    'client/headshrink.lua', -- Rockstar's small head under SHRINK_HEAD masks (first: the others save through it)
     'client/session.lua',
     'client/bridge.lua',
     'client/outfits.lua', -- the apartment wardrobe and saved outfits

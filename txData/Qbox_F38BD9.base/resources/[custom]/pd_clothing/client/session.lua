@@ -35,7 +35,7 @@ end
 --- Ends the session. `how` = 'leave' (normal: back to the till, look saved), 'abort' (death/logout:
 --- no teleport, the other system owns the ped), 'stop' (resource stopping: nothing may Wait).
 local function saveLook(ped)
-    local appearance = exports['illenium-appearance']:getPedAppearance(ped)
+    local appearance = HeadShrink.appearance(ped)
     TriggerServerEvent('illenium-appearance:server:saveAppearance', appearance)
 end
 

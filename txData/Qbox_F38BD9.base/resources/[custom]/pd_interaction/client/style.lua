@@ -83,7 +83,10 @@ local function putOnTop(ped, hash)
 end
 
 local function save(ped)
-    TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped))
+    -- pd_clothing's copy keeps the real head when a mask has put Rockstar's small one on
+    local look = GetResourceState('pd_clothing') == 'started' and exports.pd_clothing:appearance(ped)
+        or exports['illenium-appearance']:getPedAppearance(ped)
+    TriggerServerEvent('illenium-appearance:server:saveAppearance', look)
 end
 
 -- ---- Hood ---------------------------------------------------------------------------------------------

@@ -23,7 +23,6 @@ if not MASK_CLONE or not DoesEntityExist(MASK_CLONE) then
 end
 local c = MASK_CLONE
 if BLEND then
-    local ok, d = true, nil
     SetPedHeadBlendData(c, 31, 6, 0, 31, 6, 0, BLEND + 0.0, 0.6, 0.0, false)
     BLEND = nil
 end

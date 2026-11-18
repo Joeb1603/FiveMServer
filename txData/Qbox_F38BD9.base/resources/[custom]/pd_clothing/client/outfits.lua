@@ -48,7 +48,7 @@ local function wear(slot)
     if Clothing.inWardrobe() then
         TriggerEvent('pd_clothing:cs:refresh')
     else
-        TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped))
+        TriggerServerEvent('illenium-appearance:server:saveAppearance', HeadShrink.appearance(ped))
     end
     return true
 end
@@ -141,7 +141,7 @@ exports('wearAccessory', function(key)
     local ok, message = askCs('pd_clothing:cs:accessory', data.sex, GetGameBuildNumber(), data.owned, key)
     if ok then
         local ped = PlayerPedId()
-        TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped))
+        TriggerServerEvent('illenium-appearance:server:saveAppearance', HeadShrink.appearance(ped))
     end
     return ok == true, message
 end)

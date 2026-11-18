@@ -284,6 +284,29 @@ class Realty(phone.Phone):
         for i in range(0, 4):
             r = self.outs("GET_HIGH_END_GARAGE_ELEVATOR_EXIT_CAMERAS_DETAILS", [Struct(), 0.0], i)
             put("GET_HIGH_END_GARAGE_ELEVATOR_EXIT_CAMERAS_DETAILS", i, r[1:])
+        # Their CULL_MODEL_NAMES_OF_BUILDING (net_realty_new.sch): the building's own exterior models culled every
+        # frame while inside (AM_MP_PROPERTY_INT), occlusion off. Recorded per property: [models culled,
+        # models shadow-culled, occlusion off].
+        natives = self.script.natives
+        saved = {n: natives.get(n) for n in ("ENABLE_EXTERIOR_CULL_MODEL_THIS_FRAME", "ENABLE_SHADOW_CULL_MODEL_THIS_FRAME",
+                                              "DISABLE_OCCLUSION_THIS_FRAME", "SET_DISABLE_DECAL_RENDERING_THIS_FRAME")}
+        def model(x):  # a hash from GET_HASH_KEY, or a model name their enum gives
+            return x & 0xFFFFFFFF if isinstance(x, int) else str(x).lower()
+
+        for p in PROPERTIES:
+            rec = {"cull": [], "shadow": [], "occlusion": False}
+            natives["ENABLE_EXTERIOR_CULL_MODEL_THIS_FRAME"] = lambda s, v, c, r=rec: r["cull"].append(model(v[0]))
+            natives["ENABLE_SHADOW_CULL_MODEL_THIS_FRAME"] = lambda s, v, c, r=rec: r["shadow"].append(model(v[0]))
+            natives["DISABLE_OCCLUSION_THIS_FRAME"] = lambda s, v, c, r=rec: r.__setitem__("occlusion", True)
+            natives["SET_DISABLE_DECAL_RENDERING_THIS_FRAME"] = lambda s, v, c: None
+            self.run("CULL_MODEL_NAMES_OF_BUILDING", p)
+            if rec["cull"] or rec["shadow"]:
+                put("CULL_MODEL_NAMES_OF_BUILDING", p, [rec["cull"], rec["shadow"], rec["occlusion"]])
+        for n, f in saved.items():
+            if f is None:
+                natives.pop(n, None)
+            else:
+                natives[n] = f
         _ = e
         return t
 
