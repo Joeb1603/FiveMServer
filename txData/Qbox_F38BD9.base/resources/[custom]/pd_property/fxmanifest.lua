@@ -59,6 +59,7 @@ client_scripts {
     'client/rest.lua',
     'client/styles.lua',
     'client/invites.lua',
+    'client/circles.lua',
     'client/dev.lua',
     'PropertyMenu.net.dll', -- their script menus (C#/NativeUI, source in src/PropertyMenu)
 }

@@ -52,13 +52,16 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
   - A frame between pressing E and the drink starting showed it again; fixed.
 - [x] Using the bong while holding a gun: the gun should be put away.
   - As Online: no weapon out anywhere inside a property (their interior script holsters it every frame).
-- [ ] Shower door opens again too late.
+- [x] Shower door opens again too late.
+  - Their own timing puts you outside the shower (phase 0.5 / 0.55) before its door opens (0.76 / 0.8); only their stilt houses wait until 0.89. Now 0.89 everywhere (ours), so the door opens first.
 - [ ] The telescope had fallen over somehow.
   - Not seen again. Likely the piled-up activity props (above) knocking things about; those are gone now. Tell me if it happens again.
-- [ ] No floor circle for changing clothes, the shower etc. Ideally there should be one for every interaction.
+- [x] No floor circle for changing clothes, the shower etc. Ideally there should be one for every interaction.
+  - The shops' blue circle now marks every apartment interaction: drinks, bong, shower, wardrobe, each bed side, each TV seat, each radio (the garage's too). Hidden while you use one; the test menu's circle switch turns them off too.
 
 ### Eclipse Towers
-- [ ] The view out of the window is janky: you can see the building ledge.
+- [x] The view out of the window is janky: you can see the building ledge.
+  - Ported their exterior hides (the roof vents and air-con units on the tower's lower roof, while you're inside; also one prop each at two stilt houses). Not checked by eye: look out of the window next time.
 
 ## Wardrobe and clothes (`pd_clothing`)
 

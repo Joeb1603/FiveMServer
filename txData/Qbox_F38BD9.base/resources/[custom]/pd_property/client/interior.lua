@@ -209,6 +209,46 @@ end
 
 AddTextEntry('PD_GAR_WALKOUT', 'Press ~INPUT_CONTEXT~ to leave through the garage door.')
 
+-- Their CREATE_PROPERTY_EXTERIOR_MODEL_HIDE: the clutter on the ledges outside the windows, hidden while
+-- inside (feedback 2026-11-17: Eclipse Towers' view showed the building's ledge). Building 1's high-end
+-- apartments lose the roof vents and air-con units within 50 m of their point; two stilt houses one prop each
+-- (73's and 74's are commented out in theirs).
+local EXTERIOR_HIDES = {
+    building1 = { pos = vector3(-782.660889, 329.140015, 108.125153), radius = 50.0,
+                  models = { 'prop_roofvent_01a', 'prop_roofvent_03a', 'prop_aircon_m_02', 'prop_aircon_m_10' } },
+    [77] = { pos = vector3(118.0516, 537.2405, 181.7310), radius = 5.0, models = { 'prop_wall_light_04a' } },
+    [75] = { pos = vector3(-763.4967, 623.8115, 147.5057), radius = 5.0, models = { 'prop_aircon_m_03' } },
+}
+local hidden
+
+local function exteriorHidesFor(property)
+    if Prop.sizeType(property) ~= Prop.PROP_SIZE_TYPE_LARGE_APT then return nil end
+    if Prop.building(property) == 1 then return EXTERIOR_HIDES.building1 end
+    return EXTERIOR_HIDES[property]
+end
+
+CreateThread(function()
+    while true do
+        local property = (Prop.me.stage == 'inside' or Prop.me.stage == 'busy') and Prop.me.property or nil
+        local want = property and exteriorHidesFor(property)
+        if want ~= hidden then
+            if hidden then
+                for _, m in ipairs(hidden.models) do RemoveModelHide(hidden.pos.x, hidden.pos.y, hidden.pos.z, hidden.radius, joaat(m), false) end
+            end
+            if want then
+                for _, m in ipairs(want.models) do CreateModelHide(want.pos.x, want.pos.y, want.pos.z, want.radius, joaat(m), true) end
+            end
+            hidden = want
+        end
+        Wait(500)
+    end
+end)
+
+AddEventHandler('onResourceStop', function(name)
+    if name ~= GetCurrentResourceName() or not hidden then return end
+    for _, m in ipairs(hidden.models) do RemoveModelHide(hidden.pos.x, hidden.pos.y, hidden.pos.z, hidden.radius, joaat(m), false) end
+end)
+
 -- No weapons out inside: their interior loop sets the weapon to unarmed every frame (AM_MP_PROPERTY_INT,
 -- "Setting current weapontype to unarmed"). Feedback 2026-11-17: the bong was used with a gun in hand.
 CreateThread(function()

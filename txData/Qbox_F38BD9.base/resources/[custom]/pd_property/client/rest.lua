@@ -214,7 +214,10 @@ local function runShower(sh)
     local ped = PlayerPedId()
     local female = GetEntityModel(ped) == GetHashKey('mp_f_freemode_01')
     local dict, a, phase = showerAnims(female)
-    if sh.stiltScene then phase.dressed = 0.89 end
+    -- Their fNonNakedPhase is 0.5 / 0.55 (0.89 in the stilt houses): the player was dressed and put outside
+    -- the shower before its door opened at 0.76 / 0.8 (feedback 2026-11-17: "the shower door opens too late").
+    -- Ours: their stilt house value everywhere, after the door has opened.
+    phase.dressed = 0.89
     if not loadDict(dict) then S.stage = 'idle' release('shower') return end
     RequestAmbientAudioBank('dlc_EXEC1/MP_APARTMENT_SHOWER_01', false, -1)
     RequestNamedPtfxAsset('core')
