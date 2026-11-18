@@ -2,6 +2,15 @@
 
 Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close to his. Items marked **(question)** ask how something should be (or how GTA does it) rather than report a bug. Tick an item off (`[x]`) once it is fixed and checked in game.
 
+## Overnight pass (2026-11-17/18): where things stand
+
+Fixed items are ticked, each with a note on what it was and how it was checked. Still open, each with a note and a question for you:
+
+- Things I couldn't reproduce or see: lift doors, apartment garage doors, the camera/door at the exit, the LSC door from inside, the fallen telescope, the clothes shop robbery's line-up.
+- Decisions for you: the bowtie over the open-collar shirt (Rockstar allows it), mask clipping (which masks?), respray only after repair (GTA's rule), the mechanic's menu timing (GTA's), linking hair/beard/eyebrow colours (GTA doesn't), Dynasty 8's card label (the site can't do it).
+
+Not checked by eye: Eclipse Towers' window view, the head tattoo zoom, the barber circle at every shop, and the LSC door rolling (screenshots lag; OBS records black while the monitor is off).
+
 ## Los Santos Customs (`pd_carmod`)
 
 - [x] The car's wheels can still be turned (steered) while in the shop.
@@ -11,6 +20,7 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 - [x] Selling the vehicle just spits you out inside Los Santos Customs.
   - Now you're put outside the shop door under the fade (checked at Burton).
 - [ ] The LSC door looks weird from the inside.
+  - Looked at Burton's from inside, open: it's the map's own door, a flat panel tilted up under the ceiling. What looked wrong (a gap, flicker, half open, clipping)? The fixes to its timing above may have been it.
 - [x] The garage door shuts very quickly, and there is no opening animation when you leave. Once the opening animation didn't play at all when it opened.
   - The door was snapped shut as soon as the car was accepted (still in view), and opened before the fade-out on leaving, so it was already up when the outro began. Now it rolls down at its own speed until the screen fades, and is only opened once the car is in place for the outro. The roll itself wasn't caught on camera (screenshots lag); look at it next time.
 - [ ] The mechanic's menu doesn't come up until he has finished talking. Is that right? It should come up sooner.
@@ -28,6 +38,7 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 - [ ] Elevator doors don't open and close properly.
   - Looked at both lift transitions in screenshots (garage to apartment and back): the doors open, you walk through, they shut. Couldn't see what goes wrong; tell me where (which property, which way) and what it looks like.
 - [ ] Apartment garage doors are generally glitchy.
+  - Not reproduced. The door scenes now play with the lift and garage fixed up (see above). Which door (the building's street door, the lift, the door to the stairs) and what it does?
 - [x] Walking towards the apartment door makes you enter it automatically.
   - Online does walk you in; now it says "Press E to enter your apartment / garage" (door locate and buzzer marker). Driving into a garage stays automatic.
 - [x] When you enter an apartment, the walls glitch: they go transparent for a second, then come back.
@@ -35,6 +46,7 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 - [x] The Exit Apartment menu doesn't go away when you walk away from the door.
   - It (and the building's buzzer menu) now closes when you walk 1.5 m away.
 - [ ] Sometimes the camera or the door seems glitchy inside the apartment when walking towards the exit door.
+  - Possibly the exit menu popping up as you reach the door (it now goes away when you step back), or the camera against the locked front door. If it happens again, which apartment and what the camera does.
 - [x] Can't get out of the garage properly: you should be able to leave through the big garage doors, and enter by them, not by the elevator.
   - Yes, Online lets you walk out of the big door. Now: "Press E to leave through the garage door" at it, and coming in on foot from the street you stand just inside the big door (no lift scene).
 - [x] Went into the stilt house garage, came down the lift and ended up in another garage of mine.
@@ -122,7 +134,9 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
   - The floor was found from 1 m above the top of the shop's box, about ceiling height, so in some shops it found the ceiling. Now it looks from just above the floor. Not checked at every barber.
 - [x] No need for the "new item" stars. (Gone.)
 - [ ] **(question)** No eyebrows: has the character always had none, or did it happen when clicking the Eyebrows menu?
+  - You have eyebrows: style 19, full opacity, black, both in the saved look and on the ped. Nothing took them off; style 19 may just be a thin one. The barber's Eyebrows menu can change them.
 - [ ] **(question)** Should hair, beard and eyebrow colour be linked by default?
+  - GTA Online keeps them separate (the creator and the barber each have their own colour). I can add a "match my hair colour" option if you want it.
 
 ## Phone and Dynasty 8 (`pd_phone`)
 
