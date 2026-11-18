@@ -192,8 +192,14 @@ local function finish(how)
         fadeOut()
         place(s.veh, s.shop.outro.car)
         holdCar(s.veh, false)
-        TriggerServerEvent('pd_carmod:server:exit')
-        Carmod.doorNow(s.shop.id, 'open')          -- this client at once, not 250 ms + a round trip later
+        -- The door opens once the outro's fade-in is done, so it rolls up on camera (recorded 2026-11-18: opened
+        -- with the car placed, it was up before the picture came back). The car reaches it about 4 s in.
+        local shopId = s.shop.id
+        CreateThread(function()
+            Wait(FADE_MS + 300)
+            TriggerServerEvent('pd_carmod:server:exit')
+            Carmod.doorNow(shopId, 'open')         -- this client at once, not 250 ms + a round trip later
+        end)
         -- The car drives out along their outro route while their outro camera watches.
         drive(s.veh, s.shop.outro)
         local cleanup = cutscene(s.shop.outro, nil)

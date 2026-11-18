@@ -161,6 +161,17 @@ end
 -- page is built: on a property you own it reads "SELL PROPERTY" (set as the card or pin is clicked, before the
 -- page is built). The listing's "BUY" (DYN_BUY) is read once when the site loads and is shared by every card,
 -- so it stays.
+-- Ours (Joe, 2026-11-18: "get rid of the buy label or change it to say sell"): one label for every card, so
+-- when this character owns a Dynasty 8 property the cards say VIEW (their details page then says SELL PROPERTY
+-- on yours, PURCHASE PROPERTY on the rest); with nothing owned they keep the game's BUY. Set as the browser opens.
+local CARD_LABEL = 'DYN_BUY'
+local cardBuyText = GetLabelText(CARD_LABEL)
+if cardBuyText == 'NULL' or cardBuyText == 'VIEW' then cardBuyText = 'BUY' end
+local function setCardLabel()
+    local owns = #(LocalPlayer.state.pdOwned or {}) > 0
+    AddTextEntry(CARD_LABEL, owns and 'VIEW' or cardBuyText)
+end
+
 local PURCHASE_LABEL = 'DYN_PURCHASEPROP'
 local SELL_TEXT = 'SELL PROPERTY'
 local purchaseText = GetLabelText(PURCHASE_LABEL)
@@ -627,6 +638,7 @@ function P.openBrowser()
     StatSetInt(joaat('BANK_BALANCE'), math.floor(money.bank or 0), true)
     SetMultiplayerWalletCash()
     SetMultiplayerBankCash()
+    setCardLabel()
     StartAudioScene('WEB_GENERAL_BROWSING_SCENE')
     P.drawnReset('browser')
     render()

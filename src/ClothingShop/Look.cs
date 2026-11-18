@@ -299,6 +299,7 @@ namespace ClothingShop
                 int cut = c.NeckVersion(worn, allowed);
                 if (cut >= 0) Set(7, cut, worn.Texture); else Set(7, c.NeckNone, 0);
             }
+            if (Catalog.IsTie(Neck(c)) && c.TieBlockedBy(Top(c))) Set(7, c.NeckNone, 0);   // ours: no tie on an open collar
             int flags = NeckFlags(c);
             string neck = c.NeckKind(comp[7, 0], comp[7, 1]);
             if (allowed == null &&
@@ -670,6 +671,7 @@ namespace ClothingShop
         private bool PutNeck(Item item, Catalog c)
         {
             var top = Top(c);
+            if (Catalog.IsTie(item) && c.TieBlockedBy(top)) { Why = "Ties don't go with an unbuttoned collar."; return false; }
             var rule = c.Neck(top, comp[8, 0], comp[8, 1]);
             if (rule == null) { Set(7, item.Drawable, item.Texture); return true; }
             int cut = c.NeckVersion(item, rule.Offered);

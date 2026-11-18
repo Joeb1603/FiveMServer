@@ -145,6 +145,15 @@ namespace ClothingShop
         /// <summary>Does the player own this item (or get it free)? Set by the menu.</summary>
         public Func<Item, bool> IsOwned = item => (item.Flags & FlagStarter) != 0;
         public int NeckNone, UnderNone = 15;
+
+        /// <summary>
+        /// Ours (Joe, 2026-11-18): no ties or bowties over the unbuttoned office shirts (men's top 348, women's 366;
+        /// Rockstar's neck rules allow them). Matched by name, so every colour counts.
+        /// </summary>
+        public bool TieBlockedBy(Item top) =>
+            top != null && !top.IsProp && top.Slot == 11 && top.Name != null && top.Name.EndsWith("Office Unbuttoned");
+
+        public static bool IsTie(Item neck) => neck != null && neck.Group == "Ties";
         private readonly HashSet<int> underBlanks = new HashSet<int>();   // other under-layers that show nothing
         public string RulesVersion;
 

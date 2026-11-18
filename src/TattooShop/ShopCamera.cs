@@ -20,7 +20,7 @@ namespace TattooShop
         private const float Fov = 52f, NearClip = 0.7f;
         private static readonly Vector3 Offset = new Vector3(-0.1f, 1.3129f, 0.5072f);
         private const float LegDrop = 0.8058f, LookUp = 0.25f;
-        private const float HeadZoomCamUp = 0.4f, HeadZoomLookUp = 0.62f - LookUp;   // ours (theirs: 0.07 both)
+        private const float HeadZoomCamUp = 0.5f, HeadZoomLookUp = 0.72f - LookUp, HeadZoomFov = 26f;   // ours (theirs: 0.07 both, FOV 30)
         private const int RightX = 220 /* INPUT_SCRIPT_RIGHT_AXIS_X */, CursorX = 239, CursorAccept = 237;
         private const int ZoomPad = 207 /* FRONTEND_LT */, ZoomKey = 209 /* FRONTEND_LS: Left Shift */;
 
@@ -125,7 +125,10 @@ namespace TattooShop
                     dragging = false;
                 }
                 lastCursorX = x;
-                if (IsDisabledControlJustReleased(2, ZoomKey) || IsControlJustReleased(2, ZoomKey)) zoomToggle = !zoomToggle;
+                // Left Shift, or Page Down: the button hint shows the zoom control's keyboard key (Page Down), which
+                // used to do nothing (2026-11-18)
+                if (IsDisabledControlJustReleased(2, ZoomKey) || IsControlJustReleased(2, ZoomKey)
+                    || IsDisabledControlJustReleased(2, ZoomPad) || IsControlJustReleased(2, ZoomPad)) zoomToggle = !zoomToggle;
             }
             else
             {
@@ -176,12 +179,12 @@ namespace TattooShop
             float fov = Fov;
             if (zoom > 0f)
             {
-                float zoomed = zone == "legs" ? 38f : zone == "arms" ? 36f : zone == "head" ? 30f : 34f;
+                float zoomed = zone == "legs" ? 38f : zone == "arms" ? 36f : zone == "head" ? HeadZoomFov : 34f;
                 if (zone == "head")
                 {
                     // Theirs lifts the shot only HeadZoomUp (0.07 m) from 0.25 m above the middle: zoomed in, the
                     // head tattoos were framed on the chest (feedback 2026-11-17). Ours: the shot goes up to the
-                    // head (0.62 m above the middle), the camera 0.4 m with it.
+                    // head (0.72 m above the middle), the camera 0.5 m with it, a little closer in (FOV 26).
                     pos.Z = Cosine(pos.Z, pos.Z + HeadZoomCamUp, zoom);
                     lookAt.Z = Cosine(lookAt.Z, lookAt.Z + HeadZoomLookUp, zoom);
                 }
