@@ -9,7 +9,7 @@ Fixed items are ticked, each with a note on what it was and how it was checked. 
 - Things I couldn't reproduce or see: lift doors, apartment garage doors, the camera/door at the exit, the LSC door from inside, the fallen telescope, the clothes shop robbery's line-up.
 - Decisions for you: the bowtie over the open-collar shirt (Rockstar allows it), mask clipping (which masks?), respray only after repair (GTA's rule), the mechanic's menu timing (GTA's), linking hair/beard/eyebrow colours (GTA doesn't), Dynasty 8's card label (the site can't do it).
 
-Not checked by eye: Eclipse Towers' window view, the head tattoo zoom, the barber circle at every shop, and the LSC door rolling (screenshots lag; OBS records black while the monitor is off).
+Checked by eye on 2026-11-18 (OBS works through the virtual display): the LSC door now rolls up on camera; the head tattoo zoom frames the head (and Page Down now zooms on a keyboard, as the hint says); all seven barber circles sit on the floor. Eclipse Towers' window: what shows is the tower's own balcony edge outside the glass, part of the building, not something added; it can't be hidden without hiding the building.
 
 ## Los Santos Customs (`pd_carmod`)
 
@@ -20,6 +20,7 @@ Not checked by eye: Eclipse Towers' window view, the head tattoo zoom, the barbe
 - [x] Selling the vehicle just spits you out inside Los Santos Customs.
   - Now you're put outside the shop door under the fade (checked at Burton).
 - [ ] The LSC door looks weird from the inside.
+  - Recorded the drive-out with OBS (2026-11-18): the door was up before the picture came back; now it opens just after, and rolls up on camera (half up at 1.75 s, open at 2 s, car out at 4.5 s).
   - Looked at Burton's from inside, open: it's the map's own door, a flat panel tilted up under the ceiling. What looked wrong (a gap, flicker, half open, clipping)? The fixes to its timing above may have been it.
 - [x] The garage door shuts very quickly, and there is no opening animation when you leave. Once the opening animation didn't play at all when it opened.
   - The door was snapped shut as soon as the car was accepted (still in view), and opened before the fade-out on leaving, so it was already up when the outro began. Now it rolls down at its own speed until the screen fades, and is only opened once the car is in place for the outro. The roll itself wasn't caught on camera (screenshots lag); look at it next time.
@@ -91,13 +92,15 @@ Not checked by eye: Eclipse Towers' window view, the head tattoo zoom, the barbe
   - The wardrobe now has the shop's groups (Gloves, Ties, Watches...), only those you own something in, each with its "None".
 - [x] Maybe a "None" option for masks.
   - Always there now, in the wardrobe too.
-- [ ] You can still wear a bowtie with the white office shirt unbuttoned.
+- [x] You can still wear a bowtie with the white office shirt unbuttoned.
+  - Done (2026-11-18): ties and bowties are locked over every Office Unbuttoned shirt ("Ties don't go with an unbuttoned collar."), and putting one of those shirts on takes the tie off. Checked in a shop.
   - Rockstar's own neck rules (which the shop copies) offer and keep the bowtie over White Office Unbuttoned, so GTA Online allows it. Blocking it would be a rule of ours, and the game data has no "open collar" mark to base it on. Do you want ties and bowties blocked over open-collar tops (I'd build the list from photos)?
 - [x] The camera goes through the wall in the wardrobe menu.
   - It stops 0.3 m short of walls (shops too). Checked by turning it round behind you in the Eclipse Towers wardrobe.
 - [x] Rename outfit doesn't work.
   - The key was read as an enabled control, which NativeUI switches off while its menu is up. Fixed; renamed an outfit with real keys. (On a keyboard the Rename key is Space: the button hints show it.)
 - [ ] Some very bad mask clipping.
+  - Looked at 30 masks on your character (2026-11-18). On a clone of you, without glasses, all of them fit the head cleanly. What clips: your sunglasses show over masks if both end up on (the shops and Interaction Menu don't allow it: putting one on takes the other off, Rockstar's rule); long hair spills out of the full-head masks (hockey, skull); and tight cloth masks with an open face (balaclava 52) show more cheek because your head mixes in the wider parent face (shape mix 0.68; at 0 it's covered). Which masks did you see it on, and how did you put them on? A screenshot would settle it.
   - Which masks, and with what (hair, hat, top)? A screenshot or the mask's name would let me find the rule.
 
 ## Interaction Menu (`pd_interaction`)
@@ -140,7 +143,8 @@ Not checked by eye: Eclipse Towers' window view, the head tattoo zoom, the barbe
 
 ## Phone and Dynasty 8 (`pd_phone`)
 
-- [ ] An owned property shows the OWNED banner but its card still says BUY: it should say SELL.
+- [x] An owned property shows the OWNED banner but its card still says BUY: it should say SELL.
+  - The movie reads that one label for every card when the site loads (tested: changing it later does nothing), so one card can't say SELL. Now, when you own any Dynasty 8 property, the cards say VIEW; your property's page then says SELL PROPERTY. With nothing owned they still say BUY.
   - Not possible the way the site works: the movie reads the cards' "BUY" text once for all cards when the site loads, so one card can't say something else. Its details page does say SELL PROPERTY.
 
 ## Ammu-Nation (`pd_guns`)
