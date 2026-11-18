@@ -73,13 +73,20 @@ Joe's notes from play-testing, 2026-11-17, sorted by area. Wording is kept close
 
 ## Wardrobe and clothes (`pd_clothing`)
 
-- [ ] Arrows still show under Bracelet in the wardrobe and it says "Owned": that doesn't make sense.
-- [ ] Accessories should be split into categories, not all on one page.
-- [ ] Maybe a "None" option for masks.
+- [x] Arrows still show under Bracelet in the wardrobe and it says "Owned": that doesn't make sense.
+  - The arrows now count the colours you own ("2/4"); a single colour shows "-". The arrows themselves are NativeUI's on every list row; hiding them for single colours would mean a different row type throughout the menu. Say if it still bothers you.
+- [x] Accessories should be split into categories, not all on one page.
+  - The wardrobe now has the shop's groups (Gloves, Ties, Watches...), only those you own something in, each with its "None".
+- [x] Maybe a "None" option for masks.
+  - Always there now, in the wardrobe too.
 - [ ] You can still wear a bowtie with the white office shirt unbuttoned.
-- [ ] The camera goes through the wall in the wardrobe menu.
-- [ ] Rename outfit doesn't work.
+  - Rockstar's own neck rules (which the shop copies) offer and keep the bowtie over White Office Unbuttoned, so GTA Online allows it. Blocking it would be a rule of ours, and the game data has no "open collar" mark to base it on. Do you want ties and bowties blocked over open-collar tops (I'd build the list from photos)?
+- [x] The camera goes through the wall in the wardrobe menu.
+  - It stops 0.3 m short of walls (shops too). Checked by turning it round behind you in the Eclipse Towers wardrobe.
+- [x] Rename outfit doesn't work.
+  - The key was read as an enabled control, which NativeUI switches off while its menu is up. Fixed; renamed an outfit with real keys. (On a keyboard the Rename key is Space, Delete is Tab: the button hints show them.)
 - [ ] Some very bad mask clipping.
+  - Which masks, and with what (hair, hat, top)? A screenshot or the mask's name would let me find the rule.
 
 ## Interaction Menu (`pd_interaction`)
 

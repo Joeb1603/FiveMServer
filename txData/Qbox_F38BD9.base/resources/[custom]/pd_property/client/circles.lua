@@ -58,7 +58,8 @@ local function circlesOn()
 end
 
 local function busy()
-    return Prop.activityRunning or Prop.restBusy or Prop.tvBusy or Prop.radioBusy or Menu.isOpen()
+    -- invBusy: the wardrobe (pd_clothing's session) and anything else that holds the player
+    return Prop.activityRunning or Prop.restBusy or Prop.tvBusy or Prop.radioBusy or Menu.isOpen() or LocalPlayer.state.invBusy
 end
 
 CreateThread(function()

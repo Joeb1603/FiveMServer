@@ -82,6 +82,7 @@ namespace ClothingShop
 
             Vector3 camPos, lookAt;
             Target(ped, out camPos, out lookAt);
+            camPos = Clear(ped, lookAt, camPos);
             float k = 1f - (float)Math.Exp(-dt * 6.0);
             pos = Vector3.Lerp(pos, camPos, k);
             look = Vector3.Lerp(look, lookAt, k);
@@ -90,5 +91,25 @@ namespace ClothingShop
         }
 
         public string Describe() => shot + " orbit=" + orbit.ToString("0");
+
+        /// <summary>
+        /// The camera stops 0.3 m short of a wall or object between the ped and where it wants to be (feedback
+        /// 2026-11-17: turning the camera in the apartment wardrobe put it through the wall).
+        /// </summary>
+        private static Vector3 Clear(int ped, Vector3 from, Vector3 to)
+        {
+            int test = StartExpensiveSynchronousShapeTestLosProbe(from.X, from.Y, from.Z, to.X, to.Y, to.Z, 1 | 16, ped, 4);
+            bool hit = false;
+            Vector3 end = Vector3.Zero, normal = Vector3.Zero;
+            int entity = 0;
+            GetShapeTestResult(test, ref hit, ref end, ref normal, ref entity);
+            if (!hit) return to;
+            var dir = to - from;
+            float len = dir.Length();
+            if (len < 0.01f) return to;
+            dir /= len;
+            float keep = Math.Max(0.35f, Vector3.Distance(from, end) - 0.3f);
+            return from + dir * keep;
+        }
     }
 }

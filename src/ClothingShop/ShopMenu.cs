@@ -34,6 +34,7 @@ namespace ClothingShop
             public UIMenuItem Plain;     // special rows
             public Special Special;
             public int PropSlot = -1;    // prop slot cleared by a NoProp row
+            public bool Wardrobe;        // in a wardrobe list (everything owned and free)
             public UIMenuItem Item => (UIMenuItem)List ?? Plain;
         }
 
@@ -289,13 +290,36 @@ namespace ClothingShop
             var wardrobe = pool.AddSubMenu(main, "Wardrobe", "Clothes you own, from any shop. Free to wear.");
             Setup(wardrobe, "Wardrobe");
             shots[wardrobe] = ShopCamera.Shot.Full;
-            foreach (var menuName in Catalog.MenuOrder)
-            {
-                var sub = pool.AddSubMenu(wardrobe, menuName, "Your " + menuName.ToLowerInvariant() + ".");
-                NewList(sub, menuName, null, true); // filled each time it opens (ownership changes)
-            }
+            AddWardrobeMenus(wardrobe);
 
             pool.RefreshIndex();
+        }
+
+        /// <summary>
+        /// The owned clothes, menu by menu. A menu with several groups (Accessories: hats, glasses, watches...)
+        /// gets one list per group you own something in, as the shop's own menus (feedback 2026-11-17: every
+        /// accessory on one page). Lists are filled each time they open (ownership changes).
+        /// </summary>
+        private void AddWardrobeMenus(UIMenu parent)
+        {
+            foreach (var menuName in Catalog.MenuOrder)
+            {
+                var groups = catalog.GroupsOf(menuName, g => g.Items.Any(i => owned.Contains(i.Key)));
+                if (groups.Count <= 1)
+                {
+                    var sub = pool.AddSubMenu(parent, menuName, "Your " + menuName.ToLowerInvariant() + ".");
+                    NewList(sub, menuName, null, true);
+                    continue;
+                }
+                var category = pool.AddSubMenu(parent, menuName, "Your " + menuName.ToLowerInvariant() + ".");
+                Setup(category, menuName);
+                shots[category] = ShotFor(menuName, null);
+                foreach (var group in groups)
+                {
+                    var sub = pool.AddSubMenu(category, group, "Your " + group.ToLowerInvariant() + ".");
+                    NewList(sub, menuName, group, true);
+                }
+            }
         }
 
         // ---- the apartment wardrobe -------------------------------------------------------------------
@@ -327,11 +351,7 @@ namespace ClothingShop
             saveMenu.OnItemSelect += (sender, item, index) => OnSaveSlot(index);
             FillOutfits();
 
-            foreach (var menuName in Catalog.MenuOrder)
-            {
-                var sub = pool.AddSubMenu(main, menuName, "Your " + menuName.ToLowerInvariant() + ".");
-                NewList(sub, menuName, null, true); // filled each time it opens (ownership changes)
-            }
+            AddWardrobeMenus(main);
             pool.RefreshIndex();
         }
 
@@ -391,8 +411,15 @@ namespace ClothingShop
             int slot = saveMenu.CurrentSelection;
             if (confirmSlot >= 0 && confirmSlot != slot) { confirmSlot = -1; FillOutfits(); }
             if (slot < 0 || slot >= OutfitSlots || outfitNames[slot] == null) return;
-            if (IsControlJustPressed(2, (int)Control.FrontendY)) TriggerEvent("pd_clothing:lua:outfit", "delete", slot, outfitNames[slot]);
-            else if (IsControlJustPressed(2, (int)Control.FrontendX)) TriggerEvent("pd_clothing:lua:outfit", "rename", slot, outfitNames[slot]);
+            // NativeUI disables the controls while its menu is up, so a disabled press counts too: reading only
+            // the enabled control never saw X, and Rename did nothing (feedback 2026-11-17).
+            if (Pressed(Control.FrontendY)) TriggerEvent("pd_clothing:lua:outfit", "delete", slot, outfitNames[slot]);
+            else if (Pressed(Control.FrontendX)) TriggerEvent("pd_clothing:lua:outfit", "rename", slot, outfitNames[slot]);
+        }
+
+        private static bool Pressed(Control c)
+        {
+            return IsControlJustPressed(2, (int)c) || IsDisabledControlJustPressed(2, (int)c);
         }
 
         /// <summary>An outfit was put on by Lua: take the look afresh (as on opening).</summary>
@@ -414,7 +441,7 @@ namespace ClothingShop
                 Menu = menu, MenuName = menuName, Group = group, Wardrobe = wardrobe,
                 PropSlot = PropSlotOf(menuName, group), Shot = ShotFor(menuName, group),
             };
-            if (wardrobe && menuName == "Accessories") list.PropSlot = -1; // three slots: no single "None" row
+            if (wardrobe && menuName == "Accessories" && group == null) list.PropSlot = -1; // every slot: no single "None" row
             lists[menu] = list;
             menu.OnListSelect += (sender, item, index) => OnSelect(list, item);
             menu.OnItemSelect += (sender, item, index) => { if (!(item is UIMenuListItem)) OnSelect(list, item); };
@@ -452,14 +479,14 @@ namespace ClothingShop
 
             if (list.PropSlot >= 0)
                 AddSpecial(list, Special.NoProp, "None", "Take it off.").PropSlot = list.PropSlot;
-            if (!list.Wardrobe && list.MenuName == "Accessories" && list.Group == "Gloves")
+            if (list.MenuName == "Accessories" && list.Group == "Gloves")
                 AddSpecial(list, Special.NoGloves, "None", "Take your gloves off.");
-            if (!list.Wardrobe && list.MenuName == "Accessories" && IsNeckGroup(list.Group))
+            if (list.MenuName == "Accessories" && list.Group != null && IsNeckGroup(list.Group))
                 AddSpecial(list, Special.NoNeck, "None", "Wear nothing at your neck.");
-            // Rockstar's mask menu has a "No Mask" row.
-            if (list.MenuName == "Masks" && (!list.Wardrobe || (committed != null && committed.MaskOn(catalog))))
+            // Rockstar's mask menu has a "No Mask" row (the wardrobe's too, mask on or not: feedback 2026-11-17).
+            if (list.MenuName == "Masks")
                 AddSpecial(list, Special.NoMask, "None", "Take your mask off.");
-            if (list.Wardrobe && list.MenuName == "Accessories" && committed != null)
+            if (list.Wardrobe && list.MenuName == "Accessories" && list.Group == null && committed != null)
             {
                 // One list for every kind of accessory: a way to take off each kind you have on.
                 if (!committed.PropEmpty(6)) AddSpecial(list, Special.NoProp, "No Watch", "Take your watch off.").PropSlot = 6;
@@ -487,7 +514,8 @@ namespace ClothingShop
             }
             foreach (var row in rows)
             {
-                row.List = new UIMenuListItem(row.Items[0].Name, Labels(row.Items), 0, "");
+                row.Wardrobe = list.Wardrobe;
+                row.List = new UIMenuListItem(row.Items[0].Name, Labels(row.Items, row.Wardrobe), 0, "");
                 list.Rows.Add(row);
                 list.Menu.AddItem(row.List);
             }
@@ -497,9 +525,16 @@ namespace ClothingShop
             list.Menu.RefreshIndex();
         }
 
-        private List<dynamic> Labels(List<Item> items)
+        private List<dynamic> Labels(List<Item> items, bool wardrobe)
         {
             var labels = new List<dynamic>();
+            if (wardrobe)
+            {
+                // In the wardrobe everything is owned: the arrows go through the colours, so they say which
+                // colour this is ("Owned" on every one made no sense: feedback 2026-11-17).
+                for (int n = 0; n < items.Count; n++) labels.Add(items.Count > 1 ? (n + 1) + "/" + items.Count : "-");
+                return labels;
+            }
             foreach (var i in items) labels.Add(owned.Contains(i.Key) ? "Owned" : Money(i.Price));
             return labels;
         }
@@ -538,7 +573,7 @@ namespace ClothingShop
                 return;
             }
             int index = Math.Max(0, Math.Min(row.List.Index, row.Items.Count - 1));
-            row.List.Items = Labels(row.Items);
+            row.List.Items = Labels(row.Items, row.Wardrobe);
             row.List.Index = index;
             var item = row.Items[index];
             row.List.Text = item.Name;
