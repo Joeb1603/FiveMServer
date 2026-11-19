@@ -134,7 +134,7 @@ PD.testFeatures = {
             'Bring a car (any car but an emergency vehicle) and drive into the garage door as the driver: their intro drives it in.',
             "Rockstar's story-mode menu and prices: performance, body parts, respray, wheels, lights and neons, plates, windows, horns.",
             'Highlighting a row shows it on the car; Enter buys (cash first, then bank); Backspace goes back; backing out of the first page drives out.',
-            'An owned car (bought at PDM) keeps what you buy in its garage record; a street car keeps it while it exists.',
+            'An owned car (from a car website or your garage) keeps what you buy in its saved record; a street car keeps it while it exists, and its performance parts go with it into a garage.',
             'Wanted: refused. A police car: refused.',
         },
     },

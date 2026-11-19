@@ -49,7 +49,7 @@ local function load()
                 rooms = { main = n(f[28]), main2 = n(f[29]), back = n(f[30]) },
                 door = vec3(n(f[31]), n(f[32]), n(f[33])),
                 dayFrom = n(f[34]), dayTo = n(f[35]),
-                safe = n(f[36]) > 0 and n(f[36]) or nil, safeKind = f[37] ~= '-' and f[37] or nil,
+                -- f[36], f[37]: the old safe columns, always empty (the safes went on 2026-11-18)
                 sign = f[38] and f[38] ~= '-' and f[38] or nil,           -- the shop's own name, where it has one
                 front = f[39] and n(f[39]) or nil,                        -- ours: a robber empties it from the front, this far out
                 looks = {}, boxes = {}, hides = {},

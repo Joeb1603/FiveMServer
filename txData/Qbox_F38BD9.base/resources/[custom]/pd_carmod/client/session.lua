@@ -119,7 +119,7 @@ local function holdCar(veh, held)
     -- The engine keeps running, as in theirs: neons (and lights) only show on a running car.
     SetVehicleEngineOn(veh, true, true, true)
     SetVehicleDoorsLocked(veh, held and 4 or 1)
-    LocalPlayer.state:set('invBusy', held, false)
+    LocalPlayer.state:set('invBusy', held, true)   -- replicated: the other shops' servers refuse a customer who is busy
 end
 
 local function place(veh, at)
@@ -230,7 +230,7 @@ local function finish(how)
     RenderScriptCams(false, false, 0, true, false)
     Carmod.doneWithText()
     if DoesEntityExist(s.veh) then holdCar(s.veh, false) end
-    LocalPlayer.state:set('invBusy', false, false)
+    LocalPlayer.state:set('invBusy', false, true)   -- replicated: the other shops' servers refuse a customer who is busy
     if how ~= 'stop' then DoScreenFadeIn(FADE_MS) else DoScreenFadeIn(0) end
     s.leftAt = GetGameTimer()
     Carmod.lastVisit = s

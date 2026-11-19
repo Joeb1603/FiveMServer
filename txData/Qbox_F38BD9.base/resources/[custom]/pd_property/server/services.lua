@@ -43,6 +43,27 @@ end
 
 -- ---- destroyed ------------------------------------------------------------------------------------------
 
+-- Written-off personal vehicles still in the world (the wreck): the insurance or the loss has been settled, so
+-- a wreck a client puts right again is nobody's and can't be saved, tracked or sold as a car (Garage.writtenOff).
+local writtenOff = {}   -- vehicle entity -> true
+function Garage.writtenOff(veh) return writtenOff[veh] == true end
+exports('writtenOff', function(veh) return writtenOff[veh] == true end)
+AddEventHandler('entityRemoved', function(entity) writtenOff[entity] = nil end)
+
+--- Can the server see it wrecked? The client reports IS_ENTITY_DEAD, which the server can't ask. An exploded car
+--- has no health left; a sunk one keeps its health (measured 2026-11-18: engine 989, body 991 at 13 m under the
+--- sea) and the server has no water natives.
+local function wrecked(veh)
+    return GetEntityHealth(veh) <= 0 or GetVehicleEngineHealth(veh) <= 0.0 or GetVehiclePetrolTankHealth(veh) <= 0.0
+end
+
+local function occupied(veh)
+    for seat = -1, 6 do
+        if GetPedInVehicleSeat(veh, seat) ~= 0 then return true end
+    end
+    return false
+end
+
 --- The owner's client saw its personal vehicle destroyed (bySelf: they destroyed it themselves).
 RegisterNetEvent('pd_property:server:pvDestroyed', function(netId, bySelf)
     local src = source
@@ -50,11 +71,33 @@ RegisterNetEvent('pd_property:server:pvDestroyed', function(netId, bySelf)
     local pv = citizenid and PV.of(citizenid)
     if not pv then return end
     local veh = NetworkGetEntityFromNetworkId(tonumber(netId) or 0)
-    if veh == 0 or veh ~= pv.entity then return end
+    if veh == 0 or veh ~= pv.entity or not DoesEntityExist(veh) then return end
+    -- The sync of the last hit can trail the client's event: a moment for the wreck to show.
+    local deadline = GetGameTimer() + 3000
+    while not wrecked(veh) and GetGameTimer() < deadline do
+        Wait(250)
+        if not DoesEntityExist(veh) then return end
+    end
+    if PV.of(citizenid) ~= pv then return end      -- settled meanwhile (a second report)
+    -- A wreck the server can see stays where it is, written off. One it can't (a sunk car, or a car that is fine
+    -- and a client that says otherwise) is removed once nobody sits in it: under water nobody sees it go, and a
+    -- false report can't leave its owner the car as well as the claim.
+    if not wrecked(veh) then
+        local car = veh
+        CreateThread(function()
+            local until_ = GetGameTimer() + 60000
+            while DoesEntityExist(car) and occupied(car) and GetGameTimer() < until_ do Wait(1000) end
+            if DoesEntityExist(car) then DeleteEntity(car) end
+        end)
+    end
     local row = MySQL.single.await('SELECT flags FROM pd_property_vehicles WHERE vehicle_id = ?', { pv.id })
     if not row then return end
     PV.forget(citizenid)
-    if DoesEntityExist(veh) then Entity(veh).state:set('pdPV', nil, true) end
+    writtenOff[veh] = true
+    if DoesEntityExist(veh) then
+        Entity(veh).state:set('pdPV', nil, true)
+        Entity(veh).state:set('vehicleid', nil, true)
+    end
     if has(row.flags, Garage.FLAG_INSURED) then
         local add = Garage.FLAG_DESTROYED + (bySelf == true and Garage.FLAG_MUST_PAY or 0)
         MySQL.query.await('UPDATE pd_property_vehicles SET flags = (flags & ~?) | ? WHERE vehicle_id = ?',

@@ -33,8 +33,6 @@ end
 local function robber(src, post, range)
     local player = exports.qbx_core:GetPlayer(src)
     if not player then return nil end
-    local meta = player.PlayerData.metadata
-    if meta.isdead or meta.inlaststand then return nil end
     local ped = GetPlayerPed(src)
     if ped == 0 or GetEntityHealth(ped) <= 0 then return nil end
     if #(GetEntityCoords(ped) - post.def.clerk.xyz) > (range or CLAIM_RANGE) then return nil end
@@ -62,10 +60,12 @@ end
 local function begin(post, src)
     local now = GetGameTimer()
     local factor = R[post.def.kind .. 'Cash'] or 1.0    -- clothes shops hold less than a store, gun shops more
-    -- A till that was emptied a moment ago has not filled up again yet.
+    -- A till that was emptied a moment ago has not filled up again yet (the bag and the first till by hand
+    -- share one register; the second register fills up on its own clock).
     local refill = post.takenAt and math.min(1.0, (now - post.takenAt) / R.cooldownMs) or 1.0
+    local refill2 = post.taken2At and math.min(1.0, (now - post.taken2At) / R.cooldownMs) or 1.0
     local rob = {
-        startedAt = now, by = src, factor = factor,
+        startedAt = now, by = src, factor = factor, refill = refill, refill2 = refill2,
         cash = math.floor(math.random(R.cashMin, R.cashMax) * factor * refill),   -- what the till holds
         phase = 0.0, shout = 0.0, fill = 0.0,
         aim = {},       -- src -> time of their last "aiming at him" report
@@ -103,7 +103,7 @@ local function sendStars(src, post)
     local ped = GetPlayerPed(src)
     if not player or ped == 0 then return end
     -- Not for somebody who died over it (they are back at the PD with a clean sheet) or is long gone.
-    if player.PlayerData.metadata.isdead or GetEntityHealth(ped) <= 0 or #(GetEntityCoords(ped) - post.def.clerk.xyz) > 150.0 then
+    if GetEntityHealth(ped) <= 0 or #(GetEntityCoords(ped) - post.def.clerk.xyz) > 150.0 then
         part.gone = true
         return
     end
@@ -131,9 +131,6 @@ local function raiseAlarm(post, reason, quick)
         local delay = math.random(math.floor(R.copDelayMin), math.floor(R.copDelayMax))
         if quick then delay = math.floor(delay * R.copDelayQuick) end
         rob.alarm = { at = GetGameTimer(), reason = reason, delay = delay }
-        if rob.by then
-            TriggerEvent('police:server:policeAlert', ('Store robbery: %s'):format(Rob.name(post.def)), nil, rob.by)
-        end
     end
     for src in pairs(rob.wanted) do sendStars(src, post) end
 end
@@ -308,16 +305,13 @@ function claims.shot(post, src, ped, what)
     if post.state == 'emptying' and near then
         local rob = post.rob
         rob.shout = math.min(MAX_SHOUT, rob.shout + R.shotShout)
-        rob.intimidated = true          -- he won't dare lie about the safe code later
         cue(post, 'hurry')
         Clerks.publish(post)
-    elseif post.state == 'handsup' and near then
-        if Rob.onIntimidated then Rob.onIntimidated(post, src, 'shot') end
     end
 end
 
 --- Shouting into the mic. `level` is their shout measure (0 quiet, 1 and more loud).
-function claims.shout(post, src, _, level)
+function claims.shout(post, _src, _, level)
     level = tonumber(level)
     if not level or level ~= level or level <= 0 then return end
     level = math.min(MAX_SHOUT, level)
@@ -327,8 +321,6 @@ function claims.shout(post, src, _, level)
             if level - rob.shout > 0.3 then cue(post, 'shout') end
             rob.shout = level
         end
-    elseif post.state == 'handsup' and level >= 0.5 then
-        if Rob.onIntimidated then Rob.onIntimidated(post, src, 'shout') end
     end
 end
 Rob.claims = claims
@@ -520,7 +512,15 @@ lib.callback.register('pd_robbery:tillStart', function(src, id)
     return true
 end)
 
---- One handful out of the till (their four grabs, each a quarter of 75% of what a clerk would have bagged).
+--- One handful out of a till by hand (their four grabs, each a quarter of 75% of what a clerk would have
+--- bagged), scaled by how far that register has filled up again since it was last emptied.
+local function handful(rob, refill)
+    local low = math.floor(R.cashMin * rob.factor * R.tillShare / R.tillGrabs + 0.5)
+    local high = math.floor(R.cashMax * rob.factor * R.tillShare / R.tillGrabs + 0.5)
+    local amount = math.min(math.random(low, high), math.floor(R.cashCap * rob.factor / R.tillGrabs))
+    return math.floor(amount * (refill or 1.0))
+end
+
 lib.callback.register('pd_robbery:tillGrab', function(src, id)
     local post = Clerks.posts[tonumber(id) or 0]
     local rob = post and post.rob
@@ -531,9 +531,7 @@ lib.callback.register('pd_robbery:tillGrab', function(src, id)
     if not player or #(GetEntityCoords(ped) - post.def.till.xyz) > R.tillRange then return false end
     rob.grabs, rob.lastGrab = rob.grabs + 1, now
     post.takenAt = now
-    local low = math.floor(R.cashMin * rob.factor * R.tillShare / R.tillGrabs + 0.5)
-    local high = math.floor(R.cashMax * rob.factor * R.tillShare / R.tillGrabs + 0.5)
-    local amount = math.min(math.random(low, high), math.floor(R.cashCap * rob.factor / R.tillGrabs))
+    local amount = handful(rob, rob.refill)
     if rob.grabs >= R.tillGrabs then
         post.till, rob.tillBy = 'empty', nil
         Clerks.publish(post)
@@ -584,9 +582,8 @@ lib.callback.register('pd_robbery:till2Grab', function(src, id)
     local now = GetGameTimer()
     if now - rob.lastGrab2 < 400 then return false end
     rob.grabs2, rob.lastGrab2 = rob.grabs2 + 1, now
-    local low = math.floor(R.cashMin * rob.factor * R.tillShare / R.tillGrabs + 0.5)
-    local high = math.floor(R.cashMax * rob.factor * R.tillShare / R.tillGrabs + 0.5)
-    local amount = math.min(math.random(low, high), math.floor(R.cashCap * rob.factor / R.tillGrabs))
+    post.taken2At = now
+    local amount = handful(rob, rob.refill2)
     if rob.grabs2 >= R.tillGrabs then
         rob.till2, rob.till2By = 'empty', nil
         Clerks.publish(post)

@@ -14,6 +14,7 @@ local queue = {}
 --- handlers: { select = fn(index, row), back = fn(), hover = fn(index, row) } (indexes from 1)
 --- opts: { noKeys = true } hides the help keys (a contact's menu while the phone is up).
 function Menu.open(id, title, rows, handlers, index, opts)
+    if not Menu.current then TriggerEvent('pd_interaction:client:close') end   -- the Interaction Menu goes first
     Menu.current = { id = id, title = title, rows = rows, handlers = handlers or {}, index = index or 1, opts = opts }
     local plain = {}
     for i, r in ipairs(rows) do

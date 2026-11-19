@@ -5,16 +5,7 @@
 -- mechanic's SHOP_SELL_REPAIR. The menu side is src/CarModShop/Repair.cs.
 
 local REPAIR_COST_MAX = 1250                      -- CARMOD_REPAIR_COST_MAX
--- IS_VEHICLE_A_SUPERMOD_MODEL: Benny's customs (and the arena cars) cost their tunables to repair.
-local SUPERMOD = {}
-for _, m in ipairs({ 'faction2', 'buccaneer2', 'chino2', 'moonbeam2', 'primo2', 'voodoo', 'tenf2', 'weevil2', 'brioso3',
-    'sentinel4', 'sabregt2', 'tornado5', 'virgo2', 'minivan2', 'slamvan3', 'faction3', 'sultanrs', 'banshee2', 'comet3',
-    'diablous2', 'fcr2', 'elegy', 'nero2', 'italigtb2', 'specter2', 'technical3', 'insurgent3', 'slamvan4', 'slamvan5',
-    'slamvan6', 'issi4', 'issi5', 'issi6', 'impaler2', 'impaler3', 'impaler4', 'deathbike', 'deathbike2', 'deathbike3',
-    'monster3', 'monster4', 'monster5', 'dominator4', 'dominator5', 'dominator6', 'bruiser', 'bruiser2', 'bruiser3',
-    'youga3', 'gauntlet5', 'yosemite3', 'manana2', 'peyote3', 'glendale2' }) do
-    SUPERMOD[GetHashKey(m)] = true
-end
+-- Benny's customs (and the arena cars) cost their tunables to repair: Carmod.isSupermodModel (shared/data.lua).
 local SUPERMOD_MULTI, SUPERMOD_SERVICE, SUPERMOD_MAX = 7.0, 650, 13000   -- flow_supermod_repair_value_multi etc.
 
 local function yes(v) return v == true or v == 1 end
@@ -60,7 +51,7 @@ function Carmod.repairCost(veh)
     end
     local audio = yes(Citizen.InvokeNative(0x588C47CEDF788E4C, veh, Citizen.ReturnResultAnyway())) and 50 or 0  -- IS_VEHICLE_AUDIBLY_DAMAGED
     local total = engine + tank + body + tyres + wash + windows + audio
-    if SUPERMOD[GetEntityModel(veh)] then
+    if Carmod.isSupermodModel(GetEntityModel(veh)) then
         total = math.floor(total * SUPERMOD_MULTI)
         if total > math.floor(4.0 * SUPERMOD_MULTI) then total = total + SUPERMOD_SERVICE end
         if total > SUPERMOD_MAX then total = SUPERMOD_MAX end
@@ -74,7 +65,7 @@ end
 --- Their repair row for the menu (after it opens, and after a repair).
 function Carmod.sendRepair(s)
     if Carmod.session() ~= s then return end
-    TriggerEvent('pd_carmod:cs:repair', Carmod.repairCost(s.veh), SUPERMOD[GetEntityModel(s.veh)] == true)
+    TriggerEvent('pd_carmod:cs:repair', Carmod.repairCost(s.veh), Carmod.isSupermodModel(GetEntityModel(s.veh)))
 end
 
 --- REPAIR_CARMOD_VEHICLE
@@ -92,7 +83,7 @@ AddEventHandler('pd_carmod:lua:repair', function(request, price)
     CreateThread(function()
         local s = Carmod.session()
         if not s then return end
-        local ok, r = lib.callback.await('pd_carmod:repair', false, Carmod.repairCost(s.veh), price, SUPERMOD[GetEntityModel(s.veh)] == true)
+        local ok, r = lib.callback.await('pd_carmod:repair', false, Carmod.repairCost(s.veh), price)
         if ok then
             repairCar(s.veh)
             s.bought = true

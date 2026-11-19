@@ -45,6 +45,8 @@ CreateThread(function()
                 dress(blip)
                 blipVeh = pv
             end
+        elseif not LocalPlayer.state.pdPVOut then
+            removeBlip()    -- none out (the server's pdPVOut): nothing to ask about
         elseif cid and GetGameTimer() - lastAsk > 2000 then
             -- Not streamed to us (far away, e.g. just claimed at the Mors Mutual lot): a blip where the server
             -- says it is, moved every 2 s, until the car itself streams in.

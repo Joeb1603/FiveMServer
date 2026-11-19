@@ -205,3 +205,19 @@ function Carmod.reaches(model, pid, kind)
     end
     return set[pid] == true
 end
+
+-- IS_VEHICLE_A_SUPERMOD_MODEL: Benny's customs (and the arena cars) cost their tunables to repair. Shared, so
+-- the server takes the repair's cap from the car itself rather than from the client (client/repair.lua).
+local SUPERMOD_MODELS = {}
+for _, m in ipairs({ 'faction2', 'buccaneer2', 'chino2', 'moonbeam2', 'primo2', 'voodoo', 'tenf2', 'weevil2', 'brioso3',
+    'sentinel4', 'sabregt2', 'tornado5', 'virgo2', 'minivan2', 'slamvan3', 'faction3', 'sultanrs', 'banshee2', 'comet3',
+    'diablous2', 'fcr2', 'elegy', 'nero2', 'italigtb2', 'specter2', 'technical3', 'insurgent3', 'slamvan4', 'slamvan5',
+    'slamvan6', 'issi4', 'issi5', 'issi6', 'impaler2', 'impaler3', 'impaler4', 'deathbike', 'deathbike2', 'deathbike3',
+    'monster3', 'monster4', 'monster5', 'dominator4', 'dominator5', 'dominator6', 'bruiser', 'bruiser2', 'bruiser3',
+    'youga3', 'gauntlet5', 'yosemite3', 'manana2', 'peyote3', 'glendale2' }) do
+    SUPERMOD_MODELS[joaat(m) & 0xFFFFFFFF] = true
+end
+
+function Carmod.isSupermodModel(hash)
+    return type(hash) == 'number' and SUPERMOD_MODELS[math.tointeger(hash) & 0xFFFFFFFF] == true
+end

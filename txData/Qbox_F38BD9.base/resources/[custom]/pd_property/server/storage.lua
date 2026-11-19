@@ -99,14 +99,17 @@ local function srcOf(citizenid)
 end
 Storage.srcOf = srcOf
 
---- The menu's list: name data for each car, its sale value, and the garages it could go to.
+--- The menu's list: name data for each car, its sale value (and why it can't be sold right now), and the
+--- garages it could go to.
 lib.callback.register('pd_property:storage', function(src)
     local citizenid = citizenidOf(src)
     if not citizenid then return nil end
+    local player = exports.qbx_core:GetPlayer(src)
     local cars = {}
     for _, c in ipairs(Storage.list(citizenid)) do
         cars[#cars + 1] = { id = c.id, model = c.model, hash = c.hash, plate = c.plate, cycle = c.cycle,
-                            value = LSC and LSC.recordValue(c) or 0 }
+                            value = LSC and LSC.recordValue(c) or 0,
+                            blocked = LSC and player and LSC.saleBlocked(player, c) or nil }
     end
     local garages = {}
     local list = Owned.get(citizenid)
@@ -162,15 +165,23 @@ lib.callback.register('pd_property:storageSwap', function(src, id, slot, display
 end)
 
 --- Sell a stored car at LSC's value (their GET_CARMOD_SELL_VALUE for a car of yours): the money to the bank.
+--- A car that wasn't bought on a website goes by LSC's once-every-48-minutes rule (LSC.saleBlocked).
 lib.callback.register('pd_property:storageSell', function(src, id)
     local citizenid = citizenidOf(src)
     id = tonumber(id)
     local car = citizenid and id and storedCar(citizenid, id)
-    if not car then return false, 'NOT_SAFE' end
+    if not car or not LSC then return false, 'NOT_SAFE' end
     local player = exports.qbx_core:GetPlayer(src)
-    local value = LSC and LSC.recordValue(car) or 0
+    if not player then return false, 'NOT_SAFE' end
+    local blocked = LSC.saleBlocked(player, car)
+    if blocked then return false, blocked end
+    local value = LSC.recordValue(car)
+    local undo = LSC.noteSale(player, car)
     local deleted = MySQL.update.await('DELETE FROM player_vehicles WHERE id = ? AND citizenid = ?', { id, citizenid })
-    if not deleted or deleted < 1 then return false, 'NOT_SAFE' end
+    if not deleted or deleted < 1 then
+        undo()
+        return false, 'NOT_SAFE'
+    end
     if value > 0 then player.Functions.AddMoney('bank', value, 'pd-property-storage-sale') end
     return true, value
 end)

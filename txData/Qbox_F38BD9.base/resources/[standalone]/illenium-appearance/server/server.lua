@@ -343,12 +343,8 @@ if Config.EnableJobOutfitsCommand then
     end)
 end
 
-lib.addCommand("reloadskin", { help = _L("commands.reloadskin.title") }, function(source)
-    TriggerClientEvent("illenium-appearance:client:reloadSkin", source)
-end)
-
-lib.addCommand("clearstuckprops", { help = _L("commands.clearstuckprops.title") }, function(source)
-    TriggerClientEvent("illenium-appearance:client:ClearStuckProps", source)
-end)
+-- pd_core: no /reloadskin or /clearstuckprops. Typed in a shop, the barber's chair or an apartment activity they
+-- put the saved look back over a preview or deleted what the player was holding (the phone, a bottle, the bong).
+-- Our resources save every look themselves. Original in backups/pre-pd-changes/.
 
 lib.versionCheck("iLLeniumStudios/illenium-appearance")

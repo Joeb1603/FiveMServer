@@ -13,6 +13,10 @@ local sessions = {}  -- source -> { shop, kind, net, model, citizenid, vehicleId
 local inShop = {}    -- shop id -> source of the driver being served
 local lastBuy = {}   -- source -> GetGameTimer() of the last purchase attempt
 local busy = {}      -- source -> true while a purchase is running
+-- A street car's parts bought here, as ox_lib properties (nothing is saved for it while it is nobody's). When it
+-- becomes a saved car (Benny's upgrade here, pd_property's Tracker or a garage), the parts that change how it
+-- drives come from this, not from the client's report: see Carmod.trustStreetProps.
+local streetParts = {}   -- vehicle entity -> properties
 
 -- ---- helpers ---------------------------------------------------------------------------------------
 
@@ -130,6 +134,9 @@ lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
     if car.refused then
         return false, car.refused == 'VEH_MODEL_FAIL_COP_VEHICLE' and "We don't touch emergency vehicles." or "We don't work on these.", car.refused
     end
+    -- A written-off personal vehicle put right again by a client is nobody's car (pd_property's services.lua).
+    local okW, wreck = pcall(function() return exports.pd_property:writtenOff(vehicle) end)
+    if okW and wreck then return false, "We don't work on these." end
     local record, vehicleId, mine = ownedRecord(vehicle, citizenid)
     if record and not mine then return false, "That's not your car. The owner has to bring it in.", 'VEH_MODEL_FAIL_PERSONAL' end
 
@@ -175,12 +182,18 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
         local record = exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
         local props = record and record.props or {}
         Carmod.applyToProps(props, Carmod.parseEffect(row.effect))
+        -- A car saved off the street keeps a list of what was really bought for it (Carmod.trustStreetProps).
+        if type(props.pdBought) == 'table' then Carmod.applyToProps(props.pdBought, Carmod.parseEffect(row.effect)) end
         local ok = record and pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
         if not ok then
             refund(src, account, s.kind)
             busy[src] = nil
             return false, 'The garage could not record the work. You were not charged.'
         end
+    else
+        local parts = streetParts[vehicle] or {}
+        Carmod.applyToProps(parts, Carmod.parseEffect(row.effect))
+        streetParts[vehicle] = parts
     end
     busy[src] = nil
     local cash, bank = money(src)
@@ -217,15 +230,16 @@ lib.callback.register('pd_carmod:upgrade', function(src, page, index, expectedPr
     end
 
     -- The old car's properties: the saved ones, else (a street car) the client's report, of which only the
-    -- fields their copy rules read are used.
+    -- fields their copy rules read are used, and its performance parts only as far as they were bought here.
     local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
-    local old = record and record.props or (type(reported) == 'table' and reported or {})
+    local old = record and record.props or Carmod.trustStreetProps(reported, streetParts[vehicle])
     old.plate = GetVehicleNumberPlateText(vehicle)
     local props = Carmod.convertProps(old, s.model, row.upgrade)
     if not props then
         busy[src] = nil
         return false, 'That is not sold for this car.'
     end
+    if type(old.pdBought) == 'table' then props.pdBought = old.pdBought end
 
     local account, why = pay(src, row.price, s.kind)
     if not account then
@@ -356,6 +370,19 @@ exports('partsValue', function(model, props)
     return math.floor(total * MOD_SALE_MODIFIER)
 end)
 
+--- pd_property: what a street car's client report can be believed of (Carmod.trustStreetProps, with the parts
+--- bought here for that car), before the car is saved as somebody's.
+exports('streetProps', function(vehicle, reported)
+    return Carmod.trustStreetProps(reported, streetParts[vehicle])
+end)
+
+--- pd_property's LSC Sell page: the parts bought here for a street car (its sale value counts only these).
+exports('streetParts', function(vehicle)
+    return streetParts[vehicle] or {}
+end)
+
+AddEventHandler('entityRemoved', function(entity) streetParts[entity] = nil end)
+
 --- pd_property's LSC pages: is this player in a Los Santos Customs visit with this car?
 exports('inVisit', function(src, net)
     local s = sessions[tonumber(src)]
@@ -401,7 +428,7 @@ local function payBankFirst(src, price, kind)
     return paid
 end
 
-lib.callback.register('pd_carmod:repair', function(src, cost, price, supermod)
+lib.callback.register('pd_carmod:repair', function(src, cost, price)
     local s = sessions[src]
     if not s then return false, 'You are not in the shop.' end
     cost, price = math.tointeger(tonumber(cost)), math.tointeger(tonumber(price))
@@ -410,6 +437,8 @@ lib.callback.register('pd_carmod:repair', function(src, cost, price, supermod)
     if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= GetPlayerPed(src) then
         return false, 'Your car is gone.'
     end
+    -- Their cap and multiplier go by the car's model (IS_VEHICLE_A_SUPERMOD_MODEL), checked here.
+    local supermod = Carmod.isSupermodModel(GetEntityModel(vehicle))
     local cap = supermod and SUPERMOD_REPAIR_MAX or REPAIR_MAX
     local floor = repairFloor(vehicle)
     if supermod then floor = math.floor(floor * 7.0) end

@@ -42,6 +42,18 @@ end
 
 local openMain, openStyle, openAccessories
 
+--- One of pd_property's menus is up (exit, buzzer, for-sale sign...): the Interaction Menu doesn't open over it.
+local function propertyMenuOpen()
+    if GetResourceState('pd_property') ~= 'started' then return false end
+    local ok, state = pcall(function() return exports.pd_property:menuState() end)
+    return ok and state ~= nil and state ~= 'closed'
+end
+
+-- pd_property opens one of its menus (walking into an exit or a buzzer): ours goes, so two never stack.
+AddEventHandler('pd_interaction:client:close', function()
+    if Menu.isOpen() then Menu.close() end
+end)
+
 -- ---- Kill Yourself -----------------------------------------------------------------------------------
 
 local function killNow()
@@ -328,13 +340,17 @@ local function openGarages(car, carIndex, s)
     })
 end
 
+-- LSC's CMOD_NOSELL3 in our words (their text block isn't loaded outside a pd_carmod visit).
+local SELL_LIMIT = "You can only sell one vehicle that wasn't bought on a website every 48 minutes."
+
 local function openCar(car, carIndex, s, confirming)
     local hasGarage = #s.garages > 0
     local rows = {
         { text = 'Move to Garage', enabled = hasGarage,
           desc = hasGarage and 'Put it in a garage spot. A car already there swaps into storage.' or 'You need a garage first.' },
-        { text = 'Sell', right = money(car.value),
-          desc = confirming and 'Select again to sell this vehicle.' or "Sell it for what Los Santos Customs would pay." },
+        { text = 'Sell', right = money(car.value), enabled = not car.blocked,
+          desc = car.blocked and SELL_LIMIT
+              or confirming and 'Select again to sell this vehicle.' or "Sell it for what Los Santos Customs would pay." },
     }
     Menu.open('storageCar', ('%s (%s)'):format(car.name, car.plate), rows, {
         select = function(i)
@@ -347,6 +363,10 @@ local function openCar(car, carIndex, s, confirming)
                     lib.notify({ description = ('Sold your %s for %s.'):format(car.name, money(value)), type = 'success' })
                     openStorage(1)
                 else
+                    if value == 'CMOD_NOSELL3' then
+                        car.blocked = value
+                        lib.notify({ description = SELL_LIMIT, type = 'error' })
+                    end
                     openCar(car, carIndex, s)
                 end
             end
@@ -477,7 +497,8 @@ CreateThread(function()
                 end
             end
         elseif IsControlJustPressed(0, INPUT_INTERACTION_MENU) and playerOk() and not LocalPlayer.state.invBusy
-            and not (GetResourceState('pd_phone') == 'started' and exports.pd_phone:onScreen()) then
+            and not (GetResourceState('pd_phone') == 'started' and exports.pd_phone:onScreen())
+            and not propertyMenuOpen() then
             I.cash = lib.callback.await('pd_interaction:cash', false)
             openMain(1)
         end

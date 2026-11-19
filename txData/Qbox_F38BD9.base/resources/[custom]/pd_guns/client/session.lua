@@ -28,7 +28,7 @@ local function setFrozen(ped, frozen)
     FreezeEntityPosition(ped, frozen)
     SetEntityInvincible(ped, frozen)
     SetPlayerControl(PlayerId(), not frozen, 0)
-    LocalPlayer.state:set('invBusy', frozen, false)
+    LocalPlayer.state:set('invBusy', frozen, true)   -- replicated: the other shops' servers refuse a customer who is busy
 end
 
 --- Ends the session. `how` = 'leave' (normal), 'abort' (death/logout: the other system owns the ped),

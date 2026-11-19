@@ -35,7 +35,7 @@ end
 local function setBusy(ped, busy)
     SetEntityInvincible(ped, busy)
     SetPlayerControl(PlayerId(), not busy, 0)
-    LocalPlayer.state:set('invBusy', busy, false)
+    LocalPlayer.state:set('invBusy', busy, true)   -- replicated: the other shops' servers refuse a customer who is busy
 end
 
 -- ---- hat, glasses and mask ----------------------------------------------------------------------------

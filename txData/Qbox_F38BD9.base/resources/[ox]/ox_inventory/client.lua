@@ -814,19 +814,8 @@ local function registerCommands()
 		end
 	})
 
-	for i = 1, 5 do
-		lib.addKeybind({
-			name = ('hotkey%s'):format(i),
-			description = locale('use_hotbar', i),
-			defaultKey = tostring(i),
-			onPressed = function()
-				-- pd_core: hotbar keys 1-5 work with the GTA weapon wheel on (was: if invOpen or EnableWeaponWheel or ...).
-				-- pd_core/client/gta.lua disables GTA's number-key weapon select so 1-5 only use the hotbar.
-				if invOpen or not invHotkeys or IsNuiFocused() then return end
-				useSlot(i)
-			end
-		})
-	end
+	-- pd_core: no hotbar keys 1-5 (the hotkey1-5 keybinds). The inventory only holds cash, and weapons are GTA's own
+	-- (the wheel), so 1-5 are GTA's number-key weapon select again, as in GTA Online.
 
 	registerCommands = nil
 end

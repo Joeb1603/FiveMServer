@@ -307,9 +307,31 @@ local function emptyDisplay(citizenid, slot, property, isCycle)
 end
 Garage.emptyDisplay = emptyDisplay
 
--- Their IS_VEHICLE_SUITABLE_FOR_PROPERTY, the parts that need the entity (the model rules are checked by
--- the client against their table): NPCs aboard, another player's personal vehicle or saved car.
+-- Their model rules (the client checks them first, by class): no aircraft, boats, trains or emergency
+-- vehicles. Checked here too, from the entity's type and qbx_core's category for the model.
+local REFUSED_TYPES = { boat = true, heli = true, plane = true, train = true, submarine = true, trailer = true, blimp = true }
+local REFUSED_CATEGORIES = { boats = true, helicopters = true, planes = true, trains = true, emergency = true }
+
+-- qbx_core's lookups answer the whole table for an unknown key: only an entry with a model counts.
+local function vehicleInfo(veh)
+    local info = exports.qbx_core:GetVehiclesByHash(GetEntityModel(veh))
+    return info and info.model and info or nil
+end
+
+--- Is it a bicycle (their bike brackets)? qbx_core's category where it knows the model, else the client's class.
+local function cycleOf(veh, class)
+    local info = vehicleInfo(veh)
+    if info then return info.category == 'cycles' end
+    return class == VEHICLE_CLASS_CYCLE
+end
+
+-- Their IS_VEHICLE_SUITABLE_FOR_PROPERTY, the parts that need the entity: the kind of vehicle, NPCs aboard,
+-- another player's personal vehicle or saved car.
 local function suitable(citizenid, veh)
+    if REFUSED_TYPES[GetVehicleType(veh) or ''] then return false, 'MP_PROP_IVD_VEH' end
+    if Garage.writtenOff and Garage.writtenOff(veh) then return false, 'MP_PROP_IVD_VEH' end
+    local info = vehicleInfo(veh)
+    if info and REFUSED_CATEGORIES[info.category] then return false, 'MP_PROP_IVD_VEH' end
     for seat = -1, 6 do
         local ped = GetPedInVehicleSeat(veh, seat)
         if ped ~= 0 and not IsPedAPlayer(ped) then return false, 'INV_VEH_GAR0' end
@@ -349,7 +371,7 @@ lib.callback.register('pd_property:driveIn', function(src, property, entrance, n
         local s, e = rangeOf(slot)
         if row and row.display and row.display >= s and row.display < e then display = row.display end
     end
-    display = display or emptyDisplay(citizenid, slot, property, class == VEHICLE_CLASS_CYCLE)
+    display = display or emptyDisplay(citizenid, slot, property, cycleOf(veh, class))
     if not display then return { ok = false, reason = 'FULL' } end
     pendingIn[src] = { property = property, slot = slot, display = display, vehicleId = id, net = netId,
                        props = type(props) == 'table' and props or {}, model = GetEntityModel(veh), at = GetGameTimer() }
@@ -359,6 +381,44 @@ end)
 local function modelName(hash)
     local info = exports.qbx_core:GetVehiclesByHash(hash)
     return info and info.model or nil
+end
+
+--- The car's wear, saved with it: health and dirt as the server sees them, broken windows and doors and
+--- burst tyres from the driver's report (whole numbers only). Returns `props`.
+function Garage.wear(veh, props, reported)
+    props.bodyHealth = math.floor(GetVehicleBodyHealth(veh) + 0.5)
+    props.engineHealth = math.floor(GetVehicleEngineHealth(veh) + 0.5)
+    props.tankHealth = math.floor(GetVehiclePetrolTankHealth(veh) + 0.5)
+    props.dirtLevel = math.floor(GetVehicleDirtLevel(veh) + 0.5)
+    for _, key in ipairs({ 'windows', 'doors', 'tyres' }) do
+        local list = type(reported) == 'table' and reported[key]
+        local clean = {}
+        if type(list) == 'table' then
+            for k, v in pairs(list) do
+                k = math.tointeger(tonumber(k))
+                if k and k >= 0 and k <= 16 and type(v) == 'number' then clean[k] = math.floor(v) end
+            end
+        end
+        props[key] = clean
+    end
+    return props
+end
+
+--- A street car's properties, to save when it becomes somebody's: the driver's report with its performance
+--- parts only as far as pd_carmod sold them for this car (its streetProps), and the plate the server sees.
+function Garage.streetProps(veh, reported)
+    local ok, props = pcall(function() return exports.pd_carmod:streetProps(veh, reported) end)
+    if not ok or type(props) ~= 'table' then
+        -- pd_carmod isn't running: nothing was bought for it, so it is stock where it counts.
+        props = {}
+        for k, v in pairs(type(reported) == 'table' and reported or {}) do props[k] = v end
+        for _, key in ipairs({ 'modEngine', 'modBrakes', 'modTransmission', 'modSuspension', 'modArmor', 'modNitrous' }) do
+            props[key] = -1
+        end
+        props.modTurbo, props.model, props.pdBought = false, nil, {}
+    end
+    props.plate = GetVehicleNumberPlateText(veh)
+    return Garage.wear(veh, props, reported)
 end
 
 --- The drive-in scene is over: save the car in its spot, take the car's players inside, sit the driver in it.
@@ -371,13 +431,19 @@ lib.callback.register('pd_property:arriveByCar', function(src)
     if not entry or entry.property ~= p.property then return { ok = false, reason = 'NOT_OWNER' } end
     local veh = NetworkGetEntityFromNetworkId(p.net)
     if veh == 0 or not DoesEntityExist(veh) then return { ok = false, reason = 'NOT_SAFE' } end
-    local props = p.props
-    props.plate = props.plate or GetVehicleNumberPlateText(veh)
+    local props
     local id = p.vehicleId
     if id then
+        -- One of ours: its record holds every part (pd_carmod writes what is bought into it), so only the
+        -- wear is taken from the car; a client's report can't add parts or change the plate.
+        local row = MySQL.single.await('SELECT mods FROM player_vehicles WHERE id = ? AND citizenid = ?', { id, citizenid })
+        if not row then return { ok = false, reason = 'NOT_SAFE' } end
+        local okDecode, saved = pcall(json.decode, row.mods or '{}')
+        props = Garage.wear(veh, okDecode and type(saved) == 'table' and saved or {}, p.props)
         MySQL.query.await('UPDATE player_vehicles SET mods = ?, state = 1, garage = ? WHERE id = ? AND citizenid = ?',
             { json.encode(props), 'pd_property', id, citizenid })
     else
+        props = Garage.streetProps(veh, p.props)
         local name = modelName(p.model) or tostring(p.model)
         local okCreate, created = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
             { model = name, citizenid = citizenid, garage = 'pd_property', props = props })

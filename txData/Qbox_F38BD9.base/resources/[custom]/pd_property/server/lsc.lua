@@ -23,10 +23,11 @@ local function citizen(src)
     return player, player and player.PlayerData.citizenid
 end
 
---- The car the player is in at LSC (pd_carmod's visit), by net id, with the player its driver.
+--- The car the player is in at LSC (pd_carmod's visit), by net id, with the player its driver. Not a written-off
+--- personal vehicle (services.lua).
 local function carOf(src, net)
     local veh = NetworkGetEntityFromNetworkId(tonumber(net) or 0)
-    if veh == 0 or not DoesEntityExist(veh) then return nil end
+    if veh == 0 or not DoesEntityExist(veh) or Garage.writtenOff(veh) then return nil end
     if GetPedInVehicleSeat(veh, -1) ~= GetPlayerPed(src) then return nil end
     if not exports.pd_carmod:inVisit(src, net) then return nil end
     return veh
@@ -49,7 +50,18 @@ local function modelOf(veh, record)
     return info and info.model and info.model:lower() or ''
 end
 
-local function sellValue(veh, record, props)
+--- The parts a saved car's sale counts: all of them for a car bought on a website (they came with it or were bought
+--- for it here); for a car saved off the street, only those bought for it (its pdBought list: the rest is the
+--- client's report of how it looked); a car saved before that list existed, all of them.
+local function partsBasis(record)
+    local props = record.props or {}
+    if record.price or type(props.pdBought) ~= 'table' then return props end
+    return props.pdBought
+end
+
+--- What LSC pays: the car, plus its fitted parts at half pd_carmod's prices. A street car's parts are only the
+--- ones pd_carmod sold for it (its streetParts), not whatever the client reports.
+local function sellValue(veh, record)
     local model = modelOf(veh, record)
     local v = values[model]
     local car
@@ -58,7 +70,12 @@ local function sellValue(veh, record, props)
     else
         car = v and v.sell or 0
     end
-    local parts = exports.pd_carmod:partsValue(model, record and record.props or props or {})
+    local bought = record and partsBasis(record)
+    if not bought then
+        local ok, parts = pcall(function() return exports.pd_carmod:streetParts(veh) end)
+        bought = ok and type(parts) == 'table' and parts or {}
+    end
+    local parts = exports.pd_carmod:partsValue(model, bought)
     return math.max(0, car + parts)
 end
 
@@ -68,7 +85,7 @@ function LSC.recordValue(record)
     local model = (record.model or ''):lower()
     local v = values[model]
     local car = record.price and math.floor(record.price * CAR_SALE_MODIFIER) or (v and v.sell or 0)
-    local ok, parts = pcall(exports.pd_carmod.partsValue, exports.pd_carmod, model, record.props or {})
+    local ok, parts = pcall(exports.pd_carmod.partsValue, exports.pd_carmod, model, partsBasis(record))
     return math.max(0, car + (ok and parts or 0))
 end
 
@@ -76,20 +93,36 @@ local function lastSale(player)
     return player.PlayerData.metadata and player.PlayerData.metadata.pd_last_car_sale or 0
 end
 
+--- Their CMOD_NOSELL3: a car that wasn't bought on a website sells once every 48 minutes, here or from
+--- vehicle storage (one clock for both). Returns the label, or nil when it may be sold.
+function LSC.saleBlocked(player, record)
+    if record and record.price then return nil end
+    if os.time() - lastSale(player) < STOLEN_SALE_GAP then return 'CMOD_NOSELL3' end
+end
+
+--- Starts that clock for a sale about to happen (before anything can yield, so two sales at once can't both
+--- pass the check). Returns a function that puts it back if the sale then fails.
+function LSC.noteSale(player, record)
+    if record and record.price then return function() end end
+    local before = lastSale(player)
+    player.Functions.SetMetaData('pd_last_car_sale', os.time())
+    return function() player.Functions.SetMetaData('pd_last_car_sale', before) end
+end
+
 --- What the two pages show for this car.
-lib.callback.register('pd_property:lscState', function(src, net, props)
+lib.callback.register('pd_property:lscState', function(src, net)   -- the client still sends its report of the car: not used (sellValue)
     local player, citizenid = citizen(src)
     local veh = player and carOf(src, net)
     if not veh then return nil end
     local record = recordOf(veh, citizenid)
     local model = modelOf(veh, record)
     local v = values[model]
-    local sell = sellValue(veh, record, props)
+    local sell = sellValue(veh, record)
     local sellBlocked
     if not record and sell < MIN_SELL then
         sellBlocked = 'CMOD_NOSELL5'
-    elseif not (record and record.price) and os.time() - lastSale(player) < STOLEN_SALE_GAP then
-        sellBlocked = 'CMOD_NOSELL3'
+    else
+        sellBlocked = LSC.saleBlocked(player, record)
     end
     return {
         tracker = { price = TRACKER_COST, fitted = record ~= nil },
@@ -132,7 +165,7 @@ lib.callback.register('pd_property:lscTracker', function(src, net, props)
     end
     if not display then return { ok = false, label = 'CMOD_FULLGAR' } end
     if not charge(player, TRACKER_COST) then return { ok = false, label = 'CMOD_AFF' } end
-    props = type(props) == 'table' and props or {}
+    props = Garage.streetProps(veh, props)
     local okCreate, id = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
         { model = model, citizenid = citizenid, garage = 'pd_property', props = props })
     if not okCreate or not id then
@@ -166,21 +199,29 @@ lib.callback.register('pd_property:lscInsure', function(src, net)
 end)
 
 --- Sell: the car is gone, the money in the bank.
-lib.callback.register('pd_property:lscSell', function(src, net, props)
+lib.callback.register('pd_property:lscSell', function(src, net)
     local player, citizenid = citizen(src)
     local veh = player and carOf(src, net)
     if not veh then return { ok = false, label = 'CMOD_INVALID' } end
     local record = recordOf(veh, citizenid)
     if not record and (Entity(veh).state.vehicleid or Entity(veh).state.pdPV) then return { ok = false, label = 'CMOD_NOSELL5' } end
-    local value = sellValue(veh, record, props)
+    local value = sellValue(veh, record)
     if not record and value < MIN_SELL then return { ok = false, label = 'CMOD_NOSELL5' } end
-    local bought = record and record.price
-    if not bought and os.time() - lastSale(player) < STOLEN_SALE_GAP then return { ok = false, label = 'CMOD_NOSELL3' } end
+    local blocked = LSC.saleBlocked(player, record)
+    if blocked then return { ok = false, label = blocked } end
+    local undo = LSC.noteSale(player, record)
     if record then
+        local deleted = MySQL.update.await('DELETE FROM player_vehicles WHERE id = ? AND citizenid = ?', { record.id, citizenid })
+        if not deleted or deleted < 1 then
+            undo()
+            return { ok = false, label = 'CMOD_INVALID' }
+        end
         if PV.of(citizenid) and PV.of(citizenid).id == record.id then PV.forget(citizenid) end
-        MySQL.query.await('DELETE FROM player_vehicles WHERE id = ? AND citizenid = ?', { record.id, citizenid })
     end
-    if not bought then player.Functions.SetMetaData('pd_last_car_sale', os.time()) end
+    if not DoesEntityExist(veh) then
+        undo()
+        return { ok = false, label = 'CMOD_INVALID' }
+    end
     DeleteEntity(veh)
     if value > 0 then player.Functions.AddMoney('bank', value, 'pd-property-lsc-sale') end
     -- A garage spot may have come free: stored cars move in.

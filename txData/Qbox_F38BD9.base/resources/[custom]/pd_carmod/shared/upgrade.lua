@@ -8,6 +8,35 @@
 -- The server works out the new car's properties with this, saves them, and the driver's client puts them on
 -- the new car, so both have the same car.
 
+-- The parts that change how a car drives, and its armour, as they are on a stock car. A client's report of a
+-- street car is believed for these only as far as this server sold them for that car (pd_carmod's record of a
+-- street car's purchases): a car saved from a report (Benny's upgrade, the Tracker, a garage) can't claim
+-- parts nobody paid for. The rest of a report (paint, wheels, body parts) is the car as the client sees it.
+Carmod.PERFORMANCE_STOCK = { modEngine = -1, modBrakes = -1, modTransmission = -1, modSuspension = -1, modArmor = -1,
+    modNitrous = -1, modTurbo = false }
+
+--- A street car's properties to save: the client's report with the performance parts from `bought`, no model, and
+--- `pdBought`: the parts bought for it here. The report's other parts keep the car's look, but only pdBought counts
+--- when the saved car is sold (pd_property's LSC sell value), and pd_carmod adds what is bought for it later.
+function Carmod.trustStreetProps(reported, bought)
+    local props = {}
+    if type(reported) == 'table' then
+        for k, v in pairs(reported) do props[k] = v end
+    end
+    for key, stock in pairs(Carmod.PERFORMANCE_STOCK) do
+        local v
+        if type(bought) == 'table' then v = bought[key] end
+        if v == nil then v = stock end
+        props[key] = v
+    end
+    props.model = nil
+    props.pdBought = {}
+    if type(bought) == 'table' then
+        for k, v in pairs(bought) do props.pdBought[k] = v end
+    end
+    return props
+end
+
 -- ox_lib's property names for the mod slots (lib.getVehicleProperties).
 Carmod.MOD_NAMES = {
     [0] = 'modSpoilers', 'modFrontBumper', 'modRearBumper', 'modSideSkirt', 'modExhaust', 'modFrame', 'modGrille',

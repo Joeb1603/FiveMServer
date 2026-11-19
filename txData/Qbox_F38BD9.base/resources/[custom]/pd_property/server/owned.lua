@@ -111,11 +111,27 @@ local function store(citizenid, slot, property, variation, value)
     return old
 end
 
---- A purchase, checked as theirs. `slot` is the one the player picked in their replace menu (or nil when
---- nothing is owned yet: slot 0). Returns true, or false and their failure reason (MPSFR_*).
-function Owned.buy(src, property, slot, variation)
+-- One purchase or sale per character at a time. Both wait on the database between taking the money and
+-- writing the slot, so two sent at once could otherwise both trade in (or sell) the same property.
+local busy = {}
+
+--- Runs fn(citizenid, ...) with the character's purchase lock held. Returns false, 'NOT_SAFE' when they
+--- already have one under way (or fn raised).
+local function locked(src, fn, ...)
     local citizenid = citizenidOf(src)
-    if not citizenid then return false, 'NOT_SAFE' end
+    if not citizenid or busy[citizenid] then return false, 'NOT_SAFE' end
+    busy[citizenid] = true
+    local ok, a, b = pcall(fn, src, citizenid, ...)
+    busy[citizenid] = nil
+    if not ok then
+        print(('^1[pd_property] %s^7'):format(tostring(a)))
+        return false, 'NOT_SAFE'
+    end
+    return a, b
+end
+Owned.locked = locked
+
+local function buy(src, citizenid, property, slot, variation)
     property, variation = tonumber(property), tonumber(variation) or 0
     if not property or not Prop.SOLD[property] then return false, 'NOT_SAFE' end
     if not variationOk(property, variation) then return false, 'NOT_SAFE' end
@@ -164,6 +180,12 @@ function Owned.buy(src, property, slot, variation)
     return true, { slot = slot, price = price, tradeIn = tradeIn, replaced = old and old.property or nil }
 end
 
+--- A purchase, checked as theirs. `slot` is the one the player picked in their replace menu (or nil when
+--- nothing is owned yet: slot 0). Returns true, or false and their failure reason (MPSFR_*).
+function Owned.buy(src, property, slot, variation)
+    return locked(src, buy, property, slot, variation)
+end
+
 -- ---- selling (ours: Online only has the trade-in) -------------------------------------------------------
 
 local SELL_COOLDOWN_MS = 2000
@@ -180,13 +202,9 @@ function Owned.sellInfo(citizenid, slot)
              moved = moved, stored = stored }
 end
 
---- Sell an owned slot for half what was paid (the trade-in value), to the bank. how: 'menu' (the owner
---- inside it, the Interaction Menu) or 'web' (Dynasty 8, from outside it). Anyone inside is walked out;
---- its cars go to free spots in the other garages, else into vehicle storage.
-function Owned.sell(src, slot, how)
-    local citizenid = citizenidOf(src)
+local function sell(src, citizenid, slot, how)
     slot = math.tointeger(tonumber(slot))
-    if not citizenid or not slot then return false, 'NOT_SAFE' end
+    if not slot then return false, 'NOT_SAFE' end
     local now = GetGameTimer()
     if lastSell[src] and now - lastSell[src] < SELL_COOLDOWN_MS then return false, 'NOT_SAFE' end
     local list = Owned.get(citizenid)
@@ -222,6 +240,13 @@ function Owned.sell(src, slot, how)
     Owned.publish(src)
     if Storage then Storage.fill(citizenid, src) end
     return true, { slot = slot, property = entry.property, price = price, moved = moved, stored = stored }
+end
+
+--- Sell an owned slot for half what was paid (the trade-in value), to the bank. how: 'menu' (the owner
+--- inside it, the Interaction Menu) or 'web' (Dynasty 8, from outside it). Anyone inside is walked out;
+--- its cars go to free spots in the other garages, else into vehicle storage.
+function Owned.sell(src, slot, how)
+    return locked(src, sell, slot, how)
 end
 
 lib.callback.register('pd_property:sellInfo', function(src, slot)
@@ -302,9 +327,8 @@ end, true)
 --- The interaction menu's Apartment Style (am_pi_menu_header.sch, ciPI_SUB_MENU_APT_VARIATION): the owner,
 --- inside their own custom apartment, buys another style at their GET_MP_PROPERTY_INTERIOR_VALUE (cash then
 --- bank, as NETWORK_CAN_SPEND_MONEY counts both; nothing back for the old one: COMPLETE_INTERIOR_PURCHASE).
-lib.callback.register('pd_property:buyStyle', function(src, variation)
+local function buyStyle(src, citizenid, variation)
     local inst = Instances and Instances.of(src)
-    local citizenid = Owned.citizenidOf(src)
     variation = math.tointeger(tonumber(variation))
     if not inst or not citizenid or inst.owner ~= citizenid or inst.members[src] ~= 'house' then return false, 'NOT_SAFE' end
     if not Prop.isCustom(inst.property) or not variation or not variationOk(inst.property, variation) then return false, 'NOT_SAFE' end
@@ -331,4 +355,8 @@ lib.callback.register('pd_property:buyStyle', function(src, variation)
     Instances.setVariation(inst, variation)
     Owned.publish(src)
     return true, price
+end
+
+lib.callback.register('pd_property:buyStyle', function(src, variation)
+    return locked(src, buyStyle, variation)
 end)

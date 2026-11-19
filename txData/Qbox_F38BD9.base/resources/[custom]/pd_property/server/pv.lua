@@ -5,7 +5,17 @@
 
 PV = {}
 
-local current = {}     -- citizenid -> { entity, id }
+local current = {}     -- citizenid -> { entity, id, src }
+
+--- Sets (or clears) a citizen's personal vehicle. The owner's player state bag pdPVOut says whether one is
+--- out, so their client only asks where it is (pd_property:pvWhere) while there is one.
+local function put(citizenid, pv)
+    local old = current[citizenid]
+    current[citizenid] = pv
+    local src = (pv or old or {}).src
+    if old and pv and old.src ~= pv.src and GetPlayerName(old.src) then Player(old.src).state:set('pdPVOut', nil, true) end
+    if src and GetPlayerName(src) then Player(src).state:set('pdPVOut', pv and true or nil, true) end
+end
 
 local function setFlag(id, flag, on)
     if on then
@@ -32,15 +42,15 @@ function PV.returnToGarage(citizenid, force)
     elseif DoesEntityExist(pv.entity) then
         Entity(pv.entity).state:set('pdPV', nil, true)    -- left with whoever sits in it
     end
+    put(citizenid, nil)
     setFlag(pv.id, Garage.FLAG_OUT, false)
     MySQL.query.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { pv.id })
-    current[citizenid] = nil
 end
 
 --- A saved car just came out of a garage as `entity`.
 function PV.taken(src, citizenid, record, entity)
     if current[citizenid] and current[citizenid].id ~= record.id then PV.returnToGarage(citizenid) end
-    current[citizenid] = { entity = entity, id = record.id, src = src }
+    put(citizenid, { entity = entity, id = record.id, src = src })
     setFlag(record.id, Garage.FLAG_OUT, true)
     MySQL.query.await('UPDATE player_vehicles SET state = 0, garage = ? WHERE id = ?', { 'pd_property', record.id })
     Entity(entity).state:set('pdPV', citizenid, true)
@@ -60,11 +70,11 @@ lib.callback.register('pd_property:pvWhere', function(src)
 end)
 
 --- No personal vehicle out any more (it was destroyed): forgotten, nothing deleted or flagged here.
-function PV.forget(citizenid) current[citizenid] = nil end
+function PV.forget(citizenid) put(citizenid, nil) end
 
 --- The car came back into a garage (driven in): no longer out.
 function PV.stored(citizenid, id)
-    if current[citizenid] and current[citizenid].id == id then current[citizenid] = nil end
+    if current[citizenid] and current[citizenid].id == id then put(citizenid, nil) end
     setFlag(id, Garage.FLAG_OUT, false)
     MySQL.query.await('UPDATE player_vehicles SET state = 1, garage = ? WHERE id = ?', { 'pd_property', id })
 end

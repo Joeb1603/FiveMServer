@@ -35,8 +35,6 @@ end
 function PD.firePlayerLoaded()
     TriggerServerEvent('QBCore:Server:OnPlayerLoaded')
     TriggerEvent('QBCore:Client:OnPlayerLoaded')
-    TriggerServerEvent('qb-houses:server:SetInsideMeta', 0, false)
-    TriggerServerEvent('qb-apartments:server:SetInsideMeta', 0, 0, false)
 end
 
 --- Put the logged-in character at the PD and finish the login.

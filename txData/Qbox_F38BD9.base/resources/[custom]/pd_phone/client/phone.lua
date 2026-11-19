@@ -105,6 +105,14 @@ local function menuOpen()
     return IsNuiFocused()
 end
 
+--- pd_property's script menus (exit, buzzer, for-sale sign, garage...): their Up is the phone key too. Only
+--- for taking the phone out: the Mechanic's and Mors Mutual's menus are pd_property menus shown during a call.
+local function propertyMenuOpen()
+    if GetResourceState('pd_property') ~= 'started' then return false end
+    local ok, menu = pcall(function() return exports.pd_property:menuState() end)
+    return ok and menu ~= nil and menu ~= 'closed'
+end
+
 -- Dev: keys pressed by code (tools/phone/drive.py), each taken once by the next check of that control.
 P.devKeys = {}
 
@@ -124,7 +132,7 @@ P.pressed = pressed
 --- not in a shop (invBusy), not in a menu, not browsing, logged in.
 local function mayTakeOut()
     local ped, pid = PlayerPedId(), PlayerId()
-    if not LocalPlayer.state.isLoggedIn or LocalPlayer.state.invBusy or menuOpen() then return false end
+    if not LocalPlayer.state.isLoggedIn or LocalPlayer.state.invBusy or menuOpen() or propertyMenuOpen() then return false end
     if P.browserOpen and P.browserOpen() then return false end
     if not IsPlayerPlaying(pid) or not IsPlayerControlOn(pid) or IsPedInjured(ped) or IsEntityDead(ped) then return false end
     if IsWarningMessageActive() or IsPauseMenuActive() then return false end

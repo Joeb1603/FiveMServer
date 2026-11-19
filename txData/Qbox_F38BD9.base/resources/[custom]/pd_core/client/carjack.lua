@@ -17,7 +17,13 @@ local function holdingPistol(ped)
     return weapon ~= joaat('WEAPON_UNARMED') and GetWeapontypeGroup(weapon) == GROUP_PISTOL
 end
 
---- The car the player could hold up: closest within reach of its driver's door, driven by an NPC, slow.
+-- Nobody holds up the law: cops (ped types 6 cop, 27 SWAT, 29 army, as client/police.lua), emergency and
+-- military vehicles (classes 18, 19), and anyone already fighting the player keep GTA's own reaction.
+local LAW_PED_TYPES = { [6] = true, [27] = true, [29] = true }
+local LAW_CLASSES = { [18] = true, [19] = true }
+
+--- The car the player could hold up: closest within reach of its driver's door, driven by an NPC who isn't
+--- the law, slow.
 local function target(ped)
     local pos = GetEntityCoords(ped)
     local best, bestD
@@ -26,7 +32,9 @@ local function target(ped)
         if d < 8.0 then
             local driver = GetPedInVehicleSeat(veh, -1)
             if driver ~= 0 and not IsPedAPlayer(driver) and not IsPedDeadOrDying(driver, true)
-                and GetEntitySpeed(veh) < MAX_SPEED and not IsThisModelABike(GetEntityModel(veh)) then
+                and GetEntitySpeed(veh) < MAX_SPEED and not IsThisModelABike(GetEntityModel(veh))
+                and not LAW_PED_TYPES[GetPedType(driver)] and not LAW_CLASSES[GetVehicleClass(veh)]
+                and not IsPedInCombat(driver, ped) then
                 local door = GetEntryPositionOfDoor(veh, 0)
                 local dd = #(door - pos)
                 if dd < REACH and (not bestD or dd < bestD) then best, bestD = veh, dd end

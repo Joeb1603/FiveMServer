@@ -29,7 +29,7 @@ local function respawnAtPd()
         ClearPedBloodDamage(ped)
         ResetPedMovementClipset(ped, 0.0)
         SetPlayerSprint(PlayerId(), true)
-        LocalPlayer.state.invBusy = false
+        LocalPlayer.state:set('invBusy', false, true)   -- replicated, as the shops set it
 
         Wait(250)
         PD.fadeIn(500)
