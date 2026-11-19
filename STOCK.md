@@ -1,0 +1,93 @@
+# Edits to stock Qbox and ox files
+
+Every edit is marked with a `pd_core:` comment, and the original is in `backups/pre-pd-changes/`.
+
+**What runs now (2026-11-18):**
+- **Stock:** `oxmysql`, `ox_lib`, `cfxlua-require`, `ox_inventory`, `qbx_core`, `qbx_vehicles`, `illenium-appearance`, `Renewed-Weathersync`, `bob74_ipl`, `screencapture`, `pma-voice`, and FiveM's `mapmanager` / `chat` / `spawnmanager` / `baseevents`.
+- **Ours:** everything in `[custom]`.
+- **Everything else is GTA's own:** the HUD and minimap (with their health and armour bars), dispatch, the 5-star cap, traffic and peds at full density.
+
+- **`server.cfg`:** empty join/quit chat messages, `qbx:acknowledge true`, empty `qbx:motd`, `ensure [custom]`, `rcon_password` + `set pd_devbridge true` (dev tooling, off in the example).
+- **`permissions.cfg`:** `add_ace resource.pd_core command.restart/stop/start allow` (test menu cooldown reset; `restart` alone is denied at its inner stop/start), `add_ace resource.pd_devbridge command allow` (dev bridge inbox).
+- **`ox.cfg`:**
+  - `inventory:weaponmismatch false`, so ped weapons aren't stripped.
+  - `inventory:keys ["I","K","F1"]`, so TAB is free for the weapon wheel.
+  - `inventory:suppresspickups 0`.
+  - `inventory:target false` (ox_target is gone); its `ox_target:*` lines removed.
+- **`qbx_core/config`:**
+  - `client.lua`: `useExternalCharacters = true`, `startingApartment = false`, `pauseMapText = 'Grand Theft Auto Online'` (the pause menu's title, as in Online; was "Powered by Qbox"), `discord.enabled = false` (no Qbox Discord rich presence). (`hasKeys` answers true by itself with no `qbx_vehiclekeys` running.)
+  - `server.lua`:
+    - `defaultNumberOfCharacters = 1`, `hungerRate = 0`, `thirstRate = 0`.
+    - `characterDataTables` lists only `playerskins`, `player_mails`, `player_outfits`, `player_vehicles`, `player_groups` and `players`. The `properties`, `bank_accounts_new` and `npwd_*` rows went with their resources; pd_*'s tables cascade on `players`.
+    - No keys or locks: `giveVehicleKeys` returns true, `setVehicleLock` does nothing, `persistence.lockState = 'unlock'`.
+    - No society accounts: `getSocietyAccount` returns 0 and `removeSocietyMoney` returns false.
+    - **No paychecks:** `sendPaycheck` does nothing (no money, no "received your paycheck").
+  - `shared.lua`: `defaultSpawn` = PD, `starterItems = {}`.
+- **`qbx_core/shared/jobs.lua` and `gangs.lua`:** only qbx_core's defaults, `unemployed` (paid 0) and `none`. The other jobs and gangs went on 2026-11-18 (nothing used them); the lists as they were are in `deprecated/resources/[qbx]/qbx_core/shared/`. qbx_core clears groups that no longer exist from `player_groups` at start (`qbx:cleanPlayerGroups`).
+- **`qbx_core/shared/vehicles.lua`:** the names of `faction2`, `sabregt2`, `virgo2` and `virgo3` set to GTA's own (qbx_core writes these names over the game's vehicle labels, so they show everywhere, Benny's menu included).
+- **`ox_lib/resource/settings.lua`:** notifications default to `top` (was `top-right`); a player's own choice in ox_lib's settings still wins.
+- **`ox_inventory`:**
+  - `data/shops.lua`: `return {}`, so there are no inventory shops. The 24/7 and liquor counters, YouTool, the police armoury, the medicine cabinet and the black market went with ox_target; Ammu-Nation is `pd_guns`.
+  - `data/items.lua`: only `money` (cash: qbx_core keeps it as this item, `inventory:accounts`).
+    - The other 113 items went on 2026-11-18 with the resources that used them: food and drink, drugs and weed, robbery tools and loot, licences and ID, the phone, radio, fireworks, diving gear and the rest.
+    - The full list as it was is in `deprecated/resources/[ox]/ox_inventory/data/items.lua`, and their 84 pictures in its `web/images/`.
+    - The characters' inventories were cleaned to cash and weapon items, after a dump.
+    - `data/weapons.lua` is untouched: ox_inventory works out the weapon wheel from it.
+  - `data/crafting.lua`: `return {}` (its debug bench made lockpicks; in `deprecated/` too).
+  - `ox.cfg`: `inventory:randomloot false` and empty `vehicleloot` / `dumpsterloot` (no loot in NPC cars or bins).
+  - **Boots, gloveboxes, bins** (2026-11-18):
+    - The boot opens with E. Standing behind a car whose boot can be opened, GTA's help text says "Press E to access the boot." (`modules/inventory/client.lua`, label `PD_INV_BOOT`; ox's own `CanAccessTrunk` decides).
+    - No gloveboxes (I and K opened them in the front seats; `server.lua` refuses one too).
+    - No searchable bins (the module lists no dumpster models; `server.lua` refuses a `dumpster` inventory).
+    - The K key (`inv2`, the secondary inventory) is gone with them: it only opened those and ox_target's stashes. I still opens the player's inventory, or a drop on the ground when standing on one.
+  - `data/licenses.lua`, `data/stashes.lua`, `data/evidence.lua`: `return {}` (2026-11-18): no weapon licence counter (it stood in the Adam's Apple Ammu-Nation and charged $5,000 for a licence nothing checks), no police or ambulance lockers, no Mission Row evidence locker. `ox.cfg`'s `inventory:police` is `[]`. The files as they were are in `deprecated/resources/[ox]/ox_inventory/data/`.
+  - `client.lua`: no hotbar keys 1-5 (the `hotkey1`-`hotkey5` keybinds are gone, 2026-11-18: the inventory only holds cash, and 1-5 are GTA's weapon select again). The F1 hotbar toggle no longer bails out when `EnableWeaponWheel` is on.
+  - **Keybinds renamed** (`inv` → `pd_inv`, `hotbar` → `pd_hotbar`):
+    - FiveM saves a player's key per command name, so a changed default never reaches anyone who already joined.
+    - Stock Qbox saved F2 (vMenu's noclip) and TAB (the weapon wheel).
+    - Do the same for any future key change; never ask players to rebind.
+- **`illenium-appearance/shared/config.lua`:**
+  - The 15 `type = "clothing"` stores removed from `Config.Stores` (pd_clothing runs clothing shops), and the 7 `type = "barber"` stores (pd_barber runs the barber shops).
+  - `Config.RCoreTattoosCompatibility = true` (pd_tattoo runs the tattoo parlours). This is illenium's own switch for an outside tattoo shop: it hides its tattoo stores, blips, zones and menu sections, and fires `rcore_tattoos:applyOwnedTattoos` after it resets decorations.
+  - `server/server.lua` (2026-11-18): no `/reloadskin` or `/clearstuckprops`. Typed in a shop, the barber's chair or an apartment activity they put the saved look back over a preview or deleted what the player held (the phone, a bottle, the bong).
+  - `Config.Stores`, `Config.ClothingRooms` and `Config.Outfits` are empty (2026-11-18): no plastic surgeon (it had a blip), no hidden tattoo stores, no Mission Row police locker room or job outfits. The config as it was is in `deprecated/resources/[standalone]/illenium-appearance/shared/config.lua`. The admin `/pedmenu` and all exports are unchanged.
+- **Removed stock resources.** Their history is in git; local copies in `deprecated/resources/` (gitignored), under their old bracket folders. Each batch's tables were dropped after a dump in `backups/db/`.
+  - **2026-11-16:**
+    - **Cars:** `qbx_vehicleshop` (PDM) and `qbx_vehiclesales` (Larry's): cars are bought on the websites (`pd_property`), as in Online. The vehicle shop's blocklist of Benny's custom models went with it: the websites only sell what their code lists.
+    - **Properties:** `qbx_properties` and `qbx_garages`. `pd_property` is GTA Online's apartments and garages; public parking, job garages and depots went too.
+    - **Jobs:** `qbx_police`, `qbx_ambulancejob` and `qbx_mechanicjob`.
+    - **Phone:** npwd, `qbx_npwd` and `[npwd-apps]`; `pd_phone` is the phone.
+      - npwd_qbx_mail was the only handler of `qb-phone:server:sendNewMail`, so those mails go nowhere.
+      - The `phone` item stays (ox_inventory's hooks call npwd inside `pcall`).
+  - **2026-11-18, the roleplay leftovers:**
+    - **City Hall:** `qbx_cityhall` with `qbx_idcard` and `MugShotBase64`.
+    - **Civilian jobs:** bus, garbage, taxi, tow, trucker, recycling, news, vineyard, diving and dive gear.
+    - **Menus and spawn:**
+      - `qbx_management` (the boss menu) and `mm_radio` (the walkie-talkie).
+      - `qbx_radialmenu` (the Z radial menu): car doors, windows, seats, extras, the boot, the clothing toggles and drug corner selling went with it.
+      - `qbx_spawn`.
+  - **2026-11-18, everything else stock:**
+    - **Robberies and crime:**
+      - The bank, jewellery, house and armoured truck robberies, with `mhacking`, `ultra-voltlab` and `ox_doorlock`.
+      - `xt-prison`, `qbx_drugs`, `qbx_weed`, `qbx_pawnshop`, `qbx_scrapyard`.
+      - `qbx_storerobbery` and `safecracker`: the store safes. `pd_robbery`'s hold-ups have no safe now.
+    - **Activities and gadgets:** lap and street races, fireworks, binoculars, car wash, `ox_fuel` (no fuel, as in Online), `qbx_seatbelt`, `vehiclehandler`, `qbx_density`, `scully_emotemenu`.
+    - **HUD, chat and admin:**
+      - `qbx_scoreboard`, `qbx_chat_theme`, `qbx_adminmenu`, `mana_audio`, `ox_target`.
+      - `loadscreen`: FiveM's own loading screen shows instead.
+      - `pillbox`: the `[assets]` folder went with it.
+      - `qbx_hud`: pd_core's `money.lua` shows GTA's own cash and bank instead.
+    - **Replaced by our code:**
+      - `qbx_medical`: `pd_core/client/death.lua` notices deaths itself.
+      - `qbx_vehiclekeys`: `qbx_core`'s config (above).
+      - `qbx_customs`: its gen9 paint files are in `pd_carmod`.
+      - `Renewed-Banking`: there are no ATMs or banks; money lives in `qbx_core`.
+      - `qbx_smallresources`: nothing was ported, because its modules only made the game less vanilla (dispatch and wanted cap, scenario and cop blacklists, AFK kick, crouch, tackle, stun, recoil, cruise, flip and push, vehicle radio, food items, teleports, the no-shuffle seat). GTA slides you into an empty driver seat again, so `pd_interaction`'s Driver Seat row went.
+    - **Tables dropped:** `bank_accounts_new`, `player_transactions`, `dealers`, `weed_plants`, `lapraces`, `xt_prison*`, `ox_doorlock` and every `npwd_*`.
+    - **Also gone:** FiveM's unused samples in `[cfx-default]` (`basic-gamemode` and its maps, `chat-theme-example`, `player-data`, `playernames`, `runcode`, `example-loadscreen`); only `mapmanager`, `spawnmanager` and `baseevents` are left there.
+    - **Left behind:** events other resources fire at removed ones (`police:server:policeAlert`, `qb-phone:server:sendNewMail`...) go nowhere.
+- **vMenu removed (2026-11-16).** It is off the server; the resource as it ran here, config and all, is in `backups/vmenu/resource/` (committed). To bring it back, move that folder to `[custom]/vMenu` and put `exec resources/[custom]/vMenu/config/permissions.cfg` back in `server.cfg` just before `ensure [custom]` (it must load before vMenu starts). Nothing of ours depended on it. What is kept:
+  - `config/permissions.cfg`: vMenu's settings (convars) and permission aces, which `server.cfg` used to exec. Weather and time sync off (Renewed-Weathersync owns them); permissions **on** (`vmenu_use_permissions true`) so single features could be removed: the Voice Chat menu (pma-voice owns voice) and Misc → Restore Appearance / Restore Weapons (they fought pd_core's respawn) are commented out; `vmenu_disable_spawning_as_default_character true`; the Time grants fixed from `group.everyone` to `builtin.everyone`; Weapon Loadouts granted only `Menu` + `Equip` (no "Equip on Respawn"). Its `add_principal ... group.admin` lines are vMenu's stock example IDs, not Joe's (his admin is in `server.cfg`). The originals are in `deprecated/pre-pd-changes/resources/[custom]/vMenu/`. It was vMenu v3.3.1, from `stuff-for-claude/vMenu`.
+  - `config/locations.json`: the `[Test] ...` teleports for each test-menu feature (the test menu has its own teleports).
+  - `pd_session_reset.lua`: deleted every `settings_*` KVP when vMenu started, so each session began on vMenu's defaults, and wrote `settings_neverWanted` as `False`. **vMenu's own default for "Never Wanted" is on**: with the key gone it cleared the wanted level every frame and dropped the wanted cap to 0. Bringing vMenu back without this script would kill wanted levels.
+  - `backups/vmenu/saves.json`: everything vMenu had saved in the game client on Joe's PC, grouped: 6 MP characters (`mp_ped_Joe`, `Joe2` (the default character), `Niko`, `female`, `old`, `online char`), one saved ped (`ped_me`), 6 saved vehicles, a pistol weapon loadout and the settings. vMenu kept these in client KVP (never the DB), and they stay there too (`%APPDATA%\CitizenFX\kvs`, a LevelDB store, keys `vMenu:<key>`). They were read in game with `StartFindExternalKvp('vMenu', '')` and `GetExternalKvpString` (the getter of the wrong type raises "bad cast"). JSON values are stored parsed: write them back as JSON text with `SetResourceKvp` from inside a resource named `vMenu`.
