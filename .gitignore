@@ -85,3 +85,9 @@ Desktop.ini
 
 # record.py frames and OBS state
 tools/fivem/frames/
+
+# Claude Code personal settings (the heist cloud fetch permission)
+.claude/settings.local.json
+
+# Heist tools: scratch output of fmmc.py load / roundtrip
+/tools/heist/work/

@@ -84,6 +84,10 @@ class Struct(dict):
         for key, value in dict(*args, **kwargs).items():
             self[key] = value
 
+    def blank(self):
+        """An empty value of the same kind, for `copied` (a typed struct keeps its type: tools/heist/fmmc.py)."""
+        return type(self)()
+
 
 class Vec(Struct):
     """A script VECTOR (<<x, y, z>>). A value: assigning or passing one makes a copy."""
@@ -106,7 +110,10 @@ def copied(value):
     if isinstance(value, Vec):
         return value.copy()
     if isinstance(value, Struct):
-        return type(value)({k: copied(v) for k, v in value.items()})
+        out = value.blank()
+        for k, v in value.items():
+            out[k] = copied(v)
+        return out
     return value
 
 
@@ -147,6 +154,14 @@ class _Return(Exception):
 
 class _Break(Exception):
     pass
+
+
+class _BreakLoop(Exception):
+    """BREAKLOOP: out of the REPEAT / FOR / WHILE it is in (their BREAK only leaves a SWITCH)."""
+
+
+class _Reloop(Exception):
+    """RELOOP: on to the loop's next turn."""
 
 
 def joaat(text: str) -> int:
@@ -234,7 +249,7 @@ def tokenize(text: str) -> list:
             value = value.upper() if value.upper() in ("IF", "ELIF", "ELSE", "ENDIF", "AND", "OR", "NOT", "TRUE", "FALSE",
                                                        "BREAK", "CASE", "RETURN", "SWITCH", "ENDSWITCH", "DEFAULT",
                                                        "REPEAT", "ENDREPEAT", "WHILE", "ENDWHILE", "FOR", "ENDFOR",
-                                                       "EXIT") else value
+                                                       "EXIT", "BREAKLOOP", "RELOOP", "TO") else value
         tokens.append((kind, value))
     return tokens
 
@@ -364,6 +379,9 @@ class Parser:
         if value == "BREAK":
             self.take()
             return ("break",)
+        if value in ("BREAKLOOP", "RELOOP"):
+            self.take()
+            return (value.lower(),)
         if value == "FALLTHRU":              # explicit fall-through into the next CASE: what SWITCH does anyway
             self.take()
             return ("do", ("num", 0))
@@ -375,18 +393,27 @@ class Parser:
             declared = []
             while True:
                 name = self.take()[1]
-                is_array = False
+                dims = []                    # each dimension's size expression (None: not given)
                 while self.at("["):
-                    is_array = True
+                    self.take()
+                    mark, size = self.i, None
+                    if not self.at("]"):
+                        try:
+                            size = self.expression()
+                        except (ScriptError, IndexError):
+                            self.i = mark
                     while not self.at("]"):
                         self.take()
                     self.take()
+                    dims.append(size)
+                is_array = bool(dims)
                 init = None
                 if self.at("="):
                     self.take()
                     init = self.expression()
+                # (name, init, kind, declared type, array depth): the last two for Script.typed
                 declared.append((name, init, "vec" if value.upper() == "VECTOR" and not is_array else
-                                 is_array or value[:1].islower() or "STRUCT" in value.upper()))
+                                 is_array or value[:1].islower() or "STRUCT" in value.upper(), value, dims))
                 if not self.at(","):
                     break
                 self.take()
@@ -586,6 +613,7 @@ class Script:
         self.script_globals = NameSet()  # names of script-level variables (not g_...) kept between calls
         self.calls = 0
         self.fallback = None             # (name, args) -> value for a call to nothing known (else an error)
+        self.typed = None                # (type name, array depth) -> a declared variable's starting value, or None
 
     def read_enums(self, text: str) -> None:
         """Every ENUM block: names count up from 0, or from wherever an entry says `= n`. And every
@@ -725,9 +753,14 @@ class Script:
             elif kind == "do":
                 self.value(s[1], env)
             elif kind == "declare":
-                for name, init, is_struct in s[1]:
-                    start = self.value(init, env) if init is not None else Vec() if is_struct == "vec" else \
-                        Struct() if is_struct else 0
+                for entry in s[1]:
+                    name, init, is_struct = entry[:3]
+                    start = None
+                    if init is None and self.typed is not None and len(entry) > 3:
+                        start = self.typed(entry[3], entry[4])      # the type's own starting value, or None
+                    if start is None:
+                        start = self.value(init, env) if init is not None else Vec() if is_struct == "vec" else \
+                            Struct() if is_struct else 0
                     env[name] = Cell({0: copied(start)}, 0)
             elif kind == "switch":
                 subject = self.value(s[1], env)
@@ -747,23 +780,45 @@ class Script:
                     pass
             elif kind == "repeat":
                 cell = self.cell(("name", s[2]), env)
-                for n in range(int(self.value(s[1], env))):
-                    cell.set(n)
-                    self.run(s[3], env)
+                try:
+                    for n in range(int(self.value(s[1], env))):
+                        cell.set(n)
+                        try:
+                            self.run(s[3], env)
+                        except _Reloop:
+                            pass
+                except _BreakLoop:
+                    pass
             elif kind == "for":
                 cell = self.cell(("name", s[1]), env)
-                for n in range(int(self.value(s[2], env)), int(self.value(s[3], env)) + 1):
-                    cell.set(n)
-                    self.run(s[4], env)
+                try:
+                    for n in range(int(self.value(s[2], env)), int(self.value(s[3], env)) + 1):
+                        cell.set(n)
+                        try:
+                            self.run(s[4], env)
+                        except _Reloop:
+                            pass
+                except _BreakLoop:
+                    pass
             elif kind == "while":
                 guard = 0
-                while self.value(s[1], env):
-                    self.run(s[2], env)
-                    guard += 1
-                    if guard > 100000:
-                        raise ScriptError("a WHILE loop didn't end")
+                try:
+                    while self.value(s[1], env):
+                        try:
+                            self.run(s[2], env)
+                        except _Reloop:
+                            pass
+                        guard += 1
+                        if guard > 100000:
+                            raise ScriptError("a WHILE loop didn't end")
+                except _BreakLoop:
+                    pass
             elif kind == "break":
                 raise _Break()
+            elif kind == "breakloop":
+                raise _BreakLoop()
+            elif kind == "reloop":
+                raise _Reloop()
 
     def cell(self, node, env: dict) -> Cell:
         if node[0] == "name":

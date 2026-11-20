@@ -1,0 +1,100 @@
+# Plan: GTA Online's 2015 heists (pd_mission + pd_heist)
+
+The full plan Joe approved on 2026-11-20 is in the session plan file; this file tracks where it stands.
+
+**Goal:** The Fleeca Job, Prison Break, Humane Labs Raid, Series A Funding and The Pacific Standard Job, with every setup and finale.
+- built from Rockstar's script source, with the Single Player Heists mod's data only where needed
+- playable by several players or with bots in any role
+- each run in its own routing bucket
+
+## Joe's decisions
+- **Starting:** Online's way. You need a high-end apartment. Lester calls in Online's order. You plan at the heist room board and invite the crew into the apartment.
+- **Wanted:** the stars stay hidden. The objective text says "Lose the cops" when Online's would.
+- **Bots:** they can fill any role, and they carry out the same mission rules players follow.
+- **Mission data:** the game's offline copies first, then an anonymous fetch from Rockstar's cloud (needs a permission rule from Joe), hand-built only for what's left.
+
+## Status
+- **M0 (probes): done.** The second client waits on Joe accepting FiveM's terms in the `-cl2` profile. Results below.
+- **Mission data: done.** All 33 of Rockstar's mission files are in `raw/cloud/missions/` (see "Data outcome").
+- **M1 (The Fleeca Job):**
+  - **M1.1 (the converter): done** (2026-11-20). `fmmc.py convert --all` runs their loader and saver on all 33 files: `missions/<root id>.json.gz` and `report.md`. No type mismatches; every value their saver writes back differently is one of their own conversions; every file key the loader leaves alone has its reason (see `tools/heist/CLAUDE.md`). It covers every heist, not just Fleeca.
+  - **Next: M1.2 then M1.3.** M1.2 is `rockstar.py` (the heist data that isn't in mission files: flow, Lester's calls, fees, payouts) and `build.py`. M1.3 is the engine core: `pd_mission` sessions, rules, entities, HUD, go to, deliver, kill.
+- **Interpreter changes** (`tools/clothing/rscript.py`, shared): `BREAKLOOP` / `RELOOP`, `To`, declared array sizes and type names, `Struct.blank()`. Every tool's Rockstar step was re-run afterwards (`clothing` gloves m, hats f and toplegs m; `guns`, `robbery`, `tattoo`, `barber`, `phone`, `property` with its activities and transitions): all answers unchanged. Two things showed up that predate this work, both left as committed:
+  - `tools/clothing/toplegs_m.json` is stale. The same run with the old interpreter gives the same new answer, which adds the refusals for trousers 202-234 (newer than build 3258, and not sold).
+  - `tools/robbery/rockstar.py` writes `rs_holdups.json` with `write_text`, so a re-run turns every line ending into CRLF (same content).
+
+## M0 results (2026-11-20, build 3889)
+
+### Offline copies: closed
+FiveM blocks the whole data-file native family. `DATAFILE_LOAD_OFFLINE_UGC`, `..._FOR_ADDITIONAL_DATA_FILE`, `DATAFILE_GET_FILE_DICT`, `DATAFILE_CREATE`, `DATAFILE_DELETE` and `DATAFILE_SELECT_ACTIVE_FILE` all fail with "native is blocked" (`tools/fivem/snippets/heist_ugc_probe.lua`). The controls, which are files known to ship, failed the same way, so it's the native that's blocked, not missing files. The game can't load its offline mission copies for us.
+
+The only other offline route is reading `update.rpf` (`common/data/ugc/`) directly. That needs CodeWalker, or our own RPF reader with the game's decryption keys. A third-party write-up says only 16 full creator missions ship there, so the 2015 heists probably don't. Not pursued unless the cloud fails.
+
+### Candidate IDs
+`python tools/heist/probe.py ids` lists 74 candidate content IDs from Rockstar's source, from four places:
+- the finales
+- the setup tables
+- `GET_ROOT_CONTENT_ID_FOR_PLANNING_MISSION`, whose comments hold a second ID for each setup, probably the published content ID
+- `net_heists_hardcoded.sch`
+
+These are what the cloud step will resolve.
+
+### Bucket probe: a heist bucket is a working world
+Run with `snippets/heist_bucket_probe.lua` on the server and `heist_bucket_client.lua` on the client, in bucket 23999:
+- **Ambient life:** comes back within seconds: 13 peds and 26 vehicles 8 s after entering, against 29 and 70 in bucket 0.
+- **Police:** 3 stars brought 11 police and 11 police cars within 200 m in 25 s. Dispatch works in a non-zero bucket.
+- **Server peds and ownership:** server-made peds in the bucket:
+
+  | Ped | Distance | Culling radius | Owner |
+  |---|---|---|---|
+  | NEAR | 250 m | default | player |
+  | FAR | 560 m | default | **none (-1)**, for the whole test |
+  | FARCULL | 560 m | `SetEntityDistanceCullingRadius(ped, 2000)` | player, at once |
+
+  So mission entities and bots stay simulated at range with a culling radius, as the plan assumed.
+
+### Mocap probe: heist cutscenes take our peds
+`snippets/heist_mocap_probe.lua` played `MPH_TUT_INT` (74.3 s) with the player's local `ClonePed` registered as `MP_1` and a freemode stand-in as `MP_2`. These are Rockstar's registrations: `CU_ANIMATE_EXISTING_SCRIPT_ENTITY` with flags 67, and `MP_3`/`MP_4` empty with `CU_DONT_ANIMATE_ENTITY`. Lester appears by himself. It started, played and ended cleanly, and the peds were removed.
+
+Without `SET_CUTSCENE_ORIGIN` it plays at its authored spot (camera around -25, -603, 100, by 4 Integrity Way), in a void, because that interior isn't loaded. M1 plays it in the leader's apartment with the origin from `Move_Heist_Cutscene_To_Heist_Apartment`, and the playback list per apartment kind, as Rockstar does.
+
+### Board probe: the planning-board movies draw in place
+`snippets/heist_board_probe.lua` follows their `MAINTAIN_HEIST_BACKGROUND_BOARD` call: `DRAW_SCALEFORM_MOVIE_3D`, scale <<1,1,1>>, world size <<4.025, 2.3, 1>> for the board and <<3.815, 2.27, 1>> for the map, rotation <<180, -180, 0>>. Positions are elements 142 and 143 of the high-end base shell, which match property 1's `house.heistplanning` and `tools/property/raw/elements.json`.
+
+In property 1's heist room, `heist_pre` (the pinned background board) and `heistmap_mp` (the blueprint map) appear where they belong on the wall, which is blank without them. No missed frames.
+
+### Second client: possible, waiting on Joe
+`FiveM.exe -cl2 +connect localhost:30120` starts a second instance with its own profile.
+1. On its first start it asks for the GTA V Legacy folder, because it found only GTA V Enhanced. Given `G:\Steam\steamapps\common\Grand Theft Auto V\GTA5.exe` (the main profile's `IVPath`), it starts its own game process.
+2. It then stops at FiveM's Terms of Service ("Creator Platform License Agreement", with "I Accept"). Behind other windows this looks like the known INIT_CORE hang, because the log stops at "Done running INIT_CORE init functions!".
+
+Accepting an agreement is Joe's to do, so it wasn't clicked. Not yet known: whether qbx_core accepts a second connection from the same Rockstar or Cfx account (same license identifier).
+
+## Data outcome
+| Missions | Route |
+|---|---|
+| All 26 (5 finales, 21 setups) | Offline: **blocked in FiveM**. **Cloud: all found** (33 files, see below). Hand-built: not needed |
+
+### Cloud (2026-11-20): every heist mission is still published
+`tools/heist/cloud.py` (anonymous: no sign-in, no cookies, one request a second; Joe's permission rule is in `.claude/settings.local.json`, gitignored):
+- **`resolve`:** asks `scapi.rockstargames.com/ugc/mission/details?title=gtav&contentId=ID` (headers `X-Requested-With`, `X-AMC`) about every candidate ID. 65 of the 74 resolved. The 9 that didn't are IDs that never existed (error 2004.109, mostly commented-out lines) or aren't IDs (5001.154: `sMissionHeaderVarsBlank`, and `IfUWqLSgyEapZzki83NBL`, a comment cut one character short).
+  - The answer names the **published copy** (`content.id`), which differs from the root ID in Rockstar's source. Its image URL gives the file's folder: `prod.cloud.rockstargames.com/ugc/gta5mission/<4 digits>/<published id>/`.
+  - It also carries the job page's map preview (`content.data.mission`: the sections with 2D positions only), not the mission.
+  - **Every copy is the PS3 one** (`platform: "ps3"`, created February-March 2015). The API ignores `&platform=pc`, and its search lists each Rockstar job once, on a mixed platform. The PC copies can't be had this way. The content should match (heists launched on PS3 first and PC got them at launch), but anything Rockstar changed only on later copies is missing.
+- **`list`:** HEAD requests (headers only) found the mission file at `0_0_en.json` (file 0, version 0, English) next to every image: **33 files, 2,980,573 bytes**, all `application/json`. Saved in `raw/cloud/list.json`.
+- The 33 = the 5 finales + the 28 entries of `GET_ROOT_CONTENT_ID_FOR_PLANNING_MISSION` (`FMMC_Cloud_loader.sch` cases 0-27). Five setups have two or three entries: Key Codes (cases 2, 3), EMP (5, 6), Wet Work (17, 18), Trash Truck (20-22) and Bikers (23-25). Which one a run plays is for each heist's milestone to find in their source.
+- **`fetch`:** saves each file byte for byte once it parses as JSON with a `mission` section, in `raw/cloud/missions/<published id>.json`. Joe OK'd the 33 downloads and they came down on 2026-11-20, all HTTP 200.
+
+### Converted (M1.1)
+`python -I tools/heist/fmmc.py convert --all`: see `tools/heist/CLAUDE.md` and `report.md`. Teams and rules per team, as their loader reads them: Fleeca 2 teams (11 and 13 rules), Prison Break 4 (17 / 14 / 17 / 14), Humane Labs 3 (15 / 15 / 17), Series A 2 (17 / 17), Pacific Standard 3 (11 / 10 / 6).
+
+### What a mission file holds
+Top level: `mission`, `meta` (the job page's summary: area names, vehicle models, the `mrule` rule-type list) and `debugOnlyVersion` (99). Every one of the 33 has the same 24 `mission` sections, the ones `PRAISE_MISSON_DATA` reads: `gen`, `rule`, `endcon`, `ene`, `veh`, `obj`, `goto`, `kill`, `prop`, `dprop`, `dhprop`, `door`, `cover`, `zone`, `weap`, `cuts`, `mocap`, `ddtrig`, `ddblip`, `vhrls`, `usj` and `dtmp`/`dtmp2`/`dtmp3`.
+
+They are the real files, not previews. The Fleeca finale (`_T5Vz_ZV2kiIdfzRP3fJYQ`):
+- `ene`: 35 peds, `veh`: 29 vehicles, `obj`: 10 objects, each with a 3D `loc` and `head`
+- `gen`: 536 keys (min 2 players, 2 teams, the start point)
+- `endcon`: 339 keys, the per-team rule data
+
+## Next
+M1.1: the converter (`fmmc.py`, Rockstar's loaders under `rscript.py`) on The Fleeca Job's three files (`zgQt8r6ozkKPTEuFmgq5Qw` Scope Out, `IfUWqLSgyEapZzki83NBLw` Kuruma, `_T5Vz_ZV2kiIdfzRP3fJYQ` finale), with the round-trip check. Then the engine core (M1.3).
