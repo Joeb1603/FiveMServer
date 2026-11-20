@@ -2,14 +2,32 @@
 
 -- Random cops, distant sirens and the 5-star cap are GTA's defaults. qbx_smallresources (removed) used to
 -- switch them off; this keeps them on whatever another resource does.
+local maxWanted, maxWantedBy = 5, nil
+
 CreateThread(function()
     while true do
         SetCreateRandomCops(true)
         SetCreateRandomCopsNotOnScenarios(true)
         SetCreateRandomCopsOnScenarios(true)
         DistantCopCarSirens(true)
-        SetMaxWantedLevel(5)
+        SetMaxWantedLevel(maxWanted)
         Wait(10000)
+    end
+end)
+
+-- Another resource of ours can hold the max wanted level below 5 for a while (pd_mission: a heist rule with no
+-- police). `nil` gives it back; so does the holder stopping.
+exports('policeOverride', function(max)
+    maxWantedBy = max and GetInvokingResource() or nil
+    maxWanted = max and math.max(0, math.min(5, math.floor(max))) or 5
+    SetMaxWantedLevel(maxWanted)
+    return true
+end)
+
+AddEventHandler('onClientResourceStop', function(res)
+    if res == maxWantedBy then
+        maxWanted, maxWantedBy = 5, nil
+        SetMaxWantedLevel(5)
     end
 end)
 

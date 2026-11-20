@@ -15,6 +15,8 @@ local TICK_MS = 250
 local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a ped (on foot or in a vehicle)
 local GOTO_PED_RANGE = 5.0
 local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
+local VEHICLE_DROP_RANGE = 8.0      -- a vehicle delivered to a vehicle: this close on the map, any height
+local LOSE_GRACE_MS = 3000          -- a rule that ends once the cops are lost waits this long for them to be given
 
 -- ---- state ---------------------------------------------------------------------------------------------------
 
@@ -237,6 +239,11 @@ end
 local function atDrop(s, team, r, entity)
     local d = Rules.drop(s, team, r)
     if not d then return false end
+    if d.type == Mission.DROP.VEHICLE and GetEntityType(entity) == 2 then
+        -- A vehicle delivered to a vehicle (the Fleeca finale's Kuruma to the Cargobob): under or beside it.
+        local to = d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
+        return to ~= nil and to ~= false and flat(GetEntityCoords(entity), GetEntityCoords(to)) <= math.max(d.radius, VEHICLE_DROP_RANGE)
+    end
     if d.type == Mission.DROP.VEHICLE then
         local veh = GetVehiclePedIsIn(entity, false)
         if d.vehicle >= 0 then return veh ~= 0 and veh == s:entity('vehicles', d.vehicle) end
@@ -397,6 +404,33 @@ function Rules.work(s, src, i, what)
     end
 end
 
+-- ---- lose the cops ---------------------------------------------------------------------------------------------
+
+--- Their CURRENT_OBJECTIVE_LOSE_COPS, for a rule with the lose-wanted setting: 'wanted' while someone who counts
+--- (the team, or every team with the coop bit) has a wanted level, which holds the rule's objectives up and
+--- shows "Lose the Cops"; 'lost' when the rule is one that ends once nobody is (ciBS_RULE_WANTED_END_OBJ) and
+--- they were wanted on it, or the grace time passed with nobody wanted. Each client shares its level as the
+--- player state bag pdWanted (pd_core).
+function Rules.loseCops(s, team, r)
+    local w = s.mission.teams[team + 1].wanted
+    w = w and w[r + 1]
+    if not w or not w.lose then return false end
+    local wanted = false
+    for src, info in pairs(s.members) do
+        if (w.coop or info.team == team) and (Player(src).state.pdWanted or 0) > 0 then wanted = true end
+    end
+    s.wantedSeen[team] = s.wantedSeen[team] or {}
+    if wanted then
+        s.wantedSeen[team][r] = true
+        return 'wanted'
+    end
+    if w.endOnLost then
+        local since = GetGameTimer() - (s.ruleAt and s.ruleAt[team] or GetGameTimer())
+        if s.wantedSeen[team][r] or since > w.delay + LOSE_GRACE_MS then return 'lost' end
+    end
+    return false
+end
+
 -- ---- teams moving each other on ---------------------------------------------------------------------------------
 
 --- The team's current rule has reached its midpoint (their iObjectiveMidPointBitset): its objective is held.
@@ -475,7 +509,20 @@ function Rules.tick(s)
                 passRule(s, t, r)
                 r = s.rule[t]
             end
-            if r < Mission.MAX_RULES then
+            local losing = r < Mission.MAX_RULES and Rules.loseCops(s, t, r)
+            if losing == 'lost' then
+                s:log('team %d rule %d: the cops are lost', t, r)
+                passRule(s, t, r)
+                r = s.rule[t]
+                losing = false
+            end
+            if s.losing[t] ~= (losing == 'wanted') then
+                s.losing[t] = losing == 'wanted'
+                s:broadcast()
+            end
+            if r < Mission.MAX_RULES and losing == 'wanted' then
+                allDone = false                      -- nothing of this rule completes while the team is wanted
+            elseif r < Mission.MAX_RULES then
                 allDone = false
                 local all = true
                 for _, ob in ipairs(Rules.objectivesFor(s, t)) do

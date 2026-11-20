@@ -24,6 +24,7 @@ client_scripts {
     'client/peds.lua',
     'client/respawn.lua',
     'client/tasks.lua',
+    'client/police.lua',
 }
 
 files {

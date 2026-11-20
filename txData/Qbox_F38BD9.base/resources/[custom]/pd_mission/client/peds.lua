@@ -50,6 +50,31 @@ local function follow(ped, mine)
     end
 end
 
+local seated = {}                   -- ped -> put in its vehicle once (it may get out later by itself)
+
+--- A ped the mission places in a vehicle (their iVehicle / iVehicleSeat) is put there once, by whoever owns it.
+local function seat(ped, i)
+    local d = M.mission and M.mission.peds[i + 1]
+    if seated[ped] or not d or (d.vehicle or -1) < 0 then return end
+    local v = M.entity('vehicles', d.vehicle)
+    if not v then return end
+    seated[ped] = true
+    if not IsPedInVehicle(ped, v, false) then SetPedIntoVehicle(ped, v, d.seat or -1) end
+end
+
+--- A stand-in until mission pilots fly: a helicopter the mission places in the air stays there, rotors turning
+--- (the Fleeca finale's Cargobob, which their pilot holds over the road).
+local function hover(v, i)
+    local d = M.mission and M.mission.vehicles[i + 1]
+    if not d or d.type ~= 'heli' or Entity(v).state.pdMissionHover then return end
+    local found, ground = GetGroundZFor_3dCoord(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 0.0, false)
+    if found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
+    FreezeEntityPosition(v, true)
+    SetVehicleEngineOn(v, true, true, false)
+    SetHeliBladesFullSpeed(v)
+    Entity(v).state:set('pdMissionHover', true, true)
+end
+
 CreateThread(function()
     while true do
         local s = M.state
@@ -67,14 +92,19 @@ CreateThread(function()
                     if NetworkHasControlOfEntity(ped) then
                         behave(ped, info, collector)
                         follow(ped, collector == me)
+                        seat(ped, i)
                     else
                         applied[ped] = nil
                     end
                 end
             end
+            for idx in pairs(s.net.vehicles) do
+                local v = M.entity('vehicles', tonumber(idx))
+                if v and NetworkHasControlOfEntity(v) then hover(v, tonumber(idx)) end
+            end
             Wait(500)
         else
-            applied = {}
+            applied, seated = {}, {}
             Wait(1000)
         end
     end

@@ -1,6 +1,6 @@
 # Heists (GTA Online's 2015 heists: `pd_mission` + `pd_heist`, in progress)
 
-The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: The Fleeca Job, Prison Break, Humane Labs Raid, Series A Funding and The Pacific Standard Job, every setup and finale, built from Rockstar's script source and their own mission files, playable by several players or with bots, each run in its own routing bucket. So far: the probes (M0), the mission files and their conversion (M1.1), the heist data their code holds (M1.2), and the engine core (`[custom]/pd_mission`, M1.3), with which Scope Out and Kuruma pass solo in game. Lives and respawns (M1.4) pass in the game, and two players on two teams get through the Fleeca finale's bank section (masks, cameras, crowd control and a stand-in for the drill). `pd_heist` so far holds only the payout (checked against their answers); Lester, the boards and the launch are still to come.
+The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: The Fleeca Job, Prison Break, Humane Labs Raid, Series A Funding and The Pacific Standard Job, every setup and finale, built from Rockstar's script source and their own mission files, playable by several players or with bots, each run in its own routing bucket. So far: the probes (M0), the mission files and their conversion (M1.1), the heist data their code holds (M1.2), and the engine core (`[custom]/pd_mission`, M1.3), with which Scope Out and Kuruma pass solo in game. Lives and respawns (M1.4) pass in the game, and two players on two teams can pass the Fleeca finale (with stand-ins for the hack, the drill, the cutscenes and the Cargobob's flight). `pd_heist` so far holds only the payout (checked against their answers); Lester, the boards and the launch are still to come.
 
 | File | Job |
 |---|---|
@@ -70,6 +70,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 | `client/main.lua` | The state the server sends (`M.state`), the start (black screen, teleport, collision, fade in), the end, the cutscene stand-in, death → server. Dev export `devState()` |
 | `client/hud.lua` | GTA's own objective line (`BeginTextCommandPrint`), blips with GPS routes (yellow to go to, blue for friends and vehicles, red to kill), coronas at locations and drop-offs, `MP_BIG_MESSAGE_FREEMODE` with their pass and fail sounds |
 | `client/tasks.lua` | What the player does for the rules that aren't "be somewhere": the mask (E puts on the Scruffy Balaclava, mask 37, and whether a mask is worn is told to the server; the mask from before comes back when the run ends), mission objects seen broken (told once each; objects some team must destroy are given 30 health by their owner, state bag `pdMissionFragile`), and the hold that stands in for a minigame (E for 10 s within 2 m, a `DRILL` bar) |
+| `client/police.lua` | The rule's police settings on each player's own client (`team.wanted[rule]`, their `PROCESS_WANTED_CHANGE_FOR_OBJECTIVE` cut down): `suppress` (no police: the level goes once the rule's `delay` is up and the max wanted level is held at 0 through pd_core's `policeOverride`), `set` / `add` / `force` (given once the delay is up; `set` only raises), `cantLose` (the level comes back if it drops). Dev export `devPolice()` |
 | `client/respawn.lua` | Holds pd_core's respawn while a run has the player (`takeRespawn`). On the server's `respawn`: the fall is seen for 2.5 s, fade, back on their feet at a safe spot 20-40 m from where they fell (a road node failing that), `respawnDone`, fade in |
 | `client/bars.lua` | Online's bottom-right bars (the game's `timerbars` texture): the lives left, under their label `MBOX_LIVES0`. Timers come later |
 | `client/peds.lua` | On the client that owns each mission ped, re-applied every 500 ms: a relationship group per their relation (`PD_MISSION_LIKE` / `DISLIKE` / `HATE` against `PLAYER`), and a collected ped joins its collector's ped group (follows, gets in their vehicle). The collector asks for control of it |
@@ -83,10 +84,13 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
   - `KILL`: peds and vehicles by their health; an object once a member's client reports it broken or at 0 health (only taken for an object a team has to destroy right now)
   - `PROTECT` and `CROWD_CONTROL`: never done by themselves; the rule ends on its timer or when another team moves it on. Crowd control's fear meter isn't built, so it can't be failed
   - `LEAVE_LOCATION`: done when nobody of the team is inside
+  - a vehicle delivered to a vehicle (drop-off type `VEHICLE` on a vehicle objective: the Kuruma to the Cargobob): within 8 m of it on the map, any height
   - `GET_MASKS`: done when everyone on the team wears a mask
   - `MINIGAME` on an object: a 10 s hold stands in (the server checks the player is within 4 m and at least 9 s passed)
   - `SCRIPTED_CUTSCENE`: a 3 s fade stands in until M1.6
 - **Anything else** logs `rule type X on Y is not built yet` once and waits: pass it with `pd_mission skip <player>`.
+- **Lose the cops** (their `CURRENT_OBJECTIVE_LOSE_COPS`): on a rule with the lose-wanted setting, nothing completes while someone who counts is wanted (the team, or every team with the coop bit), and the objective text is their `MC_LOSE_COPS`; a rule with `endOnLost` ends once nobody is. The server reads each player's level from the state bag `pdWanted` (pd_core). Not tested live (the Fleeca finale only has it on its first two rules, where nobody is wanted).
+- **Mission peds in vehicles and helicopters:** a ped the mission places in a vehicle is seated there once by its owner. A helicopter placed in the air is frozen there with its rotors on (state bag `pdMissionHover`): a stand-in until pilots fly.
 - **Fails:** an entity the current rule needs is destroyed; a rule timer runs out when the rule says so. Otherwise a timer passes the rule.
 - **Spawns:** by their `iAssociatedSpawn` mode against the team's rule (`OFF` always, `ON` from the rule, `ON_COLLECTION` after it, `ON_OBJECTIVE_ONLY` at it). Other modes don't spawn yet. Cleanup releases an entity once its cleanup team reaches `iCleanupObjective` and no player is within `iCleanupRange`. A released entity is deleted only when the run closes.
 - **The start:** each team starts beside its first rule's objective (Scope Out and Kuruma start by Eclipse Towers, where theirs were made), until the board and the apartment launch come in.
@@ -94,7 +98,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
   - From the test menu (Heists > "Heist mission, solo (engine test)": Scope Out, Kuruma or the finale), or `python tools/fivem/rcon.py "pd_mission start 1 hK5OgJk1BkinXGGXghhTMg"`.
   - Server state: `devexec --target server` with `exports.pd_mission:devState(GetPlayers()[1])`. Client state: `devexec` with `exports.pd_mission:devState()`.
   - Move to the next objective with `mission_goto`, real keys with `input.py`.
-  - Tested 2026-11-20 with two game copies, one player per team, on the Fleeca finale (`33TxqLipLUintwlU_YDzMg`): rules 0 to 7 (team 0) and 0 to 9 (team 1): Lester's factory, the Kuruma to the bank with every "wait" rule ended by the other team, masks on with a real E press in each copy, into the bank, the four cameras shot out, crowd control ended by the drill, the drill hold. The getaway and the Cargobob ending were not run. Dev snippets: `mission_seat.lua` (seat a player in a mission vehicle and move it), `mission_shoot_objects.lua` (a pistol round at each object to destroy).
+  - Tested 2026-11-20 with two game copies, one player per team, on the Fleeca finale (`33TxqLipLUintwlU_YDzMg`), in two runs. First run, rules 0 to 7 (team 0) and 0 to 9 (team 1): Lester's factory, the Kuruma to the bank with every "wait" rule ended by the other team, masks on with a real E press in each copy, into the bank, the four cameras shot out, crowd control ended by the drill, the drill hold. Second run (skipped to the getaway with the dev skip): no police until both are in the Kuruma, then 2 stars on each player; at the pick-up area the level went and the max wanted level was 0; the Cargobob hovered there with its pilot; the Kuruma parked under it ended the delivery, the last rule's 5 s ran out and the run **passed** for both teams, masks off and max wanted back at 5. No single run went from start to pass without the skip. Dev snippets: `mission_seat.lua` (seat a player in a mission vehicle and move it), `mission_shoot_objects.lua` (a pistol round at each object to destroy).
   - Tested 2026-11-20: Scope Out passed all 13 rules (Lester's car, collect Lester, the Fleeca bank, the factory, the Granger into the leader's garage) and Kuruma all 6 (the angled-area drops). The texts change as Online's ("Get in **Lester's car**.", "Take **Lester** to the **Fleeca Bank**.").
 - **Found the hard way:**
   - **The server reads a new ped's or vehicle's health as 0** until its owner first syncs it, so the run failed at once ("peds 0 destroyed"). Health only counts once it has been seen above 0, and objects (no health on the server) only by being deleted.
@@ -102,6 +106,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
   - **S in a car is reverse:** to stop, let go of W.
   - **A location is one place for every team:** their `GET_LOCATION_VECTOR` reads `vLoc[0]`; the other teams' slots are zero in these files (team 1 had nowhere to go).
   - **A script-made camera never breaks apart:** `hei_prop_bank_cctv_01` made by the server starts at 1000 health and `HasObjectBeenBroken` stays false, so a pistol would need about 40 rounds. Objects to destroy are set to 30 health instead (one or two rounds).
+  - **`SuppressLosingWantedLevelIfHiddenThisFrame` has no name in this runtime** (calling it killed the police thread, and with it every later rule's police settings). The "can't lose the cops" rule sets the level again when it drops instead.
   - **Place a test player on the ground beside an object** (`GetGroundZFor_3dCoord`), not at an offset from it: the first try ended 18 m away.
 
 ## Known issues
@@ -109,11 +114,11 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 - **Tunables are their script defaults**, not Online's live cloud values (Pacific on Hard is held at $1.5M by the default maximum take).
 - **Engine, not built yet** (later milestones in `PLAN.md`):
   - checkpoints, quick restart and spectating; the mission's own respawn points (a respawn is near where the player fell)
-  - the rules' police settings and "Lose the cops"
+  - the rules' fake wanted level (`iFakeWantedLevel`), wanted levels given by a rule's bounds, the Easy / Hard one-star difference, no-helicopter rules
   - scripted cutscenes (a fade stands in) and mocaps
   - peds' aggro, tasks and idle animations: they only stand with their relationship
   - the real minigames (a hold stands in), the hack on the drive to the bank, crowd control's fear meter, the vault door
-  - the Fleeca finale's ending: its last rule ("Drive under the Cargobob", a protect rule) only ends in their end cutscene, so the run can't pass yet without the dev skip
+  - the Fleeca finale's ending as theirs: the Cargobob flying along the road and lifting the Kuruma, and their end cutscene (`MPH_TUT_EXT`). Now the Cargobob hovers where it is placed and the run ends on the last rule's 5 s timer
   - bots
   - the start at the leader's apartment
 - **The end deletes every mission entity**, including a mission car a player still sits in.

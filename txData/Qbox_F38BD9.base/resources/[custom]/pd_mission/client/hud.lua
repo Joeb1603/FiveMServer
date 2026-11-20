@@ -130,7 +130,8 @@ local function refreshText()
             local r = s.rule + 1
             local held = holder(s)
             t = team.text[r] or ''
-            if held == 'me' and (team.text1[r] or '') ~= '' then t = team.text1[r]
+            if s.loseCops then t = GetLabelText('MC_LOSE_COPS')             -- theirs, while the team is wanted
+            elseif held == 'me' and (team.text1[r] or '') ~= '' then t = team.text1[r]
             elseif held == 'team' then t = (team.text2[r] or '') ~= '' and team.text2[r] or (team.text1[r] or '') ~= '' and team.text1[r] or t end
         end
     end

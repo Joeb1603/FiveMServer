@@ -209,6 +209,7 @@ class Builder:
                 # (ciObjProgBS_MoveOnTeamMidpoint_T0 + team) or only that very rule (..._MoveOnlyWhenTeamOnSpecificRule_T0)
                 "progress": [[ec["iObjectiveProgressionLogic"][r][o] for o in range(TEAMS)] for r in range(n)],
                 "progressBits": per_rule("iObjectiveProgMidPointBitset"),
+                "wanted": [self.wanted(ec, r) for r in range(n)],
                 # their GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION: the menu choice as milliseconds (0: no limit)
                 "timeLimitMs": [self.time_ms(ec["iObjectiveTimeLimitRule"][r]) for r in range(n)],
                 "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],
@@ -217,6 +218,29 @@ class Builder:
                 "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
                 "timeLimit": per_rule("iObjectiveTimeLimitRule"), "wantedReq": per_rule("iWantedLevelReq"),
                 "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset")}
+
+    def wanted(self, ec, r) -> dict:
+        """A rule's police settings (their PROCESS_WANTED_CHANGE_FOR_OBJECTIVE and CURRENT_OBJECTIVE_LOSE_COPS):
+        set / add: the wanted level given once the rule's delay is up (their iWantedChange menu value through
+        GET_WANTED_CHANGE_FROM_MENU_SELECTION: SET_0..5, UP_1..5, DOWN_1..4; set is -1 for none), force (stars,
+        whatever the level was), suppress (no police at all on this rule), lose (the rule waits while the team is
+        wanted), endOnLost (the rule ends once they aren't), coop (every team's wanted level counts), cantLose."""
+        e = self.script.enums
+        change = ec["iWantedChange"][r]
+        out = {"set": -1, "add": 0, "force": ec["iWantedForce"][r], "delay": max(ec["iWantedDelay"][r], 0)}
+        if e["FMMC_WANTED_RULE_SET_0"] <= change <= e["FMMC_WANTED_RULE_SET_5"]:
+            out["set"] = change - e["FMMC_WANTED_RULE_SET_0"]
+        elif e["FMMC_WANTED_RULE_UP_1"] <= change <= e["FMMC_WANTED_RULE_UP_5"]:
+            out["add"] = change - e["FMMC_WANTED_RULE_UP_1"] + 1
+        elif e["FMMC_WANTED_RULE_DOWN_1"] <= change <= e["FMMC_WANTED_RULE_DOWN_4"]:
+            out["add"] = -(change - e["FMMC_WANTED_RULE_DOWN_1"] + 1)
+        bits = ec["iRuleBitset"][r] & 0xFFFFFFFF
+        out["suppress"] = bool((ec["iSurpressWantedBitset"] & 0xFFFFFFFF) >> r & 1)
+        out["lose"] = bool((ec["iLoseWantedBitset"] & 0xFFFFFFFF) >> r & 1)
+        out["endOnLost"] = bool(bits >> e["ciBS_RULE_WANTED_END_OBJ"] & 1)
+        out["coop"] = bool(bits >> e["ciBS_RULE_WANTED_COOP_TEAMS_OBJ"] & 1)
+        out["cantLose"] = bool(bits >> e["ciBS_RULE_CANT_LOSE_WANTED"] & 1)
+        return out
 
     def lives_mode(self, options: int) -> str:
         e = self.script.enums
