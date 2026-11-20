@@ -1,0 +1,261 @@
+-- The heists as a character plays them, Online's way: Lester offers the next one once you own an apartment with a
+-- planning room, you pay its entry fee and play its setups from the board there with whoever is in the apartment,
+-- then the finale; each mission pays as their payout functions say (payout.lua). Progress is per character
+-- (table pd_heist_progress): which heist is on, whether its fee is paid, the setups done, completions.
+--
+-- Stand-ins for now: Lester's offer is a message from him, not a call; the board is a menu (client/main.lua); the
+-- delays before each offer are not applied; cuts are their defaults (the leader can't change them yet).
+
+local order = Heist.data.strands           -- in Lester's order
+local progress = {}                        -- citizenid -> { heist, paid, offered, done = { root = true }, setups = { root... }, leader = { finale root = n }, crew = { root = n } }
+local runs = {}                            -- pd_mission session id -> { leader = citizenid, root, crew = { [src] = citizenid } }
+local planning                             -- property id (number) -> true, for the apartments with a planning room
+
+local function cidOf(src)
+    local player = exports.qbx_core:GetPlayer(src)
+    return player and player.PlayerData.citizenid
+end
+
+local function save(cid)
+    MySQL.prepare.await('INSERT INTO pd_heist_progress (citizenid, state) VALUES (?, ?) ON DUPLICATE KEY UPDATE state = VALUES(state)',
+                        { cid, json.encode(progress[cid]) })
+end
+
+local function load(cid)
+    if progress[cid] then return progress[cid] end
+    local raw = MySQL.scalar.await('SELECT state FROM pd_heist_progress WHERE citizenid = ?', { cid })
+    local p = raw and json.decode(raw) or {}
+    p.heist = p.heist or 1
+    p.done, p.leader, p.crew = p.done or {}, p.leader or {}, p.crew or {}
+    progress[cid] = p
+    return p
+end
+
+--- Their board plays one of each variant group at random (Choose_Prep_Mission_Variations_To_Play_From_Downloaded_
+--- Data): chosen once per go at a heist, kept until its finale is passed.
+local function setupsOf(p)
+    if p.setups and p.setupsOf == p.heist then return p.setups end
+    local strand, groups, list = order[p.heist], {}, {}
+    for _, setup in ipairs(strand.setups) do
+        if setup.variant and setup.variant >= 0 then
+            local g = groups[setup.variant]
+            if not g then
+                g = { at = #list + 1, roots = {} }
+                groups[setup.variant] = g
+                list[g.at] = false
+            end
+            g.roots[#g.roots + 1] = setup.root
+        else
+            list[#list + 1] = setup.root
+        end
+    end
+    for _, g in pairs(groups) do list[g.at] = g.roots[math.random(#g.roots)] end
+    p.setups, p.setupsOf = list, p.heist
+    return list
+end
+
+local function finaleReady(p)
+    for _, root in ipairs(setupsOf(p)) do
+        if not p.done[root] then return false end
+    end
+    return true
+end
+
+local function ownsPlanningRoom(src)
+    if not planning then
+        planning = {}
+        local data = json.decode(LoadResourceFile('pd_property', 'data/property.json'))
+        for id, prop in pairs(data.properties) do
+            local at = prop.house and prop.house.vheistplanninglocate
+            if at and (at.x ~= 0 or at.y ~= 0) then planning[tonumber(id)] = true end
+        end
+    end
+    for _, owned in ipairs(Player(src).state.pdOwned or {}) do
+        if planning[owned.p] then return true end
+    end
+    return false
+end
+
+--- Lester's offer: once per heist, to a character who owns an apartment with a planning room.
+local function offer(src)
+    local cid = cidOf(src)
+    if not cid then return end
+    local p = load(cid)
+    if p.offered == p.heist or not ownsPlanningRoom(src) then return end
+    p.offered = p.heist
+    save(cid)
+    TriggerClientEvent('pd_heist:client:lester', src, order[p.heist].name)
+end
+
+--- The leader at their own board: the instance they are in, or nil and why.
+local function atOwnBoard(src)
+    local cid = cidOf(src)
+    local inst = cid and exports.pd_property:instanceMembers(src)
+    if not inst then return nil, 'You need to be in your apartment.' end
+    if inst.owner ~= cid then return nil, 'Only the owner of the apartment can plan a heist here.' end
+    if not ownsPlanningRoom(src) then return nil, 'This apartment has no planning room.' end
+    return inst, cid
+end
+
+lib.callback.register('pd_heist:board', function(src)
+    local inst, cid = atOwnBoard(src)
+    if not inst then return nil, cid end
+    local p = load(cid)
+    local strand = order[p.heist]
+    local setups = {}
+    for _, root in ipairs(setupsOf(p)) do
+        setups[#setups + 1] = { root = root, name = Heist.missions[root].name, done = p.done[root] == true }
+    end
+    local crew = {}
+    for _, member in ipairs(inst.members) do crew[#crew + 1] = { src = member, name = GetPlayerName(member) } end
+    local firstTime = (p.leader[strand.root] or 0) == 0
+    return {
+        name = strand.name, finale = { root = strand.root, name = Heist.missions[strand.root].name, ready = finaleReady(p) },
+        setups = setups, crew = crew, paid = p.paid == true,
+        fee = firstTime and strand.feeFirstTime or strand.entryFee,
+        take = Heist.missions[strand.root].cashValue,
+    }
+end)
+
+local DIFFICULTY = { easy = true, normal = true, hard = true }
+
+--- Their default cuts: two players 60 / 40, otherwise 15 each for the crew and the rest to the leader (at most 70).
+local function cuts(crew, leader)
+    local out, n = {}, #crew
+    for _, src in ipairs(crew) do
+        if src ~= leader then out[src] = n == 2 and 40 or 15 end
+    end
+    out[leader] = n == 2 and 60 or math.min(70, 100 - 15 * (n - 1))
+    return out
+end
+
+lib.callback.register('pd_heist:launch', function(src, root, difficulty)
+    local inst, cid = atOwnBoard(src)
+    if not inst then return false, cid end
+    if not DIFFICULTY[difficulty] then return false, 'Pick a difficulty.' end
+    local p = load(cid)
+    local strand = order[p.heist]
+    local isFinale = root == strand.root
+    local isSetup = false
+    for _, setup in ipairs(setupsOf(p)) do
+        if setup == root then isSetup = true end
+    end
+    if not isFinale and not isSetup then return false, 'That mission is not on the board.' end
+    if isFinale and not finaleReady(p) then return false, 'Finish the setups first.' end
+    for _, member in ipairs(inst.members) do
+        if exports.pd_mission:inMission(member) then return false, 'Someone is already on a mission.' end
+    end
+    if not p.paid then
+        local fee = (p.leader[strand.root] or 0) == 0 and strand.feeFirstTime or strand.entryFee
+        if fee > 0 then
+            local player = exports.qbx_core:GetPlayer(src)
+            local bank, cash = player.PlayerData.money.bank or 0, player.PlayerData.money.cash or 0
+            if bank + cash < fee then return false, ('You need $%d to set up this heist.'):format(fee) end
+            local fromBank = math.min(bank, fee)
+            if fromBank > 0 then exports.qbx_core:RemoveMoney(src, 'bank', fromBank, 'heist setup cost') end
+            if fee - fromBank > 0 then exports.qbx_core:RemoveMoney(src, 'cash', fee - fromBank, 'heist setup cost') end
+        end
+        p.paid = true
+        save(cid)
+    end
+    local crew, crewCids = {}, {}
+    crew[1] = src                                   -- the leader first: team 0, and pd_mission's leader
+    for _, member in ipairs(inst.members) do
+        if member ~= src then crew[#crew + 1] = member end
+    end
+    for _, member in ipairs(crew) do
+        crewCids[member] = cidOf(member)
+        exports.pd_property:handOff(member)
+    end
+    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty })
+    if not sid then return false, 'The mission could not start: ' .. tostring(why) end
+    runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale, cuts = isFinale and cuts(crew, src) or nil }
+    return true
+end)
+
+AddEventHandler('pd_mission:server:finished', function(result)
+    local run = runs[result.sid]
+    if not run then return end
+    runs[result.sid] = nil
+    local pass = result.phase == 'passed'
+    local leaderP = load(run.leader)
+    for _, member in ipairs(result.members) do
+        local cid = run.crew[member.src]
+        if cid and cidOf(member.src) == cid then
+            local p = load(cid)
+            local isLeader = cid == run.leader
+            local amount
+            if run.finale then
+                local before = isLeader and (p.leader[run.root] or 0) or (p.crew[run.root] or 0)
+                amount = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
+                                         replay = before > 0, elapsedMs = result.elapsedMs })
+            else
+                amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
+                                        elapsedMs = result.elapsedMs })
+            end
+            if amount > 0 then exports.qbx_core:AddMoney(member.src, 'bank', amount, 'heist: ' .. Heist.missions[run.root].name) end
+            if pass and not isLeader then
+                p.crew[run.root] = (p.crew[run.root] or 0) + 1
+                save(cid)
+            end
+            TriggerClientEvent('pd_heist:client:result', member.src, { name = Heist.missions[run.root].name, pass = pass, amount = amount,
+                                                                      finale = run.finale })
+        end
+    end
+    if pass then
+        if run.finale then
+            leaderP.leader[run.root] = (leaderP.leader[run.root] or 0) + 1
+            leaderP.heist = leaderP.heist % #order + 1          -- the next heist; after the last, the first again
+            leaderP.paid, leaderP.done, leaderP.setups, leaderP.setupsOf = false, {}, nil, nil
+        else
+            leaderP.done[run.root] = true
+        end
+        save(run.leader)
+        if run.finale and GetPlayerName(run.leaderSrc) and cidOf(run.leaderSrc) == run.leader then
+            SetTimeout(15000, function() offer(run.leaderSrc) end)
+        end
+    end
+end)
+
+-- Lester's offer once the character is in and owns the room (checked again whenever they buy a property).
+RegisterNetEvent('QBCore:Server:OnPlayerLoaded', function()
+    local src = source
+    SetTimeout(20000, function() if GetPlayerName(src) then offer(src) end end)
+end)
+
+AddStateBagChangeHandler('pdOwned', nil, function(bagName)
+    local src = GetPlayerFromStateBagName(bagName)
+    if src and src ~= 0 then SetTimeout(5000, function() if GetPlayerName(src) then offer(src) end end) end
+end)
+
+AddEventHandler('playerDropped', function()
+    local cid = cidOf(source)
+    if cid then progress[cid] = nil end
+end)
+
+MySQL.ready(function()
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS pd_heist_progress (
+        citizenid VARCHAR(50) NOT NULL PRIMARY KEY,
+        state LONGTEXT NOT NULL,
+        CONSTRAINT fk_pd_heist_progress FOREIGN KEY (citizenid) REFERENCES players (citizenid) ON DELETE CASCADE ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci]])    -- the players table's collation, or the key is refused
+    for _, id in ipairs(GetPlayers()) do
+        SetTimeout(3000, function() offer(tonumber(id)) end)
+    end
+end)
+
+-- ---- dev hooks --------------------------------------------------------------------------------------------------
+
+exports('devProgress', function(src) local cid = cidOf(src) return cid and load(cid) end)
+
+--- Dev: put the character at heist `n` (1-5) with these setups done ('all', or a list of roots), the fee paid
+--- (or, with `unpaid`, still to pay).
+exports('devSet', function(src, n, done, unpaid)
+    local cid = cidOf(src)
+    if not cid or not order[n] then return false end
+    local p = load(cid)
+    p.heist, p.paid, p.done, p.setups, p.setupsOf, p.offered = n, not unpaid, {}, nil, nil, n
+    for _, root in ipairs(done == 'all' and setupsOf(p) or done or {}) do p.done[root] = true end
+    save(cid)
+    return p
+end)

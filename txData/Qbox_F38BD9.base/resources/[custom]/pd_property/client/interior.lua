@@ -361,6 +361,16 @@ local function leaveOnDeath()
     end
 end
 AddEventHandler('pd_core:client:localPlayerDied', leaveOnDeath)
+
+-- pd_heist took the player out of the instance on the server (a heist starting from the planning board):
+-- drop what was up here, with no walk out. pd_mission moves the player next, under a black screen.
+RegisterNetEvent('pd_property:client:handOff', function()
+    if Prop.me.stage == 'outside' then return end
+    Menu.close()
+    Scenes.cleanup()
+    Prop.me.stage = 'outside'
+    Prop.me.property, Prop.me.part = nil, nil
+end)
 AddEventHandler('pd_property:client:passingOut', leaveOnDeath)
 
 AddEventHandler('onResourceStop', function(name)

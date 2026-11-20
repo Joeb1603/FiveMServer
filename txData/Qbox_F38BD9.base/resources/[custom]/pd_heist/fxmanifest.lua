@@ -11,8 +11,14 @@ shared_scripts {
 }
 
 server_scripts {
+    '@oxmysql/lib/MySQL.lua',
     'server/payout.lua',
+    'server/main.lua',
     'server/dev.lua',
+}
+
+client_scripts {
+    'client/main.lua',
 }
 
 files {
@@ -22,5 +28,7 @@ files {
 dependencies {
     'ox_lib',
     'qbx_core',
+    'oxmysql',
     'pd_mission',
+    'pd_property',
 }

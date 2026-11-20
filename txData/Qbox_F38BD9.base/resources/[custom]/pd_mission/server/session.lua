@@ -195,6 +195,12 @@ function Session:finish(phase, reason)
     if self.phase == 'passed' or self.phase == 'failed' or self.phase == 'closed' then return end
     self.phase, self.reason = phase, reason
     log(self, '%s (%s)', phase, tostring(reason))
+    -- For whoever started the run (pd_heist pays and keeps progress): once, with who was on it.
+    local members = {}
+    for src, info in pairs(self.members) do members[#members + 1] = { src = src, team = info.team } end
+    TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = phase, reason = reason,
+                                                 members = members, leader = self.leader, difficulty = self.difficulty,
+                                                 elapsedMs = (os.time() - self.started) * 1000 })
     self:broadcast()
     SetTimeout(8000, function()            -- the big message's time, then everyone back to the shared world
         for _, src in ipairs(self:memberList()) do self:removeMember(src, phase) end

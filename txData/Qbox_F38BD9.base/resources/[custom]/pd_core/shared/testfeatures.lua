@@ -75,6 +75,24 @@ PD.testFeatures = {
             'Console: pd_mission start <id> <root> [easy|normal|hard] | skip <id> | end <id>.',
         },
     },
+    {
+        id = 'heist_board', cat = 'Heists', label = 'Heist from the planning room',
+        setup = { special = 'heist', money = { bank = 50000 }, choose = { label = 'Heist', options = {
+            { value = '1:setups', label = 'The Fleeca Job - setups to do' },
+            { value = '1:finale', label = 'The Fleeca Job - finale ready' },
+            { value = '2:setups', label = 'The Prison Break - setups to do' },
+            { value = '3:setups', label = 'The Humane Labs Raid - setups to do' },
+            { value = '4:setups', label = 'Series A Funding - setups to do' },
+            { value = '5:setups', label = 'The Pacific Standard Job - setups to do' },
+        } } },
+        steps = {
+            'Set me up gives you a high-end apartment (Eclipse Towers) if you have none, puts you on that heist and at the front door.',
+            'Go in, walk to the planning room (the yellow circle by the board wall) and press E: the board is a menu for now.',
+            'Pick a setup or the finale (left / right changes the difficulty) and press Enter: everyone in the apartment goes on the mission.',
+            'Passing a setup ticks it on the board; the finale pays each player their cut into the bank and moves you to the next heist.',
+            'A second player joins by being invited into the apartment (Interaction Menu > Invite to Apartment).',
+        },
+    },
     ---------------------------------------------------------------- Property
     {
         id = 'apartment', cat = 'Property', label = 'Apartment or garage (GTA Online)',

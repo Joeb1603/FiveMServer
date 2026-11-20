@@ -144,6 +144,26 @@ exports('garageEntrances', function(src)
     return out
 end)
 
+-- For pd_heist: who is in the same apartment as this player (the crew at the planning board), and taking a
+-- player out of their instance without the walk out (a heist starting: pd_mission moves them next).
+exports('instanceMembers', function(src)
+    local inst = Instances.of(src)
+    if not inst then return nil end
+    local members = {}
+    for member, part in pairs(inst.members) do
+        if part == 'house' then members[#members + 1] = member end
+    end
+    table.sort(members)
+    return { owner = inst.owner, property = inst.property, slot = inst.slot, members = members }
+end)
+
+exports('handOff', function(src)
+    if not Instances.of(src) then return false end
+    Instances.leave(src, 'heist')
+    TriggerClientEvent('pd_property:client:handOff', src)
+    return true
+end)
+
 -- Dev hooks (devexec, pd_core's test menu): clear a player's properties; where a property's front door is.
 exports('devClear', function(src) return Owned.clear(src) end)
 exports('devDoor', function(property)
