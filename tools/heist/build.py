@@ -175,6 +175,7 @@ class Builder:
     def ped(self, p, extra, teams) -> dict:
         return {"model": p["mn"], "pos": p["vPos"], "heading": p["fHead"], "weapon": p["gun"],
                 "relation": [p["iTeam"][t] for t in range(teams)], "health": p["iHealth"], "accuracy": p["iAccuracy"],
+                "range": p["fRange"],
                 "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
                 **self.spawn(p)}
 

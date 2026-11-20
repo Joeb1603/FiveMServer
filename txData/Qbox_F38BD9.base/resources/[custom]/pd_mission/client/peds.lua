@@ -106,11 +106,14 @@ end
 --- a shot near it?
 local AIM_RANGE, SHOT_RANGE = 25.0, 60.0
 
-local function provoked(ped, myPed, shooting)
+local function provoked(ped, myPed, shooting, d)
     if HasEntityBeenDamagedByEntity(ped, myPed, true) then return true end
     local dist = #(GetEntityCoords(ped) - GetEntityCoords(myPed))
     if shooting and dist < SHOT_RANGE then return true end
-    return dist < AIM_RANGE and IsPlayerFreeAimingAtEntity(PlayerId(), ped)
+    if dist < AIM_RANGE and IsPlayerFreeAimingAtEntity(PlayerId(), ped) then return true end
+    -- Seen close by with a gun out: inside the ped's own range (their fRange) and in front of it.
+    local range = d and (d.range or 0) + 0.0 or 0.0
+    return range > 0.0 and dist < range and IsPedArmed(myPed, 6) and HasEntityClearLosToEntityInFront(ped, myPed)
 end
 
 -- The local player's shots are noticed every frame (a shot lasts one), the rest twice a second below.
@@ -137,7 +140,7 @@ CreateThread(function()
                     local ped = M.entity('peds', tonumber(idx))
                     local info = ped and Entity(ped).state.pdMission
                     if info and info.relation and info.relation[s.team + 1] == R.DISLIKE and not IsPedDeadOrDying(ped, true)
-                        and provoked(ped, myPed, shooting) then
+                        and provoked(ped, myPed, shooting, M.mission and M.mission.peds[tonumber(idx) + 1]) then
                         TriggerServerEvent('pd_mission:server:aggro')
                         break
                     end
