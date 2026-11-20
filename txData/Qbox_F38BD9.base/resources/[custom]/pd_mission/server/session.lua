@@ -24,8 +24,9 @@ local function log(s, fmt, ...)
 end
 Session.log = log
 
---- A new run of mission `root` for these players (all on team 0 for now). Returns the session or nil, why.
-function Session.start(root, members)
+--- A new run of mission `root` for these players (all on team 0 for now). opts: difficulty ('easy' | 'normal' |
+--- 'hard', normal when left out). Returns the session or nil, why.
+function Session.start(root, members, opts)
     local m = Mission.load(root)
     if not m then return nil, 'no such mission' end
     for _, src in ipairs(members) do
@@ -38,7 +39,8 @@ function Session.start(root, members)
 
     local s = setmetatable({ id = nextId, root = root, mission = m, bucket = bucket, members = {}, phase = 'starting',
                              ents = { peds = {}, vehicles = {}, objects = {} }, spawned = { peds = {}, vehicles = {}, objects = {} },
-                             released = { peds = {}, vehicles = {}, objects = {} }, collected = {}, started = os.time() }, Session)
+                             released = { peds = {}, vehicles = {}, objects = {} }, collected = {}, started = os.time(),
+                             difficulty = opts and opts.difficulty or 'normal', deaths = { all = 0, team = {} } }, Session)
     nextId = nextId + 1
     Sessions[s.id] = s
     for _, src in ipairs(members) do s:addMember(src, 0) end
@@ -167,7 +169,8 @@ function Session:snapshot(src)
     for i, who in pairs(self.collected) do collected[tostring(i)] = who end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
-             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected }
+             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected,
+             lives = Lives.left(self, src), difficulty = self.difficulty }
 end
 
 --- Tell every member the run's state (coalesced to one send a tick).

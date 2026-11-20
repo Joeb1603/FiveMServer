@@ -1,0 +1,34 @@
+-- GTA Online's bottom-right bars (a black strip with a label and a value), drawn every frame by the HUD loop:
+-- the lives left now, timers later. Their strip is the game's own texture (timerbars / all_black_bg).
+
+Bars = {}
+
+local X, WIDTH, HEIGHT = 0.918, 0.165, 0.035          -- the strip's centre, as wide and high as Online's
+local FIRST_Y, STEP = 0.984, 0.038                    -- the lowest strip's centre; each next one this much higher
+local RIGHT = X + WIDTH / 2
+
+local function text(str, scale, wrapEnd, x, y)
+    SetTextFont(0)
+    SetTextScale(0.0, scale)
+    SetTextColour(240, 240, 240, 255)
+    SetTextRightJustify(true)
+    SetTextWrap(0.0, wrapEnd)
+    BeginTextCommandDisplayText('STRING')
+    AddTextComponentSubstringPlayerName(str)
+    EndTextCommandDisplayText(x, y)
+end
+
+--- Draw the bars for this frame, the first of the list lowest: { { label = , value = }, ... }.
+function Bars.draw(list)
+    if #list == 0 then return end
+    if not HasStreamedTextureDictLoaded('timerbars') then
+        RequestStreamedTextureDict('timerbars', true)
+        return
+    end
+    for n, bar in ipairs(list) do
+        local y = FIRST_Y - (n - 1) * STEP
+        DrawSprite('timerbars', 'all_black_bg', X, y, WIDTH, HEIGHT, 0.0, 255, 255, 255, 140)
+        text(bar.label, 0.288, RIGHT - 0.062, X, y - 0.011)
+        text(bar.value, 0.425, RIGHT - 0.008, X, y - 0.0165)
+    end
+end

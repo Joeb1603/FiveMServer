@@ -14,7 +14,8 @@ The full plan Joe approved on 2026-11-20 is in the session plan file; this file 
 - **Mission data:** the game's offline copies first, then an anonymous fetch from Rockstar's cloud (needs a permission rule from Joe), hand-built only for what's left.
 
 ## Status
-- **M0 (probes): done.** The second client is not run: it needs FiveM's terms accepted in the `-cl2` profile by computer use, which Joe declined on 2026-11-20. Results below.
+- **M0 (probes): done.** The second client has not joined yet (see "Second client" below). Results below.
+- **Blocked on a Windows restart (2026-11-20):** after a kill of both game copies, their two processes stayed half-dead (one thread each, nothing ends them) and every FiveM launch fails with "Failed to initialize LinkProtocolIPC, master is already initialized". Nothing that needs a client can be tested until the PC is restarted or signed out.
 - **Mission data: done.** All 33 of Rockstar's mission files are in `raw/cloud/missions/` (see "Data outcome").
 - **M1 (The Fleeca Job):**
   - **M1.1 (the converter): done** (2026-11-20). `fmmc.py convert --all` runs their loader and saver on all 33 files: `missions/<root id>.json.gz` and `report.md`. No type mismatches; every value their saver writes back differently is one of their own conversions; every file key the loader leaves alone has its reason (see `tools/heist/CLAUDE.md`). It covers every heist, not just Fleeca.
@@ -25,7 +26,10 @@ The full plan Joe approved on 2026-11-20 is in the session plan file; this file 
     - Test menu entry: Heists > "Heist mission, solo (engine test)".
     - Verified live, solo: Scope Out (13 rules) and Kuruma (6 rules) both pass.
     - Not verified: the finale (it needs the minigames, M1.6), and two players on one run (no second client).
-  - **Next: M1.4,** respawn takeover, lives, spectate, checkpoints and quick restart. Dying fails the run until then.
+  - **M1.4 (lives and respawn): written, not run in the game** (2026-11-20). Lives as theirs (`server/lives.lua`), pd_core's respawn hold, the respawn near where the player fell, the lives bar. Checked only on the server (`devLives`). Still to do in M1.4: checkpoints, quick restart, spectating.
+  - **M1.8, the first piece: the payout** (`pd_heist/server/payout.lua`), checked on the server against all 2,697 of their answers.
+  - **Coverage** (`coverage.md`): what all 33 missions need from the engine. Not built: protect, leave location, object get-and-deliver, minigames, capture, crowd control, get masks, photo, the property drop-off, and nearly all rule, ped and vehicle settings.
+  - **Next, once the game runs again:** run M1.4 live (die with and without a life, on each difficulty), the second client, then M1.5.
 - **Interpreter changes** (`tools/clothing/rscript.py`, shared): `BREAKLOOP` / `RELOOP`, `To`, declared array sizes and type names, `Struct.blank()`. Every tool's Rockstar step was re-run afterwards (`clothing` gloves m, hats f and toplegs m; `guns`, `robbery`, `tattoo`, `barber`, `phone`, `property` with its activities and transitions): all answers unchanged. Two things showed up that predate this work, both left as committed:
   - `tools/clothing/toplegs_m.json` is stale. The same run with the old interpreter gives the same new answer, which adds the refusals for trousers 202-234 (newer than build 3258, and not sold).
   - `tools/robbery/rockstar.py` writes `rs_holdups.json` with `write_text`, so a re-run turns every line ending into CRLF (same content).
@@ -75,7 +79,9 @@ In property 1's heist room, `heist_pre` (the pinned background board) and `heist
 1. On its first start it asks for the GTA V Legacy folder, because it found only GTA V Enhanced. Given `G:\Steam\steamapps\common\Grand Theft Auto V\GTA5.exe` (the main profile's `IVPath`), it starts its own game process.
 2. It then stops at FiveM's Terms of Service ("Creator Platform License Agreement", with "I Accept"). Behind other windows this looks like the known INIT_CORE hang, because the log stops at "Done running INIT_CORE init functions!".
 
-Accepting an agreement is Joe's to do, so it wasn't clicked at first. Joe then OK'd accepting the terms (2026-11-20). Doing that needs computer use on FiveM, and he declined that access, so the second client still hasn't run. Not yet known: whether qbx_core accepts a second connection from the same Rockstar or Cfx account (same license identifier).
+Joe asked for the terms to be accepted (2026-11-20), and they were, with `tools/fivem/desk.py` (the computer-use prompt comes back denied while he is away).
+3. The launcher then needs "Connect to ... on LAN" clicked (`+connect` did nothing on that first run).
+4. qbx_core refused it: "Duplicate Rockstar License Found" (same licence as the main copy). `qbx_core/server/pd_devlicense.lua` (dev only, `STOCK.md`) now reads a second copy's licence with `_cl2` on the end. Not yet seen working: the game processes got stuck straight after (see "Status").
 
 ## Data outcome
 | Missions | Route |

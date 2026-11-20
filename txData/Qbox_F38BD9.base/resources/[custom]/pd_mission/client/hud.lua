@@ -173,6 +173,10 @@ CreateThread(function()
                 elseif s.phase == 'failed' then bigMessage('~r~MISSION FAILED', s.reason or '') end
                 lastPhase = s.phase
             end
+            -- Lives left, as Online's bar (their label MBOX_LIVES0), while the run is on and lives are counted.
+            if s.phase == 'running' and s.lives and s.lives >= 0 then
+                Bars.draw({ { label = GetLabelText('MBOX_LIVES0'), value = tostring(s.lives) } })
+            end
             for _, p in ipairs(M.coronas or {}) do
                 if #(GetEntityCoords(PlayerPedId()) - p) < CORONA_RANGE then
                     DrawMarker(1, p.x, p.y, p.z - 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, 1.2, 240, 200, 80, 140,

@@ -69,8 +69,9 @@ PD.testFeatures = {
             "Set me up starts the mission for you alone in its own instance (Rockstar's mission file, their rules).",
             'The objective text is at the bottom, blips and GPS show where to go, yellow coronas mark locations and drop-offs.',
             'Scope Out: get in Lester\'s car, collect Lester, drive him to the Fleeca bank, then to his factory, then the Granger to your garage (own one for that rule).',
-            'Not built yet (they say so in the server log): cutscenes play as a short fade, no lives or respawn (dying fails the run), no police rules, no bots.',
-            'Console: pd_mission start <id> <root> | skip <id> | end <id>.',
+            'Dying uses a life and puts you back nearby (the bar bottom right shows the lives left); with none left the run fails.',
+            'Not built yet (they say so in the server log): cutscenes play as a short fade, no police rules, no bots.',
+            'Console: pd_mission start <id> <root> [easy|normal|hard] | skip <id> | end <id>.',
         },
     },
     ---------------------------------------------------------------- Property

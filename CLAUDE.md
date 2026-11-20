@@ -20,7 +20,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `UltimateQBX/` | FXServer binaries (`FXServer.exe` starts txAdmin) |
 | `txData/default/` | txAdmin profile; logs in `txData/default/logs/` (`fxserver.log` = server console) |
 | `txData/Qbox_F38BD9.base/` | **The live server data**: `server.cfg`, `ox.cfg`, `resources/` |
-| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `pd_clothing`, `pd_guns`, `pd_robbery`, `pd_carmod`, `pd_tattoo`, `pd_barber`, `pd_phone`, `pd_property`, `pd_interaction`, `pd_mission` (heists, in progress), `pd_devbridge` (dev only) |
+| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `pd_clothing`, `pd_guns`, `pd_robbery`, `pd_carmod`, `pd_tattoo`, `pd_barber`, `pd_phone`, `pd_property`, `pd_interaction`, `pd_mission` and `pd_heist` (heists, in progress), `pd_devbridge` (dev only) |
 | `tools/fivem/` | Dev tooling: RCON, devexec, log readers, lint (see "Live testing") |
 | `tools/clothing/` | Clothing-shop data tooling: raw game dump, the interpreter that runs Rockstar's shop rules, in-game photo measurements, catalogue builder, report, and the plan (`PLAN.md`) |
 | `src/CharacterCreator/` | C# source for the creator (built DLL is copied into `[custom]/CharacterCreator`) |
@@ -36,7 +36,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `tools/property/` | Apartments and garages data tooling: the game's metadata positions (`dump.py`), Online's property table and every property data function and cutscene of theirs tabulated (`rockstar.py`), our rules, the builder, report and plan (`PLAN.md`) |
 | `src/PropertyMenu/` | C# source of the generic script menu (one NativeUI menu the Lua fills; its events are named after the resource it runs in; the built DLL is copied into `[custom]/pd_property` and `[custom]/pd_interaction`) |
 | `tools/phone/` | Phone and browser data tooling: what Rockstar's phone and internet scripts send the game's movies (recorded), the game's DLC vehicle list, our rules, the builder, the drive script, report and plan (`PLAN.md`) |
-| `tools/heist/` | GTA Online's 2015 heists (in progress; the engine core `[custom]/pd_mission` runs the setups' basic rules): the M0 probes, Rockstar's 33 heist mission files from their cloud (`cloud.py`, `raw/cloud/`), their own loader and saver run on them (`fmmc.py`, `missions/`, `report.md`), the heist data their code holds (`rockstar.py`, `rs_heists.json`: order, Lester's calls, fees, payouts), the builder of `pd_mission`'s data (`build.py`), and the plan (`PLAN.md`) |
+| `tools/heist/` | GTA Online's 2015 heists (in progress; the engine core `[custom]/pd_mission` runs the setups' basic rules): the M0 probes, Rockstar's 33 heist mission files from their cloud (`cloud.py`, `raw/cloud/`), their own loader and saver run on them (`fmmc.py`, `missions/`, `report.md`), the heist data their code holds (`rockstar.py`, `rs_heists.json`: order, Lester's calls, fees, payouts), the builder of `pd_mission`'s and `pd_heist`'s data (`build.py`), what the missions use against what is built (`coverage.py`, `coverage.md`), and the plan (`PLAN.md`) |
 | `tools/playtest/` | End-to-end play-testing with real input: how it's done (`README.md`), what each pass found (`FINDINGS.md`), and the sweeps over every robbery post, property entrance, apartment activity and car mod shop |
 | `src/BarberShop/` | C# source for the barber's menu, colour bar and browse camera (built DLL is copied into `[custom]/pd_barber`) |
 | `backups/pre-pd-changes/` | Untouched originals of every stock file we edited that still runs (same relative paths). Originals of removed resources' files are in `deprecated/pre-pd-changes/` |
@@ -67,7 +67,7 @@ Each feature's full notes (its files, data pipeline, dev drivers, what was found
 | Edits to stock Qbox and ox files, removed resources, vMenu | `STOCK.md` |
 
 What every feature leans on, from `pd_core`:
-- `client/death.lua` fires `pd_core:client:localPlayerDied` once per death (the shops, phone and properties end what the player was doing on it), respawns the player at the PD, then fires `pd_core:client:respawned`.
+- `client/death.lua` fires `pd_core:client:localPlayerDied` once per death (the shops, phone and properties end what the player was doing on it), respawns the player at the PD, then fires `pd_core:client:respawned`. A resource can take the respawn over (`takeRespawn` / `respawnDone` / `releaseRespawn`, as pd_mission does during a run).
 - The test menu (F6 or `/testmenu`, admin after `/optin`): **every new feature gets an entry in `pd_core/shared/testfeatures.lua`.** Its "Show shop floor circles" switch (`exports.pd_core:shopCircles()`) is read by every shop's floor circle.
 - Shops refuse a customer whose clerk isn't serving: `pd_robbery`'s `canServeAt` (server) and `clerkAt` / `servingAt` (client).
 

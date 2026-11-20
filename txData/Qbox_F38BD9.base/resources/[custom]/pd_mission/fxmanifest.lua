@@ -13,13 +13,16 @@ shared_scripts {
 server_scripts {
     'server/session.lua',
     'server/rules.lua',
+    'server/lives.lua',
     'server/main.lua',
 }
 
 client_scripts {
     'client/main.lua',
+    'client/bars.lua',
     'client/hud.lua',
     'client/peds.lua',
+    'client/respawn.lua',
 }
 
 files {

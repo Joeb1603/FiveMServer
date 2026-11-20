@@ -63,5 +63,6 @@ function M.entity(kind, i)
 end
 
 exports('devState', function()
-    return { state = M.state, hud = M.hudText, blips = M.blipCount, lastEnd = M.lastEnd, cutscene = M.lastCutscene }
+    return { state = M.state, hud = M.hudText, blips = M.blipCount, lastEnd = M.lastEnd, cutscene = M.lastCutscene,
+             respawns = M.respawns or 0 }
 end)

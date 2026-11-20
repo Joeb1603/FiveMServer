@@ -46,7 +46,43 @@ local function died(attacker, weapon)
     TriggerEvent('pd_core:client:localPlayerDied', attacker, weapon)
 end
 
-AddEventHandler('pd_core:client:localPlayerDied', respawnAtPd)
+-- Another resource of ours can take the respawn over (pd_mission: a death on a run respawns the player near where
+-- they fell, or fails the run). While it is held, a death is still announced but nobody is sent to the PD: the
+-- holder puts the player back on their feet and calls respawnDone. When it lets go (or stops) with the player
+-- still dead, the PD respawn runs after all.
+local heldBy
+
+exports('takeRespawn', function()
+    heldBy = GetInvokingResource()
+    return true
+end)
+
+local function letGo()
+    heldBy = nil
+    if announced and not respawning and IsEntityDead(PlayerPedId()) then respawnAtPd() end
+end
+
+exports('releaseRespawn', function()
+    if heldBy ~= GetInvokingResource() then return false end
+    letGo()
+    return true
+end)
+
+exports('respawnDone', function()
+    if heldBy ~= GetInvokingResource() then return false end
+    respawning, announced = false, false
+    LocalPlayer.state:set('invBusy', false, true)
+    TriggerEvent('pd_core:client:respawned')
+    return true
+end)
+
+AddEventHandler('onClientResourceStop', function(res)
+    if res == heldBy then letGo() end
+end)
+
+AddEventHandler('pd_core:client:localPlayerDied', function()
+    if not heldBy then respawnAtPd() end
+end)
 
 -- The game's own report: a ped was damaged, and whether that killed it. On build 3889 the fields are
 -- victim, attacker, damage (float bits), -, -, fatal (1), weapon hash, ... (measured: an explosion gave

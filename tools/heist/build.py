@@ -104,6 +104,8 @@ class Builder:
         teams = [self.team(g, t) for t in range(g["iMaxNumberOfTeams"] or 1)]
         out = {"version": VERSION, "root": doc["root"], "name": doc["name"], "type": doc["type"],
                "players": {"min": g["iMinNumParticipants"], "max": g["iNumParticipants"]},
+               # whose deaths count against a team's lives (their IS_MISSION_TEAM_LIVES / _COOP_TEAM_LIVES / _PLAYER_LIVES)
+               "livesMode": self.lives_mode(g["iOptionsMenuBitSet"]),
                "teamCount": len(teams), "teams": teams,
                "peds": [self.ped(e["sPlacedPed"][i], extra.get((self.script.enums["ciRULE_TYPE_PED"], i)), len(teams))
                         for i in range(e["iNumberOfPeds"])],
@@ -198,6 +200,7 @@ class Builder:
 
         fail_bits = (1 << self.script.enums["ciBS_RULE3_OBJECTIVE_TIMER_FAIL1"]) | (1 << self.script.enums["ciBS_RULE3_OBJECTIVE_TIMER_FAIL2"])
         return {"start": ec["vStartPos"], "heading": ec["fStartHeading"], "rules": n, "lives": ec["iPlayerLives"],
+                "livesPerRule": per_rule("iPlayerLivesPerRule"),
                 # their GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION: the menu choice as milliseconds (0: no limit)
                 "timeLimitMs": [self.time_ms(ec["iObjectiveTimeLimitRule"][r]) for r in range(n)],
                 "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],
@@ -206,6 +209,28 @@ class Builder:
                 "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
                 "timeLimit": per_rule("iObjectiveTimeLimitRule"), "wantedReq": per_rule("iWantedLevelReq"),
                 "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset")}
+
+    def lives_mode(self, options: int) -> str:
+        e = self.script.enums
+        if options >> e["ciTEAM_LIVES_OPTION"] & 1:
+            return "team"
+        return "pool" if options >> e["ciALL_LIVES_POOL_OPTION"] & 1 else "player"
+
+    def lives(self) -> dict:
+        """Their iPlayerLives menu values (GET_FMMC_MISSION_LIVES_FOR_TEAM): value -> a count, "unlimited", or
+        "variable" / "variable2" (once / twice their GET_VARIABLE_NUMBER_OF_TEAM_LIVES, which goes by difficulty)."""
+        out = {}
+        for value, name in self.names("ciLEGACY__NUMBER_OF_LIVES_").items():
+            tail = name[len("ciLEGACY__NUMBER_OF_LIVES_"):]
+            if tail == "UNLIMITED":
+                out[value] = "unlimited"
+            elif tail == "PLAYER_NUMS":
+                out[value] = "variable"
+            elif tail == "PLAYER_NUMS_2":
+                out[value] = "variable2"
+            elif tail.split("_")[0].isdigit():
+                out[value] = int(tail.split("_")[0])
+        return out
 
     def time_ms(self, selection) -> int:
         if selection is None or selection < 0:
@@ -222,7 +247,8 @@ class Builder:
         return {"version": VERSION, "maxRules": self.max_rules, "priorityIgnore": self.ignore,
                 "logic": {v: k for v, k in self.names("FMMC_OBJECTIVE_LOGIC_").items()},
                 "spawn": self.names("ciOBJECTIVE_SPAWN_LIMIT_"), "dropOff": self.names("ciFMMC_DROP_OFF_TYPE_"),
-                "ruleType": self.names("ciRULE_TYPE_"), "relation": self.names("ciPED_RELATION_SHIP_")}
+                "ruleType": self.names("ciRULE_TYPE_"), "relation": self.names("ciPED_RELATION_SHIP_"),
+                "lives": self.lives()}
 
 
 def rules_table(m: dict) -> None:

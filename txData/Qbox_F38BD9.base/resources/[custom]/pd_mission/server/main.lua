@@ -21,13 +21,16 @@ local function startPoint(s, team)
     return vec4(v.x, v.y, v.z, (tm.heading or 0.0) + 0.0)
 end
 
---- Start mission `root` for these players. Returns session id or nil, why.
-local function start(root, sources)
+local DIFFICULTIES = { easy = true, normal = true, hard = true }
+
+--- Start mission `root` for these players. opts: difficulty. Returns session id or nil, why.
+local function start(root, sources, opts)
+    if opts and opts.difficulty and not DIFFICULTIES[opts.difficulty] then return nil, 'no such difficulty' end
     for _, src in ipairs(sources) do
         if not GetPlayerName(src) then return nil, ('no player %s'):format(tostring(src)) end
         if Player(src).state.pdProperty then return nil, 'inside a property' end
     end
-    local s, why = Session.start(root, sources)
+    local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
     s.leader = sources[1]
     for src, info in pairs(s.members) do
@@ -42,7 +45,12 @@ exports('inMission', function(src) return Sessions.bySource[src] ~= nil end)
 
 RegisterNetEvent('pd_mission:server:died', function()
     local s = sessionOf(source)
-    if s and s.phase == 'running' then s:finish('failed', 'a player died') end      -- lives and respawns: M1.4
+    if s then Lives.died(s, source) end
+end)
+
+RegisterNetEvent('pd_mission:server:respawned', function()
+    local s = sessionOf(source)
+    if s then Lives.respawned(s, source) end
 end)
 
 RegisterNetEvent('pd_mission:server:leave', function()
@@ -73,6 +81,19 @@ exports('devState', function(src)
     return snap
 end)
 
+--- The lives each team of a mission starts with at a difficulty (-1: unlimited), and whose deaths count.
+exports('devLives', function(root, difficulty)
+    local m = Mission.load(root)
+    if not m then return nil end
+    local s = { mission = m, difficulty = difficulty or 'normal', rule = {} }
+    local out = {}
+    for t = 0, m.teamCount - 1 do
+        s.rule[t] = 0
+        out[#out + 1] = Lives.forTeam(s, t)
+    end
+    return { mode = m.livesMode, lives = out }
+end)
+
 exports('devSkip', function(src)
     local s = sessionOf(src)
     if not s then return false end
@@ -91,13 +112,13 @@ RegisterCommand('pd_mission', function(source, args)
     if source ~= 0 then return end
     local cmd, src = args[1], tonumber(args[2])
     if cmd == 'start' and src and args[3] then
-        local id, why = start(args[3], { src })
+        local id, why = start(args[3], { src }, { difficulty = args[4] })
         print(id and ('[pd_mission] session %d started'):format(id) or ('[pd_mission] refused: ' .. tostring(why)))
     elseif cmd == 'skip' and src then
         print('[pd_mission] skip: ' .. tostring(exports.pd_mission:devSkip(src)))
     elseif cmd == 'end' and src then
         print('[pd_mission] end: ' .. tostring(exports.pd_mission:devEnd(src)))
     else
-        print('[pd_mission] usage: pd_mission start <player> <root id> | skip <player> | end <player>')
+        print('[pd_mission] usage: pd_mission start <player> <root id> [easy|normal|hard] | skip <player> | end <player>')
     end
 end, true)
