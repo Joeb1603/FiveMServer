@@ -15,6 +15,7 @@ local TICK_MS = 250
 local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a ped (on foot or in a vehicle)
 local GOTO_PED_RANGE = 5.0
 local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
+local PICKUP_RANGE = 1.8            -- how near a player has to be to pick a mission object up
 local VEHICLE_DROP_RANGE = 8.0      -- a vehicle delivered to a vehicle: this close on the map, any height
 local LOSE_GRACE_MS = 3000          -- a rule that ends once the cops are lost waits this long for them to be given
 
@@ -208,11 +209,15 @@ function Rules.drop(s, team, r)
                 vehicle = tm.dropOffVehicle[r + 1] or -1 }
     if not Mission.isZero(tm.dropOff[r + 1]) then d.pos = Mission.vec(tm.dropOff[r + 1]) end
     if tm.dropOff2 and not Mission.isZero(tm.dropOff2[r + 1]) then d.pos2 = Mission.vec(tm.dropOff2[r + 1]) end
-    if d.type == Mission.DROP.LEADER_GARAGE then
+    if d.type == Mission.DROP.LEADER_GARAGE or d.type == Mission.DROP.PROPERTY then
+        -- The leader's garage, or (PROPERTY) the front door of the leader's apartment: theirs is the one the
+        -- heist was planned in, here any the leader owns.
         local leader = s.leader or s:memberList()[1]
         d.garages = {}
         if leader and GetResourceState('pd_property') == 'started' then
-            for _, g in ipairs(exports.pd_property:garageEntrances(leader) or {}) do
+            local places = d.type == Mission.DROP.PROPERTY and exports.pd_property:houseEntrances(leader)
+                or exports.pd_property:garageEntrances(leader)
+            for _, g in ipairs(places or {}) do
                 d.garages[#d.garages + 1] = vec3(g.pos.x, g.pos.y, g.pos.z)
             end
         end
@@ -256,7 +261,7 @@ local function atDrop(s, team, r, entity)
     if d.type == Mission.DROP.SPHERE then
         return d.pos ~= nil and #(p - d.pos) < d.radius
     end
-    if d.type == Mission.DROP.LEADER_GARAGE then
+    if d.type == Mission.DROP.LEADER_GARAGE or d.type == Mission.DROP.PROPERTY then
         for _, g in ipairs(d.garages) do
             if inCylinder(p, g, d.radius) then return true end
         end
@@ -343,6 +348,24 @@ local function complete(s, t, r, kind, i, logic)
                     return false
                 end
                 return atDrop(s, t, r, e)
+            end
+            if kind == 'objects' then
+                -- Picked up by walking into it, carried (hidden, client/tasks.lua) and delivered where its
+                -- carrier stands. A carrier who dies or leaves drops it where they were (Session.setCarried).
+                local carrier = s.carried[i]
+                if not carrier or not s.members[carrier] then
+                    for _, m in ipairs(members) do
+                        if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= PICKUP_RANGE then
+                            s:setCarried(i, m.src)
+                            Rules.midpoint(s, t, r)
+                            s:log('object %d picked up by %d', i, m.src)
+                            break
+                        end
+                    end
+                    return false
+                end
+                local ped = GetPlayerPed(carrier)
+                return ped ~= 0 and atDrop(s, t, r, ped)
             end
             if kind == 'vehicles' then
                 -- Held by anyone of the run sitting in it (a crew rides together: the Fleeca finale gives the

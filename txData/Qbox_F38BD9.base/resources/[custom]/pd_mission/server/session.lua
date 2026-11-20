@@ -42,7 +42,7 @@ function Session.start(root, members, opts)
                              ents = { peds = {}, vehicles = {}, objects = {} }, spawned = { peds = {}, vehicles = {}, objects = {} },
                              released = { peds = {}, vehicles = {}, objects = {} }, collected = {}, started = os.time(),
                              difficulty = opts and opts.difficulty or 'normal', deaths = { all = 0, team = {} },
-                             midpoint = {}, losing = {}, wantedSeen = {} }, Session)
+                             midpoint = {}, losing = {}, wantedSeen = {}, carried = {} }, Session)
     nextId = nextId + 1
     Sessions[s.id] = s
     for n, src in ipairs(members) do
@@ -73,6 +73,9 @@ function Session:removeMember(src, why)
     end
     for i, collector in pairs(self.collected) do
         if collector == src then self:setCollected(i, nil) end
+    end
+    for i, carrier in pairs(self.carried) do
+        if carrier == src then self:setCarried(i, nil) end
     end
     if next(self.members) == nil and self.phase ~= 'closed' then self:close(why) end
 end
@@ -160,6 +163,23 @@ function Session:setCollected(i, src)
     self:broadcast()
 end
 
+-- ---- carried objects (their GET_AND_DELIVER on an object: whoever walks into it has it) -----------------------
+
+--- Give object i to a member, or (src nil) put it down where its carrier is.
+function Session:setCarried(i, src)
+    local before = self.carried[i]
+    self.carried[i] = src
+    local e = self:entity('objects', i)
+    if e then
+        if not src and before and GetPlayerName(before) then
+            local at = GetEntityCoords(GetPlayerPed(before))
+            SetEntityCoords(e, at.x, at.y, at.z, false, false, false, false)
+        end
+        Entity(e).state:set('pdMissionCarried', src or false, true)
+    end
+    self:broadcast()
+end
+
 -- ---- what each member's client is told ------------------------------------------------------------------------
 
 function Session:snapshot(src)
@@ -172,9 +192,11 @@ function Session:snapshot(src)
     end
     local collected = {}
     for i, who in pairs(self.collected) do collected[tostring(i)] = who end
+    local carried = {}
+    for i, who in pairs(self.carried) do carried[tostring(i)] = who end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
-             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected,
+             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected, carried = carried,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true }
 end

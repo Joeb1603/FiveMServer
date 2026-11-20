@@ -144,6 +144,24 @@ exports('garageEntrances', function(src)
     return out
 end)
 
+-- For pd_mission (their ciFMMC_DROP_OFF_TYPE_PROPERTY, and a location that returns to the heist apartment): the
+-- front entrances of the apartments this player owns, the same shape as garageEntrances.
+exports('houseEntrances', function(src)
+    local out = {}
+    for _, owned in ipairs(Player(src).state.pdOwned or {}) do
+        local id = owned.p
+        if id then
+            for _, ent in ipairs(Prop.entrances(id)) do
+                if ent.itype == Prop.ENTRANCE_TYPE_HOUSE and not Prop.isZero(ent.ventrancemarkerloc) then
+                    local p = Prop.vec(ent.ventrancemarkerloc)
+                    out[#out + 1] = { property = id, pos = { x = p.x, y = p.y, z = p.z } }
+                end
+            end
+        end
+    end
+    return out
+end)
+
 -- For pd_heist: who is in the same apartment as this player (the crew at the planning board), and taking a
 -- player out of their instance without the walk out (a heist starting: pd_mission moves them next).
 exports('instanceMembers', function(src)

@@ -33,6 +33,8 @@ local function wanted()
                 local e = M.entity(ob.kind, ob.i)
                 if ob.logic == L.GET_AND_DELIVER and ob.kind == 'peds' and s.collected[tostring(ob.i)] == me then
                     delivering = true
+                elseif ob.logic == L.GET_AND_DELIVER and ob.kind == 'objects' and s.carried and s.carried[tostring(ob.i)] then
+                    if s.carried[tostring(ob.i)] == me then delivering = true end      -- a teammate has it: no blip
                 elseif ob.logic == L.GET_AND_DELIVER and ob.kind == 'vehicles' and e and veh == e then
                     delivering = true
                 else
@@ -104,8 +106,8 @@ local function holder(s)
     local who
     for _, ob in ipairs(s.objectives or {}) do
         if ob.logic == L.GET_AND_DELIVER and not ob.done then
-            if ob.kind == 'peds' then
-                local c = s.collected[tostring(ob.i)]
+            if ob.kind == 'peds' or ob.kind == 'objects' then
+                local c = (ob.kind == 'peds' and s.collected or s.carried or {})[tostring(ob.i)]
                 if c == me then return 'me' end
                 if c then who = 'team' end
             elseif ob.kind == 'vehicles' then

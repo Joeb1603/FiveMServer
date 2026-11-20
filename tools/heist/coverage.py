@@ -21,10 +21,11 @@ import build  # noqa: E402
 BUILT_OBJECTIVES = {("locations", "GO_TO"), ("vehicles", "GO_TO"), ("peds", "GO_TO"), ("objects", "GO_TO"),
                     ("peds", "GET_AND_DELIVER"), ("vehicles", "GET_AND_DELIVER"), ("peds", "KILL"), ("vehicles", "KILL"),
                     ("objects", "KILL"), ("playerRules", "SCRIPTED_CUTSCENE"), ("locations", "LEAVE_LOCATION"),
-                    ("objects", "PROTECT"), ("vehicles", "PROTECT"), ("peds", "PROTECT"), ("playerRules", "GET_MASKS")}
+                    ("objects", "PROTECT"), ("vehicles", "PROTECT"), ("peds", "PROTECT"), ("playerRules", "GET_MASKS"),
+                    ("objects", "GET_AND_DELIVER")}
 # Stand-ins, counted as not built: ("objects", "MINIGAME") is a hold, ("peds", "CROWD_CONTROL") has no fear meter.
 BUILT_SPAWNS = {"OFF", "ON", "ON_COLLECTION", "ON_OBJECTIVE_ONLY"}
-BUILT_DROPS = {"CYLINDER", "AREA", "SPHERE", "VEHICLE", "LEADER_GARAGE"}
+BUILT_DROPS = {"CYLINDER", "AREA", "SPHERE", "VEHICLE", "LEADER_GARAGE", "PROPERTY"}
 # Their bit names per bitset field: field -> the constants' prefix (a constant's value is the bit number).
 BITSETS = {"iRuleBitset": "ciBS_RULE_", "iRuleBitsetTwo": "ciBS_RULE2_", "iRuleBitsetThree": "ciBS_RULE3_",
            "iRuleBitsetFour": "ciBS_RULE4_", "iRuleBitsetFive": "ciBS_RULE5_", "iRuleBitsetSix": "ciBS_RULE6_",

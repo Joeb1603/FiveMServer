@@ -70,6 +70,15 @@ local function watchObjects()
                 SetEntityHealth(e, FRAGILE_HEALTH)
                 Entity(e).state:set('pdMissionFragile', true, true)
             end
+            -- A carried object (state bag pdMissionCarried) is out of sight until it is put down: its owner hides it.
+            if e and NetworkHasControlOfEntity(e) then
+                local carried = Entity(e).state.pdMissionCarried and true or false
+                local visible = IsEntityVisible(e) and true or false
+                if visible == carried then
+                    SetEntityVisible(e, not carried, false)
+                    SetEntityCollision(e, not carried, not carried)
+                end
+            end
             if e and (HasObjectBeenBroken(e) or GetEntityHealth(e) <= 0) then
                 broken[i] = true
                 TriggerServerEvent('pd_mission:server:broken', i)
