@@ -29,7 +29,8 @@ The full plan Joe approved on 2026-11-20 is in the session plan file; this file 
   - **M1.4 (lives and respawn): first part passes in game** (2026-11-20). Lives as theirs (`server/lives.lua`), pd_core's respawn hold, the respawn near where the player fell, the lives bar. Scope Out on Normal (respawn, then fail) and Kuruma on Hard (fail at once) run as expected. Still to do in M1.4: checkpoints, quick restart, spectating.
   - **M1.8, the first piece: the payout** (`pd_heist/server/payout.lua`), checked on the server against all 2,697 of their answers.
   - **Coverage** (`coverage.md`): what all 33 missions need from the engine. Not built: protect, leave location, object get-and-deliver, minigames, capture, crowd control, get masks, photo, the property drop-off, and nearly all rule, ped and vehicle settings.
-  - **Next:** the second client (two players on one run), the rest of M1.4, then M1.5.
+  - **Two players on one run: passes** (2026-11-20, see `tools/heist/CLAUDE.md`). Members now start 1.5 m apart (they stood on one spot).
+  - **Next:** the rest of M1.4 (checkpoints, quick restart, spectating), then M1.5.
 - **Interpreter changes** (`tools/clothing/rscript.py`, shared): `BREAKLOOP` / `RELOOP`, `To`, declared array sizes and type names, `Struct.blank()`. Every tool's Rockstar step was re-run afterwards (`clothing` gloves m, hats f and toplegs m; `guns`, `robbery`, `tattoo`, `barber`, `phone`, `property` with its activities and transitions): all answers unchanged. Two things showed up that predate this work, both left as committed:
   - `tools/clothing/toplegs_m.json` is stale. The same run with the old interpreter gives the same new answer, which adds the refusals for trousers 202-234 (newer than build 3258, and not sold).
   - `tools/robbery/rockstar.py` writes `rs_holdups.json` with `write_text`, so a re-run turns every line ending into CRLF (same content).
@@ -81,7 +82,8 @@ In property 1's heist room, `heist_pre` (the pinned background board) and `heist
 
 Joe asked for the terms to be accepted (2026-11-20), and they were, with `tools/fivem/desk.py` (the computer-use prompt comes back denied while he is away).
 3. The launcher then needs "Connect to ... on LAN" clicked (`+connect` did nothing on that first run).
-4. qbx_core refused it: "Duplicate Rockstar License Found" (same licence as the main copy). `qbx_core/server/pd_devlicense.lua` (dev only, `STOCK.md`) now reads a second copy's licence with `_cl2` on the end. Not yet seen working: the game processes got stuck straight after (see "Status").
+4. qbx_core refused it: "Duplicate Rockstar License Found" (same licence as the main copy). `qbx_core/server/pd_devlicense.lua` (dev only, `STOCK.md`) now reads a second copy's licence with its last character changed to `z`.
+5. **Works** (2026-11-20): `FiveM.exe -cl2 fivem://connect/localhost:30120` joins by itself (no launcher click), as its own player with its own character.
 
 ## Data outcome
 | Missions | Route |

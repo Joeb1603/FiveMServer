@@ -33,8 +33,15 @@ local function start(root, sources, opts)
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
     s.leader = sources[1]
-    for src, info in pairs(s.members) do
-        TriggerClientEvent('pd_mission:client:begin', src, s.id, startPoint(s, info.team))
+    local onTeam = {}                                 -- each team's members side by side, 1.5 m apart, not on one spot
+    for _, src in ipairs(sources) do
+        local info = s.members[src]
+        local n = onTeam[info.team] or 0
+        onTeam[info.team] = n + 1
+        local at = startPoint(s, info.team)
+        local side = math.rad(at.w + 90.0)
+        at = vec4(at.x + math.sin(-side) * 1.5 * n, at.y + math.cos(-side) * 1.5 * n, at.z, at.w)
+        TriggerClientEvent('pd_mission:client:begin', src, s.id, at)
     end
     s:broadcast()
     return s.id
