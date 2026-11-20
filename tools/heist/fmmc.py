@@ -20,7 +20,9 @@ looks at can't go missing unnoticed.
 """
 import gzip
 import json
+import math
 import re
+import struct
 import sys
 from collections import Counter
 from pathlib import Path
@@ -185,7 +187,8 @@ class Schema:
 
     def read(self, row) -> dict:
         _, path, first, last, _ = row
-        text = rscript.preprocess(where.file_lines(path)[first - 1:last])
+        body = where.blank_comments("\n".join(where.file_lines(path)[first - 1:last]))     # `/* ... */` fields too
+        text = rscript.preprocess(body.split("\n"))
         fields = {}
         for line in text.split("\n")[1:-1]:
             line = re.sub(r"//.*", "", line).strip()
@@ -633,7 +636,29 @@ class MissionScript(rscript.Script):
         def const(value):
             return lambda s, v, c: value
 
+        def f32(x) -> float:
+            """A FLOAT as the game holds it (32 bits): the value ROUND and FLOOR see."""
+            return struct.unpack("f", struct.pack("f", float(x)))[0] if isinstance(x, (int, float)) else 0.0
+
+        def dist(a, b, use_z=True):
+            a, b = as_vec(a) or Vec(), as_vec(b) or Vec()
+            dz = (a["z"] - b["z"]) if use_z else 0.0
+            return math.sqrt((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2 + dz ** 2)
+
+        math_natives = {
+            # rage_builtins.sch: ROUND sends x.5 toward positive infinity for both signs.
+            "ROUND": lambda s, v, c: math.floor(f32(v[0]) + 0.5), "FLOOR": lambda s, v, c: math.floor(f32(v[0])),
+            "CEIL": lambda s, v, c: math.ceil(f32(v[0])), "ABSF": lambda s, v, c: abs(float(v[0])),
+            "ABSI": lambda s, v, c: abs(int(v[0])), "SQRT": lambda s, v, c: math.sqrt(max(float(v[0]), 0.0)),
+            "SIN": lambda s, v, c: math.sin(math.radians(v[0])), "COS": lambda s, v, c: math.cos(math.radians(v[0])),
+            "POW": lambda s, v, c: float(v[0]) ** float(v[1]),
+            "VMAG": lambda s, v, c: dist(v[0], Vec()), "VMAG2": lambda s, v, c: dist(v[0], Vec()) ** 2,
+            "VDIST": lambda s, v, c: dist(v[0], v[1]), "VDIST2": lambda s, v, c: dist(v[0], v[1]) ** 2,
+            "GET_DISTANCE_BETWEEN_COORDS": lambda s, v, c: dist(v[0], v[1], len(v) < 3 or bool(v[2])),
+        }
+
         return {
+            **math_natives,
             # A heist on the PC game, in English: every model in the file is one, no blips exist yet.
             "IS_PC_VERSION": const(True), "IS_PS3_VERSION": const(False), "IS_XBOX360_VERSION": const(False),
             "IS_ORBIS_VERSION": const(False), "IS_DURANGO_VERSION": const(False), "IS_PROSPERO_VERSION": const(False),
@@ -698,9 +723,12 @@ def sparse(value, default):
 
 
 def filled(script) -> dict:
-    """Every global their loader changed, by the global's own spelling, only what differs from the declared starts."""
+    """Every global their loader changed, by the global's own spelling, only what differs from the declared starts.
+    Globals the game had before the loader ran (the tunables) are left out."""
     out = {}
     for name, value in script.globals.items():
+        if name in getattr(script, "before_load", ()):
+            continue
         s = sparse(value, script.globals.default_of(name))
         if s is not None:
             out[script.globals.spelling(name)] = s
@@ -731,20 +759,32 @@ def root_of(script, published: str) -> str:
     return found[0]
 
 
-def load(path: Path):
+MISSION_GLOBALS = {"g_fmmc_struct", "g_fmmc_struct_entities"}
+
+
+def new_script() -> "MissionScript":
+    """An interpreter as the game is before any mission loads: GTA Online's tunables at their script defaults
+    (their Reset_All_Tunables_To_Script_Defaults, freemode context), then the game mode."""
+    script = MissionScript()
+    script.call("Reset_All_Tunables_To_Script_Defaults", script.enums["TUNE_CONTEXT_FM"], False)
+    script.globals["g_Private_Gamemode_Current"] = script.enums["GAMEMODE_FM"]     # a heist runs in freemode
+    return script
+
+
+def load(path: Path, script=None):
     """Their loader on one file, set up as the game sets it up from the download first (FMMC_Cloud_loader.sch, where
     the mission file arrives): the root content ID's hash, Rockstar Created, published, the content ID."""
     data = json.loads(path.read_text(encoding="utf-8"))
-    script = MissionScript()
+    script = script or new_script()
     mission = Mission(script, data)
     script.natives.update(mission.natives())
     root = root_of(script, path.stem)
+    script.before_load = {k for k in script.globals if k not in MISSION_GLOBALS}     # the game's state, not the mission's
     g = script.globals["g_FMMC_STRUCT"]
     g["iRootContentIDHash"] = signed_hash(root)
     g["tl31LoadedContentID"] = path.stem
     g["sUgcCategory"] = script.enums["UGC_CATEGORY_ROCKSTAR_CREATED"]
     g["bMissionIsPublished"] = True
-    script.globals["g_Private_Gamemode_Current"] = script.enums["GAMEMODE_FM"]     # a heist runs in freemode
     script.call("PRAISE_MISSON_DATA", 0)
     script.root = root
     return script, mission
