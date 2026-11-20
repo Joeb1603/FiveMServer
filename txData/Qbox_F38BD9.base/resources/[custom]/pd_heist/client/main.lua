@@ -1,4 +1,4 @@
--- The planning board in the apartment's heist room (a menu stands in for their board for now), Lester's offer, and
+-- The planning board in the apartment's heist room (a menu stands in for their board for now), Lester's calls, and
 -- what a mission paid. The server decides everything (server/main.lua); this shows it.
 
 local INPUT_CONTEXT = 51
@@ -14,8 +14,48 @@ local function feed(title, subtitle, body)
     EndTextCommandThefeedPostTicker(false, true)
 end
 
-RegisterNetEvent('pd_heist:client:lester', function(name)
-    feed('Lester', '', ('I have a job for you: %s. Come to the planning room in your apartment when you are ready.'):format(name))
+-- Lester's calls (their heist flow's forced calls from CHAR_LESTER, lines from the DLC block LCAU): the server
+-- says which, pd_phone rings the phone and answers it, his lines play, and what to do next is put in the feed.
+-- One at a time: the next is asked for when the phone has put the last one down.
+local LESTER = { label = 'CELL_111', picture = 'CELL_311', alpha = 1240 }          -- their character sheet's (name and picture labels)
+local lesterCalls, lesterNow = {}, nil
+
+local function lesterSays(c)
+    if c.done then return end
+    feed('Lester', '', ('I have a job for you: %s. Come to the planning room in your apartment when you are ready.'):format(c.name))
+end
+
+local function ringLester()
+    if GetResourceState('pd_phone') ~= 'started' then                          -- no phone: his message alone
+        for _, c in ipairs(lesterCalls) do lesterSays(c) end
+        lesterCalls = {}
+        return
+    end
+    TriggerEvent('pd_phone:client:incomingCall', 'lester', { forced = true, sheet = LESTER })
+end
+
+RegisterNetEvent('pd_heist:client:lester', function(c)
+    if type(c) ~= 'table' then return end
+    lesterCalls[#lesterCalls + 1] = c
+    if not lesterNow and #lesterCalls == 1 then ringLester() end
+end)
+
+AddEventHandler('pd_phone:client:callConnected', function(contactId, callId)
+    if contactId ~= 'lester' then return end
+    lesterNow = table.remove(lesterCalls, 1) or {}
+    lesterNow.id = callId
+    if lesterNow.call then
+        TriggerEvent('pd_phone:client:callSay', callId, { block = 'LCAU', dlc = true, root = lesterNow.call, speaker = 3, voice = 'LESTER' })
+    end
+    TriggerEvent('pd_phone:client:callEnd', callId)
+end)
+
+AddEventHandler('pd_phone:client:callEnded', function(callId)
+    if not lesterNow or lesterNow.id ~= callId then return end
+    local c = lesterNow
+    lesterNow = nil
+    if c.name then lesterSays(c) end
+    if #lesterCalls > 0 then SetTimeout(4000, ringLester) end
 end)
 
 RegisterNetEvent('pd_heist:client:result', function(r)

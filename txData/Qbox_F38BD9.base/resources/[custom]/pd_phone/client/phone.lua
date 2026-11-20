@@ -397,6 +397,15 @@ function P.appBackAllowed()
     return s.app and GetGameTimer() - s.app.started >= 300
 end
 
+--- Open an app from the home screen without the player choosing it (an incoming call opens Contacts).
+function P.openApp(key)
+    if state ~= 'up' or s.app or not P.apps[key] then return false end
+    P.call(s.movie, 'SET_SOFT_KEYS', P.KEY_OTHER, 0, 1)
+    s.app = { key = key, started = GetGameTimer() }
+    P.apps[key].open(s.app, s)
+    return true
+end
+
 -- ---- every frame --------------------------------------------------------------------------------------
 
 local function draw()
@@ -468,6 +477,9 @@ CreateThread(function()
         if state == 'away' then
             if pressed(INPUT_PHONE) and mayTakeOut() then
                 takeOut()
+            elseif P.incomingPending and P.incomingPending() and mayTakeOut() then
+                takeOut()                              -- being called: the phone comes out by itself
+                P.openApp('contacts')
             else
                 Wait(0)
             end
@@ -490,6 +502,8 @@ CreateThread(function()
                         if s.app then
                             local app = P.apps[s.app.key]
                             if app and app.frame then app.frame(s.app, s) end
+                        elseif P.incomingPending and P.incomingPending() and not (P.browserOpen and P.browserOpen()) then
+                            P.openApp('contacts')      -- called while the phone is on its home screen
                         elseif s.threeQuarters then
                             homeInput()
                         end

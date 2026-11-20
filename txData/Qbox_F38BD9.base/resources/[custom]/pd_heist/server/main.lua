@@ -3,10 +3,12 @@
 -- then the finale; each mission pays as their payout functions say (payout.lua). Progress is per character
 -- (table pd_heist_progress): which heist is on, whether its fee is paid, the setups done, completions.
 --
--- Stand-ins for now: Lester's offer is a message from him, not a call; the board is a menu (client/main.lua); the
+-- Lester's offer is his phone call (their LCAU lines, through pd_phone), and so is his word after a finale.
+-- Stand-ins for now: the board is a menu (client/main.lua); the
 -- delays before each offer are not applied; cuts are their defaults (the leader can't change them yet).
 
 local order = Heist.data.strands           -- in Lester's order
+local NEXT_OFFER_MS = 90000                -- ours: after a finale, before Lester offers the next heist (theirs: 30 minutes and more)
 local progress = {}                        -- citizenid -> { heist, paid, offered, done = { root = true }, setups = { root... }, leader = { finale root = n }, crew = { root = n } }
 local runs = {}                            -- pd_mission session id -> { leader = citizenid, root, crew = { [src] = citizenid } }
 local planning                             -- property id (number) -> true, for the apartments with a planning room
@@ -84,7 +86,8 @@ local function offer(src)
     if p.offered == p.heist or not ownsPlanningRoom(src) then return end
     p.offered = p.heist
     save(cid)
-    TriggerClientEvent('pd_heist:client:lester', src, order[p.heist].name)
+    local strand = order[p.heist]
+    TriggerClientEvent('pd_heist:client:lester', src, { name = strand.name, call = strand.callOffer, help = strand.helpAfterCall })
 end
 
 --- The leader at their own board: the instance they are in, or nil and why.
@@ -202,6 +205,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
                                                                       finale = run.finale })
         end
     end
+    local finished = order[leaderP.heist]
     if pass then
         if run.finale then
             leaderP.leader[run.root] = (leaderP.leader[run.root] or 0) + 1
@@ -212,7 +216,14 @@ AddEventHandler('pd_mission:server:finished', function(result)
         end
         save(run.leader)
         if run.finale and GetPlayerName(run.leaderSrc) and cidOf(run.leaderSrc) == run.leader then
-            SetTimeout(15000, function() offer(run.leaderSrc) end)
+            -- Lester's word on the heist just done (their completion call), then, a while later, the next offer.
+            local src = run.leaderSrc
+            SetTimeout(10000, function()
+                if GetPlayerName(src) and finished and finished.callDone then
+                    TriggerClientEvent('pd_heist:client:lester', src, { call = finished.callDone, done = true })
+                end
+            end)
+            SetTimeout(NEXT_OFFER_MS, function() offer(src) end)
         end
     end
 end)
@@ -250,6 +261,20 @@ exports('devProgress', function(src) local cid = cidOf(src) return cid and load(
 
 --- Dev: put the character at heist `n` (1-5) with these setups done ('all', or a list of roots), the fee paid
 --- (or, with `unpaid`, still to pay).
+--- Dev: Lester offers the character's heist again (his call), or, with `done`, calls about the heist `done` (1-5).
+exports('devOffer', function(src, done)
+    local cid = cidOf(src)
+    if not cid then return false end
+    if done then
+        if not order[done] then return false end
+        TriggerClientEvent('pd_heist:client:lester', src, { call = order[done].callDone, done = true })
+        return true
+    end
+    load(cid).offered = nil
+    offer(src)
+    return true
+end)
+
 exports('devSet', function(src, n, done, unpaid)
     local cid = cidOf(src)
     if not cid or not order[n] then return false end

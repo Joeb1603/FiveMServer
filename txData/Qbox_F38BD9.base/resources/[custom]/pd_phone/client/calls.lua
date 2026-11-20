@@ -16,10 +16,19 @@
 --   pd_phone:client:callHold (callId, held)                          their menu is up: End Call is off
 --   pd_phone:client:callEnd (callId)                                 the contact is done: hang up after the line
 --   pd_phone:client:callEnded (callId, why)                          the call is over ('done', 'player', 'phone')
+--   * being called (their CHAR_CALL_PLAYER_CELLPHONE and ..._FORCE_ANSWER): pd_phone:client:incomingCall
+--     (contactId, { forced, sheet }). Once the phone may come out it does, by itself, on their call screen
+--     ("INCOMING CALL", the caller's picture) with the player's ringtone. A forced call is answered for the
+--     player after a moment; otherwise Answer / Reject, and it rings off unanswered after 15 s
+--     (callEnded with 'rejected'). Answered ("CONNECTED"), it goes on as a call the player made:
+--     callConnected to the owner, who says its lines and ends it. A call asked for while the phone is busy
+--     (another call, an app, the browser) waits until the phone is free.
 
 local P = Phone
 local DIALOGUE_SLOT = 14          -- the text slot their dialogue blocks load into
 local RING_AFTER = 1700           -- their #1543287: the remote ring starts 1.7 s after dialling
+local FORCED_ANSWER_AFTER = 2500  -- ours: how long a forced call rings before it is answered for the player
+local RING_OFF_AFTER = 15000      -- ours: an unanswered call gives up
 local ANSWER_AFTER = 3500         -- ours: their connection pause before the contact picks up
 
 P.contacts = P.contacts or {}
@@ -65,9 +74,9 @@ local function stopRing()
     end
 end
 
-local function loadBlock(block)
+local function loadBlock(block, dlc)
     if HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT) then return true end
-    RequestAdditionalText(block, DIALOGUE_SLOT)
+    if dlc then RequestAdditionalTextForDlc(block, DIALOGUE_SLOT) else RequestAdditionalText(block, DIALOGUE_SLOT) end
     local deadline = GetGameTimer() + 3000
     while not HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT) and GetGameTimer() < deadline do Wait(0) end
     return HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT)
@@ -85,9 +94,11 @@ local function speakerOf(root, n)
 end
 
 --- One of their roots as a phone conversation: a random line of the root (root .. "A" names its audio), or
---- its numbered lines; only the contact's own lines (the player has no voice in Online).
+--- its numbered lines (line n's audio is named by the label root_nA, its subtitle is root_n; a line with audio
+--- and no subtitle is a pause); only the contact's own lines and the pauses (the player has no voice in Online).
+--- `line.dlc`: the block is a DLC one (Lester's heist calls, LCAU).
 local function speak(line)
-    if not loadBlock(line.block) then return false end
+    if not loadBlock(line.block, line.dlc) then return false end
     CreateNewScriptedConversation()
     AddPedToConversation(line.speaker, 0, line.voice)
     local added = 0
@@ -97,16 +108,19 @@ local function speak(line)
             volume or 0, true, true, true, false, 0, false, false, false)
         added = 1
     else
-        local n = 1
-        while DoesTextLabelExist(('%s_%d'):format(line.root, n)) do
-            local speaker, listener, volume = speakerOf(line.root, n)
-            if speaker == nil or speaker == line.speaker then
-                local label = ('%s_%d'):format(line.root, n)
-                AddLineToConversation(line.speaker, GetFilenameForAudioConversation(label), label, listener or 9,
-                    volume or 0, false, true, true, false, 0, false, false, false)
-                added = added + 1
+        local sl = DoesTextLabelExist(line.root .. 'SL') and GetFilenameForAudioConversation(line.root .. 'SL') or ''
+        for n = 1, math.max(1, #sl // 3) do
+            local label = ('%s_%d'):format(line.root, n)
+            if DoesTextLabelExist(label .. 'A') then
+                local speaker, listener, volume = speakerOf(line.root, n)
+                local subtitled = DoesTextLabelExist(label)
+                if speaker == nil or speaker == line.speaker or not subtitled then
+                    local audio = GetFilenameForAudioConversation(label .. 'A')
+                    AddLineToConversation(line.speaker, audio, subtitled and label or audio, listener or 9,
+                        volume or 0, false, true, true, false, 0, false, false, false)
+                    if subtitled then added = added + 1 end
+                end
             end
-            n = n + 1
         end
     end
     if added == 0 then return false end
@@ -118,6 +132,8 @@ local function finish(why)
     if not call then return end
     local c = call
     stopRing()
+    if c.ringing then StopPedRingtone(PlayerPedId()) end
+    if c.dict then SetStreamedTextureDictAsNoLongerNeeded(c.dict) end
     if IsScriptedConversationOngoing() or IsMobilePhoneCallOngoing() then StopScriptedConversation(false) end
     toEar(false)
     call = nil
@@ -126,9 +142,20 @@ local function finish(why)
     if why ~= 'phone' and P.state() == 'up' then P.putAway(false) end
 end
 
+--- The contact's picture is a texture dictionary named by the sheet's picture label (CELL_311 says CHAR_LESTER):
+--- asked for when a call starts, so the call screen has it (without it the screen shows their blank head).
+local function wantPicture(contact)
+    local dict = contact.picture and DoesTextLabelExist(contact.picture) and GetLabelText(contact.picture) or nil
+    if dict and dict ~= '' and dict ~= 'NULL' then
+        RequestStreamedTextureDict(dict, false)
+        call.dict = dict
+    end
+end
+
 local function startCall(app, s, contact)
     nextId = nextId + 1
     call = { id = nextId, contact = contact, stage = 'dialling', at = GetGameTimer(), lines = {} }
+    wantPicture(contact)
     app.calling = true
     P.call(s.movie, 'SET_DATA_SLOT_EMPTY', 4)
     P.call(s.movie, 'SET_DATA_SLOT', 4, 0, 3, contact.label, contact.picture, 'CELL_211', contact.label)
@@ -137,8 +164,73 @@ local function startCall(app, s, contact)
     toEar(true)
 end
 
-local function callFrame()
+-- ---- being called ----------------------------------------------------------------------------------------
+
+local pending           -- the call that waits for the phone: { contact = sheet with id, forced }
+
+--- The player's ringtone (the Settings app's choice), as their PLAY_PED_RINGTONE gets it.
+local function ringtone()
+    local settings = P.data.settings
+    local row = settings and settings.rows and settings.rows['1']
+    local chosen = P.settings and settings and P.settings[settings.stats['1']] or 0
+    for _, o in ipairs(row and row.options or {}) do
+        if o.index == chosen and o.file ~= '' and o.file ~= 'Silent Ringtone Dummy' then return o.file end
+    end
+end
+
+AddEventHandler('pd_phone:client:incomingCall', function(contactId, opts)
+    opts = type(opts) == 'table' and opts or {}
+    local sheet = P.contacts[contactId] or opts.sheet
+    if type(contactId) ~= 'string' or type(sheet) ~= 'table' then return end
+    pending = { contact = { id = contactId, label = sheet.label, picture = sheet.picture }, forced = opts.forced == true }
+end)
+
+--- Is a call waiting for the phone (read by the phone's loop, which takes the phone out and opens Contacts)?
+P.incomingPending = function() return pending ~= nil and call == nil end
+
+local function startIncoming(app, s)
+    local req = pending
+    pending = nil
+    nextId = nextId + 1
+    call = { id = nextId, contact = req.contact, stage = 'ringing', at = GetGameTimer(), lines = {}, incoming = true, forced = req.forced }
+    wantPicture(req.contact)
+    app.calling = true
+    P.call(s.movie, 'SET_DATA_SLOT_EMPTY', 4)
+    P.call(s.movie, 'SET_DATA_SLOT', 4, 0, 3, req.contact.label, req.contact.picture, 'CELL_217', req.contact.label)   -- INCOMING CALL
+    P.call(s.movie, 'DISPLAY_VIEW', 4, 0)
+    if req.forced then P.softKeys(false, 1, false, 1, false, 1) else P.softKeys(true, 5, true, 6, false, 1) end
+    local tone = ringtone()
+    if tone then
+        PlayPedRingtone(tone, PlayerPedId(), true)
+        call.ringing = true
+    end
+end
+
+local function answer(s)
+    if call.ringing then StopPedRingtone(PlayerPedId()) end
+    call.ringing = nil
+    call.stage = 'talking'
+    P.call(s.movie, 'SET_DATA_SLOT_EMPTY', 4)
+    P.call(s.movie, 'SET_DATA_SLOT', 4, 0, 3, call.contact.label, call.contact.picture, 'CELL_219', call.contact.label)        -- CONNECTED
+    P.call(s.movie, 'DISPLAY_VIEW', 4, 0)
+    P.softKeys(false, 1, true, 6, false, 1)
+    toEar(true)
+    TriggerEvent('pd_phone:client:callConnected', call.contact.id, call.id)
+end
+
+local function callFrame(s)
     local now = GetGameTimer()
+    if call.stage == 'ringing' then
+        if call.forced then
+            if now - call.at > FORCED_ANSWER_AFTER then answer(s) end
+        elseif P.pressed(P.C.SELECT) then
+            P.sound('Menu_Accept')
+            answer(s)
+        elseif P.pressed(P.C.CANCEL) or now - call.at > RING_OFF_AFTER then
+            finish('rejected')
+        end
+        return
+    end
     if call.stage == 'dialling' then
         if now - call.at > RING_AFTER and (not call.ring or HasSoundFinished(call.ring)) then
             if not call.ring then call.ring = GetSoundId() end
@@ -206,11 +298,13 @@ local function showList(app, s)
 end
 
 P.apps.contacts = {
-    open = function(app, s) showList(app, s) end,
+    open = function(app, s)
+        if pending then startIncoming(app, s) else showList(app, s) end
+    end,
     frame = function(app, s)
         if call then
             P.suspendExclusive = call.held
-            callFrame()
+            callFrame(s)
             return
         end
         if app.calling then -- the call ended without putting the phone away (put back the list)
@@ -237,6 +331,7 @@ P.apps.contacts = {
 
 -- Dev: the call in progress.
 P.callState = function()
-    return call and { id = call.id, contact = call.contact.id, stage = call.stage, held = call.held,
+    if not call then return pending and { pending = pending.contact.id } or nil end
+    return call and { id = call.id, contact = call.contact.id, stage = call.stage, held = call.held, incoming = call.incoming,
                       speaking = call.speaking and call.speaking.root or nil, queued = #call.lines } or nil
 end
