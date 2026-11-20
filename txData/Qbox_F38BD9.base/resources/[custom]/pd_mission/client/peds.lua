@@ -20,15 +20,42 @@ end
 
 local applied = {}                  -- ped -> the setting applied last (re-applied when it changes or ownership moves)
 
-local function behave(ped, info, collector)
+local ACCURACY = { [0] = 10, [1] = 25, [2] = 40, [3] = 60, [4] = 80 }      -- their accuracy menu value -> percent
+local COMBAT_RANGE = 120.0
+
+--- A ped that fights: its gun in its hands (the mission's `gun`; given here if the server's didn't reach it), its
+--- accuracy, and after every player in range.
+local function fight(ped, d)
+    local weapon = d and d.weapon or 0
+    if weapon ~= 0 then
+        if not HasPedGotWeapon(ped, weapon, false) then GiveWeaponToPed(ped, weapon, 250, false, true) end
+        SetCurrentPedWeapon(ped, weapon, true)
+    end
+    SetPedAccuracy(ped, ACCURACY[d and d.accuracy or 2] or 40)
+    SetPedCombatAttributes(ped, 46, true)              -- fight to the end
+    SetPedCombatAttributes(ped, 5, true)               -- fights armed peds when unarmed too
+    SetPedFleeAttributes(ped, 0, false)
+    SetPedDropsWeaponsWhenDead(ped, false)
+    TaskCombatHatedTargetsAroundPed(ped, COMBAT_RANGE, 0)
+end
+
+--- The ped's relation to the local player's team as it stands: a "dislike" ped (theirs: leaves you alone until
+--- provoked) is an enemy once the run's alarm is up (aggro).
+local function relationOf(info)
     local rel = info.relation and info.relation[(M.state and M.state.team or 0) + 1]
+    if rel == R.DISLIKE and M.state and M.state.aggro then return R.HATE end
+    return rel
+end
+
+local function behave(ped, info, collector)
+    local rel = relationOf(info)
     local key = ('%s:%s'):format(tostring(rel), tostring(collector))
     if applied[ped] == key then return end
     applied[ped] = key
     local g = GROUPS[rel] or GROUPS[R.DISLIKE]
     SetPedRelationshipGroupHash(ped, g.hash)
     if rel == R.HATE then
-        SetPedCombatAttributes(ped, 46, true)          -- fight to the end
+        fight(ped, M.mission and M.mission.peds[(info.i or 0) + 1])
     elseif rel == R.LIKE then
         SetBlockingOfNonTemporaryEvents(ped, true)     -- a friend on the job doesn't run off when shots go off
         SetPedFleeAttributes(ped, 0, false)
@@ -75,11 +102,47 @@ local function hover(v, i)
     Entity(v).state:set('pdMissionHover', true, true)
 end
 
+--- Has the local player provoked this ped (their aggro, cut down): hurt it, aimed a gun at it close by, or fired
+--- a shot near it?
+local AIM_RANGE, SHOT_RANGE = 25.0, 60.0
+
+local function provoked(ped, myPed, shooting)
+    if HasEntityBeenDamagedByEntity(ped, myPed, true) then return true end
+    local dist = #(GetEntityCoords(ped) - GetEntityCoords(myPed))
+    if shooting and dist < SHOT_RANGE then return true end
+    return dist < AIM_RANGE and IsPlayerFreeAimingAtEntity(PlayerId(), ped)
+end
+
+-- The local player's shots are noticed every frame (a shot lasts one), the rest twice a second below.
+local shotAt = 0
+CreateThread(function()
+    while true do
+        if M.state and M.state.phase == 'running' and not M.state.aggro then
+            if IsPedShooting(PlayerPedId()) then shotAt = GetGameTimer() end
+            Wait(0)
+        else
+            Wait(500)
+        end
+    end
+end)
+
 CreateThread(function()
     while true do
         local s = M.state
         if s and s.phase == 'running' then
             local me = M.serverId()
+            if not s.aggro then
+                local myPed, shooting = PlayerPedId(), GetGameTimer() - shotAt < 700
+                for idx in pairs(s.net.peds) do
+                    local ped = M.entity('peds', tonumber(idx))
+                    local info = ped and Entity(ped).state.pdMission
+                    if info and info.relation and info.relation[s.team + 1] == R.DISLIKE and not IsPedDeadOrDying(ped, true)
+                        and provoked(ped, myPed, shooting) then
+                        TriggerServerEvent('pd_mission:server:aggro')
+                        break
+                    end
+                end
+            end
             for idx in pairs(s.net.peds) do
                 local i = tonumber(idx)
                 local ped = M.entity('peds', i)

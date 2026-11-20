@@ -74,6 +74,16 @@ RegisterNetEvent('pd_mission:server:work', function(i, what)
     if s and s.phase == 'running' then Rules.work(s, source, i, what) end
 end)
 
+-- A member provoked the mission's wary peds (client/peds.lua): they are enemies for everyone from now on.
+RegisterNetEvent('pd_mission:server:aggro', function()
+    local s = sessionOf(source)
+    if s and s.phase == 'running' and not s.aggro then
+        s.aggro = true
+        s:log('the alarm is up (%s)', GetPlayerName(source) or source)
+        s:broadcast()
+    end
+end)
+
 RegisterNetEvent('pd_mission:server:leave', function()
     local s = sessionOf(source)
     if s then s:removeMember(source, 'left') end

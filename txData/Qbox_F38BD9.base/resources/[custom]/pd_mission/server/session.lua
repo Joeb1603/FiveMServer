@@ -176,7 +176,7 @@ function Session:snapshot(src)
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected,
              lives = Lives.left(self, src), difficulty = self.difficulty,
-             loseCops = self.losing[info and info.team or 0] == true }
+             loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true }
 end
 
 --- Tell every member the run's state (coalesced to one send a tick).
