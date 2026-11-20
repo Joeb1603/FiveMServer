@@ -210,6 +210,8 @@ class Builder:
                 "progress": [[ec["iObjectiveProgressionLogic"][r][o] for o in range(TEAMS)] for r in range(n)],
                 "progressBits": per_rule("iObjectiveProgMidPointBitset"),
                 "wanted": [self.wanted(ec, r) for r in range(n)],
+                # their GET_FMMC_CAPTURE_TIME_FROM_SELECTION: how long a capture rule's place has to be held
+                "captureMs": [self.capture_ms(ec["iTakeoverTime"][r]) for r in range(n)],
                 # their GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION: the menu choice as milliseconds (0: no limit)
                 "timeLimitMs": [self.time_ms(ec["iObjectiveTimeLimitRule"][r]) for r in range(n)],
                 "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],
@@ -263,6 +265,13 @@ class Builder:
             elif tail.split("_")[0].isdigit():
                 out[value] = int(tail.split("_")[0])
         return out
+
+    def capture_ms(self, selection) -> int:
+        if not hasattr(self, "captures"):
+            self.captures = {}
+        if selection not in self.captures:
+            self.captures[selection] = int(self.script.call("GET_FMMC_CAPTURE_TIME_FROM_SELECTION", selection) or 0)
+        return self.captures[selection]
 
     def time_ms(self, selection) -> int:
         if selection is None or selection < 0:

@@ -15,6 +15,7 @@ local TICK_MS = 250
 local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a ped (on foot or in a vehicle)
 local GOTO_PED_RANGE = 5.0
 local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
+local DEFAULT_CAPTURE_MS = 10000    -- a capture rule with no time set
 local PICKUP_RANGE = 1.8            -- how near a player has to be to pick a mission object up
 local VEHICLE_DROP_RANGE = 8.0      -- a vehicle delivered to a vehicle: this close on the map, any height
 local LOSE_GRACE_MS = 3000          -- a rule that ends once the cops are lost waits this long for them to be given
@@ -56,7 +57,10 @@ function Rules.objectivesFor(s, team)
     for _, kind in ipairs(Mission.KINDS) do
         for i, o in pairs(s.obj[kind]) do
             local pri, logic = Mission.current(o.data.chain[team + 1], o.cursor[team])
-            if pri == r then out[#out + 1] = { kind = kind, i = i, logic = logic, priority = pri, done = o.done[team] == r } end
+            if pri == r then
+                out[#out + 1] = { kind = kind, i = i, logic = logic, priority = pri, done = o.done[team] == r,
+                                  progress = o.progress and o.progress[team] }
+            end
         end
     end
     return out
@@ -285,6 +289,26 @@ local function complete(s, t, r, kind, i, logic)
             end
             return false
         end
+        if logic == L.CAPTURE then                 -- held by the team for the rule's capture time (not all at once)
+            local d = o.data
+            local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
+            local need = s.mission.teams[t + 1].captureMs
+            need = need and need[r + 1] or 0
+            if need <= 0 then need = DEFAULT_CAPTURE_MS end
+            local inside = false
+            for _, m in ipairs(members) do
+                if inCylinder(GetEntityCoords(m.ped), centre, radius) then inside = true end
+            end
+            o.held = o.held or {}
+            if inside then o.held[t] = (o.held[t] or 0) + TICK_MS end
+            local shown = math.floor(math.min(1.0, (o.held[t] or 0) / need) * 20)
+            o.progress = o.progress or {}
+            if o.progress[t] ~= shown then
+                o.progress[t] = shown                -- twentieths, sent to the HUD when they change
+                s:broadcast()
+            end
+            return (o.held[t] or 0) >= need
+        end
         if logic == L.LEAVE_LOCATION then          -- done once nobody of the team is left inside
             local d = o.data
             local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
@@ -321,7 +345,9 @@ local function complete(s, t, r, kind, i, logic)
         -- (the witnesses turning on the crew when nobody keeps a gun on them) is not built: it can't be failed yet.
         if logic == L.CROWD_CONTROL then return false end
         -- Their minigames (drilling, hacking): a hold at the object stands in (Rules.work), the real ones come later.
-        if logic == L.MINIGAME then return s.worked ~= nil and s.worked[i] == true end
+        if logic == L.MINIGAME then return s.worked ~= nil and s.worked[kind .. i] == true end
+        -- Their photo of a vehicle (the phone's camera pointed at it): a short hold near it stands in.
+        if logic == L.PHOTO then return s.worked ~= nil and s.worked[kind .. i] == true end
         if not e then return false end
         if logic == L.GO_TO then
             for _, m in ipairs(members) do
@@ -391,7 +417,8 @@ end
 
 -- ---- what clients report ---------------------------------------------------------------------------------------
 
-local WORK_RANGE, WORK_MS = 4.0, 9000        -- a little looser than the client's 2 m and 10 s
+-- The holds that stand in: per kind and logic, how near and how long (a little looser than the client's).
+local WORK = { objects = { logic = 'MINIGAME', range = 4.0, ms = 9000 }, vehicles = { logic = 'PHOTO', range = 30.0, ms = 1500 } }
 
 --- A member's client saw a mission object broken. Only taken for an object some team has to destroy now: a
 --- client can't fail the run by calling a protected object broken.
@@ -409,18 +436,20 @@ function Rules.broken(s, src, i)
 end
 
 --- The hold that stands in for a minigame: started, stopped or done by a member standing at the object.
-function Rules.work(s, src, i, what)
-    local info, o = s.members[src], type(i) == 'number' and s.obj.objects[i]
-    local e = o and s:entity('objects', i)
+function Rules.work(s, src, i, what, kind)
+    kind = kind == 'vehicles' and 'vehicles' or 'objects'
+    local w = WORK[kind]
+    local info, o = s.members[src], type(i) == 'number' and s.obj[kind][i]
+    local e = o and s:entity(kind, i)
     if not info or not e then return end
     local pri, logic = Mission.current(o.data.chain[info.team + 1], o.cursor[info.team])
-    if pri ~= s.rule[info.team] or logic ~= L.MINIGAME then return end
-    local near = #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) <= WORK_RANGE
+    if pri ~= s.rule[info.team] or logic ~= L[w.logic] then return end
+    local near = #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) <= w.range
     if what == 'start' and near then
         info.work = { i = i, at = GetGameTimer() }
-    elseif what == 'done' and near and info.work and info.work.i == i and GetGameTimer() - info.work.at >= WORK_MS then
+    elseif what == 'done' and near and info.work and info.work.i == i and GetGameTimer() - info.work.at >= w.ms then
         s.worked = s.worked or {}
-        s.worked[i] = true
+        s.worked[kind .. i] = true
         info.work = nil
     else
         info.work = nil

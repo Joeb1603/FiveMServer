@@ -69,9 +69,9 @@ RegisterNetEvent('pd_mission:server:broken', function(i)
     if s and s.phase == 'running' then Rules.broken(s, source, i) end
 end)
 
-RegisterNetEvent('pd_mission:server:work', function(i, what)
+RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     local s = sessionOf(source)
-    if s and s.phase == 'running' then Rules.work(s, source, i, what) end
+    if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end
 end)
 
 -- A member provoked the mission's wary peds (client/peds.lua): they are enemies for everyone from now on.

@@ -6,7 +6,11 @@ local L = Mission.LOGIC
 local INPUT_CONTEXT = 51
 local MASK_SLOT = 1
 local MASK = { drawable = 37, texture = 0 }      -- the Scruffy Balaclava (a heist mask, the same numbers for both sexes)
-local WORK_RANGE, WORK_MS = 2.0, 10000
+-- The holds that stand in for their minigames and the phone photo: what, how near, how long, the words.
+local WORKS = {
+    { kind = 'objects', logic = 'MINIGAME', range = 2.0, ms = 10000, help = 'Hold ~INPUT_CONTEXT~ to drill.', bar = 'DRILL', onFoot = true },
+    { kind = 'vehicles', logic = 'PHOTO', range = 20.0, ms = 2000, help = 'Hold ~INPUT_CONTEXT~ to photograph the vehicle.', bar = 'PHOTO' },
+}
 
 local before                        -- the mask worn before ours, to put back when the run ends: { drawable, texture }
 local reportedMask                  -- what the server was last told
@@ -88,31 +92,35 @@ local function watchObjects()
 end
 
 local function working(ped)
-    local ob = objective(L.MINIGAME, 'objects')
-    local e = ob and M.entity('objects', ob.i)
-    local near = e and #(GetEntityCoords(ped) - GetEntityCoords(e)) <= WORK_RANGE and not IsPedInAnyVehicle(ped, false)
+    local w, ob, e
+    for _, cand in ipairs(WORKS) do
+        ob = objective(L[cand.logic], cand.kind)
+        e = ob and M.entity(cand.kind, ob.i)
+        if e then w = cand break end
+    end
+    local near = w and #(GetEntityCoords(ped) - GetEntityCoords(e)) <= w.range and not (w.onFoot and IsPedInAnyVehicle(ped, false))
     if not near then
-        if work then TriggerServerEvent('pd_mission:server:work', work.i, 'stop') end
+        if work then TriggerServerEvent('pd_mission:server:work', work.i, 'stop', work.kind) end
         work, M.extraBars = nil, nil
         return
     end
     if not work then
-        help('Hold ~INPUT_CONTEXT~ to drill.')
+        help(w.help)
         if IsControlPressed(0, INPUT_CONTEXT) then
-            work = { i = ob.i, started = GetGameTimer() }
-            TriggerServerEvent('pd_mission:server:work', ob.i, 'start')
+            work = { i = ob.i, kind = w.kind, started = GetGameTimer() }
+            TriggerServerEvent('pd_mission:server:work', ob.i, 'start', w.kind)
         end
         return
     end
-    local done = (GetGameTimer() - work.started) / WORK_MS
+    local done = (GetGameTimer() - work.started) / w.ms
     if not IsControlPressed(0, INPUT_CONTEXT) then
-        TriggerServerEvent('pd_mission:server:work', work.i, 'stop')
+        TriggerServerEvent('pd_mission:server:work', work.i, 'stop', work.kind)
         work, M.extraBars = nil, nil
     elseif done >= 1.0 then
-        TriggerServerEvent('pd_mission:server:work', work.i, 'done')
+        TriggerServerEvent('pd_mission:server:work', work.i, 'done', work.kind)
         work, M.extraBars = nil, nil
     else
-        M.extraBars = { { label = 'DRILL', value = ('%d%%'):format(math.floor(done * 100)) } }
+        M.extraBars = { { label = w.bar, value = ('%d%%'):format(math.floor(done * 100)) } }
     end
 end
 

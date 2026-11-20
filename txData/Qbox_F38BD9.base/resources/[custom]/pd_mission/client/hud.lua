@@ -181,6 +181,11 @@ CreateThread(function()
                 local bars = {}
                 if s.lives and s.lives >= 0 then bars[1] = { label = GetLabelText('MBOX_LIVES0'), value = tostring(s.lives) } end
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
+                for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
+                    if ob.logic == L.CAPTURE and ob.progress and not ob.done then
+                        bars[#bars + 1] = { label = 'CAPTURING', value = ('%d%%'):format(ob.progress * 5) }
+                    end
+                end
                 Bars.draw(bars)
             end
             for _, p in ipairs(M.coronas or {}) do
