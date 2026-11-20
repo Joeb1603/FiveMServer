@@ -76,7 +76,8 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 | `client/peds.lua` | On the client that owns each mission ped, re-applied every 500 ms: a relationship group per their relation (`PD_MISSION_LIKE` / `DISLIKE` / `HATE` against `PLAYER`), and a collected ped joins its collector's ped group (follows, gets in their vehicle). The collector asks for control of it |
 
 - **Rules as theirs:** a team's current rule is the lowest priority among every objective's current chain entry. When every objective at it is done, every objective at or below it moves past it (their `INVALIDATE_UP_TO_AND_INCLUDING_OBJECTIVE`). When no team on the run has a rule left, the run passes.
-- **Teams:** players fill the mission's teams in turn (the first on team 0, the next on team 1...), or as `opts.teams` says. A team nobody is on never moves by itself: `pd_mission skip <player> <team>` moves it.
+- **Teams:** players fill the mission's teams in turn (the first on team 0, the next on team 1...), or as `opts.teams` says.
+- **A team nobody is on keeps pace by itself** (`Rules.ghosts`, a stand-in until bots play the empty roles): its rule ends when another team's progress ends it, or after 8 s when the players can't go on without it (every team with players is on a rule only a timer or another team can end) or it has fallen behind them (its share of its rules done is under the least of theirs, so what spawns on its rules still turns up: the Cargobob). It does nothing in the world. Tested 2026-11-20: the Fleeca finale alone on team 1 passed from start to end with no dev skip (cameras broken by setting their health, the car moved by `mission_seat`).
 - **One team moving another on** (their `SERVER_PROCESS_TEAM_PROGRESSION_DUE_TO_OTHER_TEAMS`): per rule and other team, `progress` names the rule that team must have reached for this team's rule to end, with two bits per team in `progressBits` (only at that rule's midpoint; only while on that very rule). The midpoint here is a held get-and-deliver objective. In the Fleeca finale every "wait" rule ends this way.
 - **Built objective types:**
   - `GO_TO`: a location (its per-team radius as a cylinder), a vehicle (sitting in it), a ped (5 m), an object (3 m)
@@ -136,7 +137,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
   - peds' aggro, tasks and idle animations: they only stand with their relationship
   - the real minigames (a hold stands in), the hack on the drive to the bank, crowd control's fear meter, the vault door
   - the Fleeca finale's ending as theirs: the Cargobob flying along the road and lifting the Kuruma, and their end cutscene (`MPH_TUT_EXT`). Now the Cargobob hovers where it is placed and the run ends on the last rule's 5 s timer
-  - bots
+  - bots (a team nobody is on only keeps pace: nothing it would do in the world happens)
   - the start at the leader's apartment
 - **The end deletes every mission entity**, including a mission car a player still sits in.
 - **Lives and respawns tested in game 2026-11-20 (deaths by `SetEntityHealth(ped, 0)`):** Scope Out on Normal (one life): the first death respawned the player 26 m from where they fell, the run went on with 0 lives; the second failed it ("<name> died"), pd_core's PD respawn followed and the player was back in bucket 0. Kuruma on Hard (no lives): the first death failed it. Not checked: the lives bar's look (no screenshot taken), the fade across the respawn (`camlog`), and the `pool` and `team` modes with more than one player.

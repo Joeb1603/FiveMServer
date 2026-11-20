@@ -535,6 +535,51 @@ function Rules.progressedByOthers(s, team)
     return false
 end
 
+-- ---- teams nobody is on -------------------------------------------------------------------------------------
+
+local GHOST_MS = 8000               -- how long a team nobody is on takes over a rule when it has to move
+
+--- A stand-in until bots play the empty roles: a team with no players keeps pace by itself, so a mission can be
+--- finished by fewer players than it has teams. Its rule ends when another team's progress ends it (as for any
+--- team), or after GHOST_MS when either the players can't go on without it (every team with players is on a rule
+--- only another team or a timer can end) or it has fallen behind them (its share of its rules done is less than
+--- the least of theirs: what spawns on its rules, like the Fleeca finale's Cargobob, then still turns up).
+--- It does nothing in the world: what its players would have done there (shot cameras, flown the plane) isn't.
+function Rules.ghosts(s)
+    local waiting, least = true, 1.0
+    for t = 0, s.mission.teamCount - 1 do
+        if #s:teamMembers(t) > 0 then
+            local r, tm = s.rule[t], s.mission.teams[t + 1]
+            if r < Mission.MAX_RULES then
+                least = math.min(least, r / math.max(tm.rules, 1))
+                if (tm.timeLimitMs[r + 1] or 0) > 0 then waiting = false end
+                for _, ob in ipairs(Rules.objectivesFor(s, t)) do
+                    if ob.logic ~= L.PROTECT and ob.logic ~= L.CROWD_CONTROL then waiting = false end
+                end
+            end
+        end
+    end
+    s.ghostAt = s.ghostAt or {}
+    for t = 0, s.mission.teamCount - 1 do
+        local r, tm = s.rule[t], s.mission.teams[t + 1]
+        if #s:teamMembers(t) == 0 and r >= 0 and r < Mission.MAX_RULES then
+            if Rules.progressedByOthers(s, t) then
+                s.ghostAt[t] = nil
+                passRule(s, t, r)
+            elseif waiting or (r + 1) / math.max(tm.rules, 1) < least then
+                s.ghostAt[t] = s.ghostAt[t] or GetGameTimer()
+                if GetGameTimer() - s.ghostAt[t] >= GHOST_MS then
+                    s.ghostAt[t] = nil
+                    s:log('team %d (nobody on it): rule %d moved on by itself', t, r)
+                    passRule(s, t, r)
+                end
+            else
+                s.ghostAt[t] = nil
+            end
+        end
+    end
+end
+
 -- ---- fail checks -----------------------------------------------------------------------------------------------
 
 local function failChecks(s)
@@ -611,6 +656,7 @@ function Rules.tick(s)
             end
         end
     end
+    if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
     if anyTeam and allDone then s:finish('passed', 'every rule done') end
 end
