@@ -199,9 +199,11 @@ function Session:snapshot(src)
     for i, who in pairs(self.collected) do collected[tostring(i)] = who end
     local carried = {}
     for i, who in pairs(self.carried) do carried[tostring(i)] = who end
+    local rules = {}                         -- every team's rule (doors change on another team's rule)
+    for t, r in pairs(self.rule or {}) do rules[tostring(t)] = r end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
-             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected, carried = carried,
+             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected, carried = carried, rules = rules,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,

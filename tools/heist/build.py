@@ -119,7 +119,10 @@ class Builder:
                              for i in range(max(e["iNumberOfGoToLocations"][t] for t in range(len(teams))))],
                "playerRules": [self.player_rule(g["sPlayerRuleData"][i], len(teams))
                                for i in range(max(g["iNumberOfPlayerRules"][t] for t in range(len(teams))))],
-               "cutscenes": self.cutscenes(g)}
+               "cutscenes": self.cutscenes(g),
+               # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
+               # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
+               "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])]}
         return out
 
     def extras(self, g) -> dict:
@@ -198,6 +201,12 @@ class Builder:
         # iPlayerRuleLimit: for a cutscene rule, which cutscene (a scripted one below FMMC_GET_MAX_SCRIPTED_CUTSCENES)
         return {"chain": self.chain(r["iPriority"], r["iRule"], None, teams),
                 "limit": [r["iPlayerRuleLimit"][t] for t in range(teams)]}
+
+    @staticmethod
+    def door(d) -> dict:
+        return {"model": d["mnDoorModel"], "pos": d["vPos"], "locked": bool(d["bLocked"]), "free": bool(d["bSwingFree"]),
+                "ratio": d["sDoorConfigs"][0]["fOpenRatio"], "team": d["iUpdateTeam"], "rule": d["iUpdateRule"],
+                "freeUpdated": bool(d["bSwingFreeUpdate"]), "ratioUpdated": d["sDoorConfigs"][1]["fOpenRatio"]}
 
     def cutscenes(self, g) -> list:
         """Their scripted cutscenes: a name and camera shots (from / to place, rotation and field of view over a

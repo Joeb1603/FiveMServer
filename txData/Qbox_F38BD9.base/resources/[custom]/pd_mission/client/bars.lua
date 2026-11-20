@@ -4,7 +4,7 @@
 Bars = {}
 
 local X, WIDTH, HEIGHT = 0.918, 0.165, 0.035          -- the strip's centre, as wide and high as Online's
-local FIRST_Y, STEP = 0.984, 0.038                    -- the lowest strip's centre; each next one this much higher
+local FIRST_Y, STEP = 0.955, 0.038                    -- the lowest strip's centre (0.984 hung off the bottom edge); each next one this much higher
 local RIGHT = X + WIDTH / 2
 
 local function text(str, scale, wrapEnd, x, y)

@@ -73,7 +73,8 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 | `client/tasks.lua` | What the player does for the rules that aren't "be somewhere": the mask (E puts on the Scruffy Balaclava, mask 37, and whether a mask is worn is told to the server; the mask from before comes back when the run ends), mission objects seen broken (told once each; objects some team must destroy are given 30 health by their owner, state bag `pdMissionFragile`), and the hold that stands in for a minigame (E for 10 s within 2 m, a `DRILL` bar) |
 | `client/police.lua` | The rule's police settings on each player's own client (`team.wanted[rule]`, their `PROCESS_WANTED_CHANGE_FOR_OBJECTIVE` cut down): `suppress` (no police: the level goes once the rule's `delay` is up and the max wanted level is held at 0 through pd_core's `policeOverride`), `set` / `add` / `force` (given once the delay is up; `set` only raises), `cantLose` (the level comes back if it drops). Dev export `devPolice()` |
 | `client/respawn.lua` | Holds pd_core's respawn while a run has the player (`takeRespawn`). On the server's `respawn`: the fall is seen for 2.5 s, fade, back on their feet at a safe spot 20-40 m from where they fell (a road node failing that), `respawnDone`, fade in |
-| `client/bars.lua` | Online's bottom-right bars (the game's `timerbars` texture): the lives left, under their label `MBOX_LIVES0`. Timers come later |
+| `client/bars.lua` | Online's bottom-right bars (the game's `timerbars` texture): the lives left (`TEAM LIVES`, or their `MBOX_YOUR` when lives are per player), the capture bar and what `M.extraBars` adds. Timers come later |
+| `client/doors.lua` | The mission's doors (their `sSelectedDoor`, the mission's `doors`) on each member's own client through the game's door system: locked, swinging free or held at an open ratio from the start, and changed when the door's team reaches its update rule (the snapshot's `rules`, every team's rule). A door the door system doesn't move (told to lock, not reading locked a second later: the Fleeca vault door, a plain map object) is frozen and turned by hand, its open ratio of a quarter turn over 2.5 s. All undone at the run's end. Dev export `devDoors()` |
 | `client/peds.lua` | On the client that owns each mission ped, re-applied every 500 ms: a relationship group per their relation (`PD_MISSION_LIKE` / `DISLIKE` / `HATE` against `PLAYER`), and a collected ped joins its collector's ped group (follows, gets in their vehicle). The collector asks for control of it |
 
 - **Rules as theirs:** a team's current rule is the lowest priority among every objective's current chain entry. When every objective at it is done, every objective at or below it moves past it (their `INVALIDATE_UP_TO_AND_INCLUDING_OBJECTIVE`). When no team on the run has a rule left, the run passes.
@@ -118,6 +119,9 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
   - **A script-made camera never breaks apart:** `hei_prop_bank_cctv_01` made by the server starts at 1000 health and `HasObjectBeenBroken` stays false, so a pistol would need about 40 rounds. Objects to destroy are set to 30 health instead (one or two rounds).
   - **`SuppressLosingWantedLevelIfHiddenThisFrame` has no name in this runtime** (calling it killed the police thread, and with it every later rule's police settings). The "can't lose the cops" rule sets the level again when it drops instead.
   - **A native's answer sent to the server is `1`, not `true`:** the retry key's `IsControlJustPressed` went over as 1, the server tested `== true`, and every Enter quit the run instead of retrying.
+  - **Their lives label `MBOX_LIVES0` is only `~a~`** (the bar showed a bare number): the bar's label is our own text. The lowest bar's centre at 0.984 hung off the bottom edge: 0.955.
+  - **The first objective line was printed under the start's black screen** and was gone when it lifted (`IsMessageBeingDisplayed` false): the HUD prints it again whenever no message shows on a faded-in screen.
+  - **Doors tested 2026-11-20 on the Fleeca finale:** the two front doors locked through the door system, the inner door held at its 0.9 ratio, the vault door found to be a plain object and swung open at team 0's rule 3 (heading 357.5 to 267.5).
   - **Place a test player on the ground beside an object** (`GetGroundZFor_3dCoord`), not at an offset from it: the first try ended 18 m away.
 
 ## `pd_heist`: the heists as a character plays them
@@ -138,7 +142,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
   - the rules' fake wanted level (`iFakeWantedLevel`), wanted levels given by a rule's bounds, the Easy / Hard one-star difference, no-helicopter rules
   - scripted cutscenes (a fade stands in) and mocaps
   - peds' aggro, tasks and idle animations: they only stand with their relationship
-  - the real minigames (a hold stands in), the hack on the drive to the bank, crowd control's fear meter, the vault door
+  - the real minigames (a hold stands in), the hack on the drive to the bank, crowd control's fear meter
   - the Fleeca finale's ending as theirs: the Cargobob flying along the road and lifting the Kuruma, and their end cutscene (`MPH_TUT_EXT`). Now the Cargobob hovers where it is placed and the run ends on the last rule's 5 s timer
   - bots (a team nobody is on only keeps pace: nothing it would do in the world happens)
   - the start at the leader's apartment

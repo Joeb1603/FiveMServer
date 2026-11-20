@@ -139,7 +139,10 @@ local function refreshText()
             elseif held == 'team' then t = (team.text2[r] or '') ~= '' and team.text2[r] or (team.text1[r] or '') ~= '' and team.text1[r] or t end
         end
     end
-    if t ~= M.hudText or (t ~= '' and GetGameTimer() - (M.textAt or 0) > 50000) then
+    -- Printed again when it changes, before its minute runs out, and whenever the game isn't showing it (a line
+    -- printed under the start's black screen was gone when the picture came back).
+    local missing = t ~= '' and t ~= ' ' and not IsMessageBeingDisplayed() and IsScreenFadedIn() and GetGameTimer() - (M.textAt or 0) > 1000
+    if t ~= M.hudText or missing or (t ~= '' and GetGameTimer() - (M.textAt or 0) > 50000) then
         M.hudText, M.textAt = t, GetGameTimer()
         if t ~= '' and t ~= ' ' then text(t) else ClearPrints() end
     end
@@ -198,7 +201,11 @@ CreateThread(function()
             -- Lives left, as Online's bar (their label MBOX_LIVES0), while the run is on and lives are counted.
             if s.phase == 'running' then
                 local bars = {}
-                if s.lives and s.lives >= 0 then bars[1] = { label = GetLabelText('MBOX_LIVES0'), value = tostring(s.lives) } end
+                -- theirs titles it with the team's name (label MBOX_LIVES0 is just "~a~"); Online's heists read TEAM LIVES
+                if s.lives and s.lives >= 0 then
+                    bars[1] = { label = M.mission and M.mission.livesMode == 'player' and GetLabelText('MBOX_YOUR') or 'TEAM LIVES',
+                                value = tostring(s.lives) }
+                end
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
                 for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
                     if ob.logic == L.CAPTURE and ob.progress and not ob.done then

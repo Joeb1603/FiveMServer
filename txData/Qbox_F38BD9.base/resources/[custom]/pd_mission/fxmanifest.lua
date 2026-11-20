@@ -25,6 +25,7 @@ client_scripts {
     'client/respawn.lua',
     'client/tasks.lua',
     'client/police.lua',
+    'client/doors.lua',
 }
 
 files {
