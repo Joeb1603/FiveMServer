@@ -1,0 +1,411 @@
+-- Rockstar's mission rules (their legacy FM_Mission_Controller), on the server:
+--   - Every ped, vehicle, object, location and player rule has, per team, a chain of objectives: its own priority
+--     and rule type, then its extra objectives (tools/heist/build.py). Each holds a cursor into its chain.
+--   - A team's current rule is the lowest priority among its objectives' current entries (their
+--     RECALCULATE_OBJECTIVE_LOGIC / SERVER_UPDATE_*_LOGIC); when every objective at that priority is done, every
+--     objective at or below it moves past it (their INVALIDATE_UP_TO_AND_INCLUDING_OBJECTIVE) and it is recalculated.
+--   - An entity spawns by its iAssociatedSpawn mode against its team's rule (their SHOULD_ENTITY_SPAWN) and is
+--     released once its cleanup team reaches its iCleanupObjective (their SHOULD_CLEANUP_VEH and friends).
+-- Only the server decides: it reads every member's ped and every entity itself, four times a second.
+
+Rules = {}
+
+local L = Mission.LOGIC
+local TICK_MS = 250
+local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a ped (on foot or in a vehicle)
+local GOTO_PED_RANGE = 5.0
+local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
+
+-- ---- state ---------------------------------------------------------------------------------------------------
+
+function Rules.init(s)
+    s.obj, s.teamRuleCache = {}, {}
+    for _, kind in ipairs(Mission.KINDS) do
+        s.obj[kind] = {}
+        for i, d in ipairs(s.mission[kind] or {}) do
+            local o = { cursor = {}, done = {} }
+            for t = 0, s.mission.teamCount - 1 do o.cursor[t] = 1 end
+            s.obj[kind][i - 1] = o
+            o.data = d
+        end
+    end
+    s.rule = {}
+    for t = 0, s.mission.teamCount - 1 do s.rule[t] = -1 end
+    s.phase = 'running'
+    Rules.recalculate(s)
+    for kind in pairs(s.ents) do
+        for i, d in ipairs(s.mission[kind] or {}) do
+            if Rules.shouldSpawn(s, d) then s:spawn(kind, i - 1) end
+        end
+    end
+    s:broadcast()
+end
+
+--- The team's current rule (priority), -1 before the first, MAX_RULES when it has none left.
+function Rules.teamRule(s, team)
+    return s.rule[team] or -1
+end
+
+--- Every objective of a team at its current rule: { {kind, i, logic, priority} }.
+function Rules.objectivesFor(s, team)
+    local out, r = {}, s.rule[team]
+    if not r or r < 0 or r >= Mission.MAX_RULES then return out end
+    for _, kind in ipairs(Mission.KINDS) do
+        for i, o in pairs(s.obj[kind]) do
+            local pri, logic = Mission.current(o.data.chain[team + 1], o.cursor[team])
+            if pri == r then out[#out + 1] = { kind = kind, i = i, logic = logic, priority = pri, done = o.done[team] == r } end
+        end
+    end
+    return out
+end
+
+-- ---- the current rule ----------------------------------------------------------------------------------------
+
+--- Dead or deleted. The server reads a new ped's or vehicle's health as 0 until its owner first syncs it, so
+--- health only counts once it has been seen above 0; objects (no health of their own) only by being deleted.
+local function entityGone(s, kind, i)
+    if kind ~= 'peds' and kind ~= 'vehicles' and kind ~= 'objects' then return false end
+    local e = s.ents[kind][i]
+    if not e then return false end                -- not made yet (or its model failed: logged)
+    if not DoesEntityExist(e) then return true end
+    if kind == 'objects' then return false end
+    s.alive = s.alive or { peds = {}, vehicles = {} }
+    local hp = GetEntityHealth(e)
+    if hp > 0 then
+        s.alive[kind][i] = true
+        return false
+    end
+    return s.alive[kind][i] == true
+end
+
+function Rules.recalculate(s)
+    local changed = false
+    for t = 0, s.mission.teamCount - 1 do
+        local best = Mission.MAX_RULES
+        for _, kind in ipairs(Mission.KINDS) do
+            for _, o in pairs(s.obj[kind]) do
+                local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
+                if pri and pri < best and logic and logic ~= 0 then best = pri end
+            end
+        end
+        if best ~= s.rule[t] then
+            local old = s.rule[t]
+            s.rule[t] = best
+            s.ruleAt = s.ruleAt or {}
+            s.ruleAt[t] = GetGameTimer()
+            changed = true
+            if #s:teamMembers(t) > 0 then
+                s:log('team %d: rule %d -> %d (%s)', t, old, best,
+                      best < Mission.MAX_RULES and tostring(s.mission.teams[t + 1].text[best + 1]) or 'none left')
+            end
+        end
+    end
+    if changed then
+        Rules.spawnsAndCleanups(s)
+        s:broadcast()
+    end
+    return changed
+end
+
+--- Every objective of the team at or below rule r moves past it (their INVALIDATE_UP_TO_AND_INCLUDING_OBJECTIVE).
+local function passRule(s, team, r)
+    for _, kind in ipairs(Mission.KINDS) do
+        for _, o in pairs(s.obj[kind]) do
+            local chain = o.data.chain[team + 1]
+            while true do
+                local pri = Mission.current(chain, o.cursor[team])
+                if not pri or pri > r then break end
+                o.cursor[team] = o.cursor[team] + 1
+            end
+        end
+    end
+    -- A ped delivered for the last time stops following.
+    for i, collector in pairs(s.collected) do
+        local o = s.obj.peds[i]
+        local pri, logic = Mission.current(o and o.data.chain[team + 1], o and o.cursor[team])
+        if not pri or logic ~= L.GET_AND_DELIVER then
+            if s.members[collector] and s.members[collector].team == team then s:setCollected(i, nil) end
+        end
+    end
+    Rules.recalculate(s)
+end
+
+-- ---- spawns and cleanups ---------------------------------------------------------------------------------------
+
+function Rules.shouldSpawn(s, d)
+    local mode = d.mode or Mission.SPAWN.OFF
+    local team = d.team or -1
+    local rule = team >= 0 and s.rule[team] or -1
+    if mode == Mission.SPAWN.OFF then return true end
+    if team < 0 then return mode ~= Mission.SPAWN.OnImminentAggroFail end
+    if mode == Mission.SPAWN.ON then return rule >= (d.rule or 0) end
+    if mode == Mission.SPAWN.ON_COLLECTION then return rule > (d.rule or 0) end
+    if mode == Mission.SPAWN.ON_OBJECTIVE_ONLY then return rule == (d.rule or 0) end
+    return false                     -- quick restarts, scores, kills: not yet (logged by the coverage list)
+end
+
+local function playersBeyond(s, pos, range)
+    for src in pairs(s.members) do
+        if #(GetEntityCoords(GetPlayerPed(src)) - pos) <= range then return false end
+    end
+    return true
+end
+
+function Rules.spawnsAndCleanups(s)
+    for kind in pairs(s.ents) do
+        for i, d in ipairs(s.mission[kind] or {}) do
+            local idx = i - 1
+            if not s.spawned[kind][idx] and Rules.shouldSpawn(s, d) then
+                CreateThread(function() s:spawn(kind, idx) end)
+            end
+            if d.cleanupRule and d.cleanupRule >= 0 and d.cleanupTeam and d.cleanupTeam >= 0 and not s.released[kind][idx]
+                and s.spawned[kind][idx] and (s.rule[d.cleanupTeam] or -1) >= d.cleanupRule then
+                local e = s:entity(kind, idx)
+                if not e or (d.cleanupRange or -1) <= 0 or playersBeyond(s, GetEntityCoords(e), d.cleanupRange + 0.0) then
+                    s:release(kind, idx)
+                end
+            end
+        end
+    end
+end
+
+-- ---- what completes an objective ----------------------------------------------------------------------------
+
+local function memberPeds(s, team)
+    local out = {}
+    for _, src in ipairs(s:teamMembers(team)) do
+        local ped = GetPlayerPed(src)
+        if ped ~= 0 and GetEntityHealth(ped) > 0 then out[#out + 1] = { src = src, ped = ped } end
+    end
+    return out
+end
+
+local function flat(a, b)
+    return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+end
+
+local function inCylinder(p, centre, radius, height)
+    return flat(p, centre) <= radius and math.abs(p.z - centre.z) <= (height or math.max(radius, 3.0))
+end
+
+--- An angled area as the game's: a box from one end's face to the other's, `width` across, between the ends' z.
+function Rules.inAngledArea(p, a, b, width)
+    local dx, dy = b.x - a.x, b.y - a.y
+    local len2 = dx * dx + dy * dy
+    if len2 == 0 then return false end
+    local t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2
+    local across = math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / math.sqrt(len2)
+    return t >= 0 and t <= 1 and across <= width / 2 and p.z >= math.min(a.z, b.z) and p.z <= math.max(a.z, b.z)
+end
+
+--- The drop-off of rule r for a team: { type, pos, pos2, radius, vehicle (0-based), garages }.
+function Rules.drop(s, team, r)
+    local tm = s.mission.teams[team + 1]
+    if not tm or r < 0 or r >= tm.rules then return nil end
+    local d = { type = tm.dropOffType[r + 1] or Mission.DROP.CYLINDER, radius = (tm.dropOffRadius[r + 1] or 3.0) + 0.0,
+                vehicle = tm.dropOffVehicle[r + 1] or -1 }
+    if not Mission.isZero(tm.dropOff[r + 1]) then d.pos = Mission.vec(tm.dropOff[r + 1]) end
+    if tm.dropOff2 and not Mission.isZero(tm.dropOff2[r + 1]) then d.pos2 = Mission.vec(tm.dropOff2[r + 1]) end
+    if d.type == Mission.DROP.LEADER_GARAGE then
+        local leader = s.leader or s:memberList()[1]
+        d.garages = {}
+        if leader and GetResourceState('pd_property') == 'started' then
+            for _, g in ipairs(exports.pd_property:garageEntrances(leader) or {}) do
+                d.garages[#d.garages + 1] = vec3(g.pos.x, g.pos.y, g.pos.z)
+            end
+        end
+        d.radius = math.max(d.radius, GARAGE_RADIUS)
+    end
+    return d
+end
+
+--- What a member's client draws for the current drop-off (positions as plain tables).
+function Rules.dropFor(s, team)
+    local r = s.rule[team]
+    local d = r and Rules.drop(s, team, r)
+    if not d then return nil end
+    local out = { type = d.type, radius = d.radius, vehicle = d.vehicle }
+    if d.pos then out.pos = { d.pos.x, d.pos.y, d.pos.z } end
+    if d.pos2 then out.pos2 = { d.pos2.x, d.pos2.y, d.pos2.z } end
+    if d.garages then
+        out.garages = {}
+        for n, g in ipairs(d.garages) do out.garages[n] = { g.x, g.y, g.z } end
+    end
+    return out
+end
+
+local function atDrop(s, team, r, entity)
+    local d = Rules.drop(s, team, r)
+    if not d then return false end
+    if d.type == Mission.DROP.VEHICLE then
+        local veh = GetVehiclePedIsIn(entity, false)
+        if d.vehicle >= 0 then return veh ~= 0 and veh == s:entity('vehicles', d.vehicle) end
+        return veh ~= 0
+    end
+    local p = GetEntityCoords(entity)
+    if d.type == Mission.DROP.AREA then         -- their IS_ENTITY_IN_ANGLED_AREA(vDropOff, vDropOff2, radius as the width)
+        return d.pos ~= nil and d.pos2 ~= nil and Rules.inAngledArea(p, d.pos, d.pos2, d.radius)
+    end
+    if d.type == Mission.DROP.SPHERE then
+        return d.pos ~= nil and #(p - d.pos) < d.radius
+    end
+    if d.type == Mission.DROP.LEADER_GARAGE then
+        for _, g in ipairs(d.garages) do
+            if inCylinder(p, g, d.radius) then return true end
+        end
+        return false
+    end
+    return d.pos ~= nil and inCylinder(p, d.pos, d.radius)
+end
+
+local unsupported = {}
+
+--- Is objective (kind, i) of team t done at rule r? Also collects peds as players reach them.
+local function complete(s, t, r, kind, i, logic)
+    local members = memberPeds(s, t)
+    local o = s.obj[kind][i]
+    if kind == 'locations' then
+        if logic == L.GO_TO then
+            local d = o.data
+            local centre, radius = Mission.vec(d.pos[t + 1]), (d.radius[t + 1] or 3.0) + 0.0
+            for _, m in ipairs(members) do
+                if inCylinder(GetEntityCoords(m.ped), centre, radius) then return true end
+            end
+            return false
+        end
+    elseif kind == 'playerRules' then
+        if logic == L.SCRIPTED_CUTSCENE then
+            -- Their scripted cutscenes (camera shots) come with M1.6: a short fade stands in for now.
+            o.cutsceneAt = o.cutsceneAt or GetGameTimer()
+            if not o.cutsceneSent then
+                o.cutsceneSent = true
+                for _, m in ipairs(members) do TriggerClientEvent('pd_mission:client:cutscene', m.src, r) end
+            end
+            return GetGameTimer() - o.cutsceneAt > 3000
+        end
+    else
+        local e = s:entity(kind, i)
+        if logic == L.KILL then
+            return s.spawned[kind][i] and entityGone(s, kind, i)
+        end
+        if not e then return false end
+        if logic == L.GO_TO then
+            for _, m in ipairs(members) do
+                if kind == 'vehicles' then
+                    if GetVehiclePedIsIn(m.ped, false) == e then return true end
+                elseif #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= (kind == 'peds' and GOTO_PED_RANGE or 3.0) then
+                    return true
+                end
+            end
+            return false
+        end
+        if logic == L.GET_AND_DELIVER then
+            if kind == 'peds' then
+                local collector = s.collected[i]
+                if not collector or not s.members[collector] then
+                    for _, m in ipairs(members) do
+                        if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= COLLECT_RANGE then
+                            s:setCollected(i, m.src)
+                            s:log('ped %d collected by %d', i, m.src)
+                            break
+                        end
+                    end
+                    return false
+                end
+                return atDrop(s, t, r, e)
+            end
+            if kind == 'vehicles' then
+                for _, m in ipairs(members) do
+                    if GetVehiclePedIsIn(m.ped, false) == e then return atDrop(s, t, r, e) end
+                end
+                return false
+            end
+        end
+    end
+    local key = kind .. ':' .. tostring(Mission.logicName[logic] or logic)
+    if not unsupported[key] then
+        unsupported[key] = true
+        s:log('rule type %s on %s is not built yet: use the dev skip', tostring(Mission.logicName[logic] or logic), kind)
+    end
+    return false
+end
+
+-- ---- fail checks -----------------------------------------------------------------------------------------------
+
+local function failChecks(s)
+    for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
+        for i, o in pairs(s.obj[kind]) do
+            if entityGone(s, kind, i) and not s.released[kind][i] then
+                for t = 0, s.mission.teamCount - 1 do
+                    if #s:teamMembers(t) > 0 then
+                        local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
+                        if pri and pri < Mission.MAX_RULES and logic ~= L.KILL then
+                            return ('%s %d (needed for rule %d) was destroyed'):format(kind, i, pri)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- ---- the tick ------------------------------------------------------------------------------------------------
+
+function Rules.tick(s)
+    if s.phase ~= 'running' then return end
+    local why = failChecks(s)
+    if why then return s:finish('failed', why) end
+    local anyTeam, allDone = false, true
+    for t = 0, s.mission.teamCount - 1 do
+        if #s:teamMembers(t) > 0 then
+            anyTeam = true
+            local r = s.rule[t]
+            local tm = s.mission.teams[t + 1]
+            local limit = r < Mission.MAX_RULES and tm.timeLimitMs and tm.timeLimitMs[r + 1] or 0
+            if limit > 0 and GetGameTimer() - (s.ruleAt and s.ruleAt[t] or GetGameTimer()) >= limit then
+                -- Their objective timer: out of time fails the run when the rule says so (ciBS_RULE3_OBJECTIVE_TIMER_FAIL1/2),
+                -- otherwise the rule is over and the next one starts.
+                if tm.timerFails[r + 1] then return s:finish('failed', 'out of time') end
+                s:log('team %d rule %d: its %d ms are up', t, r, limit)
+                passRule(s, t, r)
+                r = s.rule[t]
+            end
+            if r < Mission.MAX_RULES then
+                allDone = false
+                local all = true
+                for _, ob in ipairs(Rules.objectivesFor(s, t)) do
+                    local o = s.obj[ob.kind][ob.i]
+                    if o.done[t] ~= r then
+                        if complete(s, t, r, ob.kind, ob.i, ob.logic) then
+                            o.done[t] = r
+                            s:log('team %d rule %d: %s %d %s done', t, r, ob.kind, ob.i, Mission.logicName[ob.logic] or ob.logic)
+                        else
+                            all = false
+                        end
+                    end
+                end
+                if all then passRule(s, t, r) end
+            end
+        end
+    end
+    Rules.spawnsAndCleanups(s)
+    if anyTeam and allDone then s:finish('passed', 'every rule done') end
+end
+
+--- Dev: pass the team's current rule as if every objective of it were done.
+function Rules.skip(s, team)
+    local r = s.rule[team]
+    if r and r < Mission.MAX_RULES then passRule(s, team, r) end
+end
+
+CreateThread(function()
+    while true do
+        Wait(TICK_MS)
+        for id, s in pairs(Sessions) do
+            if type(id) == 'number' then
+                local ok, err = pcall(Rules.tick, s)
+                if not ok then print(('[pd_mission] #%d tick error: %s'):format(id, err)) end
+            end
+        end
+    end
+end)

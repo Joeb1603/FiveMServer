@@ -1,0 +1,257 @@
+"""Write pd_mission's data from the converted missions (missions/*.json.gz) and their heist data (rs_heists.json).
+
+    python tools/heist/build.py              every mission -> [custom]/pd_mission/data/missions/<root id>.json, fmmc.json
+    python tools/heist/build.py rules ROOT   print one mission's rules per team: every objective by priority
+
+Each mission keeps what the engine runs, in their names and with their numbers:
+  - teams: start, rules, each rule's objective texts, drop-off, time limit, wanted settings, lives
+  - peds, vehicles, objects, locations, player rules: model, place, and the objective chain per team (their own
+    priority and rule type, then their extra objectives: iExtraObjective*, converted with their
+    GET_FMMC_RULE_FROM_CREATOR_RULE), spawn and cleanup (iAssociated* / iCleanup*)
+A field the sparse files leave out is its declared starting value (fmmc's schema), so nothing is guessed.
+"""
+import gzip
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import fmmc  # noqa: E402
+
+ROOT = fmmc.ROOT
+RESOURCE = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_mission"
+DATA = RESOURCE / "data"
+TEAMS = 4                                   # FMMC_MAX_TEAMS
+VERSION = 1
+
+
+class View:
+    """A struct of theirs read from a sparse file: a field that isn't there is its declared starting value."""
+
+    def __init__(self, schema, tname, data):
+        self.schema, self.tname, self.data = schema, tname, data if isinstance(data, dict) else {}
+
+    def __getitem__(self, name):
+        field = self.schema.field(self.tname, name)
+        if field is None:
+            raise KeyError(f"{self.tname} has no field {name}")
+        spelled, ftype, sizes, init = field
+        value = self.data.get(spelled)
+        if sizes:
+            return Array(self.schema, ftype, sizes, value)
+        if self.schema.fields(ftype) is not None:
+            return View(self.schema, ftype, value)
+        return value if value is not None else fmmc.plain(self.schema.default(ftype, [], init))
+
+
+class Array:
+    def __init__(self, schema, elem, sizes, data):
+        self.schema, self.elem, self.sizes = schema, elem, sizes
+        self.data = data if isinstance(data, dict) else {}
+
+    def __getitem__(self, i):
+        value = self.data.get(str(i))
+        if len(self.sizes) > 1:
+            return Array(self.schema, self.elem, self.sizes[1:], value)
+        if self.schema.fields(self.elem) is not None:
+            return View(self.schema, self.elem, value)
+        if value is not None:
+            return value
+        return fmmc.plain(self.schema.default(self.elem, [], None))
+
+
+class Builder:
+    def __init__(self):
+        self.script = fmmc.new_script()
+        self.schema = self.script.schema
+        e = self.script.enums
+        self.max_rules = e["FMMC_MAX_RULES"]
+        self.ignore = e["FMMC_PRIORITY_IGNORE"]
+        self.creator = {}                       # ciSELECTION_* value -> their controller's rule type
+        for (name,) in self.constants("ciSELECTION_"):
+            value = e.get(name)
+            if isinstance(value, int):
+                self.creator[value] = self.script.call("GET_FMMC_RULE_FROM_CREATOR_RULE", value)
+
+    def constants(self, prefix):
+        return self.script.index.db.execute("SELECT d.name FROM defs d WHERE d.name LIKE ? AND d.kind IN ('CONST', 'MEMBER')",
+                                            (prefix + "%",)).fetchall()
+
+    def names(self, prefix) -> dict:
+        """value -> name for a family of their constants (FMMC_OBJECTIVE_LOGIC_*, ciOBJECTIVE_SPAWN_LIMIT_*...)."""
+        out = {}
+        for (name,) in self.constants(prefix):
+            value = self.script.enums.get(name)
+            if isinstance(value, int) and not name.endswith("_MAX"):
+                out.setdefault(value, name)
+        return out
+
+    # ---- one mission --------------------------------------------------------------------------------------------
+
+    def mission(self, path: Path) -> dict:
+        doc = json.loads(gzip.decompress(path.read_bytes()))
+        g = View(self.schema, "FMMC_GLOBAL_STRUCT", doc["fmmc"].get("g_FMMC_STRUCT"))
+        e = View(self.schema, "FMMC_GLOBAL_STRUCT_ENTITIES", doc["fmmc"].get("g_FMMC_STRUCT_ENTITIES"))
+        extra = self.extras(g)
+        teams = [self.team(g, t) for t in range(g["iMaxNumberOfTeams"] or 1)]
+        out = {"version": VERSION, "root": doc["root"], "name": doc["name"], "type": doc["type"],
+               "players": {"min": g["iMinNumParticipants"], "max": g["iNumParticipants"]},
+               "teamCount": len(teams), "teams": teams,
+               "peds": [self.ped(e["sPlacedPed"][i], extra.get((self.script.enums["ciRULE_TYPE_PED"], i)), len(teams))
+                        for i in range(e["iNumberOfPeds"])],
+               "vehicles": [self.vehicle(e["sPlacedVehicle"][i], extra.get((self.script.enums["ciRULE_TYPE_VEHICLE"], i)), len(teams))
+                            for i in range(e["iNumberOfVehicles"])],
+               "objects": [self.object(e["sPlacedObject"][i], extra.get((self.script.enums["ciRULE_TYPE_OBJECT"], i)), len(teams))
+                           for i in range(e["iNumberOfObjects"])],
+               "locations": [self.location(e["sGotoLocationData"][i], extra.get((self.script.enums["ciRULE_TYPE_GOTO"], i)), len(teams))
+                             for i in range(max(e["iNumberOfGoToLocations"][t] for t in range(len(teams))))],
+               "playerRules": [self.player_rule(g["sPlayerRuleData"][i], len(teams))
+                               for i in range(max(g["iNumberOfPlayerRules"][t] for t in range(len(teams))))]}
+        return out
+
+    def extras(self, g) -> dict:
+        """(entity type, entity id) -> per team the list of (priority, rule type) after its own objective."""
+        out = {}
+        for n in range(self.script.enums["MAX_NUM_EXTRA_OBJECTIVE_ENTITIES"]):
+            kind, ident = g["iExtraObjectiveEntityType"][n], g["iExtraObjectiveEntityID"][n]
+            if kind < 0 or ident < 0:
+                continue
+            per_team = []
+            for t in range(TEAMS):
+                chain = []
+                for k in range(self.script.enums["MAX_NUM_EXTRA_OBJECTIVE_PER_ENTITY"]):
+                    pri = g["iExtraObjectivePriority"][n][k][t]
+                    if 0 <= pri < self.max_rules:
+                        chain.append([pri, self.creator.get(g["iExtraObjectiveRule"][n][k][t], 0)])
+                per_team.append(chain)
+            out[(kind, ident)] = per_team
+        return out
+
+    def chain(self, priority, rule, extra, teams) -> list:
+        """Per team: the objective's priority and rule type, then its extra objectives in their order, each taken only
+        when its priority is past the one before (their CALCULATE_NEXT_VALID_OBJECTIVE_GIVEN_TYPE_AND_TEAM skips the
+        rest) and its rule isn't NONE."""
+        out = []
+        for t in range(teams):
+            chain = [[priority[t], rule[t]]] if 0 <= priority[t] < self.max_rules and rule[t] else []
+            last = chain[0][0] if chain else -1
+            for pri, logic in (extra[t] if extra else []):
+                if pri > last and logic:
+                    chain.append([pri, logic])
+                    last = pri
+            out.append(chain)
+        return out
+
+    def vehicle_type(self, model: int) -> str:
+        """CreateVehicleServerSetter's type for a model, from the car mod tool's dump of every model's kind."""
+        if not hasattr(self, "kinds"):
+            dump = json.loads(gzip.decompress((ROOT / "tools" / "carmod" / "raw" / "dump.json.gz").read_bytes()))["cars"]
+            self.kinds = {}
+            for row in dump.values():
+                h = row["hash"] - (1 << 32) if row["hash"] >= (1 << 31) else row["hash"]
+                self.kinds[h] = ("heli" if row["heli"] else "plane" if row["plane"] else
+                                 "boat" if row["boat"] or row["jetski"] else "bike" if row["bike"] or row["bicycle"] else
+                                 "train" if row["train"] else "automobile")
+        return self.kinds.get(model, "automobile")
+
+    @staticmethod
+    def spawn(x) -> dict:
+        return {"team": x["iAssociatedTeam"], "rule": x["iAssociatedObjective"], "mode": x["iAssociatedSpawn"],
+                "cleanupTeam": x["iCleanupTeam"], "cleanupRule": x["iCleanupObjective"], "cleanupRange": x["iCleanupRange"]}
+
+    def ped(self, p, extra, teams) -> dict:
+        return {"model": p["mn"], "pos": p["vPos"], "heading": p["fHead"], "weapon": p["gun"],
+                "relation": [p["iTeam"][t] for t in range(teams)], "health": p["iHealth"], "accuracy": p["iAccuracy"],
+                "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
+                **self.spawn(p)}
+
+    def vehicle(self, v, extra, teams) -> dict:
+        return {"model": v["mn"], "type": self.vehicle_type(v["mn"]), "pos": v["vPos"], "heading": v["fHead"],
+                "colour": v["iColour"],
+                "chain": self.chain(v["iPriority"], v["iRule"], extra, teams), **self.spawn(v)}
+
+    def object(self, o, extra, teams) -> dict:
+        return {"model": o["mn"], "pos": o["vPos"], "heading": o["fHead"],
+                "chain": self.chain(o["iPriority"], o["iRule"], extra, teams), **self.spawn(o)}
+
+    def location(self, loc, extra, teams) -> dict:
+        return {"pos": [loc["vLoc"][t] for t in range(teams)], "radius": [loc["fRadius"][t] for t in range(teams)],
+                "chain": self.chain(loc["iPriority"], loc["iRule"], extra, teams)}
+
+    def player_rule(self, r, teams) -> dict:
+        return {"chain": self.chain(r["iPriority"], r["iRule"], None, teams)}
+
+    def team(self, g, t) -> dict:
+        ec = g["sFMMCEndConditions"][t]
+        n = ec["iNumberOfTeamRules"]
+
+        def per_rule(field):
+            return [ec[field][r] for r in range(n)]
+
+        fail_bits = (1 << self.script.enums["ciBS_RULE3_OBJECTIVE_TIMER_FAIL1"]) | (1 << self.script.enums["ciBS_RULE3_OBJECTIVE_TIMER_FAIL2"])
+        return {"start": ec["vStartPos"], "heading": ec["fStartHeading"], "rules": n, "lives": ec["iPlayerLives"],
+                # their GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION: the menu choice as milliseconds (0: no limit)
+                "timeLimitMs": [self.time_ms(ec["iObjectiveTimeLimitRule"][r]) for r in range(n)],
+                "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],
+                "text": per_rule("tl63Objective"), "text1": per_rule("tl63Objective1"), "text2": per_rule("tl63Objective2"),
+                "dropOff": per_rule("vDropOff"), "dropOff2": per_rule("vDropOff2"), "dropOffRadius": per_rule("fDropOffRadius"),
+                "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
+                "timeLimit": per_rule("iObjectiveTimeLimitRule"), "wantedReq": per_rule("iWantedLevelReq"),
+                "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset")}
+
+    def time_ms(self, selection) -> int:
+        if selection is None or selection < 0:
+            return 0
+        if not hasattr(self, "times"):
+            self.times = {}
+        if selection not in self.times:
+            self.times[selection] = int(self.script.call("GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION", selection) or 0)
+        return self.times[selection]
+
+    def fmmc(self) -> dict:
+        """Their constants the engine names things by."""
+        e = self.script.enums
+        return {"version": VERSION, "maxRules": self.max_rules, "priorityIgnore": self.ignore,
+                "logic": {v: k for v, k in self.names("FMMC_OBJECTIVE_LOGIC_").items()},
+                "spawn": self.names("ciOBJECTIVE_SPAWN_LIMIT_"), "dropOff": self.names("ciFMMC_DROP_OFF_TYPE_"),
+                "ruleType": self.names("ciRULE_TYPE_"), "relation": self.names("ciPED_RELATION_SHIP_")}
+
+
+def rules_table(m: dict) -> None:
+    for t, team in enumerate(m["teams"]):
+        rows = {}
+        for kind in ("peds", "vehicles", "objects", "locations", "playerRules"):
+            for i, x in enumerate(m[kind]):
+                for pri, logic in x["chain"][t]:
+                    rows.setdefault(pri, []).append(f"{kind[:-1]} {i} {LOGIC.get(logic, logic)}")
+        print(f"== team {t}: {team['rules']} rules, start {team['start']}")
+        for r in range(team["rules"]):
+            print(f"  {r:2} {team['text'][r]!r:60} {', '.join(rows.get(r, ['-']))}")
+
+
+LOGIC = {}
+
+
+def main() -> None:
+    builder = Builder()
+    LOGIC.update({v: k.replace("FMMC_OBJECTIVE_LOGIC_", "") for v, k in builder.fmmc()["logic"].items()})
+    paths = sorted((HERE / "missions").glob("*.json.gz"))
+    if len(sys.argv) > 2 and sys.argv[1] == "rules":
+        rules_table(builder.mission(HERE / "missions" / f"{sys.argv[2]}.json.gz"))
+        return
+    (DATA / "missions").mkdir(parents=True, exist_ok=True)
+    (DATA / "fmmc.json").write_bytes((json.dumps(builder.fmmc(), indent=1) + "\n").encode("utf-8"))
+    (DATA / "heists.json").write_bytes((json.dumps(json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8"))["strands"],
+                                                   separators=(",", ":")) + "\n").encode("utf-8"))
+    for path in paths:
+        m = builder.mission(path)
+        out = DATA / "missions" / f"{m['root']}.json"
+        out.write_bytes((json.dumps(m, separators=(",", ":")) + "\n").encode("utf-8"))
+        print(f"{m['name']:28} {m['root']}: {len(m['teams'])} teams, {len(m['peds'])} peds, {len(m['vehicles'])} vehicles, "
+              f"{len(m['locations'])} locations, {out.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

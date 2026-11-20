@@ -1,0 +1,192 @@
+-- What the player sees of the rules: the objective text (GTA's own objective line), blips with GPS routes on what
+-- to go for, coronas at locations and drop-offs, and the end message.
+
+local L = Mission.LOGIC
+local BLIP_OBJECTIVE, BLIP_FRIEND, BLIP_VEHICLE, BLIP_ENEMY = 5, 3, 3, 1   -- yellow, blue, blue, red
+local CORONA_RANGE = 150.0
+local blips = {}                    -- key -> { blip, entity }
+
+local function text(t)
+    BeginTextCommandPrint('STRING')
+    AddTextComponentSubstringPlayerName(t)
+    EndTextCommandPrint(60000, true)
+end
+
+local function wantBlip(want, key, kind, entity, pos, colour, route)
+    want[key] = { kind = kind, entity = entity, pos = pos, colour = colour, route = route }
+end
+
+--- What blips the current rule wants, by key.
+local function wanted()
+    local want, s = {}, M.state
+    if not s or s.phase ~= 'running' or not M.mission then return want end
+    local me, veh = M.serverId(), GetVehiclePedIsIn(PlayerPedId(), false)
+    local drop = s.drop
+    local delivering = false
+    for _, ob in ipairs(s.objectives or {}) do
+        if not ob.done then
+            local key = ob.kind .. ob.i
+            local d = M.mission[ob.kind][ob.i + 1]
+            if ob.kind == 'locations' then
+                wantBlip(want, key, 'coord', nil, Mission.vec(d.pos[s.team + 1]), BLIP_OBJECTIVE, true)
+            elseif ob.kind ~= 'playerRules' then
+                local e = M.entity(ob.kind, ob.i)
+                if ob.logic == L.GET_AND_DELIVER and ob.kind == 'peds' and s.collected[tostring(ob.i)] == me then
+                    delivering = true
+                elseif ob.logic == L.GET_AND_DELIVER and ob.kind == 'vehicles' and e and veh == e then
+                    delivering = true
+                else
+                    local colour = ob.logic == L.KILL and BLIP_ENEMY or ob.kind == 'vehicles' and BLIP_VEHICLE or BLIP_FRIEND
+                    wantBlip(want, key, 'entity', e, Mission.vec(d.pos), colour, ob.kind == 'vehicles')
+                end
+            end
+        end
+    end
+    if delivering and drop then
+        if drop.type == Mission.DROP.VEHICLE and drop.vehicle and drop.vehicle >= 0 then
+            local d = M.mission.vehicles[drop.vehicle + 1]
+            wantBlip(want, 'dropveh', 'entity', M.entity('vehicles', drop.vehicle), Mission.vec(d.pos), BLIP_VEHICLE, true)
+        elseif drop.garages then
+            for n, g in ipairs(drop.garages) do wantBlip(want, 'garage' .. n, 'coord', nil, Mission.vec(g), BLIP_OBJECTIVE, n == 1) end
+        elseif drop.type == Mission.DROP.AREA and drop.pos and drop.pos2 then
+            -- their blip for an area drop-off: its middle (vDropOff + vDropOff2) / 2; no corona (areas are big)
+            local mid = (Mission.vec(drop.pos) + Mission.vec(drop.pos2)) / 2
+            wantBlip(want, 'droparea', 'area', nil, mid, BLIP_OBJECTIVE, true)
+        elseif drop.pos then
+            wantBlip(want, 'drop', 'coord', nil, Mission.vec(drop.pos), BLIP_OBJECTIVE, true)
+        end
+    end
+    return want
+end
+
+local function makeBlip(w)
+    local b = (w.kind == 'entity' and w.entity) and AddBlipForEntity(w.entity) or AddBlipForCoord(w.pos.x, w.pos.y, w.pos.z)
+    SetBlipColour(b, w.colour)
+    if w.route then
+        SetBlipRoute(b, true)
+        SetBlipRouteColour(b, w.colour)
+    end
+    return b
+end
+
+local function refreshBlips()
+    local want = wanted()
+    for key, have in pairs(blips) do
+        local w = want[key]
+        if not w or (w.kind == 'entity' and w.entity ~= have.entity) or w.colour ~= have.colour then
+            RemoveBlip(have.blip)
+            blips[key] = nil
+        end
+    end
+    local n = 0
+    for key, w in pairs(want) do
+        if not blips[key] then blips[key] = { blip = makeBlip(w), entity = w.entity, colour = w.colour } end
+        n = n + 1
+    end
+    M.blipCount = n
+    M.coronas = {}
+    for _, w in pairs(want) do
+        if w.kind == 'coord' then M.coronas[#M.coronas + 1] = w.pos end
+    end
+end
+
+local function clearBlips()
+    for key, have in pairs(blips) do
+        RemoveBlip(have.blip)
+        blips[key] = nil
+    end
+    M.coronas, M.blipCount = {}, 0
+end
+
+--- Who holds the rule's get-and-deliver objective: 'me', 'team' or nil.
+local function holder(s)
+    local me, veh = M.serverId(), GetVehiclePedIsIn(PlayerPedId(), false)
+    local who
+    for _, ob in ipairs(s.objectives or {}) do
+        if ob.logic == L.GET_AND_DELIVER and not ob.done then
+            if ob.kind == 'peds' then
+                local c = s.collected[tostring(ob.i)]
+                if c == me then return 'me' end
+                if c then who = 'team' end
+            elseif ob.kind == 'vehicles' then
+                local e = M.entity('vehicles', ob.i)
+                if e and veh == e then return 'me' end
+                if e and GetPedInVehicleSeat(e, -1) ~= 0 then who = 'team' end
+            end
+        end
+    end
+    return who
+end
+
+--- The current rule's objective text, sent again when it changes: their tl63Objective, or once the rule's objective
+--- is held (a ped collected, the vehicle driven) tl63Objective1 for the holder and tl63Objective2 for the rest
+--- of the team (Scope Out: "Collect Lester." / "Take Lester to the Fleeca Bank.").
+local function refreshText()
+    local s = M.state
+    local t = ''
+    if s and s.phase == 'running' and M.mission then
+        local team = M.mission.teams[s.team + 1]
+        if team and s.rule >= 0 and s.rule < team.rules then
+            local r = s.rule + 1
+            local held = holder(s)
+            t = team.text[r] or ''
+            if held == 'me' and (team.text1[r] or '') ~= '' then t = team.text1[r]
+            elseif held == 'team' then t = (team.text2[r] or '') ~= '' and team.text2[r] or (team.text1[r] or '') ~= '' and team.text1[r] or t end
+        end
+    end
+    if t ~= M.hudText or (t ~= '' and GetGameTimer() - (M.textAt or 0) > 50000) then
+        M.hudText, M.textAt = t, GetGameTimer()
+        if t ~= '' and t ~= ' ' then text(t) else ClearPrints() end
+    end
+end
+
+local function bigMessage(title, subtitle)
+    CreateThread(function()
+        local sf = RequestScaleformMovie('MP_BIG_MESSAGE_FREEMODE')
+        while not HasScaleformMovieLoaded(sf) do Wait(0) end
+        BeginScaleformMovieMethod(sf, 'SHOW_SHARD_WASTED_MP_MESSAGE')
+        ScaleformMovieMethodAddParamPlayerNameString(title)
+        ScaleformMovieMethodAddParamPlayerNameString(subtitle)
+        EndScaleformMovieMethod()
+        PlaySoundFrontend(-1, title:find('PASSED') and 'Mission_Pass_Notify' or 'ScreenFlash', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', true)
+        local t = GetGameTimer()
+        while GetGameTimer() - t < 6000 do
+            DrawScaleformMovieFullscreen(sf, 255, 255, 255, 255, 0)
+            Wait(0)
+        end
+        SetScaleformMovieAsNoLongerNeeded(sf)
+    end)
+end
+
+CreateThread(function()
+    local lastPhase
+    while true do
+        local s = M.state
+        if s then
+            refreshText()
+            if M.changed or GetGameTimer() - (M.blipsAt or 0) > 500 then
+                M.changed, M.blipsAt = false, GetGameTimer()
+                refreshBlips()
+            end
+            if s.phase ~= lastPhase then
+                if s.phase == 'passed' then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '')
+                elseif s.phase == 'failed' then bigMessage('~r~MISSION FAILED', s.reason or '') end
+                lastPhase = s.phase
+            end
+            for _, p in ipairs(M.coronas or {}) do
+                if #(GetEntityCoords(PlayerPedId()) - p) < CORONA_RANGE then
+                    DrawMarker(1, p.x, p.y, p.z - 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, 1.2, 240, 200, 80, 140,
+                               false, false, 2, false, nil, nil, false)
+                end
+            end
+            Wait(0)
+        else
+            if lastPhase then
+                clearBlips()
+                ClearPrints()
+                M.hudText, lastPhase = nil, nil
+            end
+            Wait(250)
+        end
+    end
+end)

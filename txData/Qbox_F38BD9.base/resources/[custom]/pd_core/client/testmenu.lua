@@ -71,6 +71,13 @@ local function runSetup(feature)
         })
         if not input then return end
         opt = input[1]
+    elseif feature.setup and feature.setup.choose then
+        local c = feature.setup.choose
+        local input = lib.inputDialog(c.title or feature.label, {
+            { type = 'select', label = c.label, options = c.options, required = true, default = c.options[1].value, searchable = true },
+        })
+        if not input then return end
+        opt = input[1]
     end
 
     local ok, msg, extra = lib.callback.await('pd_core:test:setup', false, feature.id, opt)

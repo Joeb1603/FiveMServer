@@ -1,6 +1,6 @@
 # Heists (GTA Online's 2015 heists: `pd_mission` + `pd_heist`, in progress)
 
-The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: The Fleeca Job, Prison Break, Humane Labs Raid, Series A Funding and The Pacific Standard Job, every setup and finale, built from Rockstar's script source and their own mission files, playable by several players or with bots, each run in its own routing bucket. So far: the probes (M0), the mission files and their conversion (M1.1). No resource exists yet.
+The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: The Fleeca Job, Prison Break, Humane Labs Raid, Series A Funding and The Pacific Standard Job, every setup and finale, built from Rockstar's script source and their own mission files, playable by several players or with bots, each run in its own routing bucket. So far: the probes (M0), the mission files and their conversion (M1.1), the heist data their code holds (M1.2), and the engine core (`[custom]/pd_mission`, M1.3), with which Scope Out and Kuruma pass solo in game. `pd_heist` (Lester, boards, payout) doesn't exist yet.
 
 | File | Job |
 |---|---|
@@ -14,8 +14,11 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 | `rockstar.py` | The heist data that isn't in mission files, asked of their code with each mission loaded through `fmmc.py`: `all` (about a minute on 8 cores), `probe NAME [args]` |
 | `rs_heists.json` | Written by `rockstar.py all`: `order` (the strands in Lester's order), `strands` (per heist: root ID and hash, strand enum, flow value and the next, title and help labels, Lester's call roots, mocap names and participants, the board levels with a mid-strand cutscene, setup count, entry fee first time and after, their board's total reward, the cash index and take, the elite challenge reward, the setups with board level and variant group), `delays` (before the next heist's call), `payouts` (`finale` and `setup`: their payout function's answer per input row), `tunables` (every tunable those read, at its script default) |
 | `tools/fivem/snippets/heist_*.lua` | The M0 probes: offline UGC, routing bucket (server and client), mocap with our peds, the planning board drawn in the heist room |
+| `build.py` | Writes `pd_mission`'s data from `missions/` and `rs_heists.json`: `python -I tools/heist/build.py` (every mission), `build.py rules ROOT` (prints one mission's rules per team: priority, objective text, every objective at it) |
+| `[custom]/pd_mission/` | The mission engine (see "`pd_mission`" below). `data/missions/<root id>.json` (all 33), `data/fmmc.json` (their constants by name), `data/heists.json` (`rs_heists.json`'s strands); all generated, the same bytes on every rebuild |
+| `tools/fivem/snippets/mission_goto.lua` | Dev: put the player (and the vehicle they sit in) at a spot facing a target, or at a mission vehicle's driver door. Run with a prefix: `python tools/heist/probe.py run mission_goto "AT=vec3(x,y,z) FACE=vec3(x,y,z)"` or `"DOOR={kind='vehicles',i=1}"` |
 
-- **Pipeline:** `python -I tools/heist/cloud.py resolve --all` → `list` → `fetch --all` (network; only to add or refresh files) → `python -I tools/heist/fmmc.py convert --all` → `python -I tools/heist/rockstar.py all` (no client, no network; need the source folder; about a minute each on 8 cores). All inputs and outputs are committed.
+- **Pipeline:** `python -I tools/heist/cloud.py resolve --all` → `list` → `fetch --all` (network; only to add or refresh files) → `python -I tools/heist/fmmc.py convert --all` → `python -I tools/heist/rockstar.py all` → `python -I tools/heist/build.py` (no client, no network; need the source folder; about a minute each on 8 cores). All inputs and outputs are committed.
 - **The mission files:** Rockstar's job-details API (`scapi.rockstargames.com/ugc/mission/details?title=gtav&contentId=ID`, headers `X-Requested-With`, `X-AMC`) answers any root or published ID with the current published copy (`content.id`); its image URL names the folder, and the mission is `0_0_en.json` there (`prod.cloud.rockstargames.com/ugc/gta5mission/<4 digits>/<published id>/`). Every copy it gives is the **PS3 one** (February-March 2015): it ignores `&platform=`, and its search lists each Rockstar job once on a mixed platform. 33 files: the 5 finales and the 28 entries of their setup table (`GET_ROOT_CONTENT_ID_FOR_PLANNING_MISSION`, cases 0-27). Key Codes, EMP, Wet Work, Trash Truck and Bikers have two or three entries; which one a run plays is still to be found in their source.
 - **Root IDs:** a finale's root is the only source ID that resolved to it (their five are confirmed by the hashes in `net_activity_selector_debug.sch`'s comments, `F) -1072870761` for Fleeca). A setup's root is the one their planning table returns (`fmmc.root_of` runs it); the second ID in each line's comment resolves to the same copy and isn't the root. `GET_HASH_KEY` is the lower-cased joaat (`rscript.signed_hash`): their debug comments agree.
 
@@ -48,7 +51,54 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 
 - **Interpreter additions for this** (`tools/clothing/rscript.py`, shared; the other tools' answers re-run, see `tools/heist/PLAN.md`): `BREAKLOOP` and `RELOOP` (their `BREAK` only leaves a `SWITCH`; `BREAKLOOP` used to be read as a name and do nothing, so a loop ran on), `To` in any case, a declaration's array sizes and type name for the `typed` hook, `Struct.blank()` so a copy keeps a typed struct's type.
 
+## `build.py`: what the engine reads
+- **Read through their declarations:** a field the sparse files leave out is its declared start (`View` / `Array` over `fmmc.Schema`), so nothing is guessed or defaulted by hand.
+- **A mission file** holds `teams` (per team: `start`, `heading`, `rules`, `lives`, and per rule `text` / `text1` / `text2` (their `tl63Objective`, `...1` for whoever holds the objective, `...2` for the rest of the team), the drop-off (`dropOff`, `dropOff2`, `dropOffRadius`, `dropOffType`, `dropOffVehicle`), `timeLimitMs` (their `GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION`), `timerFails` (`ciBS_RULE3_OBJECTIVE_TIMER_FAIL1/2`), `wantedReq`, `maxWanted`, `ruleBits`), then `peds`, `vehicles`, `objects`, `locations` and `playerRules`.
+- **Each entity's `chain`, per team:** its own `iPriority` / `iRule`, then its extra objectives (`iExtraObjective*`, rule types converted with their `GET_FMMC_RULE_FROM_CREATOR_RULE`), as `[priority, logic]` pairs. An extra only counts with a higher priority than the one before it and a logic other than 0 (empty slots are 0 / 0).
+- **Spawn and cleanup:** `team`, `rule`, `mode` (`iAssociatedTeam` / `iAssociatedObjective` / `iAssociatedSpawn`), `cleanupTeam`, `cleanupRule`, `cleanupRange`. Peds also carry weapon, relation per team, health, accuracy and the vehicle and seat they start in. A vehicle's `type` for `CreateVehicleServerSetter` comes from `tools/carmod/raw/dump.json.gz`.
+
+## `pd_mission`: the engine (M1.3, Rockstar's legacy `FM_Mission_Controller` rules)
+| File | Job |
+|---|---|
+| `shared/data.lua` | `Mission.load(root)` (cached), their constants by name (`Mission.LOGIC.GO_TO`, `SPAWN`, `DROP`, `RELATION`), `Mission.current(chain, cursor)`. Their indices stay 0-based in every message and state bag; Lua lookups add 1 |
+| `server/session.lua` | A run: a routing bucket from 23000-23999 (pd_property owns 20000-21999), population on, lockdown inactive; members (`qbx_core:SetPlayerBucket`, the replicated player state `pdMission = {sid, root, team}`); the entities it makes (server-made, in the bucket, orphan mode 2, culling radius 2000, state bag `pdMission = {sid, kind, i, relation}`); `pdMissionReleased` once cleaned up, `pdMissionFollow` (the collector) on a collected ped; one coalesced state send per tick; the end (8 s for the big message, then everyone back to bucket 0 where they stand and the entities deleted) |
+| `server/rules.lua` | Their rules, server only, every 250 ms from server reads (ped coords, the vehicle a ped is in, health). See below |
+| `server/main.lua` | `exports.pd_mission:start(root, {sources})` (refused inside a property or already on a run; the first source leads), `inMission(src)`; events `pd_mission:server:died` (fails the run until M1.4), `leave`; `playerDropped`; dev exports `devState(src)`, `devSkip(src)`, `devEnd(src)`; console `pd_mission start <player> <root> \| skip <player> \| end <player>` |
+| `client/main.lua` | The state the server sends (`M.state`), the start (black screen, teleport, collision, fade in), the end, the cutscene stand-in, death → server. Dev export `devState()` |
+| `client/hud.lua` | GTA's own objective line (`BeginTextCommandPrint`), blips with GPS routes (yellow to go to, blue for friends and vehicles, red to kill), coronas at locations and drop-offs, `MP_BIG_MESSAGE_FREEMODE` with their pass and fail sounds |
+| `client/peds.lua` | On the client that owns each mission ped, re-applied every 500 ms: a relationship group per their relation (`PD_MISSION_LIKE` / `DISLIKE` / `HATE` against `PLAYER`), and a collected ped joins its collector's ped group (follows, gets in their vehicle). The collector asks for control of it |
+
+- **Rules as theirs:** a team's current rule is the lowest priority among every objective's current chain entry. When every objective at it is done, every objective at or below it moves past it (their `INVALIDATE_UP_TO_AND_INCLUDING_OBJECTIVE`). When no team on the run has a rule left, the run passes.
+- **Built objective types:**
+  - `GO_TO`: a location (its per-team radius as a cylinder), a vehicle (sitting in it), a ped (5 m), an object (3 m)
+  - `GET_AND_DELIVER`: a ped is collected within 4 m and follows its collector; a vehicle is held by sitting in it. Delivery is at the rule's drop-off: cylinder, sphere, angled area (`vDropOff` to `vDropOff2`, the radius as its width), a vehicle (`iDropOff_Vehicle`), or the leader's garage (`pd_property`'s `garageEntrances`, at least 6 m)
+  - `KILL`
+  - `SCRIPTED_CUTSCENE`: a 3 s fade stands in until M1.6
+- **Anything else** logs `rule type X on Y is not built yet` once and waits: pass it with `pd_mission skip <player>`.
+- **Fails:** an entity the current rule needs is destroyed; a rule timer runs out when the rule says so. Otherwise a timer passes the rule.
+- **Spawns:** by their `iAssociatedSpawn` mode against the team's rule (`OFF` always, `ON` from the rule, `ON_COLLECTION` after it, `ON_OBJECTIVE_ONLY` at it). Other modes don't spawn yet. Cleanup releases an entity once its cleanup team reaches `iCleanupObjective` and no player is within `iCleanupRange`. A released entity is deleted only when the run closes.
+- **The start:** each team starts beside its first rule's objective (Scope Out and Kuruma start by Eclipse Towers, where theirs were made), until the board and the apartment launch come in.
+- **Testing:**
+  - From the test menu (Heists > "Heist mission, solo (engine test)": Scope Out, Kuruma or the finale), or `python tools/fivem/rcon.py "pd_mission start 1 hK5OgJk1BkinXGGXghhTMg"`.
+  - Server state: `devexec --target server` with `exports.pd_mission:devState(GetPlayers()[1])`. Client state: `devexec` with `exports.pd_mission:devState()`.
+  - Move to the next objective with `mission_goto`, real keys with `input.py`.
+  - Tested 2026-11-20: Scope Out passed all 13 rules (Lester's car, collect Lester, the Fleeca bank, the factory, the Granger into the leader's garage) and Kuruma all 6 (the angled-area drops). The texts change as Online's ("Get in **Lester's car**.", "Take **Lester** to the **Fleeca Bank**.").
+- **Found the hard way:**
+  - **The server reads a new ped's or vehicle's health as 0** until its owner first syncs it, so the run failed at once ("peds 0 destroyed"). Health only counts once it has been seen above 0, and objects (no health on the server) only by being deleted.
+  - **Getting in with F needs the door close by.** From 4.3 m it did nothing, and with the bucket's traffic on, an ambient car parked near the mission car was the one entered: stand at the driver door (`mission_goto DOOR=`, about 1.3 m out).
+  - **S in a car is reverse:** to stop, let go of W.
+
 ## Known issues
 - **The copies are the PS3 ones** (the API gives no other): anything Rockstar changed only in the PC copies is missing.
 - **Tunables are their script defaults**, not Online's live cloud values (Pacific on Hard is held at $1.5M by the default maximum take).
-- Nothing has run in the game: the converted data is checked only against their own loader and saver, and the heist data against Online's known figures.
+- **Engine, not built yet** (later milestones in `PLAN.md`):
+  - lives, respawns and checkpoints: dying fails the run
+  - the rules' police settings and "Lose the cops"
+  - scripted cutscenes (a fade stands in) and mocaps
+  - peds' aggro, tasks and idle animations: they only stand with their relationship
+  - more than one team: every member is on team 0
+  - the finale's minigames and specials
+  - bots
+  - the start at the leader's apartment
+- **The end deletes every mission entity**, including a mission car a player still sits in.
+- **Two players on one run not verified live:** the second client (`FiveM.exe -cl2`) needs FiveM's terms accepted in its profile by computer use, which Joe declined on 2026-11-20. Everything is keyed per source and the rules read every member, but only one player has run it.

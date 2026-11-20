@@ -1,0 +1,103 @@
+-- Starting and leaving runs; the events clients send; dev hooks.
+
+local function sessionOf(src)
+    local id = Sessions.bySource[src]
+    return id and Sessions[id]
+end
+
+--- Where a team starts: beside its first rule's objective (Online starts a heist setup outside the leader's
+--- apartment; the missions were made around Eclipse Towers, where their first objectives stand).
+local function startPoint(s, team)
+    for _, ob in ipairs(Rules.objectivesFor(s, team)) do
+        local d = s.mission[ob.kind][ob.i + 1]
+        local p = d and (d.pos and (type(d.pos[1]) == 'table' and d.pos[team + 1] or d.pos))
+        if p and not Mission.isZero(p) then
+            local v = Mission.vec(p)
+            return vec4(v.x + 3.0, v.y + 3.0, v.z, (d.heading or 0.0) + 0.0)
+        end
+    end
+    local tm = s.mission.teams[team + 1]
+    local v = Mission.vec(tm.start)
+    return vec4(v.x, v.y, v.z, (tm.heading or 0.0) + 0.0)
+end
+
+--- Start mission `root` for these players. Returns session id or nil, why.
+local function start(root, sources)
+    for _, src in ipairs(sources) do
+        if not GetPlayerName(src) then return nil, ('no player %s'):format(tostring(src)) end
+        if Player(src).state.pdProperty then return nil, 'inside a property' end
+    end
+    local s, why = Session.start(root, sources)
+    if not s then return nil, why end
+    s.leader = sources[1]
+    for src, info in pairs(s.members) do
+        TriggerClientEvent('pd_mission:client:begin', src, s.id, startPoint(s, info.team))
+    end
+    s:broadcast()
+    return s.id
+end
+
+exports('start', start)
+exports('inMission', function(src) return Sessions.bySource[src] ~= nil end)
+
+RegisterNetEvent('pd_mission:server:died', function()
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then s:finish('failed', 'a player died') end      -- lives and respawns: M1.4
+end)
+
+RegisterNetEvent('pd_mission:server:leave', function()
+    local s = sessionOf(source)
+    if s then s:removeMember(source, 'left') end
+end)
+
+AddEventHandler('playerDropped', function()
+    local s = sessionOf(source)
+    if s then s:removeMember(source, 'dropped') end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    for id, s in pairs(Sessions) do
+        if type(id) == 'number' then s:close('resource stopped') end
+    end
+end)
+
+-- ---- dev hooks (console, devexec, pd_core's test menu) ---------------------------------------------------------
+
+exports('devState', function(src)
+    local s = src and sessionOf(src)
+    if not s then return nil end
+    local snap = s:snapshot(src)
+    snap.bucket, snap.name, snap.rules = s.bucket, s.mission.name, {}
+    for t, r in pairs(s.rule) do snap.rules[tostring(t)] = r end
+    return snap
+end)
+
+exports('devSkip', function(src)
+    local s = sessionOf(src)
+    if not s then return false end
+    Rules.skip(s, s.members[src].team)
+    return true
+end)
+
+exports('devEnd', function(src)
+    local s = sessionOf(src)
+    if not s then return false end
+    s:close('ended by dev')
+    return true
+end)
+
+RegisterCommand('pd_mission', function(source, args)
+    if source ~= 0 then return end
+    local cmd, src = args[1], tonumber(args[2])
+    if cmd == 'start' and src and args[3] then
+        local id, why = start(args[3], { src })
+        print(id and ('[pd_mission] session %d started'):format(id) or ('[pd_mission] refused: ' .. tostring(why)))
+    elseif cmd == 'skip' and src then
+        print('[pd_mission] skip: ' .. tostring(exports.pd_mission:devSkip(src)))
+    elseif cmd == 'end' and src then
+        print('[pd_mission] end: ' .. tostring(exports.pd_mission:devEnd(src)))
+    else
+        print('[pd_mission] usage: pd_mission start <player> <root id> | skip <player> | end <player>')
+    end
+end, true)

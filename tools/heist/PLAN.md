@@ -14,12 +14,18 @@ The full plan Joe approved on 2026-11-20 is in the session plan file; this file 
 - **Mission data:** the game's offline copies first, then an anonymous fetch from Rockstar's cloud (needs a permission rule from Joe), hand-built only for what's left.
 
 ## Status
-- **M0 (probes): done.** The second client waits on Joe accepting FiveM's terms in the `-cl2` profile. Results below.
+- **M0 (probes): done.** The second client is not run: it needs FiveM's terms accepted in the `-cl2` profile by computer use, which Joe declined on 2026-11-20. Results below.
 - **Mission data: done.** All 33 of Rockstar's mission files are in `raw/cloud/missions/` (see "Data outcome").
 - **M1 (The Fleeca Job):**
   - **M1.1 (the converter): done** (2026-11-20). `fmmc.py convert --all` runs their loader and saver on all 33 files: `missions/<root id>.json.gz` and `report.md`. No type mismatches; every value their saver writes back differently is one of their own conversions; every file key the loader leaves alone has its reason (see `tools/heist/CLAUDE.md`). It covers every heist, not just Fleeca.
-  - **M1.2 (their heist data): `rockstar.py` done** (2026-11-20): `rs_heists.json` holds the order, Lester's calls and delays, fees, takes, mocaps, setups with their variant groups, and the payout grid for all 33 missions. Every number checked matches GTA Online (see `tools/heist/CLAUDE.md`). `build.py` comes with M1.3, as there is no resource to write into before that.
-  - **Next: M1.3, the engine core:** `pd_mission` sessions (routing buckets 23000-23999), rules from the converted missions, entities, HUD, go to, deliver, kill; `build.py` writes its data.
+  - **M1.2 (their heist data): done** (2026-11-20): `rs_heists.json` holds the order, Lester's calls and delays, fees, takes, mocaps, setups with their variant groups, and the payout grid for all 33 missions. Every number checked matches GTA Online (see `tools/heist/CLAUDE.md`).
+  - **M1.3 (the engine core): done** (2026-11-20).
+    - `build.py` writes `pd_mission`'s data for all 33 missions.
+    - `pd_mission` runs their rules on the server: runs in routing buckets 23000-23999, entities spawned and cleaned up by rule, go to / get and deliver / kill and every drop-off type the Fleeca setups use, objective timers, and the HUD (objective text, blips with GPS, coronas, the end message).
+    - Test menu entry: Heists > "Heist mission, solo (engine test)".
+    - Verified live, solo: Scope Out (13 rules) and Kuruma (6 rules) both pass.
+    - Not verified: the finale (it needs the minigames, M1.6), and two players on one run (no second client).
+  - **Next: M1.4,** respawn takeover, lives, spectate, checkpoints and quick restart. Dying fails the run until then.
 - **Interpreter changes** (`tools/clothing/rscript.py`, shared): `BREAKLOOP` / `RELOOP`, `To`, declared array sizes and type names, `Struct.blank()`. Every tool's Rockstar step was re-run afterwards (`clothing` gloves m, hats f and toplegs m; `guns`, `robbery`, `tattoo`, `barber`, `phone`, `property` with its activities and transitions): all answers unchanged. Two things showed up that predate this work, both left as committed:
   - `tools/clothing/toplegs_m.json` is stale. The same run with the old interpreter gives the same new answer, which adds the refusals for trousers 202-234 (newer than build 3258, and not sold).
   - `tools/robbery/rockstar.py` writes `rs_holdups.json` with `write_text`, so a re-run turns every line ending into CRLF (same content).
@@ -64,12 +70,12 @@ Without `SET_CUTSCENE_ORIGIN` it plays at its authored spot (camera around -25, 
 
 In property 1's heist room, `heist_pre` (the pinned background board) and `heistmap_mp` (the blueprint map) appear where they belong on the wall, which is blank without them. No missed frames.
 
-### Second client: possible, waiting on Joe
+### Second client: possible, not run
 `FiveM.exe -cl2 +connect localhost:30120` starts a second instance with its own profile.
 1. On its first start it asks for the GTA V Legacy folder, because it found only GTA V Enhanced. Given `G:\Steam\steamapps\common\Grand Theft Auto V\GTA5.exe` (the main profile's `IVPath`), it starts its own game process.
 2. It then stops at FiveM's Terms of Service ("Creator Platform License Agreement", with "I Accept"). Behind other windows this looks like the known INIT_CORE hang, because the log stops at "Done running INIT_CORE init functions!".
 
-Accepting an agreement is Joe's to do, so it wasn't clicked. Not yet known: whether qbx_core accepts a second connection from the same Rockstar or Cfx account (same license identifier).
+Accepting an agreement is Joe's to do, so it wasn't clicked at first. Joe then OK'd accepting the terms (2026-11-20). Doing that needs computer use on FiveM, and he declined that access, so the second client still hasn't run. Not yet known: whether qbx_core accepts a second connection from the same Rockstar or Cfx account (same license identifier).
 
 ## Data outcome
 | Missions | Route |
@@ -98,4 +104,4 @@ They are the real files, not previews. The Fleeca finale (`_T5Vz_ZV2kiIdfzRP3fJY
 - `endcon`: 339 keys, the per-team rule data
 
 ## Next
-M1.1: the converter (`fmmc.py`, Rockstar's loaders under `rscript.py`) on The Fleeca Job's three files (`zgQt8r6ozkKPTEuFmgq5Qw` Scope Out, `IfUWqLSgyEapZzki83NBLw` Kuruma, `_T5Vz_ZV2kiIdfzRP3fJYQ` finale), with the round-trip check. Then the engine core (M1.3).
+M1.4: respawns, lives, spectate, checkpoints and quick restart (see "Status"). After that, as in the approved plan: M1.5 police, M1.6 the finale's specials and cutscenes, M1.7 bots, M1.8 Lester, the boards and the payout (`pd_heist`), M1.9 the playtest sweep.

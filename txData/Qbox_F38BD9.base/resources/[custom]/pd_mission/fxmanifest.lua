@@ -1,0 +1,34 @@
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+
+name 'pd_mission'
+description "GTA Online's mission engine for the heists: Rockstar's own mission files and rules (tools/heist)"
+
+shared_scripts {
+    '@ox_lib/init.lua',
+    'shared/data.lua',
+}
+
+server_scripts {
+    'server/session.lua',
+    'server/rules.lua',
+    'server/main.lua',
+}
+
+client_scripts {
+    'client/main.lua',
+    'client/hud.lua',
+    'client/peds.lua',
+}
+
+files {
+    'data/fmmc.json',
+    'data/heists.json',
+    'data/missions/*.json',
+}
+
+dependencies {
+    'ox_lib',
+    'qbx_core',
+}

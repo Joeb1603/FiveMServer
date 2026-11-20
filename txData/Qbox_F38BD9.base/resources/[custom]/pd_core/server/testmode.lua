@@ -41,6 +41,19 @@ specials.apartment = function(src, opt)
     return true, nil, at and { teleport = at } or nil
 end
 
+-- A heist mission (pd_mission), started for this player alone; only the missions the feature lists.
+specials.mission = function(src, opt, feature)
+    local allowed = false
+    for _, o in ipairs(feature.setup.choose and feature.setup.choose.options or {}) do
+        if o.value == opt then allowed = true end
+    end
+    if not allowed then return false, 'Pick a mission' end
+    if GetResourceState('pd_mission') ~= 'started' then return false, 'pd_mission is not running' end
+    local id, why = exports.pd_mission:start(opt, { src })
+    if not id then return false, 'Refused: ' .. tostring(why) end
+    return true
+end
+
 
 ---------------------------------------------------------------- setup
 
@@ -55,7 +68,7 @@ lib.callback.register('pd_core:test:setup', function(src, id, opt)
     if setup.time then setTime(setup.time) end
 
     if setup.special then
-        local ok, msg, data = specials[setup.special](src, opt)
+        local ok, msg, data = specials[setup.special](src, opt, feature)
         if not ok then return false, msg end
         if data then for k, v in pairs(data) do extra[k] = v end end
     end

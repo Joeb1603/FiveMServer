@@ -126,6 +126,24 @@ end)
 
 AddEventHandler('playerDropped', function() pending[source] = nil end)
 
+-- For pd_mission (a heist's "deliver to the leader's garage", their ciFMMC_DROP_OFF_TYPE_LEADER_GARAGE): every
+-- garage entrance of the properties this player owns that have a garage, { { property, pos = {x, y, z} }, ... }.
+exports('garageEntrances', function(src)
+    local out = {}
+    for _, owned in ipairs(Player(src).state.pdOwned or {}) do
+        local id = owned.p
+        if id and Prop.garageSize(id) > 0 then
+            for _, ent in ipairs(Prop.entrances(id)) do
+                if ent.itype == Prop.ENTRANCE_TYPE_GARAGE and not Prop.isZero(ent.ventrancemarkerloc) then
+                    local p = Prop.vec(ent.ventrancemarkerloc)
+                    out[#out + 1] = { property = id, pos = { x = p.x, y = p.y, z = p.z } }
+                end
+            end
+        end
+    end
+    return out
+end)
+
 -- Dev hooks (devexec, pd_core's test menu): clear a player's properties; where a property's front door is.
 exports('devClear', function(src) return Owned.clear(src) end)
 exports('devDoor', function(property)
