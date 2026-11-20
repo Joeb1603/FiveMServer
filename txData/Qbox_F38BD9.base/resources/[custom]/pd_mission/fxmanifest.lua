@@ -23,6 +23,7 @@ client_scripts {
     'client/hud.lua',
     'client/peds.lua',
     'client/respawn.lua',
+    'client/tasks.lua',
 }
 
 files {

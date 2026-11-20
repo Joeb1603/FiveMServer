@@ -59,6 +59,21 @@ RegisterNetEvent('pd_mission:server:respawned', function()
     if s then Lives.respawned(s, source) end
 end)
 
+RegisterNetEvent('pd_mission:server:mask', function(wearing)
+    local s = sessionOf(source)
+    if s and s.members[source] then s.members[source].mask = wearing == true end
+end)
+
+RegisterNetEvent('pd_mission:server:broken', function(i)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Rules.broken(s, source, i) end
+end)
+
+RegisterNetEvent('pd_mission:server:work', function(i, what)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Rules.work(s, source, i, what) end
+end)
+
 RegisterNetEvent('pd_mission:server:leave', function()
     local s = sessionOf(source)
     if s then s:removeMember(source, 'left') end

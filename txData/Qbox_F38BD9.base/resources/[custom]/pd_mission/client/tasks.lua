@@ -1,0 +1,136 @@
+-- What the local player does for the rules that aren't "be somewhere": put a mask on (their GET_MASKS), break an
+-- object (their KILL on objects: the cameras), work at an object (their MINIGAME: a hold stands in until the real
+-- minigames are built). The server decides what counts; this only reports.
+
+local L = Mission.LOGIC
+local INPUT_CONTEXT = 51
+local MASK_SLOT = 1
+local MASK = { drawable = 37, texture = 0 }      -- the Scruffy Balaclava (a heist mask, the same numbers for both sexes)
+local WORK_RANGE, WORK_MS = 2.0, 10000
+
+local before                        -- the mask worn before ours, to put back when the run ends: { drawable, texture }
+local reportedMask                  -- what the server was last told
+local broken = {}                   -- object index -> reported broken
+local work                          -- { i, started } while the hold is on
+
+local function help(text)
+    BeginTextCommandDisplayHelp('STRING')
+    AddTextComponentSubstringPlayerName(text)
+    EndTextCommandDisplayHelp(0, false, false, -1)
+end
+
+local function objective(logic, kind)
+    for _, ob in ipairs(M.state.objectives or {}) do
+        if ob.logic == logic and ob.kind == kind and not ob.done then return ob end
+    end
+end
+
+local function masks(ped)
+    local wearing = GetPedDrawableVariation(ped, MASK_SLOT) > 0
+    if wearing ~= reportedMask then
+        reportedMask = wearing
+        TriggerServerEvent('pd_mission:server:mask', wearing)
+    end
+    if wearing or not objective(L.GET_MASKS, 'playerRules') then return end
+    help('Press ~INPUT_CONTEXT~ to put on your mask.')
+    if IsControlJustPressed(0, INPUT_CONTEXT) then
+        before = before or { GetPedDrawableVariation(ped, MASK_SLOT), GetPedTextureVariation(ped, MASK_SLOT) }
+        SetPedComponentVariation(ped, MASK_SLOT, MASK.drawable, MASK.texture, 0)
+    end
+end
+
+local function unmask()
+    if before and DoesEntityExist(PlayerPedId()) then
+        SetPedComponentVariation(PlayerPedId(), MASK_SLOT, before[1], before[2], 0)
+    end
+    before, reportedMask = nil, nil
+end
+
+local FRAGILE_HEALTH = 30           -- one or two pistol rounds (a script-made camera starts at 1000 and never breaks apart)
+
+--- Is this object something a team has to destroy at some rule (their KILL on an object: the cameras)?
+local function toDestroy(i)
+    local d = M.mission and M.mission.objects[i + 1]
+    for _, chain in ipairs(d and d.chain or {}) do
+        for _, entry in ipairs(chain) do
+            if entry[2] == L.KILL then return true end
+        end
+    end
+    return false
+end
+
+--- Mission objects this client sees broken (shot cameras): told to the server once each. Objects to destroy are
+--- made easy to break by whoever owns them, once (the state bag says it was done, for the next owner).
+local function watchObjects()
+    for idx in pairs(M.state.net.objects or {}) do
+        local i = tonumber(idx)
+        if not broken[i] then
+            local e = M.entity('objects', i)
+            if e and toDestroy(i) and not Entity(e).state.pdMissionFragile and NetworkHasControlOfEntity(e) then
+                SetEntityHealth(e, FRAGILE_HEALTH)
+                Entity(e).state:set('pdMissionFragile', true, true)
+            end
+            if e and (HasObjectBeenBroken(e) or GetEntityHealth(e) <= 0) then
+                broken[i] = true
+                TriggerServerEvent('pd_mission:server:broken', i)
+            end
+        end
+    end
+end
+
+local function working(ped)
+    local ob = objective(L.MINIGAME, 'objects')
+    local e = ob and M.entity('objects', ob.i)
+    local near = e and #(GetEntityCoords(ped) - GetEntityCoords(e)) <= WORK_RANGE and not IsPedInAnyVehicle(ped, false)
+    if not near then
+        if work then TriggerServerEvent('pd_mission:server:work', work.i, 'stop') end
+        work, M.extraBars = nil, nil
+        return
+    end
+    if not work then
+        help('Hold ~INPUT_CONTEXT~ to drill.')
+        if IsControlPressed(0, INPUT_CONTEXT) then
+            work = { i = ob.i, started = GetGameTimer() }
+            TriggerServerEvent('pd_mission:server:work', ob.i, 'start')
+        end
+        return
+    end
+    local done = (GetGameTimer() - work.started) / WORK_MS
+    if not IsControlPressed(0, INPUT_CONTEXT) then
+        TriggerServerEvent('pd_mission:server:work', work.i, 'stop')
+        work, M.extraBars = nil, nil
+    elseif done >= 1.0 then
+        TriggerServerEvent('pd_mission:server:work', work.i, 'done')
+        work, M.extraBars = nil, nil
+    else
+        M.extraBars = { { label = 'DRILL', value = ('%d%%'):format(math.floor(done * 100)) } }
+    end
+end
+
+CreateThread(function()
+    local lastWatch = 0
+    while true do
+        local s = M.state
+        if s and s.phase == 'running' then
+            local ped = PlayerPedId()
+            masks(ped)
+            working(ped)
+            if GetGameTimer() - lastWatch > 400 then
+                lastWatch = GetGameTimer()
+                watchObjects()
+            end
+            Wait(0)
+        else
+            if before or next(broken) or work then
+                unmask()
+                broken, work, M.extraBars = {}, nil, nil
+            end
+            reportedMask = nil
+            Wait(300)
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() then unmask() end
+end)

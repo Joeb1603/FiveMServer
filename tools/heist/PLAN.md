@@ -30,7 +30,8 @@ The full plan Joe approved on 2026-11-20 is in the session plan file; this file 
   - **M1.8, the first piece: the payout** (`pd_heist/server/payout.lua`), checked on the server against all 2,697 of their answers.
   - **Coverage** (`coverage.md`): what all 33 missions need from the engine. Not built: protect, leave location, object get-and-deliver, minigames, capture, crowd control, get masks, photo, the property drop-off, and nearly all rule, ped and vehicle settings.
   - **Two players on one run: passes** (2026-11-20, see `tools/heist/CLAUDE.md`). Members now start 1.5 m apart (they stood on one spot).
-  - **Next:** the rest of M1.4 (checkpoints, quick restart, spectating), then M1.5.
+  - **Teams and the finale's bank section** (2026-11-20, part of M1.6): teams, one team's progress moving another on, protect, leave location, masks, cameras, crowd control (no fear meter) and a hold standing in for the drill. Two players on two teams ran the Fleeca finale from Lester's factory to leaving the vault.
+  - **Next:** the Fleeca finale's getaway and ending (wanted rules = M1.5, the Cargobob cutscene), the real drill and hack, then the rest of M1.4 (checkpoints, quick restart, spectating).
 - **Interpreter changes** (`tools/clothing/rscript.py`, shared): `BREAKLOOP` / `RELOOP`, `To`, declared array sizes and type names, `Struct.blank()`. Every tool's Rockstar step was re-run afterwards (`clothing` gloves m, hats f and toplegs m; `guns`, `robbery`, `tattoo`, `barber`, `phone`, `property` with its activities and transitions): all answers unchanged. Two things showed up that predate this work, both left as committed:
   - `tools/clothing/toplegs_m.json` is stale. The same run with the old interpreter gives the same new answer, which adds the refusals for trousers 202-234 (newer than build 3258, and not sold).
   - `tools/robbery/rockstar.py` writes `rs_holdups.json` with `write_text`, so a re-run turns every line ending into CRLF (same content).

@@ -16,6 +16,7 @@ Usage: python tools/fivem/input.py <step> [<step> ...]
   lmb / rmb    click a button             rmb:down / rmb:up   hold / release it   rmb:1500   hold 1.5 s
   wheel:-1     one wheel notch down (positive = up)
   --no-focus   don't bring the game window forward       --back   give focus back to the previous window
+  --copy=2     the second game copy (FiveM.exe -cl2) instead of the main one (--copy=1)
 """
 import ctypes
 import sys
@@ -123,13 +124,30 @@ def move(dx, dy, ms):
         time.sleep(ms / 1000 / steps)
 
 
+COPY = None      # --copy=2: the second game copy (FiveM.exe -cl2); --copy=1: the main one; None: the main one if it
+                 # runs, else whichever does
+
+
 def game_window():
-    """The game's main window handle (the GTA process of FiveM), or None."""
+    """The game's main window handle (the GTA process of FiveM), or None. With two copies running, COPY picks."""
     import subprocess
     out = subprocess.run(["powershell", "-NoProfile", "-Command",
-                          "(Get-Process | Where-Object { $_.ProcessName -match 'GTAProcess' -and $_.MainWindowHandle -ne 0 } "
-                          "| Select-Object -First 1).MainWindowHandle"], capture_output=True, text=True).stdout.strip()
-    return int(out) if out.isdigit() else None
+                          "Get-Process | Where-Object { $_.ProcessName -match 'GTAProcess' -and $_.MainWindowHandle -ne 0 } "
+                          "| ForEach-Object { '{0} {1}' -f $_.MainWindowHandle, $_.ProcessName }"],
+                         capture_output=True, text=True).stdout
+    main, second = None, None
+    for line in out.splitlines():
+        handle, _, name = line.strip().partition(" ")
+        if handle.isdigit():
+            if "_cl2_" in name:
+                second = int(handle)
+            else:
+                main = int(handle)
+    if COPY == 2:
+        return second
+    if COPY == 1:
+        return main
+    return main or second
 
 
 def focus(hwnd):
@@ -178,10 +196,14 @@ def run(step):
 
 
 def main(argv):
+    global COPY
     steps = [a for a in argv if not a.startswith("--")]
     if not steps:
         print(__doc__)
         return 1
+    for a in argv:
+        if a.startswith("--copy="):
+            COPY = int(a.split("=")[1])
     previous = user32.GetForegroundWindow()
     if "--no-focus" not in argv:
         hwnd = game_window()

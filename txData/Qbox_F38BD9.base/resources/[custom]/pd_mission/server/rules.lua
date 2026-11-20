@@ -68,7 +68,7 @@ local function entityGone(s, kind, i)
     local e = s.ents[kind][i]
     if not e then return false end                -- not made yet (or its model failed: logged)
     if not DoesEntityExist(e) then return true end
-    if kind == 'objects' then return false end
+    if kind == 'objects' then return s.broken ~= nil and s.broken[i] == true end
     s.alive = s.alive or { peds = {}, vehicles = {} }
     local hp = GetEntityHealth(e)
     if hp > 0 then
@@ -282,6 +282,12 @@ local function complete(s, t, r, kind, i, logic)
             return #members > 0
         end
     elseif kind == 'playerRules' then
+        if logic == L.GET_MASKS then                -- theirs: everyone on the team wears a mask
+            for _, src in ipairs(s:teamMembers(t)) do
+                if not s.members[src].mask then return false end
+            end
+            return #s:teamMembers(t) > 0
+        end
         if logic == L.SCRIPTED_CUTSCENE then
             -- Their scripted cutscenes (camera shots) come with M1.6: a short fade stands in for now.
             o.cutsceneAt = o.cutsceneAt or GetGameTimer()
@@ -299,6 +305,11 @@ local function complete(s, t, r, kind, i, logic)
         -- Their protect rules never finish by themselves: the rule ends on its timer or when another team's
         -- progress moves this one on (Rules.progressedByOthers); the entity destroyed fails the run (failChecks).
         if logic == L.PROTECT then return false end
+        -- Crowd control lasts until another team's progress ends the rule, like a protect rule. Their fear meter
+        -- (the witnesses turning on the crew when nobody keeps a gun on them) is not built: it can't be failed yet.
+        if logic == L.CROWD_CONTROL then return false end
+        -- Their minigames (drilling, hacking): a hold at the object stands in (Rules.work), the real ones come later.
+        if logic == L.MINIGAME then return s.worked ~= nil and s.worked[i] == true end
         if not e then return false end
         if logic == L.GO_TO then
             for _, m in ipairs(members) do
@@ -346,6 +357,44 @@ local function complete(s, t, r, kind, i, logic)
         s:log('rule type %s on %s is not built yet: use the dev skip', tostring(Mission.logicName[logic] or logic), kind)
     end
     return false
+end
+
+-- ---- what clients report ---------------------------------------------------------------------------------------
+
+local WORK_RANGE, WORK_MS = 4.0, 9000        -- a little looser than the client's 2 m and 10 s
+
+--- A member's client saw a mission object broken. Only taken for an object some team has to destroy now: a
+--- client can't fail the run by calling a protected object broken.
+function Rules.broken(s, src, i)
+    local o = type(i) == 'number' and s.obj.objects[i]
+    if not o or not s.members[src] or not s:entity('objects', i) then return end
+    for t = 0, s.mission.teamCount - 1 do
+        local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
+        if pri and pri == s.rule[t] and logic == L.KILL then
+            s.broken = s.broken or {}
+            s.broken[i] = true
+            return
+        end
+    end
+end
+
+--- The hold that stands in for a minigame: started, stopped or done by a member standing at the object.
+function Rules.work(s, src, i, what)
+    local info, o = s.members[src], type(i) == 'number' and s.obj.objects[i]
+    local e = o and s:entity('objects', i)
+    if not info or not e then return end
+    local pri, logic = Mission.current(o.data.chain[info.team + 1], o.cursor[info.team])
+    if pri ~= s.rule[info.team] or logic ~= L.MINIGAME then return end
+    local near = #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) <= WORK_RANGE
+    if what == 'start' and near then
+        info.work = { i = i, at = GetGameTimer() }
+    elseif what == 'done' and near and info.work and info.work.i == i and GetGameTimer() - info.work.at >= WORK_MS then
+        s.worked = s.worked or {}
+        s.worked[i] = true
+        info.work = nil
+    else
+        info.work = nil
+    end
 end
 
 -- ---- teams moving each other on ---------------------------------------------------------------------------------

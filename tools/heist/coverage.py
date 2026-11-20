@@ -20,7 +20,9 @@ import build  # noqa: E402
 # What pd_mission's rules complete (server/rules.lua `complete`): (kind, their logic name). Keep in step with it.
 BUILT_OBJECTIVES = {("locations", "GO_TO"), ("vehicles", "GO_TO"), ("peds", "GO_TO"), ("objects", "GO_TO"),
                     ("peds", "GET_AND_DELIVER"), ("vehicles", "GET_AND_DELIVER"), ("peds", "KILL"), ("vehicles", "KILL"),
-                    ("objects", "KILL"), ("playerRules", "SCRIPTED_CUTSCENE")}
+                    ("objects", "KILL"), ("playerRules", "SCRIPTED_CUTSCENE"), ("locations", "LEAVE_LOCATION"),
+                    ("objects", "PROTECT"), ("vehicles", "PROTECT"), ("peds", "PROTECT"), ("playerRules", "GET_MASKS")}
+# Stand-ins, counted as not built: ("objects", "MINIGAME") is a hold, ("peds", "CROWD_CONTROL") has no fear meter.
 BUILT_SPAWNS = {"OFF", "ON", "ON_COLLECTION", "ON_OBJECTIVE_ONLY"}
 BUILT_DROPS = {"CYLINDER", "AREA", "SPHERE", "VEHICLE", "LEADER_GARAGE"}
 # Their bit names per bitset field: field -> the constants' prefix (a constant's value is the bit number).
