@@ -485,6 +485,9 @@ end
 
 -- The holds that stand in: per kind and logic, how near and how long (a little looser than the client's).
 local WORK = { objects = { logic = 'MINIGAME', range = 4.0, ms = 9000 }, vehicles = { logic = 'PHOTO', range = 30.0, ms = 1500 } }
+-- The real minigames (the object's `minigame`): the least time one can take from its start, anything faster is
+-- not believed. The drill: from their start point to their pass point at their top speed, less the four lurches.
+local GAME_MS = { DRILLING = 20000 }
 
 --- A member's client saw a mission object broken. Only taken for an object some team has to destroy now: a
 --- client can't fail the run by calling a protected object broken.
@@ -511,14 +514,37 @@ function Rules.work(s, src, i, what, kind)
     local pri, logic = Mission.current(o.data.chain[info.team + 1], o.cursor[info.team])
     if pri ~= s.rule[info.team] or logic ~= L[w.logic] then return end
     local near = #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) <= w.range
-    if what == 'start' and near then
-        info.work = { i = i, at = GetGameTimer() }
-    elseif what == 'done' and near and info.work and info.work.i == i and GetGameTimer() - info.work.at >= w.ms then
+    local ms = kind == 'objects' and GAME_MS[o.data.minigame] or w.ms
+    local key = kind .. i
+    s.workBy = s.workBy or {}
+    local holder = s.workBy[key]
+    if holder and not s.members[holder] then holder = nil end
+    if what == 'start' then
+        -- One player at a time (their iObjHackPart): the answer tells the client to go ahead or not.
+        local ok = near and (holder == nil or holder == src) and not info.dead
+        if ok then
+            info.work = { i = i, kind = kind, at = GetGameTimer() }
+            s.workBy[key] = src
+        end
+        TriggerClientEvent('pd_mission:client:work', src, kind, i, ok and true or false)
+        if ok then s:broadcast() end
+    elseif what == 'done' and near and holder == src and info.work and info.work.i == i and GetGameTimer() - info.work.at >= ms then
         s.worked = s.worked or {}
-        s.worked[kind .. i] = true
-        info.work = nil
-    else
-        info.work = nil
+        s.worked[key] = true
+        info.work, s.workBy[key] = nil, nil
+        s:broadcast()
+    elseif holder == src then
+        info.work, s.workBy[key] = nil, nil
+        s:broadcast()
+    end
+end
+
+--- Whatever minigame this member was at is free for someone else (they died, left, or the run moved on).
+function Rules.dropWork(s, src)
+    local info = s.members[src]
+    if info then info.work = nil end
+    for key, who in pairs(s.workBy or {}) do
+        if who == src then s.workBy[key] = nil end
     end
 end
 

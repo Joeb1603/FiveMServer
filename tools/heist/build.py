@@ -188,9 +188,26 @@ class Builder:
                 "restartHeading": [v["fRestartHeading"][c] for c in range(2)],
                 "chain": self.chain(v["iPriority"], v["iRule"], extra, teams), **self.spawn(v)}
 
+    # Which minigame an object's MINIGAME rule is: the first of these bits set in iLegacyMiniGameBitSet, in the
+    # order their controller tests them (FM_Mission_Controller_Objects.sch, "= FMMC_OBJECTIVE_LOGIC_MINIGAME").
+    MINIGAMES = ["OPEN_SAFE", "HACK_COMPUTER", "BLOW_DOOR", "HACK_COMPUTER2", "SYNC_UNLOCK", "HUMANE_LABS_SYNC", "CASH_GRAB",
+                 "OPEN_CASE", "DRILLING", "VAULT_DRILLING", "OPEN_CONTAINER"]
+
+    def minigame(self, bits: int):
+        for name in self.MINIGAMES:
+            if bits >> self.script.enums["cibsLEGACY_FMMC_MINI_GAME_TYPE_" + name] & 1:
+                return name
+        return None
+
     def object(self, o, extra, teams) -> dict:
-        return {"model": o["mn"], "pos": o["vPos"], "heading": o["fHead"],
-                "chain": self.chain(o["iPriority"], o["iRule"], extra, teams), **self.spawn(o)}
+        out = {"model": o["mn"], "pos": o["vPos"], "heading": o["fHead"],
+               "chain": self.chain(o["iPriority"], o["iRule"], extra, teams), **self.spawn(o)}
+        if any(o["vRot"]):                        # theirs: SET_ENTITY_ROTATION(vRot) unless it is zero, else the heading
+            out["rot"] = o["vRot"]
+        game = self.minigame(o["iLegacyMiniGameBitSet"])
+        if game:
+            out["minigame"] = game
+        return out
 
     def location(self, loc, extra, teams) -> dict:
         # Their GET_LOCATION_VECTOR: the place is vLoc[0] for every team (the other slots are unused in these files).

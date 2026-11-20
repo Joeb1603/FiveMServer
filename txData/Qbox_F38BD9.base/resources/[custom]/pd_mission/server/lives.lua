@@ -52,6 +52,7 @@ function Lives.died(s, src)
     for i, carrier in pairs(s.carried) do                -- and what they carried lies where they fell
         if carrier == src then s:setCarried(i, nil) end
     end
+    Rules.dropWork(s, src)                               -- and the minigame they were at is free again
     if Lives.left(s, src) == 0 then
         s:log('%s died with no lives left', GetPlayerName(src) or src)
         return s:finish('failed', ('%s died'):format(GetPlayerName(src) or 'A player'))

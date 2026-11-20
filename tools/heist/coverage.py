@@ -25,6 +25,8 @@ BUILT_OBJECTIVES = {("locations", "GO_TO"), ("vehicles", "GO_TO"), ("peds", "GO_
                     ("objects", "GET_AND_DELIVER"), ("locations", "CAPTURE")}
 # Stand-ins, counted as not built: ("objects", "MINIGAME") is a hold, ("peds", "CROWD_CONTROL") has no fear meter.
 BUILT_SPAWNS = {"OFF", "ON", "ON_COLLECTION", "ON_OBJECTIVE_ONLY"}
+# The minigames built as theirs (pd_mission's client `M.games`): an object's `minigame`. The rest is the hold.
+BUILT_MINIGAMES = {"DRILLING"}
 BUILT_DROPS = {"CYLINDER", "AREA", "SPHERE", "VEHICLE", "LEADER_GARAGE", "PROPERTY"}
 # Their bit names per bitset field: field -> the constants' prefix (a constant's value is the bit number).
 BITSETS = {"iRuleBitset": "ciBS_RULE_", "iRuleBitsetTwo": "ciBS_RULE2_", "iRuleBitsetThree": "ciBS_RULE3_",
@@ -146,6 +148,15 @@ def main() -> None:
           [(k, n, "yes" if (k, n) in BUILT_OBJECTIVES else "**no**", used_in(rs))
            for (k, n), rs in sorted(objectives.items(), key=lambda kv: (kv[0] in BUILT_OBJECTIVES, -len(kv[1])))],
           ["Kind", "Logic", "Built", "Missions"])
+    games = {}
+    for r in roots:
+        for x in built[r]["objects"]:
+            if x.get("minigame"):
+                games.setdefault(x["minigame"], set()).add(r)
+    table("Minigames (an object's MINIGAME rule: the first bit set of iLegacyMiniGameBitSet, in their order)",
+          [(n, "yes" if n in BUILT_MINIGAMES else "**no** (a hold stands in)", used_in(rs))
+           for n, rs in sorted(games.items(), key=lambda kv: (kv[0] in BUILT_MINIGAMES, -len(kv[1])))],
+          ["Minigame", "Built", "Missions"])
     table("Spawn modes (iAssociatedSpawn)",
           [(n, "yes" if n in BUILT_SPAWNS else "**no**", used_in(rs)) for n, rs in sorted(spawns.items(), key=lambda kv: -len(kv[1]))],
           ["Mode", "Built", "Missions"])

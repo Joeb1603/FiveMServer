@@ -1,6 +1,6 @@
 -- What the local player does for the rules that aren't "be somewhere": put a mask on (their GET_MASKS), break an
--- object (their KILL on objects: the cameras), work at an object (their MINIGAME: a hold stands in until the real
--- minigames are built). The server decides what counts; this only reports.
+-- object (their KILL on objects: the cameras), work at an object (their MINIGAME: the built ones are M.games, in
+-- their own files; a hold stands in for the rest). The server decides what counts; this only reports.
 
 local L = Mission.LOGIC
 local INPUT_CONTEXT = 51
@@ -97,6 +97,13 @@ local function working(ped)
         ob = objective(L[cand.logic], cand.kind)
         e = ob and M.entity(cand.kind, ob.i)
         if e then w = cand break end
+    end
+    -- An object whose minigame is built (client/drill.lua...) is that minigame's from here on.
+    local data = w and w.kind == 'objects' and M.mission and M.mission.objects[ob.i + 1]
+    local game = data and data.minigame and M.games and M.games[data.minigame]
+    if game then
+        work, M.extraBars = nil, nil
+        return game.tick(ped, ob, e)
     end
     local near = w and #(GetEntityCoords(ped) - GetEntityCoords(e)) <= w.range and not (w.onFoot and IsPedInAnyVehicle(ped, false))
     if not near then

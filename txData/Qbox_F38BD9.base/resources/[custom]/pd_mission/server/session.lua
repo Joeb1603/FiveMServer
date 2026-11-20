@@ -42,7 +42,7 @@ function Session.start(root, members, opts)
                              ents = { peds = {}, vehicles = {}, objects = {} }, spawned = { peds = {}, vehicles = {}, objects = {} },
                              released = { peds = {}, vehicles = {}, objects = {} }, collected = {}, started = os.time(),
                              difficulty = opts and opts.difficulty or 'normal', deaths = { all = 0, team = {} },
-                             midpoint = {}, losing = {}, wantedSeen = {}, carried = {} }, Session)
+                             midpoint = {}, losing = {}, wantedSeen = {}, carried = {}, extras = {} }, Session)
     nextId = nextId + 1
     Sessions[s.id] = s
     for n, src in ipairs(members) do
@@ -77,6 +77,7 @@ function Session:removeMember(src, why)
     for i, carrier in pairs(self.carried) do
         if carrier == src then self:setCarried(i, nil) end
     end
+    Rules.dropWork(self, src)
     if next(self.members) == nil and self.phase ~= 'closed' then self:close(why) end
 end
 
@@ -129,11 +130,43 @@ function Session:spawn(kind, i)
     SetEntityRoutingBucket(e, self.bucket)
     SetEntityOrphanMode(e, 2)
     SetEntityDistanceCullingRadius(e, CULL_RADIUS)
-    if kind == 'objects' then FreezeEntityPosition(e, true) end
+    if kind == 'objects' then
+        if d.rot then SetEntityRotation(e, d.rot[1] + 0.0, d.rot[2] + 0.0, d.rot[3] + 0.0, 2, true) else SetEntityHeading(e, h) end
+        FreezeEntityPosition(e, true)
+        if d.minigame == 'DRILLING' then self:spawnDrillWall(i, p, d.rot and d.rot[3] + 0.0 or h) end
+    end
     if kind == 'peds' and d.weapon and d.weapon ~= 0 then GiveWeaponToPed(e, d.weapon, 200, false, false) end
     Entity(e).state:set('pdMission', { sid = self.id, kind = kind, i = i, relation = d.relation }, true)
     self.ents[kind][i] = e
     self:broadcast()
+end
+
+--- What their host makes beside a drilling object (CREATE_DRILL_WALL_AND_DOOR_OBJECT): the wall of safe deposit
+--- boxes and the one box door that gets drilled, at their offsets from the object. Members find them in the
+--- state's `extras` (object index -> { wall = net id, door = net id }).
+local DRILL_WALL = { model = joaat('hei_prop_heist_safedeposit'), offset = vec3(0.33, -0.06, -0.01) }
+local DRILL_DOOR = { model = joaat('hei_prop_heist_safedepdoor'), offset = vec3(-0.176, -0.245, -0.02) }
+
+function Session:spawnDrillWall(i, pos, heading)
+    local rad = math.rad(heading)
+    local made = {}
+    for name, part in pairs({ wall = DRILL_WALL, door = DRILL_DOOR }) do
+        local o = part.offset
+        local at = vec3(pos.x + o.x * math.cos(rad) - o.y * math.sin(rad), pos.y + o.x * math.sin(rad) + o.y * math.cos(rad), pos.z + o.z)
+        local e = CreateObjectNoOffset(part.model, at.x, at.y, at.z, true, true, false)
+        if e and e ~= 0 and waitFor(e) then
+            SetEntityRoutingBucket(e, self.bucket)
+            SetEntityOrphanMode(e, 2)
+            SetEntityDistanceCullingRadius(e, CULL_RADIUS)
+            SetEntityRotation(e, 0.0, 0.0, heading, 2, true)
+            FreezeEntityPosition(e, true)
+            Entity(e).state:set('pdMission', { sid = self.id, kind = 'extras', i = i, part = name }, true)
+            made[name] = e
+        else
+            log(self, 'could not make the drill %s of object %d', name, i)
+        end
+    end
+    self.extras[i] = made
 end
 
 function Session:entity(kind, i)
@@ -156,6 +189,12 @@ function Session:deleteEntities()
             if DoesEntityExist(e) then DeleteEntity(e) end
             self.ents[kind][i] = nil
         end
+    end
+    for i, parts in pairs(self.extras) do
+        for _, e in pairs(parts) do
+            if DoesEntityExist(e) then DeleteEntity(e) end
+        end
+        self.extras[i] = nil
     end
 end
 
@@ -199,11 +238,20 @@ function Session:snapshot(src)
     for i, who in pairs(self.collected) do collected[tostring(i)] = who end
     local carried = {}
     for i, who in pairs(self.carried) do carried[tostring(i)] = who end
+    local extras = {}
+    for i, parts in pairs(self.extras) do
+        extras[tostring(i)] = {}
+        for name, e in pairs(parts) do
+            if DoesEntityExist(e) then extras[tostring(i)][name] = NetworkGetNetworkIdFromEntity(e) end
+        end
+    end
+    local working = {}                       -- 'objects<i>' -> who is at its minigame
+    for key, who in pairs(self.workBy or {}) do working[key] = who end
     local rules = {}                         -- every team's rule (doors change on another team's rule)
     for t, r in pairs(self.rule or {}) do rules[tostring(t)] = r end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
-             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected, carried = carried, rules = rules,
+             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, carried = carried, rules = rules,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
@@ -274,7 +322,7 @@ function Session:retry(src, again)
     self.released = { peds = {}, vehicles = {}, objects = {} }
     self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
     self.deaths = { all = 0, team = {} }
-    self.broken, self.worked, self.aggro, self.alive = nil, nil, nil, nil
+    self.broken, self.worked, self.workBy, self.aggro, self.alive = nil, nil, nil, nil, nil
     local cp = self.checkpoint or 0
     local from, places = {}, {}
     for src2, info in pairs(self.members) do

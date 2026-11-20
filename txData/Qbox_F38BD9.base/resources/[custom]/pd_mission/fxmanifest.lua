@@ -19,6 +19,7 @@ server_scripts {
 
 client_scripts {
     'client/main.lua',
+    'client/text.lua',
     'client/bars.lua',
     'client/hud.lua',
     'client/peds.lua',
@@ -26,6 +27,7 @@ client_scripts {
     'client/tasks.lua',
     'client/police.lua',
     'client/doors.lua',
+    'client/drill.lua',
 }
 
 files {

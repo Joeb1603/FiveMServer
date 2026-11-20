@@ -134,7 +134,7 @@ local function refreshText()
             local r = s.rule + 1
             local held = holder(s)
             t = team.text[r] or ''
-            if s.loseCops then t = GetLabelText('MC_LOSE_COPS')             -- theirs, while the team is wanted
+            if s.loseCops then t = M.label('MC_LOSE_COPS', 'Lose the Cops.')  -- theirs, while the team is wanted
             elseif held == 'me' and (team.text1[r] or '') ~= '' then t = team.text1[r]
             elseif held == 'team' then t = (team.text2[r] or '') ~= '' and team.text2[r] or (team.text1[r] or '') ~= '' and team.text1[r] or t end
         end
@@ -199,7 +199,7 @@ CreateThread(function()
                 lastPhase = s.phase
             end
             -- Lives left, as Online's bar (their label MBOX_LIVES0), while the run is on and lives are counted.
-            if s.phase == 'running' then
+            if s.phase == 'running' and not M.hideBars then               -- (a minigame's own screen hides them)
                 local bars = {}
                 -- theirs titles it with the team's name (label MBOX_LIVES0 is just "~a~"); Online's heists read TEAM LIVES
                 if s.lives and s.lives >= 0 then
