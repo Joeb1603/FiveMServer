@@ -79,6 +79,8 @@ def main() -> None:
             a = args.pop(0)
             if a == "--server":
                 target = "server"
+            elif a == "--target":                # a player id: which client runs it (two game copies)
+                target = args.pop(0)
             elif a == "--timeout":
                 timeout = float(args.pop(0))
             else:

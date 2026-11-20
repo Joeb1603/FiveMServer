@@ -267,11 +267,19 @@ local function complete(s, t, r, kind, i, logic)
     if kind == 'locations' then
         if logic == L.GO_TO then
             local d = o.data
-            local centre, radius = Mission.vec(d.pos[t + 1]), (d.radius[t + 1] or 3.0) + 0.0
+            local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
             for _, m in ipairs(members) do
                 if inCylinder(GetEntityCoords(m.ped), centre, radius) then return true end
             end
             return false
+        end
+        if logic == L.LEAVE_LOCATION then          -- done once nobody of the team is left inside
+            local d = o.data
+            local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
+            for _, m in ipairs(members) do
+                if inCylinder(GetEntityCoords(m.ped), centre, radius) then return false end
+            end
+            return #members > 0
         end
     elseif kind == 'playerRules' then
         if logic == L.SCRIPTED_CUTSCENE then
@@ -288,6 +296,9 @@ local function complete(s, t, r, kind, i, logic)
         if logic == L.KILL then
             return s.spawned[kind][i] and entityGone(s, kind, i)
         end
+        -- Their protect rules never finish by themselves: the rule ends on its timer or when another team's
+        -- progress moves this one on (Rules.progressedByOthers); the entity destroyed fails the run (failChecks).
+        if logic == L.PROTECT then return false end
         if not e then return false end
         if logic == L.GO_TO then
             for _, m in ipairs(members) do
@@ -306,6 +317,7 @@ local function complete(s, t, r, kind, i, logic)
                     for _, m in ipairs(members) do
                         if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= COLLECT_RANGE then
                             s:setCollected(i, m.src)
+                            Rules.midpoint(s, t, r)
                             s:log('ped %d collected by %d', i, m.src)
                             break
                         end
@@ -315,8 +327,14 @@ local function complete(s, t, r, kind, i, logic)
                 return atDrop(s, t, r, e)
             end
             if kind == 'vehicles' then
-                for _, m in ipairs(members) do
-                    if GetVehiclePedIsIn(m.ped, false) == e then return atDrop(s, t, r, e) end
+                -- Held by anyone of the run sitting in it (a crew rides together: the Fleeca finale gives the
+                -- Kuruma to both teams), delivered at this team's drop-off.
+                for src in pairs(s.members) do
+                    local ped = GetPlayerPed(src)
+                    if ped ~= 0 and GetVehiclePedIsIn(ped, false) == e then
+                        Rules.midpoint(s, t, r)
+                        return atDrop(s, t, r, e)
+                    end
                 end
                 return false
             end
@@ -326,6 +344,39 @@ local function complete(s, t, r, kind, i, logic)
     if not unsupported[key] then
         unsupported[key] = true
         s:log('rule type %s on %s is not built yet: use the dev skip', tostring(Mission.logicName[logic] or logic), kind)
+    end
+    return false
+end
+
+-- ---- teams moving each other on ---------------------------------------------------------------------------------
+
+--- The team's current rule has reached its midpoint (their iObjectiveMidPointBitset): its objective is held.
+function Rules.midpoint(s, team, r)
+    s.midpoint[team] = s.midpoint[team] or {}
+    s.midpoint[team][r] = true
+end
+
+--- Their SERVER_PROCESS_TEAM_PROGRESSION_DUE_TO_OTHER_TEAMS: does another team's progress end this team's rule?
+--- Per other team the rule names the rule that team has to have reached; two bits change that to its midpoint
+--- (ciObjProgBS_MoveOnTeamMidpoint_T0 + team) or to that very rule only (..._MoveOnlyWhenTeamOnSpecificRule_T0).
+function Rules.progressedByOthers(s, team)
+    local tm, r = s.mission.teams[team + 1], s.rule[team]
+    local wants, bits = tm.progress and tm.progress[r + 1], tm.progressBits and tm.progressBits[r + 1] or 0
+    if not wants then return false end
+    for o = 0, s.mission.teamCount - 1 do
+        local want, other = wants[o + 1] or -1, s.rule[o] or -1
+        if o ~= team and want ~= -1 and other >= want then
+            local atMidpoint, onlyThatRule = (bits >> o) & 1 == 1, (bits >> (4 + o)) & 1 == 1
+            if atMidpoint then
+                if other < Mission.MAX_RULES then
+                    if (s.midpoint[o] and s.midpoint[o][other]) or (other > want and not onlyThatRule) then return true end
+                elseif not onlyThatRule then
+                    return true
+                end
+            elseif not onlyThatRule or other == want then
+                return true
+            end
+        end
     end
     return false
 end
@@ -370,6 +421,11 @@ function Rules.tick(s)
                 passRule(s, t, r)
                 r = s.rule[t]
             end
+            if r < Mission.MAX_RULES and Rules.progressedByOthers(s, t) then
+                s:log('team %d rule %d: moved on by another team', t, r)
+                passRule(s, t, r)
+                r = s.rule[t]
+            end
             if r < Mission.MAX_RULES then
                 allDone = false
                 local all = true
@@ -392,7 +448,7 @@ function Rules.tick(s)
     if anyTeam and allDone then s:finish('passed', 'every rule done') end
 end
 
---- Dev: pass the team's current rule as if every objective of it were done.
+--- Dev: pass a team's current rule as if every objective of it were done.
 function Rules.skip(s, team)
     local r = s.rule[team]
     if r and r < Mission.MAX_RULES then passRule(s, team, r) end

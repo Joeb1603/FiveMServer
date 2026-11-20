@@ -10,7 +10,7 @@ end
 local function startPoint(s, team)
     for _, ob in ipairs(Rules.objectivesFor(s, team)) do
         local d = s.mission[ob.kind][ob.i + 1]
-        local p = d and (d.pos and (type(d.pos[1]) == 'table' and d.pos[team + 1] or d.pos))
+        local p = d and d.pos
         if p and not Mission.isZero(p) then
             local v = Mission.vec(p)
             return vec4(v.x + 3.0, v.y + 3.0, v.z, (d.heading or 0.0) + 0.0)
@@ -33,11 +33,10 @@ local function start(root, sources, opts)
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
     s.leader = sources[1]
-    local onTeam = {}                                 -- each team's members side by side, 1.5 m apart, not on one spot
-    for _, src in ipairs(sources) do
+    -- Side by side, 1.5 m apart, not on one spot (teams often start at the same objective).
+    for index, src in ipairs(sources) do
         local info = s.members[src]
-        local n = onTeam[info.team] or 0
-        onTeam[info.team] = n + 1
+        local n = index - 1
         local at = startPoint(s, info.team)
         local side = math.rad(at.w + 90.0)
         at = vec4(at.x + math.sin(-side) * 1.5 * n, at.y + math.cos(-side) * 1.5 * n, at.z, at.w)
@@ -101,10 +100,11 @@ exports('devLives', function(root, difficulty)
     return { mode = m.livesMode, lives = out }
 end)
 
-exports('devSkip', function(src)
+--- Pass the current rule of the player's team, or of `team` (a team nobody is on can only be moved this way).
+exports('devSkip', function(src, team)
     local s = sessionOf(src)
     if not s then return false end
-    Rules.skip(s, s.members[src].team)
+    Rules.skip(s, tonumber(team) or s.members[src].team)
     return true
 end)
 
@@ -122,10 +122,10 @@ RegisterCommand('pd_mission', function(source, args)
         local id, why = start(args[3], { src }, { difficulty = args[4] })
         print(id and ('[pd_mission] session %d started'):format(id) or ('[pd_mission] refused: ' .. tostring(why)))
     elseif cmd == 'skip' and src then
-        print('[pd_mission] skip: ' .. tostring(exports.pd_mission:devSkip(src)))
+        print('[pd_mission] skip: ' .. tostring(exports.pd_mission:devSkip(src, args[3])))
     elseif cmd == 'end' and src then
         print('[pd_mission] end: ' .. tostring(exports.pd_mission:devEnd(src)))
     else
-        print('[pd_mission] usage: pd_mission start <player> <root id> [easy|normal|hard] | skip <player> | end <player>')
+        print('[pd_mission] usage: pd_mission start <player> <root id> [easy|normal|hard] | skip <player> [team] | end <player>')
     end
 end, true)

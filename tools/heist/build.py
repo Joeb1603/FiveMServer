@@ -103,7 +103,9 @@ class Builder:
         extra = self.extras(g)
         teams = [self.team(g, t) for t in range(g["iMaxNumberOfTeams"] or 1)]
         out = {"version": VERSION, "root": doc["root"], "name": doc["name"], "type": doc["type"],
-               "players": {"min": g["iMinNumParticipants"], "max": g["iNumParticipants"]},
+               "players": {"min": g["iMinNumParticipants"], "max": g["iNumParticipants"],
+                           "perTeam": [g["iNumPlayersPerTeam"][t] for t in range(len(teams))],
+                           "maxPerTeam": [g["iMaxNumPlayersPerTeam"][t] for t in range(len(teams))]},
                # whose deaths count against a team's lives (their IS_MISSION_TEAM_LIVES / _COOP_TEAM_LIVES / _PLAYER_LIVES)
                "livesMode": self.lives_mode(g["iOptionsMenuBitSet"]),
                "teamCount": len(teams), "teams": teams,
@@ -185,7 +187,8 @@ class Builder:
                 "chain": self.chain(o["iPriority"], o["iRule"], extra, teams), **self.spawn(o)}
 
     def location(self, loc, extra, teams) -> dict:
-        return {"pos": [loc["vLoc"][t] for t in range(teams)], "radius": [loc["fRadius"][t] for t in range(teams)],
+        # Their GET_LOCATION_VECTOR: the place is vLoc[0] for every team (the other slots are unused in these files).
+        return {"pos": loc["vLoc"][0], "radius": loc["fRadius"][0], "bits": loc["iLocBS"],
                 "chain": self.chain(loc["iPriority"], loc["iRule"], extra, teams)}
 
     def player_rule(self, r, teams) -> dict:
@@ -201,6 +204,11 @@ class Builder:
         fail_bits = (1 << self.script.enums["ciBS_RULE3_OBJECTIVE_TIMER_FAIL1"]) | (1 << self.script.enums["ciBS_RULE3_OBJECTIVE_TIMER_FAIL2"])
         return {"start": ec["vStartPos"], "heading": ec["fStartHeading"], "rules": n, "lives": ec["iPlayerLives"],
                 "livesPerRule": per_rule("iPlayerLivesPerRule"),
+                # their SERVER_PROCESS_TEAM_PROGRESSION_DUE_TO_OTHER_TEAMS: per rule, per other team, the rule that team
+                # has to reach for this one to move on (-1: none), and the bits that make it that rule's midpoint
+                # (ciObjProgBS_MoveOnTeamMidpoint_T0 + team) or only that very rule (..._MoveOnlyWhenTeamOnSpecificRule_T0)
+                "progress": [[ec["iObjectiveProgressionLogic"][r][o] for o in range(TEAMS)] for r in range(n)],
+                "progressBits": per_rule("iObjectiveProgMidPointBitset"),
                 # their GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION: the menu choice as milliseconds (0: no limit)
                 "timeLimitMs": [self.time_ms(ec["iObjectiveTimeLimitRule"][r]) for r in range(n)],
                 "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],

@@ -24,8 +24,9 @@ local function log(s, fmt, ...)
 end
 Session.log = log
 
---- A new run of mission `root` for these players (all on team 0 for now). opts: difficulty ('easy' | 'normal' |
---- 'hard', normal when left out). Returns the session or nil, why.
+--- A new run of mission `root` for these players. opts: difficulty ('easy' | 'normal' | 'hard', normal when left
+--- out), teams ({ [source] = team }; left out, the players fill the teams in turn: the first on team 0, the next
+--- on team 1... as far as the mission has teams). Returns the session or nil, why.
 function Session.start(root, members, opts)
     local m = Mission.load(root)
     if not m then return nil, 'no such mission' end
@@ -40,10 +41,14 @@ function Session.start(root, members, opts)
     local s = setmetatable({ id = nextId, root = root, mission = m, bucket = bucket, members = {}, phase = 'starting',
                              ents = { peds = {}, vehicles = {}, objects = {} }, spawned = { peds = {}, vehicles = {}, objects = {} },
                              released = { peds = {}, vehicles = {}, objects = {} }, collected = {}, started = os.time(),
-                             difficulty = opts and opts.difficulty or 'normal', deaths = { all = 0, team = {} } }, Session)
+                             difficulty = opts and opts.difficulty or 'normal', deaths = { all = 0, team = {} },
+                             midpoint = {} }, Session)
     nextId = nextId + 1
     Sessions[s.id] = s
-    for _, src in ipairs(members) do s:addMember(src, 0) end
+    for n, src in ipairs(members) do
+        local team = opts and opts.teams and opts.teams[src] or (n - 1) % m.teamCount
+        s:addMember(src, math.max(0, math.min(team, m.teamCount - 1)))
+    end
     Rules.init(s)
     log(s, 'started in bucket %d with %d player(s)', bucket, #members)
     return s

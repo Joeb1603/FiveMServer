@@ -28,7 +28,7 @@ local function wanted()
             local key = ob.kind .. ob.i
             local d = M.mission[ob.kind][ob.i + 1]
             if ob.kind == 'locations' then
-                wantBlip(want, key, 'coord', nil, Mission.vec(d.pos[s.team + 1]), BLIP_OBJECTIVE, true)
+                wantBlip(want, key, 'coord', nil, Mission.vec(d.pos), BLIP_OBJECTIVE, true)
             elseif ob.kind ~= 'playerRules' then
                 local e = M.entity(ob.kind, ob.i)
                 if ob.logic == L.GET_AND_DELIVER and ob.kind == 'peds' and s.collected[tostring(ob.i)] == me then
