@@ -20,7 +20,6 @@ CreateThread(function()
         if IsPedShooting(ped) then L.shooting = L.shooting + 1 end
         if IsPlayerFreeAiming(PlayerId()) then L.aiming = L.aiming + 1 end
         if IsPedReloading(ped) then L.reloading = L.reloading + 1 end
-        if not CanPedShootAtEntity then end
         if IsPlayerControlOn(PlayerId()) == false then L.cantFire = L.cantFire + 1 end
         if IsPedWeaponReadyToShoot(ped) then L.weaponReady = L.weaponReady + 1 end
         Wait(0)
