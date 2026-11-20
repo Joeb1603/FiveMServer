@@ -20,6 +20,15 @@ RegisterNetEvent('pd_mission:client:begin', function(sid, at)
         DoScreenFadeOut(FADE_MS)
         while not IsScreenFadedOut() do Wait(0) end
         local ped = PlayerPedId()
+        if IsEntityDead(ped) then                      -- a retry after dying: back on their feet first
+            NetworkResurrectLocalPlayer(at.x, at.y, at.z, at.w + 0.0, true, false)
+            ped = PlayerPedId()
+            SetEntityHealth(ped, GetEntityMaxHealth(ped))
+            ClearPedBloodDamage(ped)
+            if GetResourceState('pd_core') == 'started' then exports.pd_core:respawnDone() end
+            TriggerServerEvent('pd_mission:server:respawned')
+        end
+        ClearPlayerWantedLevel(PlayerId())
         if IsPedInAnyVehicle(ped, false) then ClearPedTasksImmediately(ped) end
         RequestCollisionAtCoord(at.x, at.y, at.z)
         SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)

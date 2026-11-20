@@ -22,7 +22,9 @@ local LOSE_GRACE_MS = 3000          -- a rule that ends once the cops are lost w
 
 -- ---- state ---------------------------------------------------------------------------------------------------
 
-function Rules.init(s)
+--- Start the run's rules. `from` ({ [team] = rule }, a retry from a checkpoint): each team starts on that rule,
+--- everything before it counted as done.
+function Rules.init(s, from)
     s.obj, s.teamRuleCache = {}, {}
     for _, kind in ipairs(Mission.KINDS) do
         s.obj[kind] = {}
@@ -36,6 +38,18 @@ function Rules.init(s)
     s.rule = {}
     for t = 0, s.mission.teamCount - 1 do s.rule[t] = -1 end
     s.phase = 'running'
+    for t, rule in pairs(from or {}) do
+        for _, kind in ipairs(Mission.KINDS) do
+            for _, o in pairs(s.obj[kind]) do
+                local chain = o.data.chain[t + 1]
+                while true do
+                    local pri = Mission.current(chain, o.cursor[t])
+                    if not pri or pri >= rule then break end
+                    o.cursor[t] = o.cursor[t] + 1
+                end
+            end
+        end
+    end
     Rules.recalculate(s)
     for kind in pairs(s.ents) do
         for i, d in ipairs(s.mission[kind] or {}) do
@@ -100,6 +114,11 @@ function Rules.recalculate(s)
             s.rule[t] = best
             s.ruleAt = s.ruleAt or {}
             s.ruleAt[t] = GetGameTimer()
+            local cp = best < Mission.MAX_RULES and s.mission.teams[t + 1].checkpoint and s.mission.teams[t + 1].checkpoint[best + 1] or 0
+            if cp > (s.checkpoint or 0) and #s:teamMembers(t) > 0 then
+                s.checkpoint = cp
+                s:log('checkpoint %d reached', cp)
+            end
             changed = true
             if #s:teamMembers(t) > 0 then
                 s:log('team %d: rule %d -> %d (%s)', t, old, best,

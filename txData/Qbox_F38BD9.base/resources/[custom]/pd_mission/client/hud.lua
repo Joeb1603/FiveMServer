@@ -171,6 +171,23 @@ CreateThread(function()
                 M.changed, M.blipsAt = false, GetGameTimer()
                 refreshBlips()
             end
+            -- A fail: the leader chooses a retry (their quick restart) or to end it.
+            if s.phase == 'failed' and s.retryMs then
+                BeginTextCommandDisplayHelp('STRING')
+                AddTextComponentSubstringPlayerName(s.leader == M.serverId()
+                    and 'Press ~INPUT_FRONTEND_ACCEPT~ to retry or ~INPUT_FRONTEND_CANCEL~ to quit.'
+                    or 'Waiting for the heist leader to retry or quit.')
+                EndTextCommandDisplayHelp(0, false, false, -1)
+                if s.leader == M.serverId() and not M.retrySent then
+                    local again = IsControlJustPressed(2, 201) and true or false      -- natives answer 1, the server wants true
+                    if again or IsControlJustPressed(2, 202) then
+                        M.retrySent = true
+                        TriggerServerEvent('pd_mission:server:retry', again)
+                    end
+                end
+            else
+                M.retrySent = nil
+            end
             if s.phase ~= lastPhase then
                 if s.phase == 'passed' then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '')
                 elseif s.phase == 'failed' then bigMessage('~r~MISSION FAILED', s.reason or '') end

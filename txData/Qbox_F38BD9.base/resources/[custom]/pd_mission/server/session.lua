@@ -109,6 +109,11 @@ function Session:spawn(kind, i)
     if not d or d.model == 0 then return end
     self.spawned[kind][i] = true
     local p, h = Mission.vec(d.pos), (d.heading or 0.0) + 0.0
+    -- A retry from a checkpoint: a vehicle with a restart place of its own stands there (their vRestartPos).
+    local cp = self.checkpoint or 0
+    if kind == 'vehicles' and (self.attempt or 1) > 1 and cp > 0 and d.restartPos and not Mission.isZero(d.restartPos[cp]) then
+        p, h = Mission.vec(d.restartPos[cp]), (d.restartHeading[cp] or 0.0) + 0.0
+    end
     local e
     if kind == 'peds' then
         e = CreatePed(4, d.model, p.x, p.y, p.z, h, true, true)
@@ -198,7 +203,9 @@ function Session:snapshot(src)
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, collected = collected, carried = carried,
              lives = Lives.left(self, src), difficulty = self.difficulty,
-             loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true }
+             loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
+             retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
+             attempt = self.attempt or 1 }
 end
 
 --- Tell every member the run's state (coalesced to one send a tick).
@@ -213,21 +220,82 @@ end
 
 -- ---- the end ---------------------------------------------------------------------------------------------------
 
+local RETRY_MS = 30000              -- how long the leader has to choose a retry after a fail
+local END_MS = 8000                 -- the big message's time before everyone goes back to the shared world
+
+--- For whoever started the run (pd_heist pays and keeps progress): once, when it is really over.
+function Session:announce()
+    if self.announced then return end
+    self.announced = true
+    local members = {}
+    for src, info in pairs(self.members) do members[#members + 1] = { src = src, team = info.team } end
+    TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = self.phase, reason = self.reason,
+                                                 members = members, leader = self.leader, difficulty = self.difficulty,
+                                                 elapsedMs = (os.time() - self.started) * 1000 })
+end
+
+function Session:leave(phase)
+    self:announce()
+    for _, src in ipairs(self:memberList()) do self:removeMember(src, phase) end
+    if self.phase ~= 'closed' then self:close(phase) end
+end
+
+--- The run is over. A pass ends it after the big message; a fail first gives the leader the choice of a retry
+--- (their quick restart), and ends it if they don't take it.
 function Session:finish(phase, reason)
     if self.phase == 'passed' or self.phase == 'failed' or self.phase == 'closed' then return end
     self.phase, self.reason = phase, reason
     log(self, '%s (%s)', phase, tostring(reason))
-    -- For whoever started the run (pd_heist pays and keeps progress): once, with who was on it.
-    local members = {}
-    for src, info in pairs(self.members) do members[#members + 1] = { src = src, team = info.team } end
-    TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = phase, reason = reason,
-                                                 members = members, leader = self.leader, difficulty = self.difficulty,
-                                                 elapsedMs = (os.time() - self.started) * 1000 })
+    local attempt = self.attempt or 1
+    if phase == 'failed' and self.leader and self.members[self.leader] then
+        self.retryUntil = GetGameTimer() + RETRY_MS
+        self:broadcast()
+        SetTimeout(RETRY_MS, function()
+            if self.phase == 'failed' and (self.attempt or 1) == attempt then self:leave(phase) end
+        end)
+        return
+    end
     self:broadcast()
-    SetTimeout(8000, function()            -- the big message's time, then everyone back to the shared world
-        for _, src in ipairs(self:memberList()) do self:removeMember(src, phase) end
-        if self.phase ~= 'closed' then self:close(phase) end
+    SetTimeout(END_MS, function()
+        if (self.attempt or 1) == attempt then self:leave(phase) end
     end)
+end
+
+--- The leader's answer to a fail: go again from the last checkpoint (or the start), or end it.
+function Session:retry(src, again)
+    if self.phase ~= 'failed' or src ~= self.leader or not self.retryUntil then return end
+    if not again then return self:leave('failed') end
+    self.attempt = (self.attempt or 1) + 1
+    self.retryUntil, self.reason = nil, nil
+    self:deleteEntities()
+    self.spawned = { peds = {}, vehicles = {}, objects = {} }
+    self.released = { peds = {}, vehicles = {}, objects = {} }
+    self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
+    self.deaths = { all = 0, team = {} }
+    self.broken, self.worked, self.aggro, self.alive = nil, nil, nil, nil
+    local cp = self.checkpoint or 0
+    local from, places = {}, {}
+    for src2, info in pairs(self.members) do
+        info.dead, info.deaths, info.work = nil, nil, nil
+        local tm = self.mission.teams[info.team + 1]
+        local restart = cp > 0 and tm.restart and tm.restart[cp]
+        if restart and restart.rule and restart.rule > 0 then from[info.team] = restart.rule end
+        places[src2] = restart
+    end
+    Rules.init(self, from)
+    log(self, 'retry %d from checkpoint %d', self.attempt, cp)
+    local n = {}
+    for src2, info in pairs(self.members) do
+        n[info.team] = (n[info.team] or 0) + 1
+        local restart, at = places[src2], nil
+        local p = restart and restart.points and restart.points[n[info.team]] or restart and restart.points and restart.points[1]
+        if p and not Mission.isZero(p) then
+            at = vec4(p[1] + 0.0 + (restart.points[n[info.team]] and 0.0 or 1.5 * (n[info.team] - 1)), p[2] + 0.0, p[3] + 0.0,
+                      (restart.headings[n[info.team]] or restart.headings[1] or 0.0) + 0.0)
+        end
+        TriggerClientEvent('pd_mission:client:begin', src2, self.id, at or Session.startPoint(self, info.team, n[info.team] - 1))
+    end
+    self:broadcast()
 end
 
 function Session:close(why)

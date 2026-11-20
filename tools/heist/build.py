@@ -179,7 +179,8 @@ class Builder:
 
     def vehicle(self, v, extra, teams) -> dict:
         return {"model": v["mn"], "type": self.vehicle_type(v["mn"]), "pos": v["vPos"], "heading": v["fHead"],
-                "colour": v["iColour"],
+                "colour": v["iColour"], "restartPos": [v["vRestartPos"][c] for c in range(2)],
+                "restartHeading": [v["fRestartHeading"][c] for c in range(2)],
                 "chain": self.chain(v["iPriority"], v["iRule"], extra, teams), **self.spawn(v)}
 
     def object(self, o, extra, teams) -> dict:
@@ -212,6 +213,16 @@ class Builder:
                 "wanted": [self.wanted(ec, r) for r in range(n)],
                 # their GET_FMMC_CAPTURE_TIME_FROM_SELECTION: how long a capture rule's place has to be held
                 "captureMs": [self.capture_ms(ec["iTakeoverTime"][r]) for r in range(n)],
+                # Their quick restart: the rules that set checkpoint 1 and 2 when the team reaches them
+                # (ciBS_RULE_UPDATE_CHECKPOINT_0, ciBS_RULE3_UPDATE_CHECKPOINT_1), and per checkpoint the rule a
+                # retry starts on (iRestartRule) and where the team stands (vTeamRestartPoint, fTeamRestartHeading).
+                "checkpoint": [1 if (ec["iRuleBitset"][r] & 0xFFFFFFFF) >> self.script.enums["ciBS_RULE_UPDATE_CHECKPOINT_0"] & 1
+                               else 2 if (ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) >> self.script.enums["ciBS_RULE3_UPDATE_CHECKPOINT_1"] & 1
+                               else 0 for r in range(n)],
+                "restart": [{"rule": g["iRestartRule"][t][c],
+                             "points": [g["vTeamRestartPoint"][t][c][k] for k in range(self.script.enums["FMMC_MAX_RESTART_POINTS_PER_RESTART"])],
+                             "headings": [g["fTeamRestartHeading"][t][c][k] for k in range(self.script.enums["FMMC_MAX_RESTART_POINTS_PER_RESTART"])]}
+                            for c in range(2)],
                 # their GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION: the menu choice as milliseconds (0: no limit)
                 "timeLimitMs": [self.time_ms(ec["iObjectiveTimeLimitRule"][r]) for r in range(n)],
                 "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],

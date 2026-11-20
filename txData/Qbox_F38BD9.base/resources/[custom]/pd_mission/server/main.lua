@@ -7,7 +7,7 @@ end
 
 --- Where a team starts: beside its first rule's objective (Online starts a heist setup outside the leader's
 --- apartment; the missions were made around Eclipse Towers, where their first objectives stand).
-local function startPoint(s, team)
+local function startPointOf(s, team)
     for _, ob in ipairs(Rules.objectivesFor(s, team)) do
         local d = s.mission[ob.kind][ob.i + 1]
         local p = d and d.pos
@@ -23,6 +23,14 @@ end
 
 local DIFFICULTIES = { easy = true, normal = true, hard = true }
 
+--- Where member number n (0-based) of a team stands at the start: side by side, 1.5 m apart, not on one spot
+--- (teams often start at the same objective).
+function Session.startPoint(s, team, n)
+    local at = startPointOf(s, team)
+    local side = math.rad(at.w + 90.0)
+    return vec4(at.x + math.sin(-side) * 1.5 * n, at.y + math.cos(-side) * 1.5 * n, at.z, at.w)
+end
+
 --- Start mission `root` for these players. opts: difficulty. Returns session id or nil, why.
 local function start(root, sources, opts)
     if opts and opts.difficulty and not DIFFICULTIES[opts.difficulty] then return nil, 'no such difficulty' end
@@ -33,14 +41,8 @@ local function start(root, sources, opts)
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
     s.leader = sources[1]
-    -- Side by side, 1.5 m apart, not on one spot (teams often start at the same objective).
     for index, src in ipairs(sources) do
-        local info = s.members[src]
-        local n = index - 1
-        local at = startPoint(s, info.team)
-        local side = math.rad(at.w + 90.0)
-        at = vec4(at.x + math.sin(-side) * 1.5 * n, at.y + math.cos(-side) * 1.5 * n, at.z, at.w)
-        TriggerClientEvent('pd_mission:client:begin', src, s.id, at)
+        TriggerClientEvent('pd_mission:client:begin', src, s.id, Session.startPoint(s, s.members[src].team, index - 1))
     end
     s:broadcast()
     return s.id
@@ -82,6 +84,11 @@ RegisterNetEvent('pd_mission:server:aggro', function()
         s:log('the alarm is up (%s)', GetPlayerName(source) or source)
         s:broadcast()
     end
+end)
+
+RegisterNetEvent('pd_mission:server:retry', function(again)
+    local s = sessionOf(source)
+    if s then s:retry(source, again == true) end
 end)
 
 RegisterNetEvent('pd_mission:server:leave', function()
