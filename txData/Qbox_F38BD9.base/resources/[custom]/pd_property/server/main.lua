@@ -182,6 +182,15 @@ exports('handOff', function(src)
     return true
 end)
 
+-- Dev: put a player into another player's apartment instance on the server only (no walk in on their client):
+-- enough for pd_heist to count them as crew in a test.
+exports('devJoin', function(src, ownerSrc)
+    local inst = Instances.of(ownerSrc)
+    if not inst then return false end
+    Instances.join(src, inst, 'house', true)
+    return true
+end)
+
 -- Dev hooks (devexec, pd_core's test menu): clear a player's properties; where a property's front door is.
 exports('devClear', function(src) return Owned.clear(src) end)
 exports('devDoor', function(property)

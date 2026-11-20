@@ -27,7 +27,9 @@ local function wanted()
         if not ob.done then
             local key = ob.kind .. ob.i
             local d = M.mission[ob.kind][ob.i + 1]
-            if ob.kind == 'locations' then
+            if ob.kind == 'locations' and ob.places then      -- the heist apartment: the leader's front doors
+                for n, at in ipairs(ob.places) do wantBlip(want, key .. '_' .. n, 'coord', nil, Mission.vec(at), BLIP_OBJECTIVE, n == 1) end
+            elseif ob.kind == 'locations' then
                 wantBlip(want, key, 'coord', nil, Mission.vec(d.pos), BLIP_OBJECTIVE, true)
             elseif ob.kind ~= 'playerRules' then
                 local e = M.entity(ob.kind, ob.i)

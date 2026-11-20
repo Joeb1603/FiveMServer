@@ -48,15 +48,61 @@ RegisterNetEvent('pd_mission:client:ended', function(sid, why)
     M.lastEnd = { sid = sid, why = why }
 end)
 
--- Their scripted cutscenes (camera shots) come with M1.6: a short fade stands in for now.
-RegisterNetEvent('pd_mission:client:cutscene', function(rule)
+-- Their scripted cutscenes: the mission's camera shots, one after the other, each moving from its start to its end
+-- over its time. The switch to the first shot and back to the player happens under a black screen, and the
+-- map around a far-off shot is loaded before it is shown. One with no shots is a short fade.
+local function playShots(shots)
+    local ped = PlayerPedId()
+    FreezeEntityPosition(ped, true)
+    SetEntityInvincible(ped, true)
+    local cams = {}
+    for n, shot in ipairs(shots) do
+        local from, to = Mission.vec(shot.from), Mission.vec(shot.to)
+        local rotFrom, rotTo = Mission.vec(shot.rotFrom), Mission.vec(shot.rotTo)
+        local a = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', from.x, from.y, from.z, rotFrom.x, rotFrom.y, rotFrom.z, (shot.fov or 50.0) + 0.0, false, 2)
+        local b = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', to.x, to.y, to.z, rotTo.x, rotTo.y, rotTo.z,
+                                      ((shot.fovTo or 0) > 0 and shot.fovTo or shot.fov or 50.0) + 0.0, false, 2)
+        cams[#cams + 1], cams[#cams + 2] = a, b
+        SetFocusPosAndVel(from.x, from.y, from.z, 0.0, 0.0, 0.0)
+        if n == 1 then
+            local t = GetGameTimer()
+            NewLoadSceneStart(from.x, from.y, from.z, 0.0, 0.0, 0.0, 60.0, 0)
+            while not IsNewLoadSceneLoaded() and GetGameTimer() - t < 4000 do Wait(0) end
+            NewLoadSceneStop()
+        end
+        SetCamActive(a, true)
+        RenderScriptCams(true, false, 0, true, false)
+        if n == 1 then DoScreenFadeIn(FADE_MS) end
+        local ms = math.max(shot.ms or 0, 500)
+        SetCamActiveWithInterp(b, a, ms, 0, 0)
+        local last = n == #shots
+        Wait(last and math.max(ms - FADE_MS, 0) or ms)
+        if last then
+            DoScreenFadeOut(FADE_MS)
+            while not IsScreenFadedOut() do Wait(0) end
+        end
+    end
+    RenderScriptCams(false, false, 0, true, false)
+    for _, cam in ipairs(cams) do DestroyCam(cam, false) end
+    ClearFocus()
+    FreezeEntityPosition(ped, false)
+    SetEntityInvincible(ped, false)
+end
+
+RegisterNetEvent('pd_mission:client:cutscene', function(rule, index)
     CreateThread(function()
+        local cut = M.mission and M.mission.cutscenes and M.mission.cutscenes[index]
+        M.lastCutscene = { rule = rule, index = index, name = cut and cut.name, shots = cut and #cut.shots or 0 }
         DoScreenFadeOut(FADE_MS)
         while not IsScreenFadedOut() do Wait(0) end
-        Wait(1500)
+        if cut and #cut.shots > 0 then
+            playShots(cut.shots)
+        else
+            Wait(1500)
+        end
         DoScreenFadeIn(FADE_MS)
+        M.lastCutscene.done = true
     end)
-    M.lastCutscene = rule
 end)
 
 AddEventHandler('pd_core:client:localPlayerDied', function()

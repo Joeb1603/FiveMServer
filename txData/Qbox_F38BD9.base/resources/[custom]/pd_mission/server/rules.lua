@@ -15,6 +15,8 @@ local TICK_MS = 250
 local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a ped (on foot or in a vehicle)
 local GOTO_PED_RANGE = 5.0
 local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
+local APARTMENT_RADIUS = 5.0        -- a location that is "the heist apartment": this near the leader's front door
+local CUTSCENE_PAD_MS = 1500        -- the fades around a cutscene's shots
 local DEFAULT_CAPTURE_MS = 10000    -- a capture rule with no time set
 local PICKUP_RANGE = 1.8            -- how near a player has to be to pick a mission object up
 local VEHICLE_DROP_RANGE = 8.0      -- a vehicle delivered to a vehicle: this close on the map, any height
@@ -72,12 +74,39 @@ function Rules.objectivesFor(s, team)
         for i, o in pairs(s.obj[kind]) do
             local pri, logic = Mission.current(o.data.chain[team + 1], o.cursor[team])
             if pri == r then
-                out[#out + 1] = { kind = kind, i = i, logic = logic, priority = pri, done = o.done[team] == r,
-                                  progress = o.progress and o.progress[team] }
+                local ob = { kind = kind, i = i, logic = logic, priority = pri, done = o.done[team] == r,
+                             progress = o.progress and o.progress[team] }
+                local places = kind == 'locations' and Rules.apartmentPlaces(s, o.data)
+                if places then
+                    ob.places = {}
+                    for n, at in ipairs(places) do ob.places[n] = { at.x, at.y, at.z } end
+                end
+                out[#out + 1] = ob
             end
         end
     end
     return out
+end
+
+--- A location with their ciLoc_BS_ReturnToHeistApartment bit is the heist apartment: theirs is the planning room
+--- inside it, here the front door of an apartment the leader owns (a run is its own instance: the apartment's
+--- inside is another). Nil for any other location, or when the leader owns none (the placed spot is used).
+local RETURN_TO_APARTMENT_BIT = 4
+
+function Rules.apartmentPlaces(s, d)
+    if ((d.bits or 0) >> RETURN_TO_APARTMENT_BIT) & 1 == 0 then return nil end
+    if s.apartment == nil then
+        s.apartment = false
+        local leader = s.leader or s:memberList()[1]
+        if leader and GetResourceState('pd_property') == 'started' then
+            local places = {}
+            for _, g in ipairs(exports.pd_property:houseEntrances(leader) or {}) do
+                places[#places + 1] = vec3(g.pos.x, g.pos.y, g.pos.z)
+            end
+            if #places > 0 then s.apartment = places end
+        end
+    end
+    return s.apartment or nil
 end
 
 -- ---- the current rule ----------------------------------------------------------------------------------------
@@ -302,6 +331,15 @@ local function complete(s, t, r, kind, i, logic)
     if kind == 'locations' then
         if logic == L.GO_TO then
             local d = o.data
+            local places = Rules.apartmentPlaces(s, d)
+            if places then                         -- "return to the heist apartment": the leader's front door
+                for _, m in ipairs(members) do
+                    for _, at in ipairs(places) do
+                        if inCylinder(GetEntityCoords(m.ped), at, APARTMENT_RADIUS) then return true end
+                    end
+                end
+                return false
+            end
             local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
             for _, m in ipairs(members) do
                 if inCylinder(GetEntityCoords(m.ped), centre, radius) then return true end
@@ -344,13 +382,22 @@ local function complete(s, t, r, kind, i, logic)
             return #s:teamMembers(t) > 0
         end
         if logic == L.SCRIPTED_CUTSCENE then
-            -- Their scripted cutscenes (camera shots) come with M1.6: a short fade stands in for now.
-            o.cutsceneAt = o.cutsceneAt or GetGameTimer()
-            if not o.cutsceneSent then
-                o.cutsceneSent = true
-                for _, m in ipairs(members) do TriggerClientEvent('pd_mission:client:cutscene', m.src, r) end
+            -- Their scripted cutscene: the camera shots of the cutscene the rule names (the mission's
+            -- `cutscenes`), played on each member's client for as long as the shots take. One with no shots
+            -- here (a mocap, or shots tied to a vehicle) is a short fade.
+            local index = (o.data.limit and o.data.limit[t + 1] or 0) + 1
+            local cut = s.mission.cutscenes and s.mission.cutscenes[index]
+            local length = 3000
+            if cut and #cut.shots > 0 then
+                length = CUTSCENE_PAD_MS
+                for _, shot in ipairs(cut.shots) do length = length + math.max(shot.ms or 0, 500) end
             end
-            return GetGameTimer() - o.cutsceneAt > 3000
+            o.cutsceneAt = o.cutsceneAt or {}
+            if not o.cutsceneAt[t] then
+                o.cutsceneAt[t] = GetGameTimer()
+                for _, m in ipairs(members) do TriggerClientEvent('pd_mission:client:cutscene', m.src, r, index) end
+            end
+            return GetGameTimer() - o.cutsceneAt[t] > length
         end
     else
         local e = s:entity(kind, i)

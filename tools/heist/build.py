@@ -118,7 +118,8 @@ class Builder:
                "locations": [self.location(e["sGotoLocationData"][i], extra.get((self.script.enums["ciRULE_TYPE_GOTO"], i)), len(teams))
                              for i in range(max(e["iNumberOfGoToLocations"][t] for t in range(len(teams))))],
                "playerRules": [self.player_rule(g["sPlayerRuleData"][i], len(teams))
-                               for i in range(max(g["iNumberOfPlayerRules"][t] for t in range(len(teams))))]}
+                               for i in range(max(g["iNumberOfPlayerRules"][t] for t in range(len(teams))))],
+               "cutscenes": self.cutscenes(g)}
         return out
 
     def extras(self, g) -> dict:
@@ -193,7 +194,27 @@ class Builder:
                 "chain": self.chain(loc["iPriority"], loc["iRule"], extra, teams)}
 
     def player_rule(self, r, teams) -> dict:
-        return {"chain": self.chain(r["iPriority"], r["iRule"], None, teams)}
+        # iPlayerRuleLimit: for a cutscene rule, which cutscene (a scripted one below FMMC_GET_MAX_SCRIPTED_CUTSCENES)
+        return {"chain": self.chain(r["iPriority"], r["iRule"], None, teams),
+                "limit": [r["iPlayerRuleLimit"][t] for t in range(teams)]}
+
+    def cutscenes(self, g) -> list:
+        """Their scripted cutscenes: a name and camera shots (from / to place, rotation and field of view over a
+        time). A shot placed relative to a vehicle (no world place) is left out."""
+        out = []
+        for i in range(self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES")):
+            c = g["sScriptedCutsceneData"][i]
+            shots = []
+            for k in range(c["iNumCamShots"]):
+                if c["vCamStartPos"][k] == [0.0, 0.0, 0.0]:
+                    continue
+                shots.append({"from": c["vCamStartPos"][k], "to": c["vCamEndPos"][k], "rotFrom": c["vCamStartRot"][k],
+                              "rotTo": c["vCamEndRot"][k], "fov": c["fStartCamFOV"][k], "fovTo": c["fEndCamFOV"][k],
+                              "ms": c["iInterpTime"][k]})
+            out.append({"name": c["tlName"], "shots": shots})
+        while out and not out[-1]["shots"] and not out[-1]["name"]:
+            out.pop()
+        return out
 
     def team(self, g, t) -> dict:
         ec = g["sFMMCEndConditions"][t]
