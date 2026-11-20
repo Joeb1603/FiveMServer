@@ -29,6 +29,7 @@ client_scripts {
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
+    'server/pd_devlicense.lua', -- pd_core: dev only (pd_devbridge convar): a second game copy on one PC is its own player
     'server/motd.lua',
     'server/main.lua',
     'server/groups.lua',

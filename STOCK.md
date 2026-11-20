@@ -14,6 +14,7 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
   - `inventory:keys ["I","K","F1"]`, so TAB is free for the weapon wheel.
   - `inventory:suppresspickups 0`.
   - `inventory:target false` (ox_target is gone); its `ox_target:*` lines removed.
+- **`qbx_core/server/pd_devlicense.lua`** (ours, added as the first server script in its `fxmanifest.lua`): local dev only, does nothing unless `pd_devbridge` is true. A second game copy on the same PC (`FiveM.exe -cl2`) has the first one's Rockstar licence: Qbox refuses it ("Duplicate Rockstar License Found") and would load the same character twice. With the convar on, a connection whose licence is already in use reads as that licence plus `_cl2` everywhere in qbx_core (the file replaces `GetPlayerIdentifierByType` inside qbx_core), so the second copy is its own player with its own character. Not yet seen working with two clients (2026-11-20: the game couldn't start, see `tools/heist/PLAN.md`).
 - **`qbx_core/config`:**
   - `client.lua`: `useExternalCharacters = true`, `startingApartment = false`, `pauseMapText = 'Grand Theft Auto Online'` (the pause menu's title, as in Online; was "Powered by Qbox"), `discord.enabled = false` (no Qbox Discord rich presence). (`hasKeys` answers true by itself with no `qbx_vehiclekeys` running.)
   - `server.lua`:

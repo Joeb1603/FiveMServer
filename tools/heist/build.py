@@ -33,11 +33,14 @@ class View:
     def __init__(self, schema, tname, data):
         self.schema, self.tname, self.data = schema, tname, data if isinstance(data, dict) else {}
 
+    read = set()                            # field names the builder has read (coverage.py's "read by build.py")
+
     def __getitem__(self, name):
         field = self.schema.field(self.tname, name)
         if field is None:
             raise KeyError(f"{self.tname} has no field {name}")
         spelled, ftype, sizes, init = field
+        View.read.add(spelled.upper())
         value = self.data.get(spelled)
         if sizes:
             return Array(self.schema, ftype, sizes, value)
@@ -76,8 +79,9 @@ class Builder:
                 self.creator[value] = self.script.call("GET_FMMC_RULE_FROM_CREATOR_RULE", value)
 
     def constants(self, prefix):
-        return self.script.index.db.execute("SELECT d.name FROM defs d WHERE d.name LIKE ? AND d.kind IN ('CONST', 'MEMBER')",
+        rows = self.script.index.db.execute("SELECT d.name FROM defs d WHERE d.name LIKE ? AND d.kind IN ('CONST', 'MEMBER')",
                                             (prefix + "%",)).fetchall()
+        return [row for row in rows if row[0].lower().startswith(prefix.lower())]    # LIKE's _ matches any character
 
     def names(self, prefix) -> dict:
         """value -> name for a family of their constants (FMMC_OBJECTIVE_LOGIC_*, ciOBJECTIVE_SPAWN_LIMIT_*...)."""
