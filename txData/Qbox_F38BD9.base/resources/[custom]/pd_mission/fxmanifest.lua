@@ -24,7 +24,6 @@ client_scripts {
 
 files {
     'data/fmmc.json',
-    'data/heists.json',
     'data/missions/*.json',
 }
 

@@ -180,7 +180,12 @@ class Heists:
                     self.completed(script, h, 0)
                     cash = script.call("CALCULATE_HEIST_PREP_CASH_REWARD", False, minutes * 60000, 0, 0, True, 0)
                     rows.append({"difficulty": diff, "pass": False, "leader": False, "minutes": minutes, "cash": cash})
+        # What a port of the two functions needs besides the tunables: the take their cash index stands for, the
+        # setup's percentage of it, and the player count their trip-skip cost is multiplied by.
         return {"name": self.list[published]["name"], "root": script.root, "cashReward": g["iCashReward"],
+                "cashValue": script.call("GET_CASH_VALUE_FROM_CREATOR", g["iCashReward"]),
+                "prepCutPercent": script.call("GET_HEISTS_PREP_MISSION_PERCENTAGE_CUT_VALUE", g["iCashReward"]),
+                "criticalPlayers": sum(g["iCriticalMinimumForTeam"][t] for t in range(e["FMMC_MAX_TEAMS"])),
                 "rows": rows, "unknown": dict(script.unknown)}
 
     @staticmethod

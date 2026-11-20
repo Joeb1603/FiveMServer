@@ -1,6 +1,7 @@
 """Write pd_mission's data from the converted missions (missions/*.json.gz) and their heist data (rs_heists.json).
 
-    python tools/heist/build.py              every mission -> [custom]/pd_mission/data/missions/<root id>.json, fmmc.json
+    python tools/heist/build.py              every mission -> [custom]/pd_mission/data/missions/<root id>.json, fmmc.json;
+                                             [custom]/pd_heist/data/heists.json and payout_grid.json
     python tools/heist/build.py rules ROOT   print one mission's rules per team: every objective by priority
 
 Each mission keeps what the engine runs, in their names and with their numbers:
@@ -23,6 +24,7 @@ import fmmc  # noqa: E402
 ROOT = fmmc.ROOT
 RESOURCE = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_mission"
 DATA = RESOURCE / "data"
+HEIST_DATA = RESOURCE.parent / "pd_heist" / "data"
 TEAMS = 4                                   # FMMC_MAX_TEAMS
 VERSION = 1
 
@@ -238,6 +240,26 @@ def rules_table(m: dict) -> None:
 LOGIC = {}
 
 
+def heists(rs: dict) -> None:
+    """pd_heist's data: the strands, delays and tunables as their code gave them, what each mission's pay is worked
+    out from, and (server only, for the dev check) every payout answer of theirs."""
+    missions = {}
+    for kind in ("finale", "setup"):
+        for m in rs["payouts"][kind]:
+            missions[m["root"]] = {"name": m["name"], "finale": kind == "finale", "cashValue": m["cashValue"],
+                                   "prepCutPercent": m["prepCutPercent"], "criticalPlayers": m["criticalPlayers"]}
+    for strand in rs["strands"]:
+        missions[strand["root"]]["heist"] = strand["root"]
+        for setup in strand["setups"]:
+            missions[setup["root"]]["heist"] = strand["root"]
+    out = {"version": VERSION, "order": rs["order"], "strands": rs["strands"], "delays": rs["delays"],
+           "tunables": rs["tunables"], "missions": missions}
+    HEIST_DATA.mkdir(parents=True, exist_ok=True)
+    (HEIST_DATA / "heists.json").write_bytes((json.dumps(out, separators=(",", ":")) + "\n").encode("utf-8"))
+    grid = {kind: [{k: m[k] for k in ("name", "root", "rows")} for m in rs["payouts"][kind]] for kind in ("finale", "setup")}
+    (HEIST_DATA / "payout_grid.json").write_bytes((json.dumps(grid, separators=(",", ":")) + "\n").encode("utf-8"))
+
+
 def main() -> None:
     builder = Builder()
     LOGIC.update({v: k.replace("FMMC_OBJECTIVE_LOGIC_", "") for v, k in builder.fmmc()["logic"].items()})
@@ -247,8 +269,7 @@ def main() -> None:
         return
     (DATA / "missions").mkdir(parents=True, exist_ok=True)
     (DATA / "fmmc.json").write_bytes((json.dumps(builder.fmmc(), indent=1) + "\n").encode("utf-8"))
-    (DATA / "heists.json").write_bytes((json.dumps(json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8"))["strands"],
-                                                   separators=(",", ":")) + "\n").encode("utf-8"))
+    heists(json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8")))
     for path in paths:
         m = builder.mission(path)
         out = DATA / "missions" / f"{m['root']}.json"

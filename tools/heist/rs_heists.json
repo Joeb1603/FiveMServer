@@ -399,6 +399,9 @@
     "name": "Series A Funding",
     "root": "7r5AKL5aB0qe9HiDy3nW8w",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -2045,6 +2048,9 @@
     "name": "The Fleeca Job",
     "root": "33TxqLipLUintwlU_YDzMg",
     "cashReward": 25,
+    "cashValue": 201250,
+    "prepCutPercent": 2.85,
+    "criticalPlayers": 2,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -3691,6 +3697,9 @@
     "name": "The Humane Labs Raid",
     "root": "a_hWnpMUz0-7Yd_Rc5pJ4w",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -5337,6 +5346,9 @@
     "name": "The Pacific Standard Job",
     "root": "hKSf9RCT8UiaZlykyGrMwg",
     "cashReward": 21,
+    "cashValue": 1500000,
+    "prepCutPercent": 2.09,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -6983,6 +6995,9 @@
     "name": "The Prison Break",
     "root": "A6UBSyF61kiveglc58lm2Q",
     "cashReward": 22,
+    "cashValue": 700000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 0,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -8631,6 +8646,9 @@
     "name": "Fleeca Job - Kuruma",
     "root": "V7yEdnL6TEyU3i-U1Rv_pQ",
     "cashReward": 25,
+    "cashValue": 201250,
+    "prepCutPercent": 2.85,
+    "criticalPlayers": 2,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -9158,6 +9176,9 @@
     "name": "Fleeca Job - Scope Out",
     "root": "hK5OgJk1BkinXGGXghhTMg",
     "cashReward": 25,
+    "cashValue": 201250,
+    "prepCutPercent": 2.85,
+    "criticalPlayers": 2,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -9685,6 +9706,9 @@
     "name": "Humane Raid - Deliver EMP",
     "root": "v-8OOQYzxE-Zvqj5xO03DQ",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -10212,6 +10236,9 @@
     "name": "Humane Raid - EMP",
     "root": "qRsMyKTHCEaL0qJQJR7JKQ",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -10739,6 +10766,9 @@
     "name": "Humane Raid - EMP",
     "root": "nSWwSwAf3EaHZWsk449lBg",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -11266,6 +11296,9 @@
     "name": "Humane Raid - Insurgents",
     "root": "6k6LOpnf2E-GG38OhjS-TA",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -11793,6 +11826,9 @@
     "name": "Humane Raid - Key Codes",
     "root": "BWsCWtmnvEWXBrprK9hDHA",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 0,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -12320,6 +12356,9 @@
     "name": "Humane Raid - Key Codes",
     "root": "CvGcgHoGwUuA_1hEo-f8Hg",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 0,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -12847,6 +12886,9 @@
     "name": "Humane Raid - Valkyrie",
     "root": "ciWN4gwmakid4lW-nSllcA",
     "cashReward": 23,
+    "cashValue": 945000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -13374,6 +13416,9 @@
     "name": "Pacific Standard - Bikes",
     "root": "Y4zpRQDfvkawfFDR1Uxi2A",
     "cashReward": 21,
+    "cashValue": 1500000,
+    "prepCutPercent": 2.09,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -13901,6 +13946,9 @@
     "name": "Pacific Standard - Convoy",
     "root": "Cy2OZSwCt0-mSXY00o4SNw",
     "cashReward": 21,
+    "cashValue": 1500000,
+    "prepCutPercent": 2.09,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -14428,6 +14476,9 @@
     "name": "Pacific Standard - Hack",
     "root": "OiSO3Z0YdkCaEqVHhhkj4Q",
     "cashReward": 21,
+    "cashValue": 1500000,
+    "prepCutPercent": 2.09,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -14955,6 +15006,9 @@
     "name": "Pacific Standard - Signal",
     "root": "6ClY8ZA_DkuBUdZ_fPn6Rw",
     "cashReward": 21,
+    "cashValue": 1500000,
+    "prepCutPercent": 2.09,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -15482,6 +15536,9 @@
     "name": "Pacific Standard - Vans",
     "root": "zCxFg29teE2ReKGnr0L4Bg",
     "cashReward": 21,
+    "cashValue": 1500000,
+    "prepCutPercent": 2.09,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -16009,6 +16066,9 @@
     "name": "Prison Break - Bus",
     "root": "oSXhVwaHH0KDOzg0rfIj3Q",
     "cashReward": 22,
+    "cashValue": 700000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -16536,6 +16596,9 @@
     "name": "Prison Break - Plane",
     "root": "7-w96-PU4kSevhtG5YwUHQ",
     "cashReward": 22,
+    "cashValue": 700000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -17063,6 +17126,9 @@
     "name": "Prison Break - Station",
     "root": "QS6WYcjJFk2YxqYDMN8mjQ",
     "cashReward": 22,
+    "cashValue": 700000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -17590,6 +17656,9 @@
     "name": "Prison Break - Wet Work",
     "root": "JJ9OzPbPo02eQbaniO8E3g",
     "cashReward": 22,
+    "cashValue": 700000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -18117,6 +18186,9 @@
     "name": "Prison Break - Wet Work",
     "root": "opjT3-kJLUOJt16LHNtbUw",
     "cashReward": 22,
+    "cashValue": 700000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -18644,6 +18716,9 @@
     "name": "Series A - Bikers",
     "root": "3tYmphlR1ka7IB37wNw45A",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -19171,6 +19246,9 @@
     "name": "Series A - Bikers",
     "root": "kNqG_EaEpUm-F411W5AyIQ",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -19698,6 +19776,9 @@
     "name": "Series A - Bikers",
     "root": "PPnsIR0v2U2COyRbED87gw",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -20225,6 +20306,9 @@
     "name": "Series A - Coke",
     "root": "20Lu41Px20OJMPdZ6wXG3g",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -20752,6 +20836,9 @@
     "name": "Series A - Steal Meth",
     "root": "Fo168mMjCUCeN_IKmL4VnA",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -21279,6 +21366,9 @@
     "name": "Series A - Trash Truck",
     "root": "-zZdcIxFfU6zmPJyUqu6zw",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -21806,6 +21896,9 @@
     "name": "Series A - Trash Truck",
     "root": "6UzZkstFeEeCkvs2lrF_6A",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -22333,6 +22426,9 @@
     "name": "Series A - Trash Truck",
     "root": "NuWMXoqFB0OxtRXY9AEOfQ",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
@@ -22860,6 +22956,9 @@
     "name": "Series A - Weed",
     "root": "z49DSS9db0i_vh6A2e-Q-g",
     "cashReward": 24,
+    "cashValue": 707000,
+    "prepCutPercent": 3.26,
+    "criticalPlayers": 4,
     "rows": [
      {
       "difficulty": "DIFF_EASY",
