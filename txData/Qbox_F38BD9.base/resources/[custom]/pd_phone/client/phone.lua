@@ -147,7 +147,20 @@ local function mayTakeOut()
     return true
 end
 
---- What makes them put it away at once (HANG_UP_AND_PUT_AWAY_PHONE(TRUE)).
+local UNARMED, PHONE_IN_HAND = joaat('WEAPON_UNARMED'), joaat('OBJECT')   -- the phone in the hand is weapon OBJECT
+
+--- Ours: a weapon came into the phone hand while the phone is up (only a script can do that: taking the phone out
+--- holsters the gun, and aiming, the number keys and the weapon wheel don't draw one). The game then draws the gun
+--- in the texting pose next to the phone. On foot only: in a vehicle the selected gun isn't in the hand. Only once
+--- the phone has been in the hand this time: taking it out with a gun drawn holsters the gun over a few frames.
+local function weaponInHand(ped)
+    if IsPedInAnyVehicle(ped, false) then return false end
+    local _, weapon = GetCurrentPedWeapon(ped, true)
+    if weapon == PHONE_IN_HAND then s.phoneInHand = true end
+    return s.phoneInHand == true and weapon ~= UNARMED and weapon ~= PHONE_IN_HAND
+end
+
+--- What makes them put it away at once (HANG_UP_AND_PUT_AWAY_PHONE(TRUE)), plus a weapon forced into the hand (ours).
 local function mustPutAway()
     local ped, pid = PlayerPedId(), PlayerId()
     if not IsPlayerPlaying(pid) or IsEntityDead(ped) or IsPedInjured(ped) then return true end
@@ -157,6 +170,7 @@ local function mustPutAway()
     if IsPedBeingJacked(ped) or IsPedBeingStunned(ped, 0) or IsPlayerBeingArrested(pid, true) then return true end
     if LocalPlayer.state.invBusy or not LocalPlayer.state.isLoggedIn then return true end
     if menuOpen() and not (s.app and s.app.allowsNui) then return true end
+    if weaponInHand(ped) then return true end
     return false
 end
 
