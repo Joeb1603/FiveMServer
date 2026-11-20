@@ -23,11 +23,12 @@ TOKEN = re.compile(r'''
   | (?P<str>"(?:[^"\\\n]|\\.)*")
   | (?P<num>0[xX][0-9a-fA-F]+|\d+\.\d*(?:\.\d+)*|\.\d+|\d+)
   | (?P<id>[A-Za-z_][A-Za-z0-9_]*)
-  | (?P<op><<|>>|<=|>=|!=|<>|\+=|-=|\*=|/=|\+\+|--|[()\[\],=<>+\-*/&|^.:%!])
+  | (?P<op><<|>>|<=|>=|!=|<>|\+@|-@|\+=|-=|\*=|/=|\+\+|--|[()\[\],=<>+\-*/&|^.:%!])
   | (?P<ws>\s+)
 ''', re.S | re.X)
 ONE_LINE_IF = re.compile(r"#IF\s+(NOT\s+)?(\w+)(.*?)#\s*ENDIF", re.I)   # one typo writes `# ENDIF`
 TRAILING_ENDIF = re.compile(r"^(.*\S)\s+#ENDIF\s*$", re.I)              # `CPRINTLN(...)   #ENDIF`
+TIMESTEP = 0.0  # the frame time their `+@` and `-@` multiply by: no time passes here unless a tool sets it
 ECHO = False    # dev: print their PRINTLN / CPRINTLN lines as the script runs (tools/carmod/online_probe.py)
 SILENT = {"CPRINTLN", "PRINTLN", "PRINTSTRING", "PRINTINT", "PRINTNL", "CDEBUG1LN", "CDEBUG2LN", "CDEBUG3LN", "CERRORLN",
           "CWARNINGLN", "SCRIPT_ASSERT", "ASSERTLN", "CASSERTLN", "UNUSED_PARAMETER", "NET_PRINT", "NET_NL", "DEBUG_PRINTCALLSTACK"}
@@ -457,7 +458,7 @@ class Parser:
 
     def sum(self):
         left = self.product()
-        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-", "|", "&", "^"):
+        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-", "|", "&", "^", "+@", "-@"):
             op = self.take()[1]
             left = ("math", op, left, self.product())
         return left
@@ -844,6 +845,8 @@ class Script:
     def arith(op: str, a, b):
         if isinstance(a, Sym) or isinstance(b, Sym):
             raise ScriptError(f"can't do {a!r} {op} {b!r}")
+        if op in ("+@", "-@"):                       # their "per second" operators: b times the frame's time
+            return a + (b if op == "+@" else -b) * TIMESTEP
         if isinstance(a, Struct) or isinstance(b, Struct):       # vector maths
             va, vb = as_vec(a), as_vec(b)
             if op in ("+", "-"):                     # a number added to a vector goes on every component

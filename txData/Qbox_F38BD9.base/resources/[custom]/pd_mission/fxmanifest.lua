@@ -29,11 +29,13 @@ client_scripts {
     'client/doors.lua',
     'client/drill.lua',
     'client/dialogue.lua',
+    'client/circuit.lua',
     'client/hack.lua',
 }
 
 files {
     'data/fmmc.json',
+    'data/circuit.json',
     'data/missions/*.json',
 }
 

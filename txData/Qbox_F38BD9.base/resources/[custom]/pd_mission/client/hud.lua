@@ -139,6 +139,7 @@ local function refreshText()
             elseif held == 'team' then t = (team.text2[r] or '') ~= '' and team.text2[r] or (team.text1[r] or '') ~= '' and team.text1[r] or t end
         end
     end
+    if M.hideText then t = '' end                        -- a minigame's full screen (theirs clears the objective text)
     -- Printed again when it changes, before its minute runs out, and whenever the game isn't showing it (a line
     -- printed under the start's black screen was gone when the picture came back).
     local missing = t ~= '' and t ~= ' ' and not IsMessageBeingDisplayed() and IsScreenFadedIn() and GetGameTimer() - (M.textAt or 0) > 1000
@@ -207,7 +208,6 @@ CreateThread(function()
                                 value = tostring(s.lives) }
                 end
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
-                if M.hackBar then bars[#bars + 1] = M.hackBar end
                 for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
                     if ob.logic == L.CAPTURE and ob.progress and not ob.done then
                         bars[#bars + 1] = { label = 'CAPTURING', value = ('%d%%'):format(ob.progress * 5) }
