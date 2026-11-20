@@ -207,6 +207,7 @@ CreateThread(function()
                                 value = tostring(s.lives) }
                 end
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
+                if M.hackBar then bars[#bars + 1] = M.hackBar end
                 for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
                     if ob.logic == L.CAPTURE and ob.progress and not ob.done then
                         bars[#bars + 1] = { label = 'CAPTURING', value = ('%d%%'):format(ob.progress * 5) }

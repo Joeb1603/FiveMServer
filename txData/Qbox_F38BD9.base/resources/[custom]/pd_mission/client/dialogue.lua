@@ -1,0 +1,303 @@
+-- The mission's dialogue triggers (their sDialogueTriggers: FM_Mission_Controller_Audio.sch), judged on each
+-- member's own client as theirs are: Lester's lines over the earpiece, the mission peds' lines, help texts, and
+-- the trigger that starts the phone hack. A trigger waits for its team's rule (that rule only, or from it on),
+-- then for its other conditions (a place, the rule's midpoint, a delay, in or out of a vehicle, wanted gained
+-- or lost...), plays once, and is done. What the members share is the server's: who has been near a trigger's
+-- place (`dialogueNear`), the midpoints, the hack.
+-- A conversation is the game's own: the root's numbered lines from its text block, each by the speaker its "SL"
+-- label names, in the voice the mission gives that speaker number (`speakers`), subtitled.
+
+local B = { INTERRUPTS = 1, LATER = 2, NOT_HEARD_T0 = 3, WANTED_LOSS = 7, WANTED_GAIN = 8, OBJECTIVE_VEHICLE = 11,
+            SKIP_QUICK_RESTART = 13, NEAR_APARTMENT = 14, PED_RANGE = 15, PED_IN_VEHICLE = 16, PED_OUT_VEHICLE = 17, HELP_TEXT = 18,
+            ON_HACK_PASS = 21, ON_HACK_FAIL = 22, PLAYER_IN_VEHICLE = 23, PLAYER_OUT_VEHICLE = 24, QUICK_MASK = 25,
+            INSTANT_INTERRUPT = 26, TRIGGER_MINIGAME = 28, LOCAL_IN_RANGE = 31 }
+local B2 = { LIGHTS_OFF = 1, ONLY_IN_MASK = 5, SKIP_QUICK_RESTART2 = 6, REMOVE_MASK_PROMPT = 7, ON_RULE = 15 }
+local TEAM_ANY = -2
+local TEXT_SLOT = 13                -- a DLC text slot of the game's that nothing of ours uses (the phone's calls use 14)
+local MASK_SLOT = 1
+
+local played = {}                   -- trigger index (0-based) -> true
+local timers = {}                   -- trigger index -> when its delay started
+local nearSent = {}                 -- trigger index -> the server was told this player is near
+local killed = {}                   -- trigger index -> its conversation was cut for a more important one
+local current                       -- the trigger whose conversation is playing
+local gotWanted, lostWanted = false, false
+local runKey                        -- sid .. attempt: a new run or a retry starts everything again
+local log = {}                      -- what played, for the dev export
+
+local function bit(v, b) return ((v or 0) >> b) & 1 == 1 end
+
+local function loadBlock(block)
+    if HasThisAdditionalTextLoaded(block, TEXT_SLOT) then return true end
+    RequestAdditionalTextForDlc(block, TEXT_SLOT)
+    local deadline = GetGameTimer() + 3000
+    while not HasThisAdditionalTextLoaded(block, TEXT_SLOT) and GetGameTimer() < deadline do Wait(0) end
+    return HasThisAdditionalTextLoaded(block, TEXT_SLOT)
+end
+
+--- What a root's helper labels say about line n (their dialogue_handler.sc): "SL" holds three characters a line
+--- (speaker, listener, volume), "LF" seven flags a line (interruptible, ducks the radio, ducks the score,
+--- audibility, headset, not interrupted by a special ability, the pad's speaker).
+local function char(text, at)
+    local c = text:sub(at, at)
+    if c == '' then return nil end
+    return c:match('%d') and tonumber(c) or (c:byte() - 55)
+end
+
+local function labelText(label)
+    return DoesTextLabelExist(label) and GetFilenameForAudioConversation(label) or ''
+end
+
+--- Start the trigger's conversation: every line of the root in order. A line's audio is named by the label
+--- "<root>_<n>A" and its subtitle is "<root>_<n>"; a line with audio and no subtitle is a pause (the players'
+--- own turns: they have no voice in Online). False when nothing of it could be said.
+local function converse(d)
+    if d.block == '' or d.root == '' or not loadBlock(d.block) then return false end
+    local speakers = M.mission.speakers or {}
+    local sl, lf, master = labelText(d.root .. 'SL'), labelText(d.root .. 'LF'), labelText(d.root .. 'IF')
+    local lines, peds, firstSpeaker, voiced = {}, {}, nil, 0
+    for n = 1, math.min(60, #sl // 3) do
+        local label = ('%s_%d'):format(d.root, n)
+        if DoesTextLabelExist(label .. 'A') then
+            local at, flags = (n - 1) * 3, (n - 1) * 7
+            local speaker = char(sl, at + 1) or 0
+            if speaker > 0 and not peds[speaker] then
+                -- Theirs: the first speaker met is the trigger's ped (if it names one), the next its second ped;
+                -- the voice is the mission's for that speaker number, or the one of the trigger's dialogue file.
+                local voice = speakers[speaker + 1]
+                if not voice or voice == '' then voice = d.voice end
+                local index = firstSpeaker == nil and d.ped or d.ped2
+                firstSpeaker = firstSpeaker or speaker
+                local ped = index and index >= 0 and M.entity('peds', index) or 0
+                peds[speaker] = { ped = ped, voice = voice or '' }
+            end
+            local audio = GetFilenameForAudioConversation(label .. 'A')
+            if peds[speaker] and peds[speaker].voice ~= '' and DoesTextLabelExist(label) then voiced = voiced + 1 end
+            lines[#lines + 1] = { speaker = speaker, audio = audio, subtitle = DoesTextLabelExist(label) and label or audio,
+                                  listener = char(sl, at + 2) or 9, volume = char(sl, at + 3) or 0,
+                                  interruptible = char(lf, flags + 1) == 1, ducksRadio = char(lf, flags + 2) == 1,
+                                  ducksScore = char(lf, flags + 3) == 1, audibility = char(lf, flags + 4) or 0,
+                                  headset = char(lf, flags + 5) == 1, noSpecial = char(lf, flags + 6) == 1, padSpeaker = char(lf, flags + 7) == 1 }
+        end
+    end
+    if voiced == 0 then return false end
+    CreateNewScriptedConversation()
+    for speaker, who in pairs(peds) do
+        if who.voice ~= '' then AddPedToConversation(speaker, who.ped, who.voice) end
+    end
+    for _, line in ipairs(lines) do
+        AddLineToConversation(line.speaker, line.audio, line.subtitle, line.listener, line.volume, false, line.interruptible,
+                              line.ducksRadio, line.ducksScore, line.audibility, line.headset, line.noSpecial, line.padSpeaker)
+    end
+    StartScriptConversation(true, true, false, char(master, 1) == 1)
+    return true
+end
+
+local function showHelp(label)
+    if not DoesTextLabelExist(label) then return end
+    BeginTextCommandDisplayHelp(label)
+    EndTextCommandDisplayHelp(0, false, true, -1)
+end
+
+--- Is the player in (or riding in) a mission vehicle that is one of the team's objectives now?
+local function inObjectiveVehicle(s, ped)
+    if not IsPedInAnyVehicle(ped, false) then return false end
+    local veh = GetVehiclePedIsIn(ped, false)
+    for _, ob in ipairs(s.objectives or {}) do
+        if ob.kind == 'vehicles' and M.entity('vehicles', ob.i) == veh then return true end
+    end
+    return false
+end
+
+local function has(list, value)
+    for _, v in ipairs(list or {}) do
+        if v == value then return true end
+    end
+    return false
+end
+
+--- Their IS_DIALOGUE_TRIGGER_VALID_FOR_TEAM, with what the heists' missions use of it.
+local function validFor(i, d, s, team, ped)
+    local rule = s.rules and s.rules[tostring(team)]
+    if not rule or rule < 0 or rule >= Mission.MAX_RULES then return false end
+    local later = bit(d.bits, B.LATER)
+    if not ((not later and rule == d.rule) or (later and rule >= d.rule)) then return false end
+    local limit = d.ruleLimit and d.ruleLimit[s.team + 1] or -1
+    if limit ~= -1 and s.rule > limit then return false end
+    if M.lastCutscene and not M.lastCutscene.done then return false end
+    if d.prereq ~= -1 and not played[d.prereq] then return false end
+    if bit(d.bits, B.WANTED_GAIN) and not gotWanted then return false end
+    if bit(d.bits, B.WANTED_LOSS) and not bit(d.bits, B.WANTED_GAIN) and not lostWanted then return false end
+    local inVehicle = IsPedInAnyVehicle(ped, false)
+    if bit(d.bits, B.PLAYER_IN_VEHICLE) and not inVehicle then return false end
+    if bit(d.bits, B.PLAYER_OUT_VEHICLE) and not bit(d.bits, B.PLAYER_IN_VEHICLE) and inVehicle then return false end
+    local speaker = d.ped >= 0 and M.entity('peds', d.ped) or nil
+    if d.ped >= 0 and (bit(d.bits, B.PED_IN_VEHICLE) or bit(d.bits, B.PED_OUT_VEHICLE)) then
+        if not speaker then return false end
+        local pedIn = IsPedInAnyVehicle(speaker, false)
+        if bit(d.bits, B.PED_IN_VEHICLE) and not pedIn then return false end
+        if not bit(d.bits, B.PED_IN_VEHICLE) and pedIn then return false end
+    end
+    local here = GetEntityCoords(ped)
+    if bit(d.bits, B.NEAR_APARTMENT) then                -- theirs: near the heist apartment's blip
+        local near = false
+        for _, ob in ipairs(s.objectives or {}) do
+            for _, at in ipairs(ob.places or {}) do
+                if #(here - Mission.vec(at)) <= d.radius then near = true end
+            end
+        end
+        if not near then return false end
+    end
+    if d.vehicle >= 0 and d.vehDamage >= 0 then
+        local veh = M.entity('vehicles', d.vehicle)
+        if not veh then return false end
+        local health = math.max(0.0, (GetVehicleBodyHealth(veh) + GetVehicleEngineHealth(veh)) / 20.0)
+        if 100.0 - health < d.vehDamage then return false end
+    end
+    if bit(d.bits, B.ON_HACK_PASS) and s.hackLast ~= 'done' then return false end
+    if bit(d.bits, B.ON_HACK_FAIL) and not bit(d.bits, B.ON_HACK_PASS) and s.hackLast ~= 'failed' then return false end
+    if d.crowdKills > 0 then return false end              -- (witnesses killed in crowd control: not built)
+    if bit(d.bits2, B2.ONLY_IN_MASK) and GetPedDrawableVariation(ped, MASK_SLOT) <= 0 then return false end
+    if d.pedInRange >= 0 then
+        local other = M.entity('peds', d.pedInRange)
+        if not other or IsPedDeadOrDying(other, true) or #(GetEntityCoords(other) - Mission.vec(d.pos)) > d.radius then return false end
+    end
+    if bit(d.bits, B.OBJECTIVE_VEHICLE) and not inObjectiveVehicle(s, ped) then return false end
+
+    local mid = has(s.midpoints and s.midpoints[tostring(team)], d.rule)
+    if d.radius ~= 0.0 then
+        if (d.team == s.team or d.team == TEAM_ANY) and not IsEntityDead(ped) and not nearSent[i] then
+            local inRange
+            if bit(d.bits, B.PED_RANGE) then
+                inRange = speaker and not IsPedDeadOrDying(speaker, true) and #(here - GetEntityCoords(speaker)) <= d.radius
+            else
+                inRange = #(here - Mission.vec(d.pos)) <= d.radius
+            end
+            if inRange then
+                nearSent[i] = true
+                TriggerServerEvent('pd_mission:server:dialogueNear', i)
+            end
+        end
+        if d.midpoint and not mid then return false end
+        if not has(s.dialogueNear, i) and not nearSent[i] then return false end
+        if bit(d.bits, B.LOCAL_IN_RANGE) and not nearSent[i] then return false end
+        return d.point <= 0                                -- (triggers on a team score: scores aren't built)
+    end
+    if d.midpoint then return mid and d.point <= 0 end
+    if bit(d.bits2, B2.ON_RULE) then return rule == d.rule end
+    return d.point <= 0
+end
+
+local function valid(i, d, s, ped)
+    if d.rule == -1 then return false end
+    if d.team == TEAM_ANY then
+        for t = 0, M.mission.teamCount - 1 do
+            if validFor(i, d, s, t, ped) then return true end
+        end
+        return false
+    end
+    return validFor(i, d, s, d.team, ped)
+end
+
+--- Their TRIGGER_DIALOGUE: true once the trigger has done what it does (played, shown, or had nothing to do).
+local function trigger(i, d, s)
+    if IsScreenFadingOut() or IsScreenFadedOut() then return false end
+    if bit(d.bits, B.HELP_TEXT) then
+        showHelp(d.root)
+        return true
+    end
+    if bit(d.bits, B.QUICK_MASK) or bit(d.bits2, B2.REMOVE_MASK_PROMPT) then return true end   -- (the mask prompt is the rule's here)
+    if bit(d.bits2, B2.LIGHTS_OFF) and d.vehicle >= 0 then
+        local veh = M.entity('vehicles', d.vehicle)
+        if veh and NetworkHasControlOfEntity(veh) then
+            SetVehicleLights(veh, 1)
+            SetVehicleInteriorlight(veh, false)
+        end
+    end
+    if bit(d.bits, B.TRIGGER_MINIGAME) and not d.hackAsked then
+        d.hackAsked = s.sid
+        TriggerServerEvent('pd_mission:server:hack', 'begin', i)
+    end
+    if IsScriptedConversationOngoing() or IsMobilePhoneCallOngoing() then
+        if current == nil then return false end                       -- somebody else's conversation: wait
+        local cur = M.mission.dialogue[current + 1]
+        if not bit(d.bits, B.INTERRUPTS) and not bit(d.bits, B.INSTANT_INTERRUPT) then
+            if d.priority > cur.priority and not killed[current] then
+                killed[current] = true
+                StopScriptedConversation(true)
+            end
+            return false
+        end
+        StopScriptedConversation(not bit(d.bits, B.INSTANT_INTERRUPT))
+        current = nil
+        return false                                                 -- and start on the next look
+    end
+    if d.block == 'EMPTY' then return true end
+    if converse(d) then current = i end
+    log[#log + 1] = { i = i, root = d.root, at = GetGameTimer(), said = current == i }
+    return true
+end
+
+local function reset()
+    played, timers, nearSent, killed, current, gotWanted, lostWanted, log = {}, {}, {}, {}, nil, false, false, {}
+    for _, d in ipairs(M.mission and M.mission.dialogue or {}) do d.hackAsked = nil end
+end
+
+CreateThread(function()
+    local wasWanted = false
+    while true do
+        local s = M.state
+        if s and s.phase == 'running' and M.mission and M.mission.dialogue then
+            local key = ('%s:%s'):format(s.sid, s.attempt or 1)
+            if key ~= runKey then
+                runKey = key
+                reset()
+                -- Their quick restart: the lines flagged for it aren't said again.
+                for n, d in ipairs(M.mission.dialogue) do
+                    if ((s.attempt or 1) > 1 and bit(d.bits, B.SKIP_QUICK_RESTART)) or ((s.checkpoint or 0) >= 2 and bit(d.bits2, B2.SKIP_QUICK_RESTART2)) then
+                        played[n - 1] = true
+                    end
+                end
+            end
+            local ped = PlayerPedId()
+            local wanted = GetPlayerWantedLevel(PlayerId()) > 0
+            if wanted then gotWanted = true end
+            if wasWanted and not wanted then lostWanted = true end
+            wasWanted = wanted
+            if current and not IsScriptedConversationOngoing() then current = nil end
+            for n, d in ipairs(M.mission.dialogue) do
+                local i = n - 1
+                if not played[i] and valid(i, d, s, ped) then
+                    timers[i] = timers[i] or GetGameTimer()
+                    if GetGameTimer() - timers[i] >= (d.delay or 0) * 1000 then
+                        if bit(d.bits, B.NOT_HEARD_T0 + s.team) then
+                            played[i] = true
+                        elseif trigger(i, d, s) then
+                            played[i] = true
+                        end
+                    end
+                end
+            end
+            Wait(250)
+        else
+            if runKey then
+                runKey = nil
+                if current and IsScriptedConversationOngoing() then StopScriptedConversation(false) end
+                if next(played) then ClearAdditionalText(TEXT_SLOT, true) end
+                reset()
+            end
+            Wait(500)
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() and current and IsScriptedConversationOngoing() then StopScriptedConversation(false) end
+end)
+
+exports('devDialogue', function()
+    local done = {}
+    for i in pairs(played) do done[#done + 1] = i end
+    table.sort(done)
+    return { played = done, current = current, log = log, ongoing = IsScriptedConversationOngoing() and true or false }
+end)

@@ -76,6 +76,17 @@ RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end
 end)
 
+RegisterNetEvent('pd_mission:server:dialogueNear', function(i)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Rules.dialogueNear(s, source, i) end
+end)
+
+RegisterNetEvent('pd_mission:server:hack', function(what, arg)
+    local s = sessionOf(source)
+    if not s or s.phase ~= 'running' then return end
+    if what == 'begin' then Rules.hackBegin(s, source, arg) else Rules.hackEnd(s, source, what == 'pass') end
+end)
+
 -- A member provoked the mission's wary peds (client/peds.lua): they are enemies for everyone from now on.
 RegisterNetEvent('pd_mission:server:aggro', function()
     local s = sessionOf(source)

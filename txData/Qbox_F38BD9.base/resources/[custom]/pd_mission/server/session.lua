@@ -247,11 +247,21 @@ function Session:snapshot(src)
     end
     local working = {}                       -- 'objects<i>' -> who is at its minigame
     for key, who in pairs(self.workBy or {}) do working[key] = who end
+    local near = {}                          -- dialogue triggers somebody has been near
+    for i in pairs(self.dialogueNear or {}) do near[#near + 1] = i end
+    local midpoints = {}                     -- per team, the rules that reached their midpoint
+    for t, set in pairs(self.midpoint or {}) do
+        midpoints[tostring(t)] = {}
+        for r in pairs(set) do midpoints[tostring(t)][#midpoints[tostring(t)] + 1] = r end
+    end
+    local hack = self.hack and self.hack.state == 'on' and { player = self.hack.player, hard = self.hack.hard,
+                                                               vehicle = self.hack.vehicle, dialogue = self.hack.dialogue } or nil
     local rules = {}                         -- every team's rule (doors change on another team's rule)
     for t, r in pairs(self.rule or {}) do rules[tostring(t)] = r end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, carried = carried, rules = rules,
+             dialogueNear = near, midpoints = midpoints, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
@@ -323,6 +333,7 @@ function Session:retry(src, again)
     self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
     self.deaths = { all = 0, team = {} }
     self.broken, self.worked, self.workBy, self.aggro, self.alive = nil, nil, nil, nil, nil
+    self.hack, self.hackResult, self.hackLast, self.dialogueNear = nil, nil, nil, nil
     local cp = self.checkpoint or 0
     local from, places = {}, {}
     for src2, info in pairs(self.members) do

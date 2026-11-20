@@ -28,6 +28,8 @@ client_scripts {
     'client/police.lua',
     'client/doors.lua',
     'client/drill.lua',
+    'client/dialogue.lua',
+    'client/hack.lua',
 }
 
 files {

@@ -546,6 +546,7 @@ function Rules.dropWork(s, src)
     for key, who in pairs(s.workBy or {}) do
         if who == src then s.workBy[key] = nil end
     end
+    if s.hack and s.hack.player == src then s.hack.player, s.hack.state = nil, 'find' end     -- the hack looks for someone else
 end
 
 -- ---- lose the cops ---------------------------------------------------------------------------------------------
@@ -580,6 +581,7 @@ end
 --- The team's current rule has reached its midpoint (their iObjectiveMidPointBitset): its objective is held.
 function Rules.midpoint(s, team, r)
     s.midpoint[team] = s.midpoint[team] or {}
+    if not s.midpoint[team][r] then s:broadcast() end           -- (dialogue triggers wait for it on the clients)
     s.midpoint[team][r] = true
 end
 
@@ -651,6 +653,89 @@ function Rules.ghosts(s)
             end
         end
     end
+end
+
+-- ---- dialogue triggers: who is near one, and the phone hack one of them starts -----------------------------
+-- The triggers themselves are judged on each member's client (client/dialogue.lua, as theirs). The server holds
+-- what they share: which triggers somebody has been near (their iDialogueRangeBitset), and the hack.
+
+local DLG_BLOCK_PROGRESS, DLG_FORCE_PROGRESS, DLG_TRIGGER_MINIGAME, DLG_FAIL_ON_MINIGAME, DLG_HARD_MINIGAME = 19, 20, 28, 29, 30
+local HACK_MIN_MS = 4000            -- a pass sooner than this after the hack came up is not believed
+
+local function dbit(d, b) return (d.bits >> b) & 1 == 1 end
+
+--- A member's client is within a trigger's radius.
+function Rules.dialogueNear(s, src, i)
+    local d = type(i) == 'number' and s.mission.dialogue and s.mission.dialogue[i + 1]
+    if not d or not s.members[src] or (d.radius or 0) == 0 then return end
+    s.dialogueNear = s.dialogueNear or {}
+    if not s.dialogueNear[i] then
+        s.dialogueNear[i] = true
+        s:broadcast()
+    end
+end
+
+--- Their rules held up from the start (FM_Mission_Controller_Init): a trigger that starts the hack and blocks
+--- progress holds its team's rule until that hack is passed.
+function Rules.heldUp(s, team, r)
+    for n, d in ipairs(s.mission.dialogue or {}) do
+        if d.team == team and d.rule == r and dbit(d, DLG_TRIGGER_MINIGAME) and dbit(d, DLG_BLOCK_PROGRESS)
+           and not Mission.isZero(d.pos) and not (s.hackResult and s.hackResult[n - 1] == 'done') then
+            return true
+        end
+    end
+    return false
+end
+
+--- A member's client played a trigger that starts the phone hack (their PROCESS_SERVER_CIRCUIT_HACK_MG_INIT):
+--- once per trigger. Who plays it is found in the tick.
+function Rules.hackBegin(s, src, i)
+    local d = type(i) == 'number' and s.mission.dialogue and s.mission.dialogue[i + 1]
+    if not d or not s.members[src] or not dbit(d, DLG_TRIGGER_MINIGAME) or s.hack then return end
+    s.hackResult = s.hackResult or {}
+    if s.hackResult[i] then return end
+    s.hackResult[i] = 'begun'
+    s.hack = { dialogue = i, team = d.team, passes = dbit(d, DLG_FORCE_PROGRESS), failOnFail = dbit(d, DLG_FAIL_ON_MINIGAME),
+               hard = dbit(d, DLG_HARD_MINIGAME), vehicle = d.hackVehicle, state = 'find' }
+    s:log('the phone hack is up (trigger %d, vehicle %d)', i, d.hackVehicle)
+end
+
+--- Their "find player for hack minigame": someone in the hack's vehicle who isn't driving, once it has a driver.
+--- (Ours on top: alone on a run, the one player it has, in any seat: there is nobody to drive for them.)
+local function hackFindPlayer(s)
+    local h = s.hack
+    local veh = h.vehicle >= 0 and s:entity('vehicles', h.vehicle)
+    if not veh then return end
+    local members = s:memberList()
+    for _, src in ipairs(members) do
+        local info, ped = s.members[src], GetPlayerPed(src)
+        if not info.dead and ped ~= 0 and GetVehiclePedIsIn(ped, false) == veh then
+            local driver = GetPedInVehicleSeat(veh, -1)
+            if (driver ~= 0 and driver ~= ped) or #members == 1 then
+                h.player, h.state, h.at = src, 'on', GetGameTimer()
+                s:log('the phone hack goes to %s', GetPlayerName(src) or src)
+                return s:broadcast()
+            end
+        end
+    end
+end
+
+--- The hacker's client reports the end (their PROCESS_SERVER_CIRCUIT_HACK_MG_END).
+function Rules.hackEnd(s, src, pass)
+    local h = s.hack
+    if not h or h.state ~= 'on' or h.player ~= src then return end
+    if pass and GetGameTimer() - h.at < HACK_MIN_MS then return end
+    s.hack = nil
+    s.hackResult[h.dialogue] = pass and 'done' or 'failed'
+    s.hackLast = pass and 'done' or 'failed'
+    s:log('the phone hack %s', pass and 'passed' or 'failed')
+    if pass then
+        local r = s.rule[h.team]
+        if h.passes and r and r >= 0 and r < Mission.MAX_RULES then Rules.skip(s, h.team) end
+    elseif h.failOnFail then
+        return s:finish('failed', 'the hack failed')
+    end
+    s:broadcast()
 end
 
 -- ---- fail checks -----------------------------------------------------------------------------------------------
@@ -725,10 +810,11 @@ function Rules.tick(s)
                         end
                     end
                 end
-                if all then passRule(s, t, r) end
+                if all and not Rules.heldUp(s, t, r) then passRule(s, t, r) end
             end
         end
     end
+    if s.hack and s.hack.state == 'find' then hackFindPlayer(s) end
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
     if anyTeam and allDone then s:finish('passed', 'every rule done') end

@@ -120,6 +120,9 @@ class Builder:
                "playerRules": [self.player_rule(g["sPlayerRuleData"][i], len(teams))
                                for i in range(max(g["iNumberOfPlayerRules"][t] for t in range(len(teams))))],
                "cutscenes": self.cutscenes(g),
+               # Their dialogue triggers (Lester's lines, help texts, what starts the phone hack) and the voice of
+               # each speaker number of the conversations.
+               "speakers": self.speakers(g), "dialogue": self.dialogue(g, len(teams)),
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
                "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])]}
@@ -224,6 +227,39 @@ class Builder:
         return {"model": d["mnDoorModel"], "pos": d["vPos"], "locked": bool(d["bLocked"]), "free": bool(d["bSwingFree"]),
                 "ratio": d["sDoorConfigs"][0]["fOpenRatio"], "team": d["iUpdateTeam"], "rule": d["iUpdateRule"],
                 "freeUpdated": bool(d["bSwingFreeUpdate"]), "ratioUpdated": d["sDoorConfigs"][1]["fOpenRatio"]}
+
+    def speakers(self, g) -> list:
+        out = [g["sSpeakers"][i] or "" for i in range(self.script.enums["FMMC_MAX_SPEAKERS"])]
+        while out and not out[-1]:
+            out.pop()
+        return out
+
+    def dialogue(self, g, teams) -> list:
+        """Their sDialogueTriggers, each with what the 33 missions use of it: whose rule it waits for (`team`,
+        `rule`, `later` = from that rule on), a delay in seconds, a place and radius, their three bitsets as they
+        are (the client reads the bits by number), the text block and root of the conversation (those given by a
+        file ID are looked up in their tables), and the rest by name. A trigger with no rule never plays."""
+        out = []
+        mid = g["biDialogueTriggerAtMidPoint"]
+        for i in range(g["iNumberOfDialogueTriggers"]):
+            d = g["sDialogueTriggers"][i]
+            block, root = d["tlBlock"] or "", d["tlRoot"] or ""
+            voice = ""
+            if not block.strip():
+                block = self.script.call("GET_DIALOGUE_BLOCK_FROM_ID", d["iFileID"]) or ""
+            if not root.strip():
+                root = str(self.script.call("GET_DIALOGUE_LABEL_FROM_ID", d["iFileID"], d["iDialogueID"]) or "")
+            if d["iFileID"] >= 0:
+                voice = str(self.script.call("GET_PED_VOICE_ID", d["iFileID"], root) or "")
+            row = {"team": d["iTeam"], "rule": d["iRule"], "delay": d["iTimeDelay"], "radius": d["fRadius"], "pos": d["vPosition"],
+                   "bits": d["iDialogueBitset"], "bits2": d["iDialogueBitset2"], "bits3": d["iDialogueBitset3"],
+                   "point": d["iPoint"], "priority": d["iPriority"], "ped": d["iPedVoice"], "ped2": d["iSecondPedVoice"],
+                   "block": str(block), "root": root, "voice": voice, "prereq": d["iPrerequisite"], "vehicle": d["iVehicleTrigger"],
+                   "vehDamage": d["iVehicleDamage"], "crowdKills": d["iCrowdControlKills"], "hackVehicle": d["iVehMinigameIndex"],
+                   "ruleLimit": [d["iTeamRuleLimit"][t] for t in range(teams)], "pedInRange": d["iPedInRangeTrigger"][0],
+                   "midpoint": bool(mid[i // 32] >> (i % 32) & 1)}
+            out.append(row)
+        return out
 
     def cutscenes(self, g) -> list:
         """Their scripted cutscenes: a name and camera shots (from / to place, rotation and field of view over a
