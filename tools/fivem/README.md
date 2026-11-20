@@ -39,4 +39,6 @@ Before running a public server set `pd_devbridge false` (and remove `rcon_passwo
 
 ## pad.py
 
+Measured 2026-11-20: the left stick walks, `lt` aims (logged with `snippets/aimlog.lua`), but **`rt` never fired the pistol**, held or pressed, with or without `lt` held, although the game read the attack control (24) at 1.0 and nothing disabled it (`snippets/padlog.lua`). The mouse fired at the same spot. Not solved. Don't wake the pad with `up`: the d-pad up is the phone. `lt:down` / `lt:up` (and the same for buttons) hold one across other steps.
+
 A virtual Xbox 360 pad (ViGEmBus + `vgamepad`, from the repo's `.venv`: `source .venv/Scripts/activate`). `python tools/fivem/pad.py down up rstick:1,0:3000 lt:2000` plugs it in, runs the steps and unplugs it. See its docstring and CLAUDE.md ("A real pad").

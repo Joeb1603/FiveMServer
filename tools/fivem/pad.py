@@ -16,6 +16,7 @@ Usage: python tools/fivem/pad.py <step> [<step> ...]
   a b x y lb rb back start ls rs        press a button (held 150 ms)          a:800    held 800 ms
   up down left right                    the d-pad (held 150 ms)               up:400
   lt rt                                 a trigger fully pressed (300 ms)      lt:1200  held 1.2 s
+  lt:down ... lt:up   a:down ... a:up   hold a trigger or button across the steps between (aim with lt, fire rt)
   lstick:x,y:ms   rstick:x,y:ms         a stick at x,y (-1..1; up = +y) for ms, then back to the middle
   wait:ms                               pause
   connect:ms                            how long to wait after plugging in (first step only)
@@ -49,6 +50,14 @@ def run(pad, step):
     name, _, arg = step.partition(":")
     if name == "wait":
         time.sleep(int(arg) / 1000)
+    elif name in ("lt", "rt") and arg in ("down", "up"):         # hold a trigger across other steps
+        (pad.left_trigger if name == "lt" else pad.right_trigger)(255 if arg == "down" else 0)
+        pad.update()
+        time.sleep(0.05)
+    elif name in BUTTONS and arg in ("down", "up"):                # hold a button across other steps
+        (pad.press_button if arg == "down" else pad.release_button)(BUTTONS[name])
+        pad.update()
+        time.sleep(0.05)
     elif name in BUTTONS:
         pad.press_button(BUTTONS[name])
         pad.update()
