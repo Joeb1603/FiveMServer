@@ -44,6 +44,10 @@ end)
 RegisterNetEvent('pd_mission:client:ended', function(sid, why)
     if M.state and M.state.sid == sid then
         M.state, M.mission, M.changed = nil, nil, true
+        -- Their MC_SCRIPT_CLEANUP: the player leaves the mission with no wanted level, passed or failed (found
+        -- 2026-11-21: after the Fleeca getaway failed, both players came out with the two stars its rule had forced).
+        ClearPlayerWantedLevel(PlayerId())
+        SetPlayerWantedLevelNow(PlayerId(), false)
     end
     M.lastEnd = { sid = sid, why = why }
 end)
@@ -105,8 +109,26 @@ RegisterNetEvent('pd_mission:client:cutscene', function(rule, index)
     end)
 end)
 
+--- What killed the local player, for the server's log: a player (their server id), a mission ped (its index), or
+--- another ped or vehicle (its model), and the weapon.
+local function killer(ped)
+    local by, how = GetPedSourceOfDeath(ped), GetPedCauseOfDeath(ped)
+    local out = { weapon = how }
+    if by == 0 or not DoesEntityExist(by) then return out end
+    if by == ped then out.self = true return out end
+    if IsEntityAVehicle(by) and GetPedInVehicleSeat(by, -1) ~= 0 then by = GetPedInVehicleSeat(by, -1) end
+    if IsPedAPlayer(by) then
+        out.player = GetPlayerServerId(NetworkGetPlayerIndexFromPed(by))
+    else
+        local bag = Entity(by).state.pdMission
+        out.mission = bag and bag.kind == 'peds' and bag.i or nil
+        out.model = GetEntityModel(by)
+    end
+    return out
+end
+
 AddEventHandler('pd_core:client:localPlayerDied', function()
-    if M.state and M.state.phase == 'running' then TriggerServerEvent('pd_mission:server:died') end
+    if M.state and M.state.phase == 'running' then TriggerServerEvent('pd_mission:server:died', killer(PlayerPedId())) end
 end)
 
 --- An entity of the run on this client (0-based index), or nil while it isn't streamed in here.

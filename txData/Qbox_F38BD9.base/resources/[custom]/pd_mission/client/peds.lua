@@ -47,15 +47,33 @@ local function relationOf(info)
     return rel
 end
 
+local UNARMED = joaat('WEAPON_UNARMED')
+
+--- A ped the alarm turned against the crew with no gun of its own (the Fleeca tellers and customers, whom crowd
+--- control holds): theirs don't take on armed robbers with their fists, they cower where they are. (Found the
+--- hard way: fighting to the end, three of them punched the driller to death at the deposit box.)
+local function cowers(info, d)
+    local base = info.relation and info.relation[(M.state and M.state.team or 0) + 1]
+    local weapon = d and d.weapon or 0
+    return base == R.DISLIKE and (weapon == 0 or weapon == UNARMED)
+end
+
 local function behave(ped, info, collector)
     local rel = relationOf(info)
-    local key = ('%s:%s'):format(tostring(rel), tostring(collector))
+    local d = M.mission and M.mission.peds[(info.i or 0) + 1]
+    local scared = rel == R.HATE and cowers(info, d)
+    local key = ('%s:%s:%s'):format(tostring(rel), tostring(collector), tostring(scared))
     if applied[ped] == key then return end
     applied[ped] = key
     local g = GROUPS[rel] or GROUPS[R.DISLIKE]
     SetPedRelationshipGroupHash(ped, g.hash)
-    if rel == R.HATE then
-        fight(ped, M.mission and M.mission.peds[(info.i or 0) + 1])
+    if scared then
+        SetPedFleeAttributes(ped, 0, false)            -- stays in the bank, where crowd control wants them
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        TaskCower(ped, -1)
+        SetPedKeepTask(ped, true)
+    elseif rel == R.HATE then
+        fight(ped, d)
     elseif rel == R.LIKE then
         SetBlockingOfNonTemporaryEvents(ped, true)     -- a friend on the job doesn't run off when shots go off
         SetPedFleeAttributes(ped, 0, false)

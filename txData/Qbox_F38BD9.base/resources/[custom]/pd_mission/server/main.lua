@@ -51,9 +51,20 @@ end
 exports('start', start)
 exports('inMission', function(src) return Sessions.bySource[src] ~= nil end)
 
-RegisterNetEvent('pd_mission:server:died', function()
+--- What the client says killed it, as words for the log (it only describes: nothing is decided on it).
+local function killedBy(k)
+    if type(k) ~= 'table' then return 'unknown' end
+    local who = k.self and 'themself' or k.player and ('player %s'):format(tostring(k.player))
+                or k.mission and ('mission ped %s (model %s)'):format(tostring(k.mission), tostring(k.model))
+                or k.model and ('a ped or vehicle of model %s'):format(tostring(k.model)) or 'nothing known'
+    return ('%s, weapon %s'):format(who, tostring(k.weapon))
+end
+
+RegisterNetEvent('pd_mission:server:died', function(k)
     local s = sessionOf(source)
-    if s then Lives.died(s, source) end
+    if not s then return end
+    s:log('player %d (%s) was killed by %s', source, GetPlayerName(source) or '?', killedBy(k))
+    Lives.died(s, source)
 end)
 
 RegisterNetEvent('pd_mission:server:respawned', function()

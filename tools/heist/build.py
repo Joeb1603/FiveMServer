@@ -197,10 +197,39 @@ class Builder:
         if points:
             loop = task["iEntireTaskBitset"][0] >> self.script.enums["ciENTIRE_TASK_BITSET_LOOP_GOTO"] & 1
             out["route"] = {"points": points, "loop": bool(loop), "activation": p["iActivationRange"]}
+            heli = self.heli_goto(p)
+            if heli:
+                out["route"]["heli"] = heli
         # Their secondary goto: where the ped goes once a team reaches a rule (the Cargobob flying off).
         if any(p["vSecondaryVector"]):
             out["secondary"] = {"team": p["iSecondaryTeam"], "rule": p["iSecondaryObjective"], "pos": p["vSecondaryVector"],
                                 "height": p["fSecondaryVectorGroundHeight"]}
+        return out
+
+    def heli_goto(self, p):
+        """How their TASK_PED_GOTO_ANY_MEANS flies a helicopter pilot (FM_Mission_Controller_Peds_Body): with
+        ciPED_BSFour_IgnoreMinHeight (or a plane with ciPed_BSEight_CustomHeliGotos) it is TASK_HELI_MISSION with
+        a fly height of 0, the point's arrival height as the least height above the terrain, and their heli mode
+        (HF_MaintainHeightAboveTerrain unless the ped's bits change it). None: their other branch, a go-to by any
+        means, which lets the pilot fly at its own height."""
+        c = self.script.enums
+        four, eight = p["iPedBitsetFour"], p["iPedBitsetEight"]
+        if not (four >> c["ciPED_BSFour_IgnoreMinHeight"] & 1):
+            return None
+        mode = c["HF_MaintainHeightAboveTerrain"]
+        out = {"flyHeight": 0, "minHeight": None}
+        if eight >> c["ciPed_BSEight_CustomHeliGotos"] & 1:
+            if eight >> c["ciPed_BSEight_DisableMaintainHeightAboveTerrain"] & 1:
+                mode = c["HF_NONE"]
+            for bit, flag in (("ciPed_BSEight_ForceHeightMapAvoidance", "HF_ForceHeightMapAvoidance"),
+                              ("ciPed_BSEight_HeliDontDoAvoidance", "HF_DontDoAvoidance"),
+                              ("ciPed_BSEight_DisableHeightMapAvoidance", "HF_DisableAllHeightMapAvoidance")):
+                if eight >> c[bit] & 1:
+                    mode |= c[flag]
+            out["flyHeight"] = p["iFlightHeight"]
+            if p["iMinFlyHeightAboveTerrain"] != -1:
+                out["minHeight"] = p["iMinFlyHeightAboveTerrain"]
+        out["mode"] = mode
         return out
 
     def vehicle(self, v, extra, teams) -> dict:

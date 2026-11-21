@@ -23,11 +23,12 @@ end
 --- The members of this run as this client sees them: the local player first in their own slot (their team's
 --- number), the others after.
 local function members(s)
-    local list = { { ped = PlayerPedId(), team = s.team } }
+    local list = { { ped = PlayerPedId(), team = s.team, src = GetPlayerServerId(PlayerId()) } }
     for _, player in ipairs(GetActivePlayers()) do
         if player ~= PlayerId() then
-            local st = Player(GetPlayerServerId(player)).state.pdMission
-            if st and st.sid == s.sid then list[#list + 1] = { ped = GetPlayerPed(player), team = st.team or 0 } end
+            local src = GetPlayerServerId(player)
+            local st = Player(src).state.pdMission
+            if st and st.sid == s.sid then list[#list + 1] = { ped = GetPlayerPed(player), team = st.team or 0, src = src } end
         end
     end
     table.sort(list, function(a, b) return a.team < b.team end)
@@ -36,14 +37,18 @@ end
 
 --- Out of any vehicle and onto the pavement by the nearest road: where the player stands when the run closes
 --- (the first try stood them on the ground straight below, which under the Cargobob was the river bed).
-local function toGround(ped, at)
+--- n: this member's place in the crew (0-based): each stands 1.5 m further along the road's side, not all on one
+--- spot (found 2026-11-21: two players came out of the cutscene inside each other).
+local function toGround(ped, at, n)
     if IsPedInAnyVehicle(ped, false) then ClearPedTasksImmediately(ped) end
     local to = at
-    local found, node = GetClosestVehicleNode(at.x, at.y, at.z, 1, 3.0, 0)
+    local found, node, heading = GetClosestVehicleNodeWithHeading(at.x, at.y, at.z, 1, 3.0, 0)
     if found then
-        to = node
-        local ok, safe = GetSafeCoordForPed(node.x, node.y, node.z, true, 16)
-        if ok then to = safe end
+        local r = math.rad(heading)
+        local along, side = vector3(-math.sin(r), math.cos(r), 0.0), vector3(math.cos(r), math.sin(r), 0.0)
+        to = node + side * 4.0 + along * (1.5 * n)
+        local ok, safe = GetSafeCoordForPed(to.x, to.y, to.z, true, 16)
+        if ok and #(safe - to) < 3.0 then to = safe end
     end
     RequestCollisionAtCoord(to.x, to.y, to.z)
     SetEntityCoords(ped, to.x, to.y, to.z + 0.5, false, false, false, false)
@@ -60,6 +65,11 @@ local function play(s, scene)
     while not HasCutsceneLoaded() and GetGameTimer() - t < LOAD_MS do Wait(0) end
     local me = PlayerPedId()
     local clones = {}
+    local place = 0                                        -- this member's place among the crew, by server id
+    local mine = GetPlayerServerId(PlayerId())
+    for _, m in ipairs(members(s)) do
+        if m.src < mine then place = place + 1 end
+    end
     if HasCutsceneLoaded() then
         NetworkSetInMpCutscene(true, true)
         for _, e in ipairs(scene.entities or {}) do
@@ -108,7 +118,7 @@ local function play(s, scene)
         if DoesEntityExist(clone) then DeleteEntity(clone) end
     end
     me = PlayerPedId()
-    toGround(me, before)
+    toGround(me, before, place)
     SetEntityVisible(me, true, false)
     last.state = last.state == 'playing' and 'played' or last.state
     M.endSceneDone = s.sid

@@ -5,6 +5,9 @@
                                                   how many peds / vehicles / objects were made, what the server
                                                   logged as not built or not made, script errors. Writes sweep.md.
 
+    python tools/heist/drive.py status [ID...]    the run as the server and each player's game see it (players 1 and 2
+                                                  without arguments): rules, HUD text, place, seat, minigames, wanted.
+
 The sweep checks that every mission's data loads and runs through the engine without errors. It does not play
 anything: a rule the engine can't finish by itself shows in the "not built" column, not as a failure.
 """
@@ -93,8 +96,40 @@ def sweep(roots) -> None:
     print(f"\n{len(rows)} missions, {len(rows) - len(bad)} clean; wrote tools/heist/sweep.md")
 
 
+STATUS_SERVER = """
+local src = tonumber(GetPlayers()[1])
+local a = src and exports.pd_mission:devState(src)
+if not a then return 'no run' end
+return { phase = a.phase, rules = a.rules, hack = a.hack, hackLast = a.hackLast, working = a.working, lifted = a.lifted, aggro = a.aggro }
+"""
+STATUS_CLIENT = """
+local d = exports.pd_mission:devState()
+local ped = PlayerPedId()
+local veh = GetVehiclePedIsIn(ped, false)
+local seat
+if veh ~= 0 then for s = -1, 3 do if GetPedInVehicleSeat(veh, s) == ped then seat = s end end end
+local p = GetEntityCoords(ped)
+return { hud = d.hud, phase = d.state and d.state.phase, rule = d.state and d.state.rule, team = d.state and d.state.team,
+         pos = ('%.1f, %.1f, %.1f'):format(p.x, p.y, p.z), seat = seat, health = GetEntityHealth(ped),
+         talk = exports.pd_mission:devDialogue().current, fade = IsScreenFadedIn() and 'in' or 'out',
+         hack = exports.pd_mission:devHack().playing, drill = exports.pd_mission:devDrill().stage,
+         mocap = exports.pd_mission:devMocap().state, wanted = GetPlayerWantedLevel(PlayerId()) }
+"""
+
+
+def status(targets) -> None:
+    """The run as the server and each player's game see it: rules, HUD text, place, seat, minigames, wanted."""
+    out = {"server": (devexec(STATUS_SERVER, "server", 20.0).get("values") or [None])[0]}
+    for t in targets or ["1", "2"]:
+        r = devexec(STATUS_CLIENT, t, 20.0)
+        out["player " + t] = (r.get("values") or [None])[0] if r.get("ok") else r.get("error")
+    print(json.dumps(out, indent=1, default=str))
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "sweep":
         sweep(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == "status":
+        status(sys.argv[2:])
     else:
         print(__doc__)

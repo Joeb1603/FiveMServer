@@ -9,15 +9,26 @@ local ARRIVE = 18.0                 -- this near a point (on the map) the pilot 
 local ARRIVE_HIGH = 15.0
 local DEFAULT_SPEED = 20.0
 local MISSION_GOTO = 4
+local MAINTAIN_HEIGHT = 4096        -- their HF_MaintainHeightAboveTerrain
 local HANG_UNDER = -6.5             -- a lifted vehicle's place under the Cargobob when it is fixed there by hand
 local ROPE_MS = 4000
 
 local tasked = {}                   -- ped -> the target it was last given (to give a task once, not every look)
 local lifting = {}                  -- vehicle index -> { at, hard } while this client hangs it under the Cargobob
 
-local function fly(ped, heli, to, speed, height)
-    TaskHeliMission(ped, heli, 0, 0, to.x, to.y, to.z, MISSION_GOTO, speed + 0.0, 5.0, -1.0, math.ceil(to.z), math.max(0, math.floor(height + 0.5)),
-                    -1.0, 0)
+--- Their TASK_PED_GOTO_ANY_MEANS for a pilot (FM_Mission_Controller_Peds_Body): with the mission's heli settings
+--- (build.py heli_goto: the Fleeca Cargobob's), a fly height, the point's arrival height as the least height above
+--- the terrain (or the ped's own), a 5 m arrival and their heli mode (HF_MaintainHeightAboveTerrain: it follows the
+--- ground's rise and fall, as it must over the Zancudo bridge). Without them theirs is a go-to by any means, the
+--- pilot at its own height: the point's height is its least height then.
+local function fly(ped, heli, to, speed, height, h)
+    local least = math.max(0, math.floor(height + 0.5))
+    if h then
+        TaskHeliMission(ped, heli, 0, 0, to.x, to.y, to.z, MISSION_GOTO, speed + 0.0, 5.0, -1.0, h.flyHeight or 0, h.minHeight or least,
+                        -1.0, h.mode or 0)
+    else
+        TaskHeliMission(ped, heli, 0, 0, to.x, to.y, to.z, MISSION_GOTO, speed + 0.0, 5.0, -1.0, 0, least, -1.0, MAINTAIN_HEIGHT)
+    end
     SetPedKeepTask(ped, true)
 end
 
@@ -71,7 +82,7 @@ local function pilot(d, ped, s)
     end
     if tasked[ped] ~= key then
         tasked[ped] = key
-        fly(ped, heli, target, speed, height)
+        fly(ped, heli, target, speed, height, d.route.heli)
     end
 end
 
