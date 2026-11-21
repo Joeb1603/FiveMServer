@@ -87,6 +87,11 @@ RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end
 end)
 
+RegisterNetEvent('pd_mission:server:endLoaded', function()
+    local s = sessionOf(source)
+    if s then s:endLoaded(source) end
+end)
+
 RegisterNetEvent('pd_mission:server:endSeen', function()
     local s = sessionOf(source)
     if s then s:sawEnd(source) end

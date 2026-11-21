@@ -198,7 +198,12 @@ CreateThread(function()
             local held = s.phase == 'passed' and M.mission and M.mission.endMocap and M.endSceneDone ~= s.sid
             if s.phase ~= lastPhase and not held then
                 if s.phase == 'passed' then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '')
-                elseif s.phase == 'failed' then bigMessage('~r~MISSION FAILED', s.reason or '') end
+                elseif s.phase == 'failed' then
+                    -- a reason that is one of their labels (LDEADVEH...) is shown as the game's text for it
+                    local why = s.reason or ''
+                    if why ~= '' and DoesTextLabelExist(why) then why = GetLabelText(why) end
+                    bigMessage('~r~MISSION FAILED', why)
+                end
                 lastPhase = s.phase
             end
             -- Lives left, as Online's bar (their label MBOX_LIVES0), while the run is on and lives are counted.

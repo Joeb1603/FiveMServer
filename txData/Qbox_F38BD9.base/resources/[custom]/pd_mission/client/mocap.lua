@@ -1,6 +1,6 @@
 -- The mission's end cutscene (their end mocap: the Fleeca finale's MPH_TUT_EXT, the Cargobob carrying the Kuruma
--- off). When the run is passed each member's client plays it by itself, before the big message: the picture goes
--- black, the cutscene is loaded, the mission's own vehicles and peds it names are handed to it under their
+-- off). When the run is passed each member's client plays it, before the big message: the picture goes
+-- black, the cutscene is loaded (then held until the server says every member has it loaded, so all start together), the mission's own vehicles and peds it names are handed to it under their
 -- handles (MPH_Heli, MPH_Car), every member is in it as a local copy of their ped (MP_1, MP_2..., as their heist
 -- cutscenes take them: tools/heist/PLAN.md "Mocap probe"), it plays, the picture goes black again, and the player
 -- is stood on the ground under where they were (the run's vehicles are about to go). Then the server is told,
@@ -11,8 +11,12 @@ local LOAD_MS = 15000
 local ANIMATE, DONT_ANIMATE = 0, 3              -- their CU_ANIMATE_EXISTING_SCRIPT_ENTITY / CU_DONT_ANIMATE_ENTITY
 local PED_OPTIONS = 67                          -- ignore the model name, keep blood (their heist cutscenes' flags)
 local MAX_PLAYERS = 4
+local GO_WAIT_MS = 15000                        -- the longest to wait for the server's go (it sends one by 10 s)
 local played                                    -- the sid whose end cutscene this client has played
+local goSid                                     -- the sid the server has said "go" for
 local last = {}
+
+RegisterNetEvent('pd_mission:client:endGo', function(sid) goSid = sid end)
 
 local function fade(out)
     if out then DoScreenFadeOut(FADE_MS) else DoScreenFadeIn(FADE_MS) end
@@ -92,10 +96,16 @@ local function play(s, scene)
             end
         end
         SetEntityVisible(me, false, false)
+        -- Everyone starts together: loaded, tell the server, and wait (still black) for its go to every member.
+        TriggerServerEvent('pd_mission:server:endLoaded')
+        t = GetGameTimer()
+        while goSid ~= s.sid and GetGameTimer() - t < GO_WAIT_MS and M.state and M.state.sid == s.sid do Wait(0) end
+        last.waitedMs = GetGameTimer() - t
         StartCutscene(0)
         t = GetGameTimer()
         while not IsCutscenePlaying() and GetGameTimer() - t < 5000 do Wait(0) end
         last.state, last.duration = IsCutscenePlaying() and 'playing' or 'did not start', GetCutsceneTotalDuration()
+        last.startedNet = GetNetworkTimeAccurate()          -- the session's shared clock: compare across members
         fade(false)
         local t0, duration = GetGameTimer(), GetCutsceneTotalDuration()
         -- (cut short if the run closes meanwhile: a dev end, the last member leaving)
@@ -112,6 +122,7 @@ local function play(s, scene)
         NetworkSetInMpCutscene(false, false)
     else
         last.state = 'not loaded'
+        TriggerServerEvent('pd_mission:server:endLoaded')       -- (so the others aren't held waiting for this one)
     end
     RemoveCutscene()
     for _, clone in ipairs(clones) do

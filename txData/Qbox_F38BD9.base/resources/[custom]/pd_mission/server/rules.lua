@@ -753,6 +753,10 @@ end
 
 -- ---- fail checks -----------------------------------------------------------------------------------------------
 
+-- The fail shard's text when an entity is lost (their GET_TEAM_FAIL_REASON for mFail_PED_DEAD / _VEH_DEAD /
+-- _OBJ_DEAD; the custom-name forms need a custom ped name, which none of these files' critical entities has).
+local LOST = { peds = 'LDEADPED', vehicles = 'LDEADVEH', objects = 'LDEADOBJ' }
+
 local function failChecks(s)
     for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
         for i, o in pairs(s.obj[kind]) do
@@ -761,8 +765,27 @@ local function failChecks(s)
                     if #s:teamMembers(t) > 0 then
                         local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
                         if pri and pri < Mission.MAX_RULES and logic ~= L.KILL then
-                            return ('%s %d (needed for rule %d) was destroyed'):format(kind, i, pri)
+                            s:log('%s %d (needed for rule %d) was destroyed', kind, i, pri)
+                            return LOST[kind]
                         end
+                    end
+                end
+            end
+        end
+    end
+    -- Their mission-critical entities (MC_serverBD.iMissionCriticalVeh / Ped / Obj, RUN_TEAM_VEH_FAIL_CHECKS'
+    -- SHOULD_VEH_CAUSE_FAIL): lost, they fail a team that has players even when no rule of it needs them now (the
+    -- Fleeca finale's Cargobob: found 2026-11-21, destroyed it left the run stuck at the drop-off), until the
+    -- team reaches the entity's removal rule.
+    for t = 0, s.mission.teamCount - 1 do
+        local list = s.mission.critical and s.mission.critical[t + 1]
+        if list and #s:teamMembers(t) > 0 then
+            for kind, entries in pairs(list) do
+                for _, entry in ipairs(entries) do
+                    local i, untilRule = entry[1], entry[2]
+                    if (untilRule < 0 or (s.rule[t] or 0) < untilRule) and not s.released[kind][i] and entityGone(s, kind, i) then
+                        s:log('team %d: critical %s %d was destroyed', t, kind, i)
+                        return LOST[kind]
                     end
                 end
             end

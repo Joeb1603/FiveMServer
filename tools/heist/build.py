@@ -126,7 +126,27 @@ class Builder:
                "endMocap": self.end_mocap(g),
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
-               "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])]}
+               "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])],
+               "critical": self.critical(g, e, len(teams))}
+        return out
+
+    def critical(self, g, e, teams) -> list:
+        """Per team, the entities whose loss fails it (their iMissionCriticalVehBS, iMissionCriticalPedDoubleBS and
+        iMissionCriticalObjBS, which RUN_TEAM_VEH_FAIL_CHECKS and friends read through MC_serverBD.iMissionCritical*):
+        the Fleeca finale's Kuruma and Cargobob. Each list holds [index, removal rule]: from that rule of the team on
+        the entity no longer counts (iMissionCriticalRemovalRule; -1 when it never stops counting)."""
+        out = []
+        for t in range(teams):
+            veh_bits, obj_bits = g["iMissionCriticalVehBS"][t], g["iMissionCriticalObjBS"][t]
+            ped_bits = [g["iMissionCriticalPedDoubleBS"][t][k] for k in range(2)]
+
+            def until(x):
+                r = x["iMissionCriticalRemovalRule"][t]
+                return r if r > 0 else -1
+            out.append({
+                "vehicles": [[i, until(e["sPlacedVehicle"][i])] for i in range(e["iNumberOfVehicles"]) if veh_bits >> i & 1],
+                "peds": [[i, until(e["sPlacedPed"][i])] for i in range(e["iNumberOfPeds"]) if ped_bits[i // 32] >> (i % 32) & 1],
+                "objects": [[i, -1] for i in range(e["iNumberOfObjects"]) if obj_bits >> i & 1]})
         return out
 
     def extras(self, g) -> dict:

@@ -329,6 +329,30 @@ function Session:finish(phase, reason)
     end)
 end
 
+--- A member's client has loaded the end cutscene. Their heist cutscenes start together: once every member has it
+--- loaded (or END_LOAD_MS after the first did, so one stuck loader can't hold the rest), everyone is told to go at
+--- once (found 2026-11-21: started each on its own, two games were 2.5 s apart).
+local END_LOAD_MS = 10000
+function Session:endLoaded(src)
+    if self.phase ~= 'passed' or not self.members[src] or self.endGo then return end
+    self.endReady = self.endReady or {}
+    local first = next(self.endReady) == nil
+    self.endReady[src] = true
+    local function go()
+        if self.endGo or self.phase ~= 'passed' then return end
+        self.endGo = true
+        log(self, 'end cutscene: go')
+        for member in pairs(self.members) do TriggerClientEvent('pd_mission:client:endGo', member, self.id) end
+    end
+    for member in pairs(self.members) do
+        if not self.endReady[member] then
+            if first then SetTimeout(END_LOAD_MS, go) end
+            return
+        end
+    end
+    go()
+end
+
 --- A member's client has played the end cutscene: once all have, the run closes after the big message's time.
 function Session:sawEnd(src)
     if self.phase ~= 'passed' or not self.endSeen or not self.members[src] then return end
