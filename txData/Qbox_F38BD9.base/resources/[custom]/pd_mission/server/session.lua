@@ -63,8 +63,16 @@ end
 
 --- Take a player out: back to the shared world (bucket 0) where they stand.
 function Session:removeMember(src, why)
-    if not self.members[src] then return end
+    local was = self.members[src]
+    if not was then return end
+    local ped = GetPlayerName(src) and GetPlayerPed(src) or 0
+    local at = ped ~= 0 and vec4(GetEntityCoords(ped), GetEntityHeading(ped)) or nil
     self.members[src] = nil
+    -- A run with bots: a bot takes over the role of a player who leaves part-way (Joe's default, PLAN.md "Bots").
+    if self.botFill and self.phase == 'running' and next(self.members) ~= nil and not self:teamPlayed(was.team) then
+        log(self, 'a bot takes over team %d from player %d', was.team, src)
+        CreateThread(function() Bots.add(self, was.team, at or Session.startPoint(self, was.team, 0)) end)
+    end
     Sessions.bySource[src] = nil
     if GetPlayerName(src) then
         Player(src).state:set('pdMission', nil, true)
@@ -87,12 +95,69 @@ function Session:memberList()
     return out
 end
 
+--- The players on a team (server ids). Bots are not in it: see Session:actors and Session:teamPlayed.
 function Session:teamMembers(team)
     local out = {}
     for src, info in pairs(self.members) do
         if info.team == team then out[#out + 1] = src end
     end
     return out
+end
+
+-- ---- actors: the players and the bots (server/bots.lua) --------------------------------------------------------
+-- A bot's id is negative (-1, -2...), a player's is their server id; both index the same tables (collected, carried,
+-- workBy, the hack's player). The rules ask for actors where a bot does what a player does.
+
+--- A player's or a bot's record ({ team, dead, mask, deaths... }).
+function Session:actorInfo(id)
+    if not id then return nil end
+    if id > 0 then return self.members[id] end
+    return self.bots and self.bots[id]
+end
+
+--- Their ped (0 when there is none).
+function Session:actorPed(id)
+    if not id then return 0 end
+    if id > 0 then return self.members[id] and GetPlayerPed(id) or 0 end
+    local b = self.bots and self.bots[id]
+    return b and b.ped and DoesEntityExist(b.ped) and b.ped or 0
+end
+
+function Session:actorName(id)
+    if id and id < 0 then
+        local b = self.bots and self.bots[id]
+        return b and b.name or 'A bot'
+    end
+    return GetPlayerName(id) or tostring(id)
+end
+
+--- The actors on their feet, on `team` (or on every team when it's nil): { {src = id, ped, bot} }.
+function Session:actors(team)
+    local out = {}
+    for src, info in pairs(self.members) do
+        if (team == nil or info.team == team) and not info.dead then
+            local ped = GetPlayerPed(src)
+            if ped ~= 0 and GetEntityHealth(ped) > 0 then out[#out + 1] = { src = src, ped = ped } end
+        end
+    end
+    for id, b in pairs(self.bots or {}) do
+        if (team == nil or b.team == team) and not b.dead and b.seenAlive and b.ped and DoesEntityExist(b.ped)
+           and GetEntityHealth(b.ped) > 0 then
+            out[#out + 1] = { src = id, ped = b.ped, bot = true }
+        end
+    end
+    return out
+end
+
+--- Is anybody (a player or a bot) playing this team?
+function Session:teamPlayed(team)
+    for _, info in pairs(self.members) do
+        if info.team == team then return true end
+    end
+    for _, b in pairs(self.bots or {}) do
+        if b.team == team then return true end
+    end
+    return false
 end
 
 -- ---- entities --------------------------------------------------------------------------------------------------
@@ -215,8 +280,9 @@ function Session:setCarried(i, src)
     self.carried[i] = src
     local e = self:entity('objects', i)
     if e then
-        if not src and before and GetPlayerName(before) then
-            local at = GetEntityCoords(GetPlayerPed(before))
+        local was = not src and before and self:actorPed(before) or 0
+        if was ~= 0 then
+            local at = GetEntityCoords(was)
             SetEntityCoords(e, at.x, at.y, at.z, false, false, false, false)
         end
         Entity(e).state:set('pdMissionCarried', src or false, true)
@@ -267,7 +333,7 @@ function Session:snapshot(src)
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1 }
+             attempt = self.attempt or 1, bots = Bots.snapshot(self) }
 end
 
 --- Tell every member the run's state (coalesced to one send a tick).
@@ -292,8 +358,10 @@ function Session:announce()
     self.announced = true
     local members = {}
     for src, info in pairs(self.members) do members[#members + 1] = { src = src, team = info.team } end
+    local bots = {}                          -- (paid nobody: a bot's cut is the crew's, as story mode's)
+    for _, b in pairs(self.bots or {}) do bots[#bots + 1] = { team = b.team, name = b.name } end
     TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = self.phase, reason = self.reason,
-                                                 members = members, leader = self.leader, difficulty = self.difficulty,
+                                                 members = members, bots = bots, leader = self.leader, difficulty = self.difficulty,
                                                  elapsedMs = (os.time() - self.started) * 1000 })
 end
 
@@ -388,6 +456,15 @@ function Session:retry(src, again)
     end
     Rules.init(self, from)
     log(self, 'retry %d from checkpoint %d', self.attempt, cp)
+    -- The bots stand at their team's restart points too, after the players.
+    Bots.restart(self, function(team, n)
+        local tm = self.mission.teams[team + 1]
+        local restart = cp > 0 and tm.restart and tm.restart[cp]
+        local p = restart and restart.points and (restart.points[n] or restart.points[1])
+        if not p or Mission.isZero(p) then return nil end
+        local spare = restart.points[n] and 0.0 or 1.5 * (n - 1)
+        return vec4(p[1] + spare, p[2] + 0.0, p[3] + 0.0, (restart.headings[n] or restart.headings[1] or 0.0) + 0.0)
+    end)
     local n = {}
     for src2, info in pairs(self.members) do
         n[info.team] = (n[info.team] or 0) + 1
@@ -408,6 +485,7 @@ function Session:close(why)
     self.phase = 'closed'
     for _, src in ipairs(self:memberList()) do self:removeMember(src, why) end
     self:deleteEntities()
+    Bots.removeAll(self)
     freeBuckets[#freeBuckets + 1] = self.bucket
     Sessions[self.id] = nil
     log(self, 'closed (%s)', tostring(why))

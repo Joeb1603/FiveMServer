@@ -70,9 +70,25 @@ PD.testFeatures = {
             'The objective text is at the bottom, blips and GPS show where to go, yellow coronas mark locations and drop-offs.',
             'Scope Out: get in Lester\'s car, collect Lester, drive him to the Fleeca bank, then to his factory, then the Granger to your garage (own one for that rule).',
             'Dying uses a life and puts you back nearby (the bar bottom right shows the lives left); with none left the run fails.',
-            'The finale needs two players (one per team): start it from the console for both. Its police follow the rules: none during the robbery, 2 stars on the getaway.',
-            'Not built yet (they say so in the server log): cutscenes play as a short fade, the drill is a 10 s hold of E, no bots.',
-            'Console: pd_mission start <id> <root> [easy|normal|hard] | skip <id> | end <id>.',
+            'Alone on the finale the other team keeps pace by itself (it does nothing in the world): use the entry below for a bot in that role. Its police follow the rules: none during the robbery, 2 stars on the getaway.',
+            'Not built yet (they say so in the server log): the other minigames (a hold of E stands in), mid-mission cutscenes.',
+            'Console: pd_mission start <id> <root> [easy|normal|hard] [fill|<bots>] | skip <id> | end <id>.',
+        },
+    },
+    {
+        id = 'heist_bots', cat = 'Heists', label = 'Heist mission with bots',
+        setup = { special = 'mission', bots = 'fill', choose = { label = 'Mission', options = {
+            { value = '33TxqLipLUintwlU_YDzMg', label = 'The Fleeca Job (finale): a bot on the other team' },
+            { value = 'hK5OgJk1BkinXGGXghhTMg', label = 'Fleeca Job - Scope Out' },
+            { value = 'V7yEdnL6TEyU3i-U1Rv_pQ', label = 'Fleeca Job - Kuruma' },
+        } } },
+        steps = {
+            "Set me up starts the mission with a bot on every team you are not on (blue blip, 'Crew 1'). It plays its team's rules: gets in the car, drives, hacks, masks up, shoots the cameras, holds the witnesses, drills, fights.",
+            'Fleeca finale: you are the driller (team 0), the bot the other role. Walk to the Kuruma: a bot at the wheel waits for you, and moves over when you come to the driver door; F at another door puts you in beside it.',
+            'If you sit as passenger with nobody at the wheel, the bot drives you where your rule wants (the bank, the pick-up, under the Cargobob).',
+            'In the car the phone hack goes to whoever is not driving; the bot plays it for about half a minute.',
+            'A bot that dies costs a team life as a player does and comes back near you 8 s later.',
+            'A bot far from every player travels off-screen along the roads (GTA streams no collision there).',
         },
     },
     {

@@ -41,14 +41,31 @@ local function start(root, sources, opts)
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
     s.leader = sources[1]
-    for index, src in ipairs(sources) do
-        TriggerClientEvent('pd_mission:client:begin', src, s.id, Session.startPoint(s, s.members[src].team, index - 1))
+    local onTeam = {}
+    for _, src in ipairs(sources) do
+        local team = s.members[src].team
+        TriggerClientEvent('pd_mission:client:begin', src, s.id, Session.startPoint(s, team, onTeam[team] or 0))
+        onTeam[team] = (onTeam[team] or 0) + 1
+    end
+    -- Bots (server/bots.lua): opts.bots 'fill' (one on every team no player is on), a number, or { [team] = n }.
+    -- With bots on, one also takes over the role of a player who leaves part-way.
+    if opts and opts.bots then
+        s.botFill = true
+        Bots.fill(s, opts.bots)
     end
     s:broadcast()
     return s.id
 end
 
 exports('start', start)
+
+--- How many bots a run has (pd_heist's cuts).
+exports('botCount', function(sid)
+    local s = Sessions[sid]
+    local n = 0
+    for _ in pairs(s and s.bots or {}) do n = n + 1 end
+    return n
+end)
 exports('inMission', function(src) return Sessions.bySource[src] ~= nil end)
 
 --- What the client says killed it, as words for the log (it only describes: nothing is decided on it).
@@ -172,6 +189,22 @@ exports('devSkip', function(src, team)
     return true
 end)
 
+--- The run's bots as the brain sees them (server/bots.lua Bots.dev).
+exports('devBots', function(src)
+    local s = sessionOf(src)
+    return s and Bots.dev(s) or nil
+end)
+
+--- Add a bot to the player's run, on `team`, beside the player.
+exports('devAddBot', function(src, team)
+    local s = sessionOf(src)
+    if not s then return false end
+    local ped = GetPlayerPed(src)
+    local b = Bots.add(s, tonumber(team) or 0, vec4(GetEntityCoords(ped) + vector3(1.5, 1.5, 0.0), GetEntityHeading(ped)))
+    s.botFill = true
+    return b and b.id
+end)
+
 exports('devEnd', function(src)
     local s = sessionOf(src)
     if not s then return false end
@@ -183,13 +216,14 @@ RegisterCommand('pd_mission', function(source, args)
     if source ~= 0 then return end
     local cmd, src = args[1], tonumber(args[2])
     if cmd == 'start' and src and args[3] then
-        local id, why = start(args[3], { src }, { difficulty = args[4] })
+        local bots = args[5] == 'fill' and 'fill' or tonumber(args[5])
+        local id, why = start(args[3], { src }, { difficulty = args[4], bots = bots })
         print(id and ('[pd_mission] session %d started'):format(id) or ('[pd_mission] refused: ' .. tostring(why)))
     elseif cmd == 'skip' and src then
         print('[pd_mission] skip: ' .. tostring(exports.pd_mission:devSkip(src, args[3])))
     elseif cmd == 'end' and src then
         print('[pd_mission] end: ' .. tostring(exports.pd_mission:devEnd(src)))
     else
-        print('[pd_mission] usage: pd_mission start <player> <root id> [easy|normal|hard] | skip <player> [team] | end <player>')
+        print('[pd_mission] usage: pd_mission start <player> <root id> [easy|normal|hard] [fill|<bots>] | skip <player> [team] | end <player>')
     end
 end, true)

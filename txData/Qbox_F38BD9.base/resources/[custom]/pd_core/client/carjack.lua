@@ -34,7 +34,7 @@ local function target(ped)
             if driver ~= 0 and not IsPedAPlayer(driver) and not IsPedDeadOrDying(driver, true)
                 and GetEntitySpeed(veh) < MAX_SPEED and not IsThisModelABike(GetEntityModel(veh))
                 and not LAW_PED_TYPES[GetPedType(driver)] and not LAW_CLASSES[GetVehicleClass(veh)]
-                and not IsPedInCombat(driver, ped) then
+                and not IsPedInCombat(driver, ped) and not Entity(driver).state.pdBot then   -- (a heist bot is crew)
                 local door = GetEntryPositionOfDoor(veh, 0)
                 local dd = #(door - pos)
                 if dd < REACH and (not bestD or dd < bestD) then best, bestD = veh, dd end

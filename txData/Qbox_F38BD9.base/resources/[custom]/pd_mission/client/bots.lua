@@ -1,0 +1,941 @@
+-- Bots' bodies (the brain is server/bots.lua). On every member's client: the crew's relationship group and a blue
+-- blip for each bot. On the client that owns a bot's ped (natives that change a ped only stick there; the server
+-- names a host, state bag pdBotHost, whose client asks for control when nobody has it): its look, its combat
+-- settings, and its intent (state bag pdBotIntent, numbered) turned into GTA tasks, kept up four times a second:
+--   - re-issued when the intent changes, when the ped is stuck, or when this client has just taken it over;
+--   - a fight with what threatens the crew whenever the intent allows (passengers shoot from the car);
+--   - a catch-up for a bot left far behind the player it goes with, done where nobody can see it.
+
+local CREW = joaat('PD_MISSION_CREW')
+AddRelationshipGroup('PD_MISSION_CREW')
+local PLAYER = joaat('PLAYER')
+local LAW = { joaat('COP'), joaat('ARMY'), joaat('SECURITY_GUARD') }
+SetRelationshipBetweenGroups(0, CREW, PLAYER)
+SetRelationshipBetweenGroups(0, PLAYER, CREW)
+SetRelationshipBetweenGroups(0, CREW, CREW)
+-- The mission's ped groups (client/peds.lua) take the crew as they take the players.
+for name, level in pairs({ PD_MISSION_LIKE = 1, PD_MISSION_DISLIKE = 4, PD_MISSION_HATE = 5 }) do
+    SetRelationshipBetweenGroups(level, joaat(name), CREW)
+    SetRelationshipBetweenGroups(level, CREW, joaat(name))
+end
+
+local TICK_MS = 250
+local ACCURACY = { easy = 45, normal = 55, hard = 65 }
+local RIFLE, SMG = joaat('WEAPON_CARBINERIFLE'), joaat('WEAPON_SMG')
+local LAW_TYPES = { [6] = true, [27] = true, [29] = true }
+local THREAT_RANGE = 60.0
+local CATCH_UP = 150.0                  -- further than this from the player it goes with, out of sight: brought along
+local STYLE_ROAD = 787004               -- tested on the Fleeca getaway: through the jam before the tunnel
+local STYLE_DIRECT = 16777276           -- the last stretch: straight at it (DF_ForceStraightLine and the steer-arounds)
+local SPEED_ROAD = 32.0
+local MASK = { drawable = 37, texture = 0 }
+local DRILL = { dict = 'anim@heists@fleeca_bank@drilling', clips = { 'drill_straight_idle', 'drill_straight_start', 'drill_straight_fail' },
+                model = joaat('hei_prop_heist_drill') }
+local FIRING_SINGLE = joaat('FIRING_PATTERN_SINGLE_SHOT')
+
+local st = {}                           -- ped -> what this client has done with it while owning it
+local grounded                          -- (below)
+local blips = {}                        -- bot id -> blip
+local dressed = {}                      -- ped -> the look applied
+
+local function now() return GetGameTimer() end
+local function vec(t) return vector3(t[1] + 0.0, t[2] + 0.0, t[3] + 0.0) end
+local function flat(a, b) return #(vector2(a.x, a.y) - vector2(b.x, b.y)) end
+
+local function entityOf(net)
+    if not net or not NetworkDoesNetworkIdExist(net) then return nil end
+    local e = NetworkGetEntityFromNetworkId(net)
+    return e ~= 0 and DoesEntityExist(e) and e or nil
+end
+
+local function ground(p)
+    local found, z = GetGroundZFor_3dCoord(p.x + 0.0, p.y + 0.0, p.z + 50.0, false)
+    return found and z or p.z
+end
+
+local function loadDict(dict)
+    if HasAnimDictLoaded(dict) then return true end
+    RequestAnimDict(dict)
+    local t = now()
+    while not HasAnimDictLoaded(dict) and now() - t < 2000 do Wait(0) end
+    return HasAnimDictLoaded(dict)
+end
+
+-- ---- set up and dressed -----------------------------------------------------------------------------------------
+
+local function setup(ped, bag)
+    SetPedRelationshipGroupHash(ped, CREW)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    SetPedKeepTask(ped, true)
+    SetPedFleeAttributes(ped, 0, false)
+    SetPedCombatAttributes(ped, 0, true)           -- takes cover
+    SetPedCombatAttributes(ped, 1, true)           -- uses vehicles
+    SetPedCombatAttributes(ped, 2, true)           -- shoots from vehicles
+    SetPedCombatAttributes(ped, 3, false)          -- never gets out of the car to fight (the getaway goes on)
+    SetPedCombatAttributes(ped, 5, true)
+    SetPedCombatAttributes(ped, 46, true)          -- fights to the end
+    SetPedCombatAbility(ped, 2)                    -- professional
+    SetPedCombatMovement(ped, 2)
+    SetPedCombatRange(ped, 1)
+    SetPedAccuracy(ped, ACCURACY[bag.difficulty] or ACCURACY.normal)
+    SetPedSuffersCriticalHits(ped, false)          -- no one-shot head kills: a crew member, not a target
+    SetPedDropsWeaponsWhenDead(ped, false)
+    SetPedCanBeDraggedOut(ped, false)
+    SetPedCanRagdollFromPlayerImpact(ped, false)
+    SetPedDiesWhenInjured(ped, false)
+    SetPedConfigFlag(ped, 184, true)               -- PreventAutoShuffleToDriversSeat: the wheel is the brain's call
+    SetPedConfigFlag(ped, 32, false)               -- WillFlyThroughWindscreen
+    SetPedConfigFlag(ped, 281, true)               -- NoWrithe
+    SetPedPathCanUseClimbovers(ped, true)
+    SetPedPathCanUseLadders(ped, true)
+    SetPedPathCanDropFromHeight(ped, true)
+    SetEntityLoadCollisionFlag(ped, true)          -- the map's collision streamed around it, wherever it is
+    SetPedHearingRange(ped, 80.0)
+    SetPedSeeingRange(ped, 80.0)
+    -- Health and armour once, by the first client to own this ped (a later owner leaves them as they are).
+    if not Entity(ped).state.pdBotArmed then
+        SetEntityMaxHealth(ped, 300)
+        SetEntityHealth(ped, 300)
+        SetPedArmour(ped, 100)
+        Entity(ped).state:set('pdBotArmed', true, true)
+    end
+end
+
+local function dress(ped, look)
+    if not look then return end
+    local key = json.encode(look)
+    if dressed[ped] == key then return end
+    dressed[ped] = key
+    SetPedHeadBlendData(ped, look.shape[1], look.shape[2], 0, look.skin[1], look.skin[2], 0, look.mix + 0.0, look.mix + 0.0, 0.0, false)
+    for comp, dt in pairs(look.outfit or {}) do
+        SetPedComponentVariation(ped, tonumber(comp), dt[1], dt[2], 0)
+    end
+    SetPedComponentVariation(ped, 2, look.hair or 0, 0, 0)
+    SetPedHairColor(ped, look.hairColour or 0, look.hairColour or 0)
+    if look.mask then SetPedComponentVariation(ped, 1, MASK.drawable, MASK.texture, 0) end
+end
+
+-- ---- what threatens the crew -----------------------------------------------------------------------------------
+
+local threats = {}                      -- this tick: hostile peds near any bot this client owns
+
+local function anyoneWanted(s)
+    for _, player in ipairs(GetActivePlayers()) do
+        local src = GetPlayerServerId(player)
+        local bag = Player(src).state
+        if bag.pdMission and bag.pdMission.sid == s.sid and (bag.pdWanted or 0) > 0 then return true end
+    end
+    return false
+end
+
+local function scanThreats(s, wanted)
+    threats = {}
+    for idx in pairs(s.net.peds or {}) do
+        local e = M.entity('peds', tonumber(idx))
+        if e and not IsPedDeadOrDying(e, true) and GetPedRelationshipGroupHash(e) == joaat('PD_MISSION_HATE') and IsPedArmed(e, 6) then
+            threats[#threats + 1] = e
+        end
+    end
+    if wanted then
+        for _, e in ipairs(GetGamePool('CPed')) do
+            if not IsPedAPlayer(e) and LAW_TYPES[GetPedType(e)] and not IsPedDeadOrDying(e, true) then threats[#threats + 1] = e end
+        end
+    end
+end
+
+local function threatNear(ped)
+    local p = GetEntityCoords(ped)
+    for _, e in ipairs(threats) do
+        if #(GetEntityCoords(e) - p) < THREAT_RANGE then return true end
+    end
+    return false
+end
+
+-- ---- stuck ------------------------------------------------------------------------------------------------------
+
+--- Has the ped (or its vehicle) gone nowhere for `ms` while it should be moving?
+local function stuck(x, e, ms)
+    local p = GetEntityCoords(e)
+    if not x.lastP or #(p - x.lastP) > 1.5 then
+        x.lastP, x.movedAt = p, now()
+        return false
+    end
+    return now() - (x.movedAt or now()) > ms
+end
+
+local function unstick(x)
+    x.lastP, x.movedAt = nil, nil
+end
+
+-- ---- getting in and out -----------------------------------------------------------------------------------------
+
+local function leave(ped, x)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 and x.leaving ~= veh then
+        TaskLeaveVehicle(ped, veh, 0)
+        x.leaving = veh
+    end
+end
+
+local function freeSeat(veh)
+    for seat = 0, GetVehicleMaxNumberOfPassengers(veh) - 1 do
+        if IsVehicleSeatFree(veh, seat) then return seat end
+    end
+end
+
+local yielded = {}                     -- ped -> when it last gave the wheel up to a player
+
+--- Is a player getting in at the wheel of veh: trying to, or on foot at the driver's door of a stopped car? (GTA
+--- won't start a player's entry while a friendly ped that can't be dragged out sits at the wheel: F does nothing,
+--- found 2026-11-21. So the bot moves over as the player reaches the door.)
+local function playerTakingWheel(veh)
+    local door = GetEntryPositionOfDoor(veh, 0)
+    local stopped = GetEntitySpeed(veh) < 2.0
+    for _, player in ipairs(GetActivePlayers()) do
+        local pp = GetPlayerPed(player)
+        if GetVehiclePedIsTryingToEnter(pp) == veh and GetSeatPedIsTryingToEnter(pp) == -1 then return true end
+        if stopped and not IsPedInAnyVehicle(pp, false) and not IsPedDeadOrDying(pp, true) and #(GetEntityCoords(pp) - door) < 2.2 then
+            return true
+        end
+    end
+    return false
+end
+
+--- Into veh: at the wheel (driver) or any passenger seat.
+local function enter(ped, veh, driver, x)
+    local mine = GetVehiclePedIsIn(ped, false)
+    if mine == veh then return true end
+    if mine ~= 0 then leave(ped, x) return false end
+    x.leaving = nil
+    -- (an explicit seat: TaskEnterVehicle with -2, "any passenger seat", ended at once, found 2026-11-21)
+    -- (not the wheel a player is taking, or has just been given: found 2026-11-21, the bot made way and got
+    -- straight back in at the wheel)
+    driver = driver and not playerTakingWheel(veh) and not (yielded[ped] and now() - yielded[ped] < 8000)
+    local seat = driver and GetPedInVehicleSeat(veh, -1) == 0 and -1 or freeSeat(veh) or -2
+    if seat == -2 then
+        -- No seat: stay by it (the brain sees it and chooses again).
+        if x.issued ~= 'wait' .. veh then
+            TaskGoToEntity(ped, veh, -1, 4.0, 2.0, 0, 0)
+            x.issued = 'wait' .. veh
+        end
+        return false
+    end
+    if x.issued ~= ('enter%d:%d'):format(veh, seat) or stuck(x, ped, 9000) then
+        unstick(x)
+        TaskEnterVehicle(ped, veh, 20000, seat, 2.0, 1, 0)
+        x.issued = ('enter%d:%d'):format(veh, seat)
+    end
+    return false
+end
+
+--- A bot at the wheel makes way for a player getting in there: across to the front passenger seat, or out (the
+--- brain then puts it in another seat).
+local function yieldWheel(ped, veh)
+    if not playerTakingWheel(veh) or (yielded[ped] and now() - yielded[ped] < 3000) then return false end
+    yielded[ped] = now()
+    if IsVehicleSeatFree(veh, 0) then TaskShuffleToNextVehicleSeat(ped, veh) else TaskLeaveVehicle(ped, veh, 0) end
+    return true
+end
+
+--- From a passenger seat to the wheel: across from the front seat, or out and round.
+local function takeWheel(ped, veh, x)
+    if x.shuffleAt and now() - x.shuffleAt < 4000 then return end
+    if playerTakingWheel(veh) or (yielded[ped] and now() - yielded[ped] < 8000) then return end
+    x.shuffleAt = now()
+    if GetPedInVehicleSeat(veh, 0) == ped then
+        TaskShuffleToNextVehicleSeat(ped, veh)
+    else
+        TaskLeaveVehicle(ped, veh, 0)
+        x.issued = nil
+    end
+end
+
+local function weaponFor(ped)
+    local want = IsPedInAnyVehicle(ped, false) and SMG or RIFLE
+    if HasPedGotWeapon(ped, want, false) and GetSelectedPedWeapon(ped) ~= want then SetCurrentPedWeapon(ped, want, true) end
+end
+
+-- ---- the acts ---------------------------------------------------------------------------------------------------
+
+local A = {}
+
+function A.idle(ped, _, x)
+    if IsPedInAnyVehicle(ped, false) then return end
+    if x.issued ~= 'idle' then
+        TaskStandGuard(ped, GetEntityCoords(ped), GetEntityHeading(ped), 'WORLD_HUMAN_GUARD_STAND')
+        x.issued = 'idle'
+    end
+end
+
+function A.hold(ped, it, x)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 then
+        if GetPedInVehicleSeat(veh, -1) == ped and (x.issued ~= 'brake' or now() - (x.brakeAt or 0) > 4000) then
+            TaskVehicleTempAction(ped, veh, 27, 5000)
+            x.issued, x.brakeAt = 'brake', now()
+        end
+        return
+    end
+    if x.issued ~= 'hold' then
+        local at = vec(it.at)
+        if #(GetEntityCoords(ped) - at) > 3.0 then
+            TaskFollowNavMeshToCoord(ped, at.x, at.y, at.z, 2.0, -1, 1.0, 0, 0.0)
+        else
+            TaskStandGuard(ped, GetEntityCoords(ped), GetEntityHeading(ped), 'WORLD_HUMAN_GUARD_STAND')
+        end
+        x.issued = 'hold'
+    end
+end
+
+function A.move(ped, it, x)
+    if IsPedInAnyVehicle(ped, false) then return leave(ped, x) end
+    x.leaving = nil
+    local to = vec(it.to)
+    local d = flat(GetEntityCoords(ped), to)
+    if d <= (it.radius or 2.0) then
+        if x.issued ~= 'there' then
+            TaskStandGuard(ped, GetEntityCoords(ped), GetEntityHeading(ped), 'WORLD_HUMAN_GUARD_STAND')
+            x.issued = 'there'
+        end
+        return
+    end
+    local stuckNow = x.issued and stuck(x, ped, 5000)
+    if not x.issued or x.issued == 'there' or stuckNow then
+        unstick(x)
+        if stuckNow then
+            x.tries = (x.tries or 0) + 1
+            TaskGoStraightToCoord(ped, to.x, to.y, to.z, 3.0, 8000, 0.0, 0.5)
+        elseif d > 250.0 then
+            TaskGoToCoordAnyMeans(ped, to.x, to.y, to.z, 3.0, 0, false, STYLE_ROAD, -1.0)
+        else
+            TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 3.0, -1, math.max((it.radius or 2.0) * 0.5, 0.5), 0, 0.0)
+        end
+        x.issued = 'go'
+    end
+end
+
+--- The catch-up: a bot more than CATCH_UP from where it should be, where this client can't see it, is put there:
+--- in a free seat of the vehicle, or on the ground a few metres behind.
+local function catchUp(ped, leader, veh, x)
+    if x.caughtAt and now() - x.caughtAt < 5000 then return end
+    local target = veh ~= 0 and veh or leader
+    if not target or #(GetEntityCoords(target) - GetEntityCoords(ped)) < CATCH_UP or IsEntityOnScreen(ped) then return end
+    x.caughtAt = now()
+    if veh ~= 0 then
+        local seat = freeSeat(veh)
+        if seat then
+            SetPedIntoVehicle(ped, veh, seat)
+            x.issued = nil
+            return
+        end
+    end
+    local behind = GetOffsetFromEntityInWorldCoords(target, 0.0, -8.0, 0.0)
+    SetEntityCoords(ped, behind.x, behind.y, ground(behind), false, false, false, false)
+    x.issued = nil
+end
+
+function A.follow(ped, it, x)
+    local leader = entityOf(it.target)
+    if not leader then return A.idle(ped, it, x) end
+    local lv = GetVehiclePedIsIn(leader, false)
+    local mv = GetVehiclePedIsIn(ped, false)
+    catchUp(ped, leader, lv, x)
+    if lv ~= 0 then
+        if mv == lv then x.issued = 'in' return end
+        if mv ~= 0 then return leave(ped, x) end
+        if freeSeat(lv) then return enter(ped, lv, false, x) end
+    elseif mv ~= 0 then
+        return leave(ped, x)
+    end
+    x.leaving = nil
+    if x.issued ~= 'follow' or stuck(x, ped, 15000) then
+        unstick(x)
+        local slot = it.slot or 1
+        local side = slot % 2 == 0 and 1.4 or -1.4
+        TaskFollowToOffsetOfEntity(ped, leader, side, -1.2 - 0.6 * slot, 0.0, 3.0, -1, 2.5, true)
+        x.issued = 'follow'
+    end
+end
+
+function A.enter(ped, it, x)
+    local veh = entityOf(it.veh)
+    if not veh then return end
+    local driver = GetPedInVehicleSeat(veh, -1)
+    if GetVehiclePedIsIn(ped, false) == veh then
+        if it.driver and driver == 0 then takeWheel(ped, veh, x) end
+        return
+    end
+    -- The seat it was going for has been taken (a player got in first): any other.
+    enter(ped, veh, it.driver and driver == 0, x)
+end
+
+function A.ride(ped, it, x)
+    local veh = entityOf(it.veh)
+    if not veh then return end
+    if GetVehiclePedIsIn(ped, false) ~= veh then enter(ped, veh, false, x) end
+end
+
+local function brake(ped, veh, x)
+    if x.issued ~= 'brake' or now() - (x.brakeAt or 0) > 4000 then
+        TaskVehicleTempAction(ped, veh, 27, 5000)
+        x.issued, x.brakeAt = 'brake', now()
+    end
+end
+
+function A.park(ped, it, x)
+    local veh = entityOf(it.veh)
+    if not veh then return end
+    if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x) end
+    local driver = GetPedInVehicleSeat(veh, -1)
+    if driver == ped then
+        if not yieldWheel(ped, veh) then brake(ped, veh, x) end
+    elseif driver == 0 then
+        -- Waiting with nobody at the wheel: over to it, out of the passenger door's way (found 2026-11-21: the
+        -- player couldn't get in beside a bot sitting in the front passenger seat). It makes way again for a
+        -- player who comes to the driver's door.
+        takeWheel(ped, veh, x)
+    end
+end
+
+--- At the wheel to `to`: GTA's long-range road driving while far, then straight at it (a field, a car park), with
+--- a reverse-and-retry when the car hasn't moved for 4 s.
+function A.drive(ped, it, x)
+    local veh = entityOf(it.veh)
+    if not veh then return end
+    if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x) end
+    if GetPedInVehicleSeat(veh, -1) ~= ped then
+        if GetPedInVehicleSeat(veh, -1) == 0 then takeWheel(ped, veh, x) end
+        return
+    end
+    if yieldWheel(ped, veh) then return end
+    local to = vec(it.to)
+    local p = GetEntityCoords(veh)
+    local d = flat(p, to)
+    if d <= math.max(it.radius or 4.0, 3.0) then return brake(ped, veh, x) end
+    if x.reverseUntil then
+        if now() < x.reverseUntil then return end
+        x.reverseUntil, x.phase = nil, nil
+        unstick(x)
+    end
+    if x.phase and x.phase ~= 'brake' and GetEntitySpeed(veh) < 1.0 and stuck(x, veh, 4000) then
+        TaskVehicleTempAction(ped, veh, 28, 1500)      -- back off and try again
+        x.reverseUntil = now() + 1600
+        return
+    end
+    -- A target off the road (no road within 30 m of it: the Cargobob over its field) is driven at in a straight
+    -- line from further out: GTA's road driving stops at the road's end (found 2026-11-21: 130 m short, shot at).
+    if x.offRoadFor ~= it.seq then
+        local found, node = GetClosestVehicleNode(to.x, to.y, to.z, 1, 3.0, 0)
+        x.offRoad, x.offRoadFor = not found or flat(node, to) > 30.0, it.seq
+    end
+    local directFrom = x.offRoad and 300.0 or 90.0
+    local phase = d > directFrom and 'far' or d > 30.0 and 'near' or 'close'
+    if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
+        x.phase = phase
+        if phase == 'far' then
+            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, SPEED_ROAD, STYLE_ROAD, 20.0)
+            x.retaskAt = now() + 30000
+        else
+            local z = ground(to)
+            TaskVehicleDriveToCoord(ped, veh, to.x, to.y, z, phase == 'near' and (d > 90.0 and 20.0 or 14.0) or 6.0, 0, GetEntityModel(veh), STYLE_DIRECT,
+                                    math.max((it.radius or 4.0) * 0.5, 1.5), 0.0)
+            x.retaskAt = now() + 5000
+        end
+        x.issued = 'drive'
+    end
+end
+
+--- Lose the cops: away as fast as the car goes, GTA's own wandering escape.
+function A.escape(ped, it, x)
+    local veh = entityOf(it.veh)
+    if not veh or GetPedInVehicleSeat(veh, -1) ~= ped then return end
+    if x.issued ~= 'escape' or stuck(x, veh, 6000) then
+        unstick(x)
+        TaskVehicleDriveWander(ped, veh, 40.0, STYLE_ROAD)
+        x.issued = 'escape'
+    end
+end
+
+local function approach(ped, to, within, x)
+    if IsPedInAnyVehicle(ped, false) then leave(ped, x) return false end
+    x.leaving = nil
+    local d = #(GetEntityCoords(ped) - to)
+    if d <= within then return true end
+    if x.issued ~= 'approach' or stuck(x, ped, 6000) then
+        unstick(x)
+        TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 3.0, -1, within * 0.6, 0, 0.0)
+        x.issued = 'approach'
+    end
+    return false
+end
+
+--- Shoot an object out (the cameras): from where it has a clear line, its gun on it, a single shot at a time. The
+--- shot is GTA's (TaskShootAtCoord, which a ceiling camera can be missed by) with a round sent at the object's
+--- centre alongside it, so a shot that should hit does.
+function A.shoot(ped, it, x)
+    local e = entityOf(it.target)
+    if not e then return end
+    local tp = GetEntityCoords(e)
+    local d = #(GetEntityCoords(ped) - tp)
+    local clear = HasEntityClearLosToEntity(ped, e, 17)
+    if d > 22.0 or (not clear and d > 5.0) then
+        if x.issued == 'aim' then x.issued = nil end
+        approach(ped, clear and tp or tp, clear and 20.0 or 4.0, x)
+        return
+    end
+    if HasPedGotWeapon(ped, RIFLE, false) then SetCurrentPedWeapon(ped, RIFLE, true) end
+    if x.issued ~= 'aim' then
+        TaskAimGunAtCoord(ped, tp.x, tp.y, tp.z, -1, false, false)
+        x.issued, x.fireAt = 'aim', now() + 900
+    end
+    if now() >= (x.fireAt or 0) then
+        TaskShootAtCoord(ped, tp.x, tp.y, tp.z, 600, FIRING_SINGLE)
+        local w = GetCurrentPedWeaponEntityIndex(ped)
+        local from = w ~= 0 and GetEntityCoords(w) or GetPedBoneCoords(ped, 57005, 0.0, 0.0, 0.0)
+        local dir = tp - from
+        from = from + dir / math.max(#dir, 0.01) * 0.6
+        ShootSingleBulletBetweenCoordsIgnoreEntity(from.x, from.y, from.z, tp.x, tp.y, tp.z, 50, true, RIFLE, ped, true, false, 1000.0, ped)
+        x.fireAt = now() + 1200
+        x.issued = nil                                  -- back to aiming after the shot
+    end
+end
+
+function A.fight(ped, it, x)
+    local e = entityOf(it.target)
+    if not e then return end
+    weaponFor(ped)
+    if x.issued ~= 'fight' or stuck(x, ped, 20000) then
+        unstick(x)
+        if IsEntityAPed(e) then
+            TaskCombatPed(ped, e, 0, 16)
+        else
+            TaskShootAtEntity(ped, e, -1, joaat('FIRING_PATTERN_FULL_AUTO'))
+        end
+        x.issued = 'fight'
+    end
+end
+
+--- Crowd control: close to the witnesses, its gun on one after another (each bot starts on a different one).
+function A.crowd(ped, it, x)
+    local at = vec(it.at)
+    if not approach(ped, at, 9.0, x) and x.issued ~= 'aiming' then return end
+    local list = {}
+    for _, net in ipairs(it.targets or {}) do
+        local e = entityOf(net)
+        if e and not IsPedDeadOrDying(e, true) then list[#list + 1] = e end
+    end
+    if #list == 0 then return end
+    if HasPedGotWeapon(ped, RIFLE, false) then SetCurrentPedWeapon(ped, RIFLE, true) end
+    local t = list[((it.first or 1) + math.floor(now() / 4000)) % #list + 1]
+    if x.aimAt ~= t then
+        TaskAimGunAtEntity(ped, t, -1, false)
+        x.aimAt, x.issued = t, 'aiming'
+    end
+end
+
+local function dropProp(x)
+    if x.prop and DoesEntityExist(x.prop) then DeleteEntity(x.prop) end
+    x.prop = nil
+end
+
+--- At an object's minigame: in front of it, facing it, at work (the drill in hand for the deposit boxes, their
+--- drilling animation; hands at it for the rest). The server times it (server/bots.lua).
+function A.work(ped, it, x)
+    local e = entityOf(it.target)
+    if not e then return end
+    local op = GetEntityCoords(e)
+    if not x.spot then
+        local from = GetEntityCoords(ped) - op
+        from = vector3(from.x, from.y, 0.0)
+        local len = math.max(#from, 0.1)
+        local spot = op + from / len * 0.9
+        x.spot = vector3(spot.x, spot.y, GetEntityCoords(ped).z)
+    end
+    if x.issued ~= 'working' then
+        if x.issued ~= 'facing' then
+            if not approach(ped, x.spot, 0.8, x) then return end
+            TaskTurnPedToFaceEntity(ped, e, 800)
+            x.issued, x.faceUntil = 'facing', now() + 900
+            return
+        end
+        if now() < x.faceUntil then return end
+        if it.game == 'DRILLING' and loadDict(DRILL.dict) then
+            local clip
+            for _, c in ipairs(DRILL.clips) do
+                if GetAnimDuration(DRILL.dict, c) > 0.0 then clip = c break end
+            end
+            RequestModel(DRILL.model)
+            local t = now()
+            while not HasModelLoaded(DRILL.model) and now() - t < 2000 do Wait(0) end
+            dropProp(x)
+            if HasModelLoaded(DRILL.model) then
+                x.prop = CreateObject(DRILL.model, GetEntityCoords(ped), true, true, false)
+                AttachEntityToEntity(x.prop, ped, GetPedBoneIndex(ped, 57005), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
+                SetModelAsNoLongerNeeded(DRILL.model)
+            end
+            if clip then TaskPlayAnim(ped, DRILL.dict, clip, 4.0, -4.0, -1, 1, 0.0, false, false, false) end
+        else
+            TaskStartScenarioInPlace(ped, 'PROP_HUMAN_PARKING_METER', 0, true)
+        end
+        x.issued = 'working'
+    end
+end
+
+function A.photo(ped, it, x)
+    local e = entityOf(it.target)
+    if not e then return end
+    if x.issued == 'photo' then return end
+    if x.issued ~= 'facing' then
+        if not approach(ped, GetEntityCoords(e), 14.0, x) then return end
+        TaskTurnPedToFaceEntity(ped, e, 800)
+        x.issued, x.faceUntil = 'facing', now() + 900
+        return
+    end
+    if now() < x.faceUntil then return end
+    TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_MOBILE_FILM_SHOCKING', 0, true)
+    x.issued = 'photo'
+end
+
+--- The phone hack, played for the bot by the server: the phone in its hands where it sits.
+function A.hack(ped, _, x)
+    if x.issued ~= 'hack' then
+        TaskUseMobilePhoneTimed(ped, 120000)
+        x.issued = 'hack'
+    end
+end
+
+function A.mask(ped, it, x)
+    if x.issued == 'mask' then
+        if x.maskAt and now() > x.maskAt then
+            SetPedComponentVariation(ped, 1, MASK.drawable, MASK.texture, 0)
+            x.maskAt = nil
+        end
+        return
+    end
+    local dict = it.inVehicle and 'mp_masks@standard_car@ds@' or 'mp_masks@on_foot'
+    if loadDict(dict) then TaskPlayAnim(ped, dict, 'put_on_mask', 8.0, -8.0, 1600, 48, 0.0, false, false, false) end
+    x.issued, x.maskAt = 'mask', now() + 1000
+end
+
+-- ---- the body ---------------------------------------------------------------------------------------------------
+
+--- Off-screen travel: where nothing around it has collision (no player within a few hundred metres), a bot on its
+--- way somewhere is moved along the road network toward it at a car's or a runner's speed, a hop a tick, each on
+--- the nearest road node ahead (straight on where there is none), held still in between. GTA streams no collision
+--- that far from every player, so its own driving can't run there (found 2026-11-21: the Kuruma froze 4 km out).
+local HOP_SPEED = { car = 24.0, foot = 5.5 }
+
+local function hop(e, to, speed)
+    local p = GetEntityCoords(e)
+    local step = speed * TICK_MS / 1000
+    local left = #(vector2(p.x, p.y) - vector2(to.x, to.y))
+    if left <= step then
+        SetEntityCoords(e, to.x, to.y, to.z, false, false, false, false)
+        return
+    end
+    local best, heading
+    for n = 1, 10 do
+        local ok, node, h = GetNthClosestVehicleNodeFavourDirection(p.x, p.y, p.z, to.x, to.y, to.z, n, 1, 0x40400000, 0)
+        if ok then
+            local d = #(node - p)
+            if d >= step * 0.5 and d <= step * 3.0 and #(node - to) < #(p - to) then best, heading = node, h break end
+        end
+    end
+    if not best then
+        local dir = vector3(to.x - p.x, to.y - p.y, 0.0)
+        dir = dir / math.max(#dir, 0.01)
+        best = p + dir * step
+        heading = GetHeadingFromVector_2d(dir.x, dir.y)
+    else
+        -- the node's heading may point either way along the road: the one toward where it is going
+        local want = GetHeadingFromVector_2d(to.x - p.x, to.y - p.y)
+        if math.abs(((heading - want + 180.0) % 360.0) - 180.0) > 90.0 then heading = (heading + 180.0) % 360.0 end
+    end
+    SetEntityCoords(e, best.x, best.y, best.z + 0.3, false, false, false, false)
+    SetEntityHeading(e, heading + 0.0)
+end
+
+--- Where the intent takes the bot (for the off-screen hops), and how: by car or on foot. Nil when it stays put.
+local function farGoal(ped, it)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if (it.act == 'drive' or it.act == 'move') and it.to then return vec(it.to), veh ~= 0 and 'car' or 'foot' end
+    if it.act == 'enter' or it.act == 'ride' or it.act == 'park' then
+        local v = entityOf(it.veh)
+        if v and veh ~= v then return GetEntityCoords(v), 'foot', v end
+    end
+end
+
+--- A bot far from the player whose client owns it: collision is streamed around it and its vehicle (their
+--- SET_ENTITY_LOAD_COLLISION_FLAG) and it is held still while none has loaded, so it never drops through the map;
+--- meanwhile it travels off-screen (above). One that fell anyway is put on the nearest road. False while held.
+function grounded(ped, x, it)
+    local veh = GetVehiclePedIsIn(ped, false)
+    local e = veh ~= 0 and veh or ped
+    if veh ~= 0 and NetworkHasControlOfEntity(veh) and x.collisionVeh ~= veh then
+        SetEntityLoadCollisionFlag(veh, true)
+        x.collisionVeh = veh
+    end
+    local p = GetEntityCoords(e)
+    if p.z < -40.0 then
+        local found, node = GetClosestVehicleNode(p.x, p.y, 0.0, 1, 3.0, 0)
+        if found then
+            SetEntityCoords(e, node.x, node.y, node.z + 1.0, false, false, false, false)
+            x.issued, x.phase = nil, nil
+        end
+        return false
+    end
+    if not HasCollisionLoadedAroundEntity(e) then
+        if not x.held and NetworkHasControlOfEntity(e) then
+            FreezeEntityPosition(e, true)
+            x.held = e
+        end
+        RequestCollisionAtCoord(p.x, p.y, p.z)
+        local to, how, v = farGoal(ped, it or {})
+        if to and NetworkHasControlOfEntity(e) and not IsEntityOnScreen(e) then
+            if v and #(GetEntityCoords(v) - p) < 6.0 then
+                local seat = freeSeat(v)
+                if GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') then seat = -1 end
+                if seat then SetPedIntoVehicle(ped, v, seat) end
+            else
+                hop(e, to, HOP_SPEED[how])
+            end
+        end
+        return false
+    end
+    if x.held then
+        if DoesEntityExist(x.held) then FreezeEntityPosition(x.held, false) end
+        x.held, x.issued, x.phase = nil, nil, nil
+    end
+    return true
+end
+
+local COMBAT_OK = { idle = true, hold = true, follow = true, ride = true, park = true, move = false }
+
+local function reset(x)
+    dropProp(x)
+    local keep = { setup = x.setup, held = x.held, collisionVeh = x.collisionVeh }
+    for k in pairs(x) do x[k] = nil end
+    for k, v in pairs(keep) do x[k] = v end
+end
+
+local function body(ped, bag)
+    local x = st[ped]
+    if not x then
+        x = {}
+        st[ped] = x
+    end
+    if not x.setup then
+        setup(ped, bag)
+        x.setup = true
+        dressed[ped] = nil
+    end
+    dress(ped, bag.look)
+    local it = Entity(ped).state.pdBotIntent
+    if not grounded(ped, x, it) then return end
+    if not it then return end
+    if x.seq ~= it.seq then
+        reset(x)
+        x.seq = it.seq
+        if it.act ~= 'work' and it.act ~= 'photo' and it.act ~= 'hack' and it.act ~= 'mask' then
+            ClearPedSecondaryTask(ped)
+            if IsPedUsingAnyScenario(ped) then ClearPedTasks(ped) end
+        end
+    end
+    -- A fight with what threatens the crew, when the intent allows: a driver keeps driving.
+    local veh = GetVehiclePedIsIn(ped, false)
+    local driving = veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped
+    if it.combat and COMBAT_OK[it.act] and not driving and threatNear(ped) then
+        if not x.fighting then
+            weaponFor(ped)
+            TaskCombatHatedTargetsAroundPed(ped, THREAT_RANGE, 0)
+            x.fighting, x.calmAt = true, nil
+        end
+        return
+    end
+    if x.fighting then
+        x.calmAt = x.calmAt or now()
+        if now() - x.calmAt < 3000 then return end
+        x.fighting, x.calmAt, x.issued = nil, nil, nil
+        ClearPedTasks(ped)
+    end
+    local fn = A[it.act]
+    if fn then fn(ped, it, x) end
+end
+
+-- ---- blips: every member sees the crew ---------------------------------------------------------------------------
+
+local function blipFor(id, ped, info)
+    local b = blips[id]
+    if b and (not DoesBlipExist(b) or GetBlipInfoIdEntityIndex(b) ~= ped) then
+        if DoesBlipExist(b) then RemoveBlip(b) end
+        b = nil
+    end
+    if info.dead then
+        if b then RemoveBlip(b) end
+        blips[id] = nil
+        return
+    end
+    if not b then
+        b = AddBlipForEntity(ped)
+        SetBlipSprite(b, 1)
+        SetBlipColour(b, 3)
+        SetBlipScale(b, 0.8)
+        ShowHeadingIndicatorOnBlip(b, true)
+        BeginTextCommandSetBlipName('STRING')
+        AddTextComponentSubstringPlayerName(info.name or 'Crew')
+        EndTextCommandSetBlipName(b)
+        blips[id] = b
+    end
+end
+
+local function clearAll()
+    for _, b in pairs(blips) do
+        if DoesBlipExist(b) then RemoveBlip(b) end
+    end
+    for _, x in pairs(st) do dropProp(x) end
+    blips, st, dressed, yielded = {}, {}, {}, {}
+end
+
+--- Bot ped by bot id (negative), or nil (client/peds.lua: a ped a bot collected follows it).
+function M.botPed(id)
+    local info = M.state and M.state.bots and M.state.bots[tostring(id)]
+    return info and entityOf(info.net)
+end
+
+local lastWanted
+CreateThread(function()
+    while true do
+        local s = M.state
+        if s and s.phase == 'running' and s.bots and next(s.bots) then
+            local wanted = anyoneWanted(s)
+            if wanted ~= lastWanted then
+                lastWanted = wanted
+                for _, g in ipairs(LAW) do
+                    SetRelationshipBetweenGroups(wanted and 5 or 3, g, CREW)
+                    SetRelationshipBetweenGroups(wanted and 5 or 3, CREW, g)
+                end
+            end
+            scanThreats(s, wanted)
+            local me = M.serverId()
+            local seen = {}
+            for id, info in pairs(s.bots) do
+                local ped = entityOf(info.net)
+                if ped then
+                    seen[ped] = true
+                    blipFor(id, ped, info)
+                    local bag = Entity(ped).state
+                    if bag.pdBotHost == me and not NetworkHasControlOfEntity(ped) then NetworkRequestControlOfEntity(ped) end
+                    if NetworkHasControlOfEntity(ped) and not IsPedDeadOrDying(ped, true) and bag.pdBot then
+                        local ok, err = pcall(body, ped, bag.pdBot)
+                        if not ok then print('[pd_mission] bot body: ' .. tostring(err)) end
+                    elseif st[ped] then
+                        dropProp(st[ped])
+                        st[ped] = nil                       -- another client has it now: it applies it all again
+                    end
+                elseif blips[id] then
+                    RemoveBlip(blips[id])
+                    blips[id] = nil
+                end
+            end
+            for ped, x in pairs(st) do
+                if not seen[ped] then
+                    dropProp(x)
+                    st[ped] = nil
+                end
+            end
+            Wait(TICK_MS)
+        else
+            if next(blips) or next(st) then clearAll() end
+            lastWanted = nil
+            Wait(1000)
+        end
+    end
+end)
+
+-- Getting in beside a bot: GTA starts no entry for a player at a car an NPC outside their group sits in (F did
+-- nothing at the passenger door with a bot at the wheel, found 2026-11-21). So F next to a car a bot of the run
+-- is in gets the local player in here: the free seat whose door is nearest (the driver's too: the bot moves over).
+local DOOR_SEATS = { [0] = -1, [1] = 0, [2] = 1, [3] = 2 }
+local enterLog = { stage = 'loaded' }   -- dev: how far the last F at a bot's car got
+local INPUT_ENTER = 23
+local fHeld = false
+
+--- The nearest vehicle within 5 m that a bot of the run sits in, or 0.
+local function botVehicleNear(p, s)
+    local best, bestD = 0, 5.0
+    for _, info in pairs(s.bots or {}) do
+        local ped = entityOf(info.net)
+        local veh = ped and GetVehiclePedIsIn(ped, false) or 0
+        if veh ~= 0 then
+            local d = #(GetEntityCoords(veh) - p)
+            if d < bestD then best, bestD = veh, d end
+        end
+    end
+    return best
+end
+
+CreateThread(function()
+    while true do
+        local s = M.state
+        if s and s.phase == 'running' and s.bots and next(s.bots) then
+            local me = PlayerPedId()
+            -- (the press edge read here: IsControlJustPressed never came through for this thread, found 2026-11-21)
+            local held = (IsControlPressed(0, INPUT_ENTER) or IsDisabledControlPressed(0, INPUT_ENTER)) and true or false
+            local pressed = held and not fHeld
+            fHeld = held
+            if pressed and not IsPedInAnyVehicle(me, false) then
+                local p = GetEntityCoords(me)
+                local veh = botVehicleNear(p, s)
+                enterLog = { stage = 'press', veh = veh }
+                if veh ~= 0 then
+                    local best, bestD
+                    for door, seat in pairs(DOOR_SEATS) do
+                        if seat < GetVehicleMaxNumberOfPassengers(veh) and (IsVehicleSeatFree(veh, seat) or seat == -1) then
+                            local d = #(GetEntryPositionOfDoor(veh, door) - p)
+                            if d < 3.0 and (not bestD or d < bestD) then best, bestD = seat, d end
+                        end
+                    end
+                    -- once F is let go: while it is held GTA's own refused entry keeps clearing the player's tasks
+                    enterLog.best = best
+                    if best then
+                        local seat, t = best, GetGameTimer()
+                        while (IsControlPressed(0, INPUT_ENTER) or IsDisabledControlPressed(0, INPUT_ENTER)) and GetGameTimer() - t < 1500 do
+                            Wait(0)
+                        end
+                        Wait(100)
+                        -- the wheel: once the bot has made way (it moves over, or gets out when the seat beside
+                        -- it is taken)
+                        t = GetGameTimer()
+                        while seat == -1 and GetPedInVehicleSeat(veh, -1) ~= 0 and GetGameTimer() - t < 4000 do Wait(50) end
+                        if DoesEntityExist(veh) and not IsPedInAnyVehicle(PlayerPedId(), false) then
+                            ClearPedTasks(PlayerPedId())
+                            TaskEnterVehicle(PlayerPedId(), veh, 10000, seat, 1.0, 1, 0)
+                            enterLog.stage, enterLog.at = 'task', GetGameTimer()
+                        end
+                    end
+                end
+            end
+            Wait(0)
+        else
+            Wait(500)
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() then clearAll() end
+end)
+
+--- Dev: the bots this client owns, as its body sees them.
+exports('devBots', function()
+    local out = {}
+    for id, info in pairs(M.state and M.state.bots or {}) do
+        local ped = entityOf(info.net)
+        local x = ped and st[ped]
+        out[id] = { owned = ped and NetworkHasControlOfEntity(ped) or false, host = ped and Entity(ped).state.pdBotHost,
+                    intent = ped and Entity(ped).state.pdBotIntent, issued = x and x.issued, phase = x and x.phase,
+                    fighting = x and x.fighting, task = ped and GetScriptTaskStatus(ped, 0x93A5526E) }
+    end
+    out.enter = enterLog
+    return out
+end)

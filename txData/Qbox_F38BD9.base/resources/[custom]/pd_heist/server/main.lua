@@ -123,16 +123,18 @@ end)
 local DIFFICULTY = { easy = true, normal = true, hard = true }
 
 --- Their default cuts: two players 60 / 40, otherwise 15 each for the crew and the rest to the leader (at most 70).
-local function cuts(crew, leader)
-    local out, n = {}, #crew
+--- A bot takes the least cut (15), which is paid to nobody (as story mode's crew; PLAN.md "Bots").
+local function cuts(crew, leader, bots)
+    local out, n = {}, #crew + (bots or 0)
+    local pair = n == 2 and (bots or 0) == 0
     for _, src in ipairs(crew) do
-        if src ~= leader then out[src] = n == 2 and 40 or 15 end
+        if src ~= leader then out[src] = pair and 40 or 15 end
     end
-    out[leader] = n == 2 and 60 or math.min(70, 100 - 15 * (n - 1))
+    out[leader] = pair and 60 or math.min(70, 100 - 15 * (n - 1))
     return out
 end
 
-lib.callback.register('pd_heist:launch', function(src, root, difficulty)
+lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local inst, cid = atOwnBoard(src)
     if not inst then return false, cid end
     if not DIFFICULTY[difficulty] then return false, 'Pick a difficulty.' end
@@ -170,9 +172,11 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty)
         crewCids[member] = cidOf(member)
         exports.pd_property:handOff(member)
     end
-    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty })
+    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots == true and 'fill' or nil })
     if not sid then return false, 'The mission could not start: ' .. tostring(why) end
-    runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale, cuts = isFinale and cuts(crew, src) or nil }
+    local botCount = bots == true and exports.pd_mission:botCount(sid) or 0
+    runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale,
+                  cuts = isFinale and cuts(crew, src, botCount) or nil }
     return true
 end)
 

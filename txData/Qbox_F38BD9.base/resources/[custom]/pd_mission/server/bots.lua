@@ -1,0 +1,766 @@
+-- Bots: crew members the server plays (Joe's decision: a bot can fill any role, so a heist works alone or with any
+-- number of players). A bot is a freemode ped the server makes in the run's bucket, on a team like a player:
+--   - It counts as crew in every rule check: being somewhere, sitting in the car, a mask on, collecting a ped,
+--     carrying an object, working at a minigame, the phone hack (Session:actors, server/rules.lua).
+--   - The brain is here, on the server, twice a second: it reads the bot's team's current rule (the same rule tables
+--     the players follow), picks the objective it takes on (shared with the team's other bots), and turns it into an
+--     intent: move, follow, enter, drive, ride, park, shoot, fight, crowd, work, photo, hack, mask, idle. The intent
+--     is the ped's state bag pdBotIntent, numbered (seq).
+--   - The body is client/bots.lua, on whichever client owns the ped (natives that change a ped only stick there):
+--     it turns the intent into GTA tasks, fights what threatens the crew, and re-applies it all when ownership moves.
+--     The server names a host for each bot (the nearest player, state bag pdBotHost), whose client asks for control.
+--   - What players do with their own input the server does for a bot from what it sees: the mask goes on after the
+--     animation, a minigame is finished after a person's time at it, the hack after a person's time at the boards.
+--   - A bot's death costs the team a life as a player's does (their lives rules); with one left it comes back near
+--     the crew after RESPAWN_MS.
+-- Ours, not Rockstar's (Online has no bots): kept in the shape of their rules so a mission plays as they made it.
+
+Bots = {}
+
+local L = Mission.LOGIC
+local BRAIN_MS = 500
+local RESPAWN_MS = 8000
+-- A bot and the vehicle it uses stay relevant to every player wherever they are (the crew splits up across the map
+-- in their finales): its owner keeps simulating it, with collision loaded around it (client/bots.lua). Found
+-- 2026-11-21: at the 2 km of the other mission entities, a bot 4 km from the only player had no owner and stood.
+local CULL_RADIUS = 12000.0
+local MODELS = { m = joaat('mp_m_freemode_01'), f = joaat('mp_f_freemode_01') }
+local WEAPONS = { joaat('WEAPON_CARBINERIFLE'), joaat('WEAPON_SMG'), joaat('WEAPON_PISTOL') }
+-- Rockstar's own heist outfits (mp_outfit_data.sch, OUTFIT_HEIST_STREET_COMBAT_0 / _1 / _2; the female _1 and _2
+-- take DLC items, left out): component -> { drawable, texture }.
+local OUTFITS = {
+    m = {
+        { [1] = { 0, 0 }, [3] = { 4, 0 }, [4] = { 9, 14 }, [6] = { 1, 4 }, [7] = { 0, 0 }, [8] = { 0, 2 }, [9] = { 0, 0 }, [10] = { 0, 0 }, [11] = { 3, 10 } },
+        { [1] = { 0, 0 }, [3] = { 0, 0 }, [4] = { 9, 0 }, [6] = { 12, 3 }, [7] = { 0, 0 }, [8] = { 15, 0 }, [9] = { 0, 0 }, [10] = { 0, 0 }, [11] = { 0, 1 } },
+        { [1] = { 0, 0 }, [3] = { 0, 0 }, [4] = { 9, 1 }, [6] = { 12, 14 }, [7] = { 0, 0 }, [8] = { 0, 1 }, [9] = { 0, 0 }, [10] = { 0, 0 }, [11] = { 7, 13 } },
+    },
+    f = {
+        { [1] = { 0, 0 }, [3] = { 3, 0 }, [4] = { 11, 10 }, [6] = { 3, 8 }, [7] = { 0, 0 }, [8] = { 3, 0 }, [9] = { 0, 0 }, [10] = { 0, 0 }, [11] = { 3, 4 } },
+    },
+}
+local HAIR = { m = { 1, 2, 3, 4, 5, 8, 10, 11, 12, 13 }, f = { 1, 2, 3, 4, 5, 7, 9, 11, 13, 14 } }
+local NAMES = { 'Crew 1', 'Crew 2', 'Crew 3', 'Crew 4', 'Crew 5', 'Crew 6', 'Crew 7', 'Crew 8' }
+
+-- How long a bot takes at what a player does with their own input (ms; a seeded value between the two).
+local TIME = {
+    mask = 2500,
+    DRILLING = { 30000, 44000 },          -- their drill run at full power through the four pins took 26.5 s (tested)
+    work = { 11000, 15000 },              -- the holds that stand in for the other minigames (10 s for a player)
+    photo = 3000,
+    hack = { easy = { 25000, 40000 }, normal = { 35000, 55000 }, hard = { 45000, 70000 } },
+}
+local WORK_RANGE = 2.6                    -- at the object (a player's hold: 2 m; the drill's start: in front of it)
+local PHOTO_RANGE = 20.0
+local LIFT_RANGE = 120.0                  -- a destination further than this: get a lift (a player's vehicle, a run's vehicle)
+local DRIVE_ARRIVE = 4.0
+local WALK_RANGE = 80.0                   -- nearer than this from a parked car: on foot
+local CARGOBOB = { [joaat('cargobob')] = true, [joaat('cargobob2')] = true, [joaat('cargobob3')] = true, [joaat('cargobob4')] = true }
+
+local function rand(b, lo, hi)
+    b.rng = (b.rng * 1103515245 + 12345) % 2147483648
+    return lo + (b.rng % 100000) / 100000 * (hi - lo)
+end
+
+local function flat(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end
+local function plain(v) return { v.x + 0.0, v.y + 0.0, v.z + 0.0 } end
+local function netOf(e) return e and e ~= 0 and DoesEntityExist(e) and NetworkGetNetworkIdFromEntity(e) or nil end
+local function alive(ped) return ped and ped ~= 0 and DoesEntityExist(ped) and GetEntityHealth(ped) > 0 end
+local stopWork                            -- (below)
+
+-- ---- who is on the run ----------------------------------------------------------------------------------------
+
+--- The players on the run who are on their feet: { src, ped, team, veh }.
+local function humans(s)
+    local out = {}
+    for src, info in pairs(s.members) do
+        local ped = GetPlayerPed(src)
+        if not info.dead and alive(ped) then
+            out[#out + 1] = { src = src, ped = ped, team = info.team, veh = GetVehiclePedIsIn(ped, false) }
+        end
+    end
+    return out
+end
+
+local function nearestHuman(s, pos, team)
+    local best, bestD
+    for _, h in ipairs(humans(s)) do
+        if not team or h.team == team then
+            local d = #(GetEntityCoords(h.ped) - pos)
+            if not bestD or d < bestD then best, bestD = h, d end
+        end
+    end
+    return best, bestD
+end
+
+local function humanNear(s, e, range)
+    local p = GetEntityCoords(e)
+    for _, h in ipairs(humans(s)) do
+        if h.veh == 0 and #(GetEntityCoords(h.ped) - p) <= range then return true end
+    end
+    return false
+end
+
+local function playersIn(s, veh)
+    for _, h in ipairs(humans(s)) do
+        if h.veh == veh then return true end
+    end
+    return false
+end
+
+-- ---- making them ----------------------------------------------------------------------------------------------
+
+local function look(b)
+    local outfits = OUTFITS[b.sex]
+    local hairs = HAIR[b.sex]
+    return { sex = b.sex, outfit = outfits[math.floor(rand(b, 1, #outfits + 0.999))],
+             shape = { math.floor(rand(b, 0, 45.99)), math.floor(rand(b, 0, 45.99)) },
+             skin = { math.floor(rand(b, 0, 45.99)), math.floor(rand(b, 0, 45.99)) },
+             mix = math.floor(rand(b, 20, 80)) / 100, hair = hairs[math.floor(rand(b, 1, #hairs + 0.999))],
+             hairColour = math.floor(rand(b, 0, 12.99)), mask = b.mask == true }
+end
+
+local function waitFor(e)
+    local t = GetGameTimer()
+    while not DoesEntityExist(e) and GetGameTimer() - t < 3000 do Wait(0) end
+    return DoesEntityExist(e)
+end
+
+--- The bot's ped, made at `at` (vec4), in the run's bucket.
+function Bots.spawn(s, b, at)
+    if b.ped and DoesEntityExist(b.ped) then DeleteEntity(b.ped) end
+    b.ped, b.dead, b.seenAlive, b.work, b.maskAt, b.workAt, b.photoAt, b.hackAt = nil, nil, nil, nil, nil, nil, nil, nil
+    local ped = CreatePed(4, MODELS[b.sex], at.x + 0.0, at.y + 0.0, at.z + 0.0, (at.w or 0.0) + 0.0, true, true)
+    if not ped or ped == 0 or not waitFor(ped) then
+        s:log('could not make bot %d', b.id)
+        return
+    end
+    SetEntityRoutingBucket(ped, s.bucket)
+    SetEntityOrphanMode(ped, 2)
+    SetEntityDistanceCullingRadius(ped, CULL_RADIUS)
+    for _, w in ipairs(WEAPONS) do GiveWeaponToPed(ped, w, 9999, false, w == WEAPONS[1]) end
+    b.ped, b.bornAt = ped, GetGameTimer()
+    b.look = b.look or look(b)
+    b.look.mask = b.mask == true
+    Entity(ped).state:set('pdMission', { sid = s.id, kind = 'bots', i = b.id }, true)
+    Entity(ped).state:set('pdBot', { sid = s.id, id = b.id, team = b.team, name = b.name, look = b.look,
+                                     difficulty = s.difficulty }, true)
+    b.intentKey = nil
+    s:broadcast()
+end
+
+--- A new bot on `team`, standing at `at` (vec4). Returns it.
+function Bots.add(s, team, at)
+    s.bots = s.bots or {}
+    s.botCount = (s.botCount or 0) + 1
+    local n = s.botCount
+    local b = { id = -n, n = n, team = team, name = NAMES[n] or ('Crew %d'):format(n), seq = 0,
+                rng = (s.id * 7919 + n * 104729) % 2147483648 }
+    b.sex = rand(b, 0, 1) < 0.25 and 'f' or 'm'
+    s.bots[b.id] = b                      -- on the team from now on (Session:teamPlayed), before the ped exists
+    Bots.spawn(s, b, at)
+    s:log('bot %d (%s) joins team %d', b.id, b.name, team)
+    return b
+end
+
+--- Bots for the run. `want`: 'fill' (one on each team no player is on), a number (that many more, on the teams
+--- with the fewest), or { [team] = count }.
+function Bots.fill(s, want)
+    if not want then return end
+    local count = {}
+    for t = 0, s.mission.teamCount - 1 do count[t] = #s:teamMembers(t) end
+    local plan = {}
+    if want == 'fill' or want == true then
+        for t = 0, s.mission.teamCount - 1 do
+            if count[t] == 0 then plan[#plan + 1] = t end
+        end
+    elseif type(want) == 'number' then
+        for _ = 1, math.min(want, 8) do
+            local best
+            for t = 0, s.mission.teamCount - 1 do
+                if not best or count[t] < count[best] then best = t end
+            end
+            count[best] = count[best] + 1
+            plan[#plan + 1] = best
+        end
+    elseif type(want) == 'table' then
+        for t, c in pairs(want) do
+            t = tonumber(t)
+            if t and t >= 0 and t < s.mission.teamCount then
+                for _ = 1, math.min(tonumber(c) or 0, 4) do plan[#plan + 1] = t end
+            end
+        end
+    end
+    local onTeam = {}
+    for t = 0, s.mission.teamCount - 1 do onTeam[t] = #s:teamMembers(t) end
+    for _, t in ipairs(plan) do
+        Bots.add(s, t, Session.startPoint(s, t, onTeam[t]))
+        onTeam[t] = onTeam[t] + 1
+    end
+end
+
+--- Where a bot comes back after dying: behind the nearest player of the run (the body seats it in their vehicle
+--- or stands it on the ground), or at its team's start.
+local function respawnPoint(s, b, near)
+    local h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0))
+    if h then
+        local p, heading = GetEntityCoords(h.ped), GetEntityHeading(h.ped)
+        local r = math.rad(heading)
+        return vec4(p.x + math.sin(r) * 6.0, p.y - math.cos(r) * 6.0, p.z, heading)
+    end
+    return Session.startPoint(s, b.team, 0)
+end
+
+function Bots.died(s, b)
+    if b.dead then return end
+    b.deadAt = GetGameTimer()
+    local at = b.ped and DoesEntityExist(b.ped) and GetEntityCoords(b.ped)
+    s:log('bot %d (%s) died', b.id, b.name)
+    stopWork(s, b)
+    Lives.died(s, b.id)                                -- a life, as a player's death (or the run fails); sets b.dead
+    b.dead = true
+    if s.phase ~= 'running' then return end
+    local attempt = s.attempt or 1
+    SetTimeout(RESPAWN_MS, function()
+        if s.phase == 'running' and (s.attempt or 1) == attempt and s.bots and s.bots[b.id] == b and b.dead then
+            Bots.spawn(s, b, respawnPoint(s, b, at))
+            Lives.respawned(s, b.id)
+        end
+    end)
+end
+
+--- A retry: every bot back on its feet at its team's restart place (`places[team]`, as the players get).
+function Bots.restart(s, places)
+    local n = {}
+    for _, b in pairs(s.bots or {}) do
+        b.mask, b.dead, b.deaths = nil, nil, nil
+        local base = #s:teamMembers(b.team)
+        n[b.team] = (n[b.team] or base) + 1
+        Bots.spawn(s, b, places and places(b.team, n[b.team]) or Session.startPoint(s, b.team, n[b.team] - 1))
+    end
+end
+
+function Bots.removeAll(s)
+    for id, b in pairs(s.bots or {}) do
+        if b.ped and DoesEntityExist(b.ped) then DeleteEntity(b.ped) end
+        s.bots[id] = nil
+    end
+end
+
+-- ---- what the team needs ----------------------------------------------------------------------------------------
+
+--- The place of a location objective (the heist apartment's door when it is that) and its radius.
+local function placeOf(s, ob)
+    local o = s.obj[ob.kind][ob.i]
+    local places = Rules.apartmentPlaces(s, o.data)
+    if places then return places[1], 4.0 end
+    return Mission.vec(o.data.pos), (o.data.radius or 3.0) + 0.0
+end
+
+--- The rule's drop-off as a point to get to, and how near counts.
+local function dropPoint(s, team)
+    local d = Rules.drop(s, team, s.rule[team])
+    if not d then return nil end
+    if d.type == Mission.DROP.VEHICLE and d.vehicle >= 0 then
+        local to = s:entity('vehicles', d.vehicle)
+        return to and GetEntityCoords(to) or nil, math.max(d.radius, 3.0), true
+    end
+    if d.garages then return d.garages[1], math.max(d.radius - 2.0, 2.0) end
+    if d.type == Mission.DROP.AREA and d.pos and d.pos2 then
+        return vector3((d.pos.x + d.pos2.x) / 2, (d.pos.y + d.pos2.y) / 2, math.min(d.pos.z, d.pos2.z) + 1.0), 2.0
+    end
+    return d.pos, math.max(d.radius * 0.6, 2.0)
+end
+
+local function heldVehicle(s, e)
+    for _, a in ipairs(s:actors()) do
+        if GetVehiclePedIsIn(a.ped, false) == e then return true end
+    end
+    return false
+end
+
+--- Where a team's current rule wants it to be (for a bot at the wheel with players aboard): a point and a radius.
+function Bots.target(s, team)
+    for _, ob in ipairs(Rules.objectivesFor(s, team)) do
+        if not ob.done then
+            local logic = ob.logic
+            if ob.kind == 'locations' and (logic == L.GO_TO or logic == L.CAPTURE) then return placeOf(s, ob) end
+            if logic == L.GET_AND_DELIVER then
+                local e = s:entity(ob.kind, ob.i)
+                local held = ob.kind == 'vehicles' and e and heldVehicle(s, e)
+                    or ob.kind == 'peds' and s.collected[ob.i] ~= nil or ob.kind == 'objects' and s.carried[ob.i] ~= nil
+                if held then return dropPoint(s, team) end
+                if e then return GetEntityCoords(e), 4.0 end
+            elseif ob.kind ~= 'locations' and ob.kind ~= 'playerRules' and logic ~= L.PROTECT then
+                local e = s:entity(ob.kind, ob.i)
+                if e then return GetEntityCoords(e), logic == L.KILL and 30.0 or 6.0 end
+            end
+        end
+    end
+end
+
+-- ---- the brain --------------------------------------------------------------------------------------------------
+
+--- Get into vehicle e: at the wheel when nobody is there and no player on foot is about to take it, else any
+--- passenger seat (the body asks the game for one: -2).
+local function board(s, e, mayDrive)
+    local driver = GetPedInVehicleSeat(e, -1)
+    local drive = driver == 0 and (mayDrive or not humanNear(s, e, 20.0))
+    return { act = 'enter', veh = netOf(e), driver = drive and true or false }
+end
+
+--- Is anybody of the run still to get into this vehicle? A player whose team's rule has it as an objective (get
+--- in it, deliver it), or a bot on its way in. The crew rides together: a bot at the wheel waits for them (found
+--- 2026-11-21: the bot drove the Kuruma off to the bank with the player still at the factory).
+local function waitingFor(s, veh)
+    local info = Entity(veh).state.pdMission
+    local vp = GetEntityCoords(veh)
+    for _, h in ipairs(humans(s)) do
+        if h.veh ~= veh then
+            -- A player on foot close by comes too (found 2026-11-21: in Scope Out the bot drove Lester off and left
+            -- the player standing). One in a vehicle of their own, or further off, is going their own way.
+            if h.veh == 0 and #(GetEntityCoords(h.ped) - vp) < 40.0 then return true end
+            if info and info.kind == 'vehicles' then
+                for _, ob in ipairs(Rules.objectivesFor(s, h.team)) do
+                    if ob.kind == 'vehicles' and ob.i == info.i and not ob.done
+                       and (ob.logic == L.GO_TO or ob.logic == L.GET_AND_DELIVER) then return true end
+                end
+            end
+        end
+    end
+    local net = netOf(veh)
+    for _, b in pairs(s.bots or {}) do
+        if not b.dead and b.intent and b.intent.act == 'enter' and b.intent.veh == net then return true end
+    end
+    return false
+end
+
+--- Take the wheel of the vehicle the bot sits in (or drives) towards `to`, once the crew is aboard.
+local function driveTo(s, veh, to, radius, ped)
+    local p = GetEntityCoords(ped)
+    if flat(p, to) <= math.max(radius, DRIVE_ARRIVE) then return { act = 'park', veh = netOf(veh) } end
+    if waitingFor(s, veh) then return { act = 'park', veh = netOf(veh), waiting = true } end
+    return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius }
+end
+
+--- The nearest vehicle of the run within `range` with room for one more (the run's own: never a stranger's).
+local function runVehicleNear(s, pos, range)
+    local best, bestD
+    for i, e in pairs(s.ents.vehicles) do
+        if DoesEntityExist(e) and not s.released.vehicles[i] and GetEntityHealth(e) > 0 then
+            local d = #(GetEntityCoords(e) - pos)
+            local d0 = s.mission.vehicles[i + 1]
+            if d <= range and d0 and d0.type ~= 'heli' and d0.type ~= 'plane' and (not bestD or d < bestD) then best, bestD = e, d end
+        end
+    end
+    return best
+end
+
+--- Be at `to` (within radius): drive there when at the wheel, ride with whoever drives, take an empty wheel, get a
+--- lift for a long way, else go on foot.
+local function travel(s, b, to, radius)
+    local ped = b.ped
+    local me = GetEntityCoords(ped)
+    local veh = GetVehiclePedIsIn(ped, false)
+    local d = flat(me, to)
+    if veh ~= 0 then
+        local driver = GetPedInVehicleSeat(veh, -1)
+        -- A short way, with nobody waiting on it to drive: out and on foot (into the bank, not parked at its door:
+        -- found 2026-11-21).
+        if d < WALK_RANGE and (driver == ped or driver == 0) and not playersIn(s, veh) then
+            return { act = 'move', to = plain(to), radius = radius }
+        end
+        if driver == ped or driver == 0 then return driveTo(s, veh, to, radius, ped) end
+        return { act = 'ride', veh = netOf(veh), combat = true }      -- a player (or a bot going the same way) drives
+    end
+    if d <= radius then return { act = 'hold', at = plain(to), combat = true } end
+    if d > LIFT_RANGE then
+        local best, bestD
+        for _, h in ipairs(humans(s)) do
+            if h.veh ~= 0 then
+                local hd = #(GetEntityCoords(h.ped) - me)
+                if not bestD or hd < bestD then best, bestD = h, hd end
+            end
+        end
+        if best then return board(s, best.veh) end
+        local e = runVehicleNear(s, me, 60.0)
+        if e then return board(s, e, true) end
+    end
+    return { act = 'move', to = plain(to), radius = radius }
+end
+
+--- Nothing of its own to do: stay with the crew. At the wheel with players aboard it drives them where their rule
+--- wants (theirs first, else its own team's); a passenger stays seated; on foot it follows the nearest player.
+local function withCrew(s, b)
+    local ped = b.ped
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 then
+        local driver = GetPedInVehicleSeat(veh, -1)
+        local aboard = playersIn(s, veh)
+        if aboard and (driver == ped or driver == 0) then
+            for _, h in ipairs(humans(s)) do
+                if h.veh == veh then
+                    local to, radius = Bots.target(s, h.team)
+                    if to then return driveTo(s, veh, to, radius, ped) end
+                end
+            end
+            local to, radius = Bots.target(s, b.team)
+            if to then return driveTo(s, veh, to, radius, ped) end
+            return { act = 'park', veh = netOf(veh) }
+        end
+        if aboard or driver ~= 0 then return { act = 'ride', veh = netOf(veh), combat = true } end
+    end
+    local h = nearestHuman(s, GetEntityCoords(ped))
+    if h then return { act = 'follow', target = netOf(h.ped), slot = b.n, combat = true } end
+    -- A run with no player on its feet: hold where it is and fight.
+    return { act = 'idle', combat = true }
+end
+
+local HANDS_ON = { [L.MINIGAME] = 1, [L.KILL] = 2, [L.CROWD_CONTROL] = 3, [L.GET_AND_DELIVER] = 4, [L.PHOTO] = 5 }
+
+--- The objective of the team's current rule this bot takes on: one per bot where the rule has several to share
+--- (the cameras, the witnesses), the nearest not taken by another bot; nil when nothing is left for it.
+local function pick(s, b, claims)
+    local me = GetEntityCoords(b.ped)
+    local best, bestScore
+    for _, ob in ipairs(Rules.objectivesFor(s, b.team)) do
+        if not ob.done then
+            local key = ob.kind .. ob.i
+            local e = (ob.kind == 'peds' or ob.kind == 'vehicles' or ob.kind == 'objects') and s:entity(ob.kind, ob.i)
+            local pos = e and GetEntityCoords(e) or ob.kind == 'locations' and placeOf(s, ob) or me
+            local score = #(pos - me) + (HANDS_ON[ob.logic] or 6) * 5.0
+            local shared = ob.kind == 'locations' or ob.kind == 'playerRules' or ob.kind == 'vehicles'
+            if not shared and claims[key] then score = score + 500.0 end
+            if not bestScore or score < bestScore then best, bestScore = ob, score end
+        end
+    end
+    if best then claims[best.kind .. best.i] = b.id end
+    return best
+end
+
+--- The bot's intent for its objective.
+local function execute(s, b, ob)
+    local ped, team = b.ped, b.team
+    local me = GetEntityCoords(ped)
+    local kind, i, logic = ob.kind, ob.i, ob.logic
+    if kind == 'playerRules' then
+        if logic == L.GET_MASKS then
+            if b.mask then return withCrew(s, b) end
+            return { act = 'mask', inVehicle = GetVehiclePedIsIn(ped, false) ~= 0 }
+        end
+        if logic == L.SCRIPTED_CUTSCENE then return { act = 'idle' } end
+        return withCrew(s, b)
+    end
+    if kind == 'locations' then
+        local at, radius = placeOf(s, ob)
+        if logic == L.LEAVE_LOCATION then
+            if flat(me, at) > radius then return withCrew(s, b) end
+            local away = me - at
+            local len = math.max(#away, 0.1)
+            return travel(s, b, at + away / len * (radius + 15.0), 6.0)
+        end
+        -- With a player of its own team on their feet the bot goes along with them (any of the team there will do),
+        -- unless it is the one at the wheel.
+        local mate = nearestHuman(s, me, team)
+        local veh = GetVehiclePedIsIn(ped, false)
+        local driving = veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped
+        if mate and not driving and logic == L.GO_TO and flat(GetEntityCoords(mate.ped), at) > radius then
+            return withCrew(s, b)
+        end
+        return travel(s, b, at, math.max(radius * 0.6, 1.5))
+    end
+    local e = s:entity(kind, i)
+    if not e then return withCrew(s, b) end
+    local pos = GetEntityCoords(e)
+    if kind == 'vehicles' and (logic == L.GO_TO or logic == L.GET_AND_DELIVER) then
+        local veh = GetVehiclePedIsIn(ped, false)
+        if veh ~= e then return board(s, e) end
+        if logic == L.GO_TO then return withCrew(s, b) end
+        local to, radius = dropPoint(s, team)
+        local driver = GetPedInVehicleSeat(e, -1)
+        if to and (driver == ped or driver == 0) then return driveTo(s, e, to, radius, ped) end
+        return { act = 'ride', veh = netOf(e), combat = true }
+    end
+    if logic == L.GET_AND_DELIVER then
+        local holder = kind == 'peds' and s.collected[i] or kind == 'objects' and s.carried[i] or nil
+        if holder == b.id then
+            -- Delivered into a vehicle (Scope Out: Lester into his car): get in it, and what follows the bot gets
+            -- in with it (client/peds.lua: a collected ped is in its collector's group).
+            local d = Rules.drop(s, team, s.rule[team])
+            local into = d and d.type == Mission.DROP.VEHICLE and d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
+            if into and not CARGOBOB[GetEntityModel(into)] then
+                if GetVehiclePedIsIn(ped, false) ~= into then return board(s, into) end
+                return withCrew(s, b)
+            end
+            local to, radius = dropPoint(s, team)
+            if to then return travel(s, b, to, radius) end
+            return withCrew(s, b)
+        end
+        if holder then return withCrew(s, b) end
+        local mate, mateD = nearestHuman(s, pos, team)
+        if mate and mateD < #(pos - me) and mateD < 60.0 then return withCrew(s, b) end
+        return travel(s, b, pos, kind == 'objects' and 1.0 or 2.5)
+    end
+    if logic == L.GO_TO then return travel(s, b, pos, kind == 'peds' and 3.0 or 2.0) end
+    if logic == L.KILL then
+        if #(pos - me) > 200.0 then return travel(s, b, pos, 60.0) end
+        return { act = kind == 'objects' and 'shoot' or 'fight', target = netOf(e), at = plain(pos) }
+    end
+    if logic == L.CROWD_CONTROL then
+        local targets, sum, n = {}, vector3(0.0, 0.0, 0.0), 0
+        for _, other in ipairs(Rules.objectivesFor(s, team)) do
+            local pe = other.logic == L.CROWD_CONTROL and other.kind == 'peds' and s:entity('peds', other.i)
+            if pe and GetEntityHealth(pe) > 0 then
+                targets[#targets + 1] = netOf(pe)
+                sum, n = sum + GetEntityCoords(pe), n + 1
+            end
+        end
+        if n == 0 then return withCrew(s, b) end
+        -- Each bot starts on another witness (its place among the team's bots), then turns from one to the next.
+        return { act = 'crowd', targets = targets, at = plain(sum / n), first = b.n }
+    end
+    if logic == L.MINIGAME then
+        local holder = s.workBy and s.workBy['objects' .. i]
+        if holder and holder ~= b.id and (holder > 0 and s.members[holder] or s.bots and s.bots[holder]) then
+            return withCrew(s, b)                    -- somebody else is at it: cover them
+        end
+        local game = kind == 'objects' and s.mission.objects[i + 1] and s.mission.objects[i + 1].minigame or nil
+        return { act = 'work', target = netOf(e), at = plain(pos), game = game, kind = kind, i = i }
+    end
+    if logic == L.PHOTO then return { act = 'photo', target = netOf(e), at = plain(pos) } end
+    return withCrew(s, b)
+end
+
+local function decide(s, b, claims)
+    local ped = b.ped
+    if s.hack and s.hack.state == 'on' and s.hack.player == b.id then
+        return { act = 'hack', veh = netOf(GetVehiclePedIsIn(ped, false)) }
+    end
+    if s.losing[b.team] then
+        -- Lose the cops: at the wheel, away from them as fast as the car goes (GTA's own escape driving); a
+        -- passenger rides and shoots back; on foot, with the crew.
+        local veh = GetVehiclePedIsIn(ped, false)
+        if veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped then return { act = 'escape', veh = netOf(veh) } end
+        return withCrew(s, b)
+    end
+    local ob = pick(s, b, claims)
+    if not ob then return withCrew(s, b) end
+    return execute(s, b, ob)
+end
+
+-- ---- doing what players do with their input -------------------------------------------------------------------
+
+function stopWork(s, b)
+    if not b.work then return end
+    if s.workBy and s.workBy[b.work.key] == b.id then s.workBy[b.work.key] = nil end
+    b.work = nil
+    s:broadcast()
+end
+
+--- The intent the bot holds, carried out where only the server can: the mask, the work at an object, the photo,
+--- the hack. Timed from when the bot is in place.
+local function progress(s, b, intent)
+    local now = GetGameTimer()
+    local act = intent.act
+    if act == 'mask' then
+        b.maskAt = b.maskAt or now
+        if now - b.maskAt >= TIME.mask then
+            b.mask, b.maskAt = true, nil
+            b.look.mask = true
+            local bag = Entity(b.ped).state.pdBot
+            if bag then
+                bag.look = b.look
+                Entity(b.ped).state:set('pdBot', bag, true)
+            end
+            s:log('bot %d put on a mask', b.id)
+        end
+    else
+        b.maskAt = nil
+    end
+    if act == 'work' then
+        local e = s:entity(intent.kind, intent.i)
+        local key = intent.kind .. intent.i
+        local near = e and #(GetEntityCoords(b.ped) - GetEntityCoords(e)) <= WORK_RANGE and GetVehiclePedIsIn(b.ped, false) == 0
+        s.workBy = s.workBy or {}
+        local holder = s.workBy[key]
+        if near and (holder == nil or holder == b.id) then
+            if not b.work or b.work.key ~= key then
+                local span = TIME[intent.game] or TIME.work
+                b.work = { key = key, at = now, ms = rand(b, span[1], span[2]) }
+                s.workBy[key] = b.id
+                s:log('bot %d is at %s %d (%s), %.0f s', b.id, intent.kind, intent.i, tostring(intent.game or 'hold'), b.work.ms / 1000)
+                s:broadcast()
+            elseif now - b.work.at >= b.work.ms then
+                s.worked = s.worked or {}
+                s.worked[key] = true
+                s:log('bot %d finished %s %d', b.id, intent.kind, intent.i)
+                stopWork(s, b)
+            end
+        elseif b.work then
+            stopWork(s, b)
+        end
+    elseif b.work then
+        stopWork(s, b)
+    end
+    if act == 'photo' then
+        local e = NetworkGetEntityFromNetworkId(intent.target or 0)
+        local near = e ~= 0 and #(GetEntityCoords(b.ped) - GetEntityCoords(e)) <= PHOTO_RANGE
+        if near then
+            b.photoAt = b.photoAt or now
+            if now - b.photoAt >= TIME.photo then
+                local info = Entity(e).state.pdMission
+                if info and info.kind == 'vehicles' then
+                    s.worked = s.worked or {}
+                    s.worked['vehicles' .. info.i] = true
+                    s:broadcast()
+                end
+                b.photoAt = nil
+            end
+        else
+            b.photoAt = nil
+        end
+    end
+    if act == 'hack' then
+        if not b.hackAt then
+            local span = TIME.hack[s.difficulty] or TIME.hack.normal
+            b.hackAt, b.hackMs = now, rand(b, span[1], span[2])
+            s:log('bot %d is on the phone hack, %.0f s', b.id, b.hackMs / 1000)
+        elseif now - b.hackAt >= b.hackMs then
+            b.hackAt = nil
+            Rules.hackEnd(s, b.id, true)
+        end
+    else
+        b.hackAt = nil
+    end
+    -- The wary peds notice a bot's gunfire as they notice a player's (client/peds.lua: shots near them).
+    if (act == 'shoot' or act == 'fight' or act == 'crowd') and not s.aggro then
+        s.aggro = true
+        s:log('the alarm is up (bot %d)', b.id)
+        s:broadcast()
+    end
+end
+
+-- ---- the tick ---------------------------------------------------------------------------------------------------
+
+local function same(a, b)
+    if type(a) ~= type(b) then return false end
+    if type(a) ~= 'table' then
+        if type(a) == 'number' then return math.abs(a - b) < 0.5 end
+        return a == b
+    end
+    for k, v in pairs(a) do
+        if not same(v, b[k]) then return false end
+    end
+    for k in pairs(b) do
+        if a[k] == nil then return false end
+    end
+    return true
+end
+
+--- Push an intent to the body when it changes. A target that moves a little (the Cargobob) is not a change unless
+--- it moved more than 15 m.
+local function push(b, intent)
+    local cmp = {}
+    for k, v in pairs(intent) do cmp[k] = v end
+    local was = b.intent
+    if was and was.act == intent.act and intent.to and was.to then
+        if flat(Mission.vec(intent.to), Mission.vec(was.to)) < 15.0 then cmp.to = was.to end
+    end
+    if was and was.act == intent.act and intent.at and was.at then
+        if #(Mission.vec(intent.at) - Mission.vec(was.at)) < 3.0 then cmp.at = was.at end
+    end
+    if was and same(cmp, was) and b.intentPed == b.ped then return end
+    b.seq = b.seq + 1
+    b.intent, b.intentPed = cmp, b.ped                -- (compared without its number)
+    local veh = intent.veh and NetworkGetEntityFromNetworkId(intent.veh)
+    if veh and veh ~= 0 and DoesEntityExist(veh) then SetEntityDistanceCullingRadius(veh, CULL_RADIUS) end
+    local sent = { seq = b.seq }
+    for k, v in pairs(cmp) do sent[k] = v end
+    Entity(b.ped).state:set('pdBotIntent', sent, true)
+end
+
+--- The host: the nearest player of the run (kept while it stays within half as far again as the nearest), whose
+--- client takes control of the bot when nobody has it.
+local function host(s, b)
+    local p = GetEntityCoords(b.ped)
+    local best, bestD
+    for src in pairs(s.members) do
+        local ped = GetPlayerPed(src)
+        if ped ~= 0 then
+            local d = #(GetEntityCoords(ped) - p)
+            if not bestD or d < bestD then best, bestD = src, d end
+        end
+    end
+    if b.host and s.members[b.host] and b.host ~= best then
+        local ped = GetPlayerPed(b.host)
+        if ped ~= 0 and #(GetEntityCoords(ped) - p) < bestD * 1.5 + 20.0 then best = b.host end
+    end
+    if best ~= b.host then
+        b.host = best
+        Entity(b.ped).state:set('pdBotHost', best, true)
+    end
+end
+
+function Bots.tick(s)
+    if not s.bots or s.phase ~= 'running' then return end
+    local claims = {}
+    for _, b in pairs(s.bots) do
+        if b.ped and not b.dead then
+            if not DoesEntityExist(b.ped) then
+                Bots.died(s, b)
+            elseif GetEntityHealth(b.ped) > 0 then
+                b.seenAlive = true
+            elseif b.seenAlive or GetGameTimer() - (b.bornAt or 0) > 5000 then
+                Bots.died(s, b)
+            end
+        end
+        if s.phase ~= 'running' then return end
+        if b.ped and not b.dead and b.seenAlive then
+            host(s, b)
+            local ok, intent = pcall(decide, s, b, claims)
+            if ok and intent then
+                push(b, intent)
+                progress(s, b, intent)
+            elseif not ok then
+                s:log('bot %d brain error: %s', b.id, tostring(intent))
+            end
+        end
+    end
+end
+
+--- What clients are told of the bots (the snapshot's `bots`): id -> { net, team, name }.
+function Bots.snapshot(s)
+    local out = {}
+    for id, b in pairs(s.bots or {}) do
+        if b.ped and DoesEntityExist(b.ped) then
+            out[tostring(id)] = { net = NetworkGetNetworkIdFromEntity(b.ped), team = b.team, name = b.name, dead = b.dead == true }
+        end
+    end
+    return out
+end
+
+--- Dev: every bot as the brain sees it.
+function Bots.dev(s)
+    local out = {}
+    for id, b in pairs(s.bots or {}) do
+        local p = b.ped and DoesEntityExist(b.ped) and GetEntityCoords(b.ped)
+        out[tostring(id)] = { team = b.team, name = b.name, dead = b.dead, mask = b.mask, host = b.host,
+                              owner = b.ped and DoesEntityExist(b.ped) and NetworkGetEntityOwner(b.ped) or nil,
+                              pos = p and { math.floor(p.x), math.floor(p.y), math.floor(p.z) },
+                              hp = b.ped and DoesEntityExist(b.ped) and GetEntityHealth(b.ped) or nil,
+                              veh = b.ped and DoesEntityExist(b.ped) and GetVehiclePedIsIn(b.ped, false) ~= 0 or false,
+                              intent = b.intent, work = b.work }
+    end
+    return out
+end
+
+CreateThread(function()
+    while true do
+        Wait(BRAIN_MS)
+        for id, s in pairs(Sessions) do
+            if type(id) == 'number' then
+                local ok, err = pcall(Bots.tick, s)
+                if not ok then print(('[pd_mission] #%d bots error: %s'):format(id, err)) end
+            end
+        end
+    end
+end)

@@ -81,16 +81,21 @@ local function behave(ped, info, collector)
     end
 end
 
-local function follow(ped, mine)
-    local group = GetPedGroupIndex(PlayerPedId())
-    if mine then
+--- leader: the ped it follows (the local player, or a bot this client owns: client/bots.lua), or nil.
+local function follow(ped, leader)
+    local group = GetPedGroupIndex(leader or PlayerPedId())
+    if leader and leader ~= PlayerPedId() and not DoesGroupExist(group) then
+        group = CreateGroup(0)                         -- a bot leads a group of its own
+        SetPedAsGroupLeader(leader, group)
+    end
+    if leader then
         if not IsPedGroupMember(ped, group) then
             SetPedAsGroupMember(ped, group)
             SetPedNeverLeavesGroup(ped, true)
             SetGroupSeparationRange(group, 999.0)
             SetPedCanTeleportToGroupLeader(ped, group, true)
         end
-    elseif IsPedGroupMember(ped, group) then
+    elseif IsPedInGroup(ped) and GetPedGroupIndex(ped) == GetPedGroupIndex(PlayerPedId()) then
         RemovePedFromGroup(ped)
     end
 end
@@ -170,12 +175,18 @@ CreateThread(function()
                 if ped then
                     local info = Entity(ped).state.pdMission or {}
                     local collector = s.collected[idx]
-                    if collector == me and not NetworkHasControlOfEntity(ped) then
+                    -- Its leader: the local player, or a bot (negative id) whose ped this client owns.
+                    local leader = collector == me and PlayerPedId() or nil
+                    if type(collector) == 'number' and collector < 0 and M.botPed then
+                        local bot = M.botPed(collector)
+                        if bot and NetworkHasControlOfEntity(bot) then leader = bot end
+                    end
+                    if leader and not NetworkHasControlOfEntity(ped) then
                         NetworkRequestControlOfEntity(ped)
                     end
                     if NetworkHasControlOfEntity(ped) then
                         behave(ped, info, collector)
-                        follow(ped, collector == me)
+                        follow(ped, leader)
                         seat(ped, i)
                     else
                         applied[ped] = nil

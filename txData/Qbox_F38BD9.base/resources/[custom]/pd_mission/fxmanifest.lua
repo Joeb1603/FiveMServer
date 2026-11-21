@@ -14,6 +14,7 @@ server_scripts {
     'server/session.lua',
     'server/rules.lua',
     'server/lives.lua',
+    'server/bots.lua',
     'server/main.lua',
 }
 
@@ -23,6 +24,7 @@ client_scripts {
     'client/bars.lua',
     'client/hud.lua',
     'client/peds.lua',
+    'client/bots.lua',
     'client/routes.lua',
     'client/mocap.lua',
     'client/respawn.lua',

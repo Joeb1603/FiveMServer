@@ -144,12 +144,12 @@ function Rules.recalculate(s)
             s.ruleAt = s.ruleAt or {}
             s.ruleAt[t] = GetGameTimer()
             local cp = best < Mission.MAX_RULES and s.mission.teams[t + 1].checkpoint and s.mission.teams[t + 1].checkpoint[best + 1] or 0
-            if cp > (s.checkpoint or 0) and #s:teamMembers(t) > 0 then
+            if cp > (s.checkpoint or 0) and s:teamPlayed(t) then
                 s.checkpoint = cp
                 s:log('checkpoint %d reached', cp)
             end
             changed = true
-            if #s:teamMembers(t) > 0 then
+            if s:teamPlayed(t) then
                 s:log('team %d: rule %d -> %d (%s)', t, old, best,
                       best < Mission.MAX_RULES and tostring(s.mission.teams[t + 1].text[best + 1]) or 'none left')
             end
@@ -179,7 +179,8 @@ local function passRule(s, team, r)
         local o = s.obj.peds[i]
         local pri, logic = Mission.current(o and o.data.chain[team + 1], o and o.cursor[team])
         if not pri or logic ~= L.GET_AND_DELIVER then
-            if s.members[collector] and s.members[collector].team == team then s:setCollected(i, nil) end
+            local who = s:actorInfo(collector)
+            if who and who.team == team then s:setCollected(i, nil) end
         end
     end
     Rules.recalculate(s)
@@ -226,13 +227,9 @@ end
 
 -- ---- what completes an objective ----------------------------------------------------------------------------
 
+--- Who of the team is on their feet: its players and its bots (server/bots.lua), { {src, ped, bot} }.
 local function memberPeds(s, team)
-    local out = {}
-    for _, src in ipairs(s:teamMembers(team)) do
-        local ped = GetPlayerPed(src)
-        if ped ~= 0 and GetEntityHealth(ped) > 0 then out[#out + 1] = { src = src, ped = ped } end
-    end
-    return out
+    return s:actors(team)
 end
 
 local function flat(a, b)
@@ -388,11 +385,14 @@ local function complete(s, t, r, kind, i, logic)
             return #members > 0
         end
     elseif kind == 'playerRules' then
-        if logic == L.GET_MASKS then                -- theirs: everyone on the team wears a mask
+        if logic == L.GET_MASKS then                -- theirs: everyone on the team wears a mask (its bots too)
             for _, src in ipairs(s:teamMembers(t)) do
                 if not s.members[src].mask then return false end
             end
-            return #s:teamMembers(t) > 0
+            for _, b in pairs(s.bots or {}) do
+                if b.team == t and not b.dead and not b.mask then return false end
+            end
+            return s:teamPlayed(t)
         end
         if logic == L.SCRIPTED_CUTSCENE then
             -- Their scripted cutscene: the camera shots of the cutscene the rule names (the mission's
@@ -408,7 +408,9 @@ local function complete(s, t, r, kind, i, logic)
             o.cutsceneAt = o.cutsceneAt or {}
             if not o.cutsceneAt[t] then
                 o.cutsceneAt[t] = GetGameTimer()
-                for _, m in ipairs(members) do TriggerClientEvent('pd_mission:client:cutscene', m.src, r, index) end
+                for _, m in ipairs(members) do
+                    if not m.bot then TriggerClientEvent('pd_mission:client:cutscene', m.src, r, index) end
+                end
             end
             return GetGameTimer() - o.cutsceneAt[t] > length
         end
@@ -441,7 +443,7 @@ local function complete(s, t, r, kind, i, logic)
         if logic == L.GET_AND_DELIVER then
             if kind == 'peds' then
                 local collector = s.collected[i]
-                if not collector or not s.members[collector] then
+                if not collector or not s:actorInfo(collector) then
                     for _, m in ipairs(members) do
                         if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= COLLECT_RANGE then
                             s:setCollected(i, m.src)
@@ -458,7 +460,7 @@ local function complete(s, t, r, kind, i, logic)
                 -- Picked up by walking into it, carried (hidden, client/tasks.lua) and delivered where its
                 -- carrier stands. A carrier who dies or leaves drops it where they were (Session.setCarried).
                 local carrier = s.carried[i]
-                if not carrier or not s.members[carrier] then
+                if not carrier or not s:actorInfo(carrier) then
                     for _, m in ipairs(members) do
                         if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= PICKUP_RANGE then
                             s:setCarried(i, m.src)
@@ -469,15 +471,14 @@ local function complete(s, t, r, kind, i, logic)
                     end
                     return false
                 end
-                local ped = GetPlayerPed(carrier)
+                local ped = s:actorPed(carrier)
                 return ped ~= 0 and atDrop(s, t, r, ped)
             end
             if kind == 'vehicles' then
                 -- Held by anyone of the run sitting in it (a crew rides together: the Fleeca finale gives the
                 -- Kuruma to both teams), delivered at this team's drop-off.
-                for src in pairs(s.members) do
-                    local ped = GetPlayerPed(src)
-                    if ped ~= 0 and GetVehiclePedIsIn(ped, false) == e then
+                for _, a in ipairs(s:actors()) do
+                    if GetVehiclePedIsIn(a.ped, false) == e then
                         Rules.midpoint(s, t, r)
                         return atDrop(s, t, r, e)
                     end
@@ -531,7 +532,13 @@ function Rules.work(s, src, i, what, kind)
     local key = kind .. i
     s.workBy = s.workBy or {}
     local holder = s.workBy[key]
-    if holder and not s.members[holder] then holder = nil end
+    if holder and not s:actorInfo(holder) then holder = nil end
+    if what == 'start' and holder and holder < 0 and near and not info.dead then
+        -- A player takes the job over from a bot (the bot goes back to covering the crew: server/bots.lua).
+        local b = s.bots and s.bots[holder]
+        if b then b.work = nil end
+        s.workBy[key], holder = nil, nil
+    end
     if what == 'start' then
         -- One player at a time (their iObjHackPart): the answer tells the client to go ahead or not.
         local ok = near and (holder == nil or holder == src) and not info.dead
@@ -636,7 +643,7 @@ local GHOST_MS = 8000               -- how long a team nobody is on takes over a
 function Rules.ghosts(s)
     local waiting, least = true, 1.0
     for t = 0, s.mission.teamCount - 1 do
-        if #s:teamMembers(t) > 0 then
+        if s:teamPlayed(t) then
             local r, tm = s.rule[t], s.mission.teams[t + 1]
             if r < Mission.MAX_RULES then
                 least = math.min(least, r / math.max(tm.rules, 1))
@@ -650,7 +657,7 @@ function Rules.ghosts(s)
     s.ghostAt = s.ghostAt or {}
     for t = 0, s.mission.teamCount - 1 do
         local r, tm = s.rule[t], s.mission.teams[t + 1]
-        if #s:teamMembers(t) == 0 and r >= 0 and r < Mission.MAX_RULES then
+        if not s:teamPlayed(t) and r >= 0 and r < Mission.MAX_RULES then
             if Rules.progressedByOthers(s, t) then
                 s.ghostAt[t] = nil
                 passRule(s, t, r)
@@ -719,14 +726,15 @@ local function hackFindPlayer(s)
     local h = s.hack
     local veh = h.vehicle >= 0 and s:entity('vehicles', h.vehicle)
     if not veh then return end
-    local members = s:memberList()
-    for _, src in ipairs(members) do
-        local info, ped = s.members[src], GetPlayerPed(src)
-        if not info.dead and ped ~= 0 and GetVehiclePedIsIn(ped, false) == veh then
+    local actors = s:actors()
+    -- Players first, then bots (server/bots.lua plays the boards for a bot).
+    table.sort(actors, function(a, b) return (a.bot and 1 or 0) < (b.bot and 1 or 0) end)
+    for _, a in ipairs(actors) do
+        if GetVehiclePedIsIn(a.ped, false) == veh then
             local driver = GetPedInVehicleSeat(veh, -1)
-            if (driver ~= 0 and driver ~= ped) or #members == 1 then
-                h.player, h.state, h.at = src, 'on', GetGameTimer()
-                s:log('the phone hack goes to %s', GetPlayerName(src) or src)
+            if (driver ~= 0 and driver ~= a.ped) or #actors == 1 then
+                h.player, h.state, h.at = a.src, 'on', GetGameTimer()
+                s:log('the phone hack goes to %s', s:actorName(a.src))
                 return s:broadcast()
             end
         end
@@ -762,7 +770,7 @@ local function failChecks(s)
         for i, o in pairs(s.obj[kind]) do
             if entityGone(s, kind, i) and not s.released[kind][i] then
                 for t = 0, s.mission.teamCount - 1 do
-                    if #s:teamMembers(t) > 0 then
+                    if s:teamPlayed(t) then
                         local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
                         if pri and pri < Mission.MAX_RULES and logic ~= L.KILL then
                             s:log('%s %d (needed for rule %d) was destroyed', kind, i, pri)
@@ -779,7 +787,7 @@ local function failChecks(s)
     -- team reaches the entity's removal rule.
     for t = 0, s.mission.teamCount - 1 do
         local list = s.mission.critical and s.mission.critical[t + 1]
-        if list and #s:teamMembers(t) > 0 then
+        if list and s:teamPlayed(t) then
             for kind, entries in pairs(list) do
                 for _, entry in ipairs(entries) do
                     local i, untilRule = entry[1], entry[2]
@@ -801,7 +809,7 @@ function Rules.tick(s)
     if why then return s:finish('failed', why) end
     local anyTeam, allDone = false, true
     for t = 0, s.mission.teamCount - 1 do
-        if #s:teamMembers(t) > 0 then
+        if s:teamPlayed(t) then
             anyTeam = true
             local r = s.rule[t]
             local tm = s.mission.teams[t + 1]

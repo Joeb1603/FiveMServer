@@ -35,7 +35,17 @@ local function members(s)
             if st and st.sid == s.sid then list[#list + 1] = { ped = GetPlayerPed(player), team = st.team or 0, src = src } end
         end
     end
-    table.sort(list, function(a, b) return a.team < b.team end)
+    -- The run's bots are crew in it too (client/bots.lua; never counted for where a player stands after).
+    for _, info in pairs(s.bots or {}) do
+        local ped = info.net and NetworkDoesNetworkIdExist(info.net) and NetworkGetEntityFromNetworkId(info.net)
+        if ped and ped ~= 0 and DoesEntityExist(ped) and not info.dead then
+            list[#list + 1] = { ped = ped, team = info.team or 0, src = math.huge, bot = true }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.team ~= b.team then return a.team < b.team end
+        return (a.bot and 1 or 0) < (b.bot and 1 or 0)
+    end)
     return list
 end
 
@@ -112,6 +122,9 @@ local function play(s, scene)
         while IsCutscenePlaying() and GetGameTimer() - t0 < duration + 5000 and M.state and M.state.sid == s.sid do
             for _, player in ipairs(GetActivePlayers()) do                     -- the real players stay out of the picture
                 if player ~= PlayerId() then SetEntityLocallyInvisible(GetPlayerPed(player)) end
+            end
+            for _, m in ipairs(list) do                                        -- and the bots (their copies play)
+                if m.bot and DoesEntityExist(m.ped) then SetEntityLocallyInvisible(m.ped) end
             end
             HideHudAndRadarThisFrame()
             Wait(0)

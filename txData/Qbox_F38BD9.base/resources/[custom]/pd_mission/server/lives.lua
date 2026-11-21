@@ -26,7 +26,7 @@ end
 
 --- The deaths that count against this member's lives.
 function Lives.used(s, src)
-    local info = s.members[src]
+    local info = s:actorInfo(src)
     if s.mission.livesMode == 'pool' then return s.deaths.all end
     if s.mission.livesMode == 'team' then return s.deaths.team[info.team] or 0 end
     return info.deaths or 0
@@ -34,7 +34,7 @@ end
 
 --- Lives left for this member (-1: unlimited), for the HUD.
 function Lives.left(s, src)
-    local info = s.members[src]
+    local info = s:actorInfo(src)
     if not info then return 0 end
     local lives = Lives.forTeam(s, info.team)
     if lives == UNLIMITED then return UNLIMITED end
@@ -43,7 +43,7 @@ end
 
 --- A member died (their client says so, at most once until they are back on their feet).
 function Lives.died(s, src)
-    local info = s.members[src]
+    local info = s:actorInfo(src)
     if not info or info.dead or s.phase ~= 'running' then return end
     info.dead = true
     for i, collector in pairs(s.collected) do            -- whoever they were bringing along waits for someone else
@@ -54,19 +54,19 @@ function Lives.died(s, src)
     end
     Rules.dropWork(s, src)                               -- and the minigame they were at is free again
     if Lives.left(s, src) == 0 then
-        s:log('%s died with no lives left', GetPlayerName(src) or src)
-        return s:finish('failed', ('%s died'):format(GetPlayerName(src) or 'A player'))
+        s:log('%s died with no lives left', s:actorName(src))
+        return s:finish('failed', ('%s died'):format(s:actorName(src)))
     end
     info.deaths = (info.deaths or 0) + 1
     s.deaths.all = s.deaths.all + 1
     s.deaths.team[info.team] = (s.deaths.team[info.team] or 0) + 1
-    s:log('%s died: respawning (%d lives left)', GetPlayerName(src) or src, Lives.left(s, src))
-    TriggerClientEvent('pd_mission:client:respawn', src, s.id)
+    s:log('%s died: respawning (%d lives left)', s:actorName(src), Lives.left(s, src))
+    if src > 0 then TriggerClientEvent('pd_mission:client:respawn', src, s.id) end   -- (a bot: server/bots.lua)
     s:broadcast()
 end
 
 --- The member is back on their feet.
 function Lives.respawned(s, src)
-    local info = s.members[src]
+    local info = s:actorInfo(src)
     if info then info.dead = nil end
 end

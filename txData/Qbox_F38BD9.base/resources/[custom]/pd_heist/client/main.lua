@@ -80,11 +80,15 @@ local function locate()
     return locates[state.property]
 end
 
+-- Bots for the roles nobody in the apartment takes (pd_mission's bots): on unless the leader turns them off.
+local BOTS = { 'Fill empty roles', 'None' }
+local botsChoice = 1
+
 local function launch(root, difficulty)
     open = false
     DoScreenFadeOut(500)
     while not IsScreenFadedOut() do Wait(0) end
-    local ok, why = lib.callback.await('pd_heist:launch', false, root, difficulty)
+    local ok, why = lib.callback.await('pd_heist:launch', false, root, difficulty, botsChoice == 1)
     if not ok then
         DoScreenFadeIn(500)
         lib.notify({ type = 'error', description = why or 'The heist could not start.' })
@@ -102,6 +106,9 @@ local function showBoard()
     local crew = {}
     for _, member in ipairs(board.crew) do crew[#crew + 1] = member.name end
     options[#options + 1] = { label = ('Crew in the apartment: %s'):format(table.concat(crew, ', ')), close = false }
+    options[#options + 1] = { label = 'Bots', values = BOTS, defaultIndex = botsChoice,
+                              description = 'Crew members the game plays, in the roles nobody here takes' }
+    local botsRow = #options
     options[#options + 1] = { label = board.paid and 'Setup cost: paid' or ('Setup cost: $%d (taken when you start the first mission)'):format(board.fee),
                               close = false }
     for _, setup in ipairs(board.setups) do
@@ -112,7 +119,10 @@ local function showBoard()
                                       .. (' (take $%d)'):format(board.take), values = DIFFICULTIES, defaultIndex = 2 }
     missions[#options] = board.finale.root
     lib.registerMenu({ id = 'pd_heist_board', title = board.name, position = 'top-left', options = options,
-                       onClose = function() open = false end },
+                       onClose = function() open = false end,
+                       onSideScroll = function(selected, scrollIndex)
+                           if selected == botsRow then botsChoice = scrollIndex end
+                       end },
         function(selected, scrollIndex)
             local root = missions[selected]
             if not root then return end
