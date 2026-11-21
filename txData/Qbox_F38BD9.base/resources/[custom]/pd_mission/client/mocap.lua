@@ -88,7 +88,8 @@ local function play(s, scene)
         last.state, last.duration = IsCutscenePlaying() and 'playing' or 'did not start', GetCutsceneTotalDuration()
         fade(false)
         local t0, duration = GetGameTimer(), GetCutsceneTotalDuration()
-        while IsCutscenePlaying() and GetGameTimer() - t0 < duration + 5000 do
+        -- (cut short if the run closes meanwhile: a dev end, the last member leaving)
+        while IsCutscenePlaying() and GetGameTimer() - t0 < duration + 5000 and M.state and M.state.sid == s.sid do
             for _, player in ipairs(GetActivePlayers()) do                     -- the real players stay out of the picture
                 if player ~= PlayerId() then SetEntityLocallyInvisible(GetPlayerPed(player)) end
             end
