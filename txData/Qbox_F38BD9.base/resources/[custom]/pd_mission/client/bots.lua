@@ -13,8 +13,11 @@ local LAW = { joaat('COP'), joaat('ARMY'), joaat('SECURITY_GUARD') }
 SetRelationshipBetweenGroups(0, CREW, PLAYER)
 SetRelationshipBetweenGroups(0, PLAYER, CREW)
 SetRelationshipBetweenGroups(0, CREW, CREW)
--- The mission's ped groups (client/peds.lua) take the crew as they take the players.
-for name, level in pairs({ PD_MISSION_LIKE = 1, PD_MISSION_DISLIKE = 4, PD_MISSION_HATE = 5 }) do
+-- The mission's ped groups (client/peds.lua): friends and enemies take the crew as they take the players. The
+-- wary ones ("dislike": the Kuruma's gang, the bank staff) respect it: GTA has them fight a disliked NPC that walks
+-- in armed (found 2026-11-21: the gang shot the bot three times over at the garage). Once the alarm is up
+-- client/peds.lua moves them into the hate group.
+for name, level in pairs({ PD_MISSION_LIKE = 1, PD_MISSION_DISLIKE = 1, PD_MISSION_HATE = 5 }) do
     SetRelationshipBetweenGroups(level, joaat(name), CREW)
     SetRelationshipBetweenGroups(level, CREW, joaat(name))
 end
@@ -189,12 +192,17 @@ local yielded = {}                     -- ped -> when it last gave the wheel up 
 --- won't start a player's entry while a friendly ped that can't be dragged out sits at the wheel: F does nothing,
 --- found 2026-11-21. So the bot moves over as the player reaches the door.)
 local function playerTakingWheel(veh)
-    local door = GetEntryPositionOfDoor(veh, 0)
+    local door, rear = GetEntryPositionOfDoor(veh, 0), GetEntryPositionOfDoor(veh, 2)
+    local hasRear = GetVehicleMaxNumberOfPassengers(veh) > 1
     local stopped = GetEntitySpeed(veh) < 2.0
     for _, player in ipairs(GetActivePlayers()) do
         local pp = GetPlayerPed(player)
         if GetVehiclePedIsTryingToEnter(pp) == veh and GetSeatPedIsTryingToEnter(pp) == -1 then return true end
-        if stopped and not IsPedInAnyVehicle(pp, false) and not IsPedDeadOrDying(pp, true) and #(GetEntityCoords(pp) - door) < 2.2 then
+        local at = GetEntityCoords(pp)
+        local d0 = #(at - door)
+        -- at the driver's door, not the one behind it (found 2026-11-21: a player at the rear door got the wheel)
+        if stopped and not IsPedInAnyVehicle(pp, false) and not IsPedDeadOrDying(pp, true) and d0 < 1.8
+           and (not hasRear or d0 < #(at - rear)) then
             return true
         end
     end
@@ -220,9 +228,16 @@ local function enter(ped, veh, driver, x)
         end
         return false
     end
-    if x.issued ~= ('enter%d:%d'):format(veh, seat) or stuck(x, ped, 9000) then
+    local key = ('enter%d:%d'):format(veh, seat)
+    local stuckNow = x.issued == key and stuck(x, ped, 6000)
+    if x.issued ~= key or stuckNow then
         unstick(x)
-        TaskEnterVehicle(ped, veh, 20000, seat, 2.0, 1, 0)
+        -- Held up on the way in (found 2026-11-21: the Kuruma's gang standing round the car kept the bot 4 m from
+        -- its door, trying for minutes): after two tries it is put in its seat, out of sight if it can be,
+        -- after a third whatever.
+        x.enterTries = x.issued == key and (x.enterTries or 0) + 1 or 0
+        local warp = x.enterTries >= 3 or (x.enterTries >= 2 and not IsEntityOnScreen(ped))
+        TaskEnterVehicle(ped, veh, 20000, seat, 2.0, warp and 16 or 1, 0)
         x.issued = ('enter%d:%d'):format(veh, seat)
     end
     return false
@@ -248,6 +263,13 @@ local function takeWheel(ped, veh, x)
         TaskLeaveVehicle(ped, veh, 0)
         x.issued = nil
     end
+end
+
+local UNARMED = joaat('WEAPON_UNARMED')
+
+--- Guns away until there is something to shoot (a crew walking in with rifles out sets the wary off).
+local function holster(ped)
+    if GetSelectedPedWeapon(ped) ~= UNARMED and not IsPedInCombat(ped, 0) then SetCurrentPedWeapon(ped, UNARMED, true) end
 end
 
 local function weaponFor(ped)
@@ -411,13 +433,18 @@ function A.drive(ped, it, x)
     local to = vec(it.to)
     local p = GetEntityCoords(veh)
     local d = flat(p, to)
-    if d <= math.max(it.radius or 4.0, 3.0) then return brake(ped, veh, x) end
+    -- The target's height: its own (the ground under it from above can be a bridge over it), but under a vehicle
+    -- drop-off (it.flat: the Cargobob 15 m over its field) the ground there.
+    local tz = it.flat and ground(to) or to.z
+    -- there on the map and at its height (not on a bridge over it); a vehicle drop-off on the map only
+    if d <= math.max(it.radius or 4.0, 3.0) and (it.flat or math.abs(p.z - tz) < 4.0) then return brake(ped, veh, x) end
     if x.reverseUntil then
         if now() < x.reverseUntil then return end
         x.reverseUntil, x.phase = nil, nil
         unstick(x)
     end
     if x.phase and x.phase ~= 'brake' and GetEntitySpeed(veh) < 1.0 and stuck(x, veh, 4000) then
+        if x.phase == 'road' then x.roadStuck = (x.roadStuck or 0) + 1 end
         TaskVehicleTempAction(ped, veh, 28, 1500)      -- back off and try again
         x.reverseUntil = now() + 1600
         return
@@ -428,15 +455,30 @@ function A.drive(ped, it, x)
         local found, node = GetClosestVehicleNode(to.x, to.y, to.z, 1, 3.0, 0)
         x.offRoad, x.offRoadFor = not found or flat(node, to) > 30.0, it.seq
     end
-    local directFrom = x.offRoad and 300.0 or 90.0
-    local phase = d > directFrom and 'far' or d > 30.0 and 'near' or 'close'
+    -- Straight at it only where the roads don't go (the Cargobob's field), or for the last 12 m on its level:
+    -- toward a target the roads reach, twice the straight line went off a bridge's end into the parapet above
+    -- it (found 2026-11-21 at Lester's factory). Elsewhere GTA's own driving finds the way in.
+    local rise = math.abs(p.z - tz)
+    local phase
+    if x.offRoad and d <= 300.0 and rise < 6.0 then
+        phase = d > 30.0 and 'near' or 'close'
+    elseif d <= 12.0 and rise < 2.5 then
+        phase = 'close'
+    elseif (x.roadStuck or 0) >= 2 and d <= 40.0 and rise < 3.0 then
+        phase = 'near'                                 -- the road driving gave up short of it (a yard's gate)
+    else
+        phase = d > 90.0 and 'far' or 'road'
+    end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
         if phase == 'far' then
             TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, SPEED_ROAD, STYLE_ROAD, 20.0)
             x.retaskAt = now() + 30000
+        elseif phase == 'road' then
+            TaskVehicleDriveToCoord(ped, veh, to.x, to.y, tz, 8.0, 0, GetEntityModel(veh), STYLE_ROAD, 2.0, 0.0)
+            x.retaskAt = now() + 8000
         else
-            local z = ground(to)
+            local z = tz
             TaskVehicleDriveToCoord(ped, veh, to.x, to.y, z, phase == 'near' and (d > 90.0 and 20.0 or 14.0) or 6.0, 0, GetEntityModel(veh), STYLE_DIRECT,
                                     math.max((it.radius or 4.0) * 0.5, 1.5), 0.0)
             x.retaskAt = now() + 5000
@@ -758,6 +800,7 @@ local function body(ped, bag)
         x.fighting, x.calmAt, x.issued = nil, nil, nil
         ClearPedTasks(ped)
     end
+    if it.act ~= 'shoot' and it.act ~= 'fight' and it.act ~= 'crowd' then holster(ped) end
     local fn = A[it.act]
     if fn then fn(ped, it, x) end
 end

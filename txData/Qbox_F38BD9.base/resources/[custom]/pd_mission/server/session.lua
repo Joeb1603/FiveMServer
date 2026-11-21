@@ -45,9 +45,22 @@ function Session.start(root, members, opts)
                              midpoint = {}, losing = {}, wantedSeen = {}, carried = {}, extras = {} }, Session)
     nextId = nextId + 1
     Sessions[s.id] = s
-    for n, src in ipairs(members) do
-        local team = opts and opts.teams and opts.teams[src] or (n - 1) % m.teamCount
-        s:addMember(src, math.max(0, math.min(team, m.teamCount - 1)))
+    -- Players fill the teams in turn (the first on team 0, the next on team 1...), passing over a team that already
+    -- has its crew size (their iNumPlayersPerTeam: the Prison Break plane's one pilot).
+    local per, onTeam, nextTeam = m.players and m.players.perTeam or {}, {}, 0
+    for _, src in ipairs(members) do
+        local team = opts and opts.teams and opts.teams[src]
+        if not team then
+            for _ = 1, m.teamCount do
+                local t = nextTeam
+                nextTeam = (nextTeam + 1) % m.teamCount
+                if (onTeam[t] or 0) < math.max(per[t + 1] or 1, 1) then team = t break end
+            end
+            team = team or 0
+        end
+        team = math.max(0, math.min(team, m.teamCount - 1))
+        onTeam[team] = (onTeam[team] or 0) + 1
+        s:addMember(src, team)
     end
     Rules.init(s)
     log(s, 'started in bucket %d with %d player(s)', bucket, #members)

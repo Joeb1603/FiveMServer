@@ -137,7 +137,7 @@ function Bots.spawn(s, b, at)
     SetEntityRoutingBucket(ped, s.bucket)
     SetEntityOrphanMode(ped, 2)
     SetEntityDistanceCullingRadius(ped, CULL_RADIUS)
-    for _, w in ipairs(WEAPONS) do GiveWeaponToPed(ped, w, 9999, false, w == WEAPONS[1]) end
+    for _, w in ipairs(WEAPONS) do GiveWeaponToPed(ped, w, 9999, false, false) end     -- (holstered: client/bots.lua)
     b.ped, b.bornAt = ped, GetGameTimer()
     b.look = b.look or look(b)
     b.look.mask = b.mask == true
@@ -162,7 +162,7 @@ function Bots.add(s, team, at)
     return b
 end
 
---- Bots for the run. `want`: 'fill' (one on each team no player is on), a number (that many more, on the teams
+--- Bots for the run. `want`: 'fill' (each team up to its crew size), a number (that many more, on the teams
 --- with the fewest), or { [team] = count }.
 function Bots.fill(s, want)
     if not want then return end
@@ -170,8 +170,11 @@ function Bots.fill(s, want)
     for t = 0, s.mission.teamCount - 1 do count[t] = #s:teamMembers(t) end
     local plan = {}
     if want == 'fill' or want == true then
+        -- Every team up to its crew size in their file (iNumPlayersPerTeam: the Fleeca setups two on one team, the
+        -- finale one on each; the later heists four), at least one each.
+        local per = s.mission.players and s.mission.players.perTeam or {}
         for t = 0, s.mission.teamCount - 1 do
-            if count[t] == 0 then plan[#plan + 1] = t end
+            for _ = count[t] + 1, math.max(per[t + 1] or 1, 1) do plan[#plan + 1] = t end
         end
     elseif type(want) == 'number' then
         for _ = 1, math.min(want, 8) do
@@ -214,7 +217,16 @@ function Bots.died(s, b)
     if b.dead then return end
     b.deadAt = GetGameTimer()
     local at = b.ped and DoesEntityExist(b.ped) and GetEntityCoords(b.ped)
-    s:log('bot %d (%s) died', b.id, b.name)
+    -- What killed it, for the log (as a player's death says: client/main.lua killer()).
+    local by, how = 0, 0
+    if b.ped and DoesEntityExist(b.ped) then by, how = GetPedSourceOfDeath(b.ped), GetPedCauseOfDeath(b.ped) end
+    local who = 'nothing known'
+    if by ~= 0 and DoesEntityExist(by) then
+        local info = Entity(by).state.pdMission
+        who = IsPedAPlayer(by) and 'a player' or info and ('mission %s %s'):format(info.kind, tostring(info.i))
+              or ('model %d (type %d)'):format(GetEntityModel(by), GetEntityType(by))
+    end
+    s:log('bot %d (%s) died at %s: killed by %s, weapon %d', b.id, b.name, at and ('%.0f,%.0f,%.0f'):format(at.x, at.y, at.z) or '?', who, how)
     stopWork(s, b)
     Lives.died(s, b.id)                                -- a life, as a player's death (or the run fails); sets b.dead
     b.dead = true
@@ -256,8 +268,27 @@ local function placeOf(s, ob)
     return Mission.vec(o.data.pos), (o.data.radius or 3.0) + 0.0
 end
 
---- The rule's drop-off as a point to get to, and how near counts.
-local function dropPoint(s, team)
+--- The nearest point inside an angled area (their IS_ENTITY_IN_ANGLED_AREA: a box from one end's face to the
+--- other's, `width` across) to `from`, a few metres in from its edges, at from's height held inside its z range.
+--- Found 2026-11-21: the Kuruma setup's drop-off is a box 3.5 km wide reaching below the ground, and its centre
+--- (at its lowest z) was a place no road leads to.
+local function intoArea(a, b2, width, from)
+    local dx, dy = b2.x - a.x, b2.y - a.y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.01 then return vector3(a.x, a.y, from.z) end
+    local ux, uy = dx / len, dy / len
+    local nx, ny = -uy, ux
+    local rx, ry = from.x - a.x, from.y - a.y
+    local margin = math.min(4.0, len / 4, width / 4)
+    local t = math.max(margin, math.min(len - margin, rx * ux + ry * uy))
+    local half = width / 2 - margin
+    local c = math.max(-half, math.min(half, rx * nx + ry * ny))
+    local z = math.max(math.min(a.z, b2.z) + 1.0, math.min(math.max(a.z, b2.z) - 1.0, from.z))
+    return vector3(a.x + ux * t + nx * c, a.y + uy * t + ny * c, z)
+end
+
+--- The rule's drop-off as a point to get to (from `from`, the bot's place), and how near counts.
+local function dropPoint(s, team, from)
     local d = Rules.drop(s, team, s.rule[team])
     if not d then return nil end
     if d.type == Mission.DROP.VEHICLE and d.vehicle >= 0 then
@@ -266,7 +297,8 @@ local function dropPoint(s, team)
     end
     if d.garages then return d.garages[1], math.max(d.radius - 2.0, 2.0) end
     if d.type == Mission.DROP.AREA and d.pos and d.pos2 then
-        return vector3((d.pos.x + d.pos2.x) / 2, (d.pos.y + d.pos2.y) / 2, math.min(d.pos.z, d.pos2.z) + 1.0), 2.0
+        local mid = vector3((d.pos.x + d.pos2.x) / 2, (d.pos.y + d.pos2.y) / 2, (d.pos.z + d.pos2.z) / 2)
+        return intoArea(d.pos, d.pos2, d.radius, from or mid), 2.0
     end
     return d.pos, math.max(d.radius * 0.6, 2.0)
 end
@@ -278,8 +310,9 @@ local function heldVehicle(s, e)
     return false
 end
 
---- Where a team's current rule wants it to be (for a bot at the wheel with players aboard): a point and a radius.
-function Bots.target(s, team)
+--- Where a team's current rule wants it to be (for a bot at the wheel with players aboard), seen from `from`: a
+--- point and a radius.
+function Bots.target(s, team, from)
     for _, ob in ipairs(Rules.objectivesFor(s, team)) do
         if not ob.done then
             local logic = ob.logic
@@ -288,7 +321,7 @@ function Bots.target(s, team)
                 local e = s:entity(ob.kind, ob.i)
                 local held = ob.kind == 'vehicles' and e and heldVehicle(s, e)
                     or ob.kind == 'peds' and s.collected[ob.i] ~= nil or ob.kind == 'objects' and s.carried[ob.i] ~= nil
-                if held then return dropPoint(s, team) end
+                if held then return dropPoint(s, team, from) end
                 if e then return GetEntityCoords(e), 4.0 end
             elseif ob.kind ~= 'locations' and ob.kind ~= 'playerRules' and logic ~= L.PROTECT then
                 local e = s:entity(ob.kind, ob.i)
@@ -334,19 +367,23 @@ local function waitingFor(s, veh)
     return false
 end
 
---- Take the wheel of the vehicle the bot sits in (or drives) towards `to`, once the crew is aboard.
-local function driveTo(s, veh, to, radius, ped)
+--- Take the wheel of the vehicle the bot sits in (or drives) towards `to`, once the crew is aboard. Arrived is on
+--- the map and at its height (found 2026-11-21: parked on the bridge straight over Lester's factory yard), but for
+--- `flatOnly` (a vehicle drop-off: the Cargobob hovers 15 m over its field).
+local function driveTo(s, veh, to, radius, ped, flatOnly)
     local p = GetEntityCoords(ped)
-    if flat(p, to) <= math.max(radius, DRIVE_ARRIVE) then return { act = 'park', veh = netOf(veh) } end
+    if flat(p, to) <= math.max(radius, DRIVE_ARRIVE) and (flatOnly or math.abs(p.z - to.z) <= 4.0) then
+        return { act = 'park', veh = netOf(veh) }
+    end
     if waitingFor(s, veh) then return { act = 'park', veh = netOf(veh), waiting = true } end
-    return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius }
+    return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil }
 end
 
 --- The nearest vehicle of the run within `range` with room for one more (the run's own: never a stranger's).
 local function runVehicleNear(s, pos, range)
     local best, bestD
     for i, e in pairs(s.ents.vehicles) do
-        if DoesEntityExist(e) and not s.released.vehicles[i] and GetEntityHealth(e) > 0 then
+        if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > 0 then
             local d = #(GetEntityCoords(e) - pos)
             local d0 = s.mission.vehicles[i + 1]
             if d <= range and d0 and d0.type ~= 'heli' and d0.type ~= 'plane' and (not bestD or d < bestD) then best, bestD = e, d end
@@ -399,12 +436,12 @@ local function withCrew(s, b)
         if aboard and (driver == ped or driver == 0) then
             for _, h in ipairs(humans(s)) do
                 if h.veh == veh then
-                    local to, radius = Bots.target(s, h.team)
-                    if to then return driveTo(s, veh, to, radius, ped) end
+                    local to, radius, flatOnly = Bots.target(s, h.team, GetEntityCoords(ped))
+                    if to then return driveTo(s, veh, to, radius, ped, flatOnly) end
                 end
             end
-            local to, radius = Bots.target(s, b.team)
-            if to then return driveTo(s, veh, to, radius, ped) end
+            local to, radius, flatOnly = Bots.target(s, b.team, GetEntityCoords(ped))
+            if to then return driveTo(s, veh, to, radius, ped, flatOnly) end
             return { act = 'park', veh = netOf(veh) }
         end
         if aboard or driver ~= 0 then return { act = 'ride', veh = netOf(veh), combat = true } end
@@ -475,9 +512,9 @@ local function execute(s, b, ob)
         local veh = GetVehiclePedIsIn(ped, false)
         if veh ~= e then return board(s, e) end
         if logic == L.GO_TO then return withCrew(s, b) end
-        local to, radius = dropPoint(s, team)
+        local to, radius, flatOnly = dropPoint(s, team, me)
         local driver = GetPedInVehicleSeat(e, -1)
-        if to and (driver == ped or driver == 0) then return driveTo(s, e, to, radius, ped) end
+        if to and (driver == ped or driver == 0) then return driveTo(s, e, to, radius, ped, flatOnly) end
         return { act = 'ride', veh = netOf(e), combat = true }
     end
     if logic == L.GET_AND_DELIVER then
@@ -491,7 +528,7 @@ local function execute(s, b, ob)
                 if GetVehiclePedIsIn(ped, false) ~= into then return board(s, into) end
                 return withCrew(s, b)
             end
-            local to, radius = dropPoint(s, team)
+            local to, radius = dropPoint(s, team, me)
             if to then return travel(s, b, to, radius) end
             return withCrew(s, b)
         end

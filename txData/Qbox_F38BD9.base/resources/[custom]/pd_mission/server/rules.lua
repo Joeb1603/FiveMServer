@@ -120,7 +120,10 @@ local function entityGone(s, kind, i)
     if not DoesEntityExist(e) then return true end
     if kind == 'objects' then return s.broken ~= nil and s.broken[i] == true end
     s.alive = s.alive or { peds = {}, vehicles = {} }
-    local hp = GetEntityHealth(e)
+    -- A vehicle is lost when it can't be driven (their IS_ENTITY_DEAD / IS_VEHICLE_DRIVEABLE): its engine's health
+    -- at 0 or below (an exploded one reads -4000). Not its entity health: found 2026-11-21, the armoured Kuruma's
+    -- went to 0 from scrapes with its engine at 99%, and the run failed with the car still driving.
+    local hp = kind == 'vehicles' and GetVehicleEngineHealth(e) or GetEntityHealth(e)
     if hp > 0 then
         s.alive[kind][i] = true
         return false
