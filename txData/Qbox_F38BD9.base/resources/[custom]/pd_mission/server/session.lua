@@ -247,6 +247,8 @@ function Session:snapshot(src)
     end
     local working = {}                       -- 'objects<i>' -> who is at its minigame
     for key, who in pairs(self.workBy or {}) do working[key] = who end
+    local lifted = {}                        -- vehicle index -> the Cargobob (vehicle index) it hangs under
+    for i, by in pairs(self.lifted or {}) do lifted[tostring(i)] = by end
     local near = {}                          -- dialogue triggers somebody has been near
     for i in pairs(self.dialogueNear or {}) do near[#near + 1] = i end
     local midpoints = {}                     -- per team, the rules that reached their midpoint
@@ -261,7 +263,7 @@ function Session:snapshot(src)
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, carried = carried, rules = rules,
-             dialogueNear = near, midpoints = midpoints, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
+             dialogueNear = near, midpoints = midpoints, lifted = lifted, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
@@ -282,6 +284,7 @@ end
 
 local RETRY_MS = 30000              -- how long the leader has to choose a retry after a fail
 local END_MS = 8000                 -- the big message's time before everyone goes back to the shared world
+local END_MOCAP_MS = 90000          -- the longest a passed run waits for its members to watch the end cutscene
 
 --- For whoever started the run (pd_heist pays and keeps progress): once, when it is really over.
 function Session:announce()
@@ -316,9 +319,25 @@ function Session:finish(phase, reason)
         return
     end
     self:broadcast()
-    SetTimeout(END_MS, function()
+    -- A passed mission with an end cutscene stays up until its members have seen it (or for its longest).
+    local wait = END_MS
+    if phase == 'passed' and self.mission.endMocap then
+        wait, self.endSeen = END_MOCAP_MS, {}
+    end
+    SetTimeout(wait, function()
         if (self.attempt or 1) == attempt then self:leave(phase) end
     end)
+end
+
+--- A member's client has played the end cutscene: once all have, the run closes after the big message's time.
+function Session:sawEnd(src)
+    if self.phase ~= 'passed' or not self.endSeen or not self.members[src] then return end
+    self.endSeen[src] = true
+    for member in pairs(self.members) do
+        if not self.endSeen[member] then return end
+    end
+    self.endSeen = nil
+    SetTimeout(END_MS, function() self:leave('passed') end)
 end
 
 --- The leader's answer to a fail: go again from the last checkpoint (or the start), or end it.
@@ -333,7 +352,7 @@ function Session:retry(src, again)
     self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
     self.deaths = { all = 0, team = {} }
     self.broken, self.worked, self.workBy, self.aggro, self.alive = nil, nil, nil, nil, nil
-    self.hack, self.hackResult, self.hackLast, self.dialogueNear = nil, nil, nil, nil
+    self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
     local cp = self.checkpoint or 0
     local from, places = {}, {}
     for src2, info in pairs(self.members) do

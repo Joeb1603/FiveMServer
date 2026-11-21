@@ -76,6 +76,11 @@ RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end
 end)
 
+RegisterNetEvent('pd_mission:server:endSeen', function()
+    local s = sessionOf(source)
+    if s then s:sawEnd(source) end
+end)
+
 RegisterNetEvent('pd_mission:server:dialogueNear', function(i)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.dialogueNear(s, source, i) end

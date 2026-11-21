@@ -123,6 +123,7 @@ class Builder:
                # Their dialogue triggers (Lester's lines, help texts, what starts the phone hack) and the voice of
                # each speaker number of the conversations.
                "speakers": self.speakers(g), "dialogue": self.dialogue(g, len(teams)),
+               "endMocap": self.end_mocap(g),
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
                "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])]}
@@ -179,11 +180,28 @@ class Builder:
                 "cleanupTeam": x["iCleanupTeam"], "cleanupRule": x["iCleanupObjective"], "cleanupRange": x["iCleanupRange"]}
 
     def ped(self, p, extra, teams) -> dict:
-        return {"model": p["mn"], "pos": p["vPos"], "heading": p["fHead"], "weapon": p["gun"],
-                "relation": [p["iTeam"][t] for t in range(teams)], "health": p["iHealth"], "accuracy": p["iAccuracy"],
-                "range": p["fRange"],
-                "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
-                **self.spawn(p)}
+        out = {"model": p["mn"], "pos": p["vPos"], "heading": p["fHead"], "weapon": p["gun"],
+               "relation": [p["iTeam"][t] for t in range(teams)], "health": p["iHealth"], "accuracy": p["iAccuracy"],
+               "range": p["fRange"],
+               "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
+               **self.spawn(p)}
+        # Their goto tasks (sAssociatedGotoTaskData): the places the ped goes to in turn (walking, driving or
+        # flying), each with a wait, a height above the ground to arrive at (aircraft) and a vehicle speed.
+        task = p["sAssociatedGotoTaskData"]
+        points = []
+        for i in range(self.script.enums["MAX_ASSOCIATED_GOTO_TASKS"]):
+            pt = task["sPointData"][i]
+            if any(pt["vPosition"]):
+                points.append({"pos": pt["vPosition"], "wait": pt["iWaitTime"], "height": pt["fCustomArrivalHeight"],
+                               "speed": pt["iVehicleGotoSpeed"]})
+        if points:
+            loop = task["iEntireTaskBitset"][0] >> self.script.enums["ciENTIRE_TASK_BITSET_LOOP_GOTO"] & 1
+            out["route"] = {"points": points, "loop": bool(loop), "activation": p["iActivationRange"]}
+        # Their secondary goto: where the ped goes once a team reaches a rule (the Cargobob flying off).
+        if any(p["vSecondaryVector"]):
+            out["secondary"] = {"team": p["iSecondaryTeam"], "rule": p["iSecondaryObjective"], "pos": p["vSecondaryVector"],
+                                "height": p["fSecondaryVectorGroundHeight"]}
+        return out
 
     def vehicle(self, v, extra, teams) -> dict:
         return {"model": v["mn"], "type": self.vehicle_type(v["mn"]), "pos": v["vPos"], "heading": v["fHead"],
@@ -227,6 +245,26 @@ class Builder:
         return {"model": d["mnDoorModel"], "pos": d["vPos"], "locked": bool(d["bLocked"]), "free": bool(d["bSwingFree"]),
                 "ratio": d["sDoorConfigs"][0]["fOpenRatio"], "team": d["iUpdateTeam"], "rule": d["iUpdateRule"],
                 "freeUpdated": bool(d["bSwingFreeUpdate"]), "ratioUpdated": d["sDoorConfigs"][1]["fOpenRatio"]}
+
+    def end_mocap(self, g):
+        """Their end cutscene: the mocap of the mission whose name ends in _EXT (their exit scenes), with the
+        mission's own entities it takes under their cutscene handles (sEndMocapSceneData: type 0 ped, 1 vehicle,
+        2 object). None for a mission that ends without one."""
+        name = None
+        for i in range(self.script.enums["MAX_MOCAP_CUTSCENES"]):
+            n = g["sMocapCutsceneData"][i]["tlName"] or ""
+            if n.upper().endswith("_EXT"):
+                name = n
+                break
+        if not name:
+            return None
+        entities = []
+        scene = g["sEndMocapSceneData"]
+        for i in range(self.script.enums["FMMC_MAX_CUTSCENE_ENTITIES"]):
+            c = scene["sCutsceneEntities"][i]
+            if c["tlCutsceneHandle"] and c["iType"] in (0, 1, 2) and c["iIndex"] >= 0:
+                entities.append({"handle": c["tlCutsceneHandle"], "type": c["iType"], "index": c["iIndex"]})
+        return {"name": name, "entities": entities}
 
     def speakers(self, g) -> list:
         out = [g["sSpeakers"][i] or "" for i in range(self.script.enums["FMMC_MAX_SPEAKERS"])]

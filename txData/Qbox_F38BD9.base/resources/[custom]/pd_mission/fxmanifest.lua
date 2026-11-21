@@ -23,6 +23,8 @@ client_scripts {
     'client/bars.lua',
     'client/hud.lua',
     'client/peds.lua',
+    'client/routes.lua',
+    'client/mocap.lua',
     'client/respawn.lua',
     'client/tasks.lua',
     'client/police.lua',

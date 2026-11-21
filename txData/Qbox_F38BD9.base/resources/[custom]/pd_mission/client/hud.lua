@@ -194,7 +194,9 @@ CreateThread(function()
             else
                 M.retrySent = nil
             end
-            if s.phase ~= lastPhase then
+            -- (a passed run's end cutscene plays first: client/mocap.lua)
+            local held = s.phase == 'passed' and M.mission and M.mission.endMocap and M.endSceneDone ~= s.sid
+            if s.phase ~= lastPhase and not held then
                 if s.phase == 'passed' then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '')
                 elseif s.phase == 'failed' then bigMessage('~r~MISSION FAILED', s.reason or '') end
                 lastPhase = s.phase

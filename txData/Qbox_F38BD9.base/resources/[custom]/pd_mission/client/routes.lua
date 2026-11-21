@@ -1,0 +1,141 @@
+-- Mission peds that fly a route (their goto tasks, sAssociatedGotoTaskData: the Fleeca finale's Cargobob comes in
+-- over the bridge and then creeps along the road for the Kuruma to drive under), and what a Cargobob does with a
+-- vehicle delivered to it. Run by whichever client owns the pilot; how far along the route it is is on the ped
+-- (state bag pdMissionRoute), so a new owner carries on from there.
+-- Only helicopter pilots for now: peds that walk or drive their routes stay where they are placed (their ped
+-- brain decides when those start, and it isn't built).
+
+local ARRIVE = 18.0                 -- this near a point (on the map) the pilot has arrived
+local ARRIVE_HIGH = 15.0
+local DEFAULT_SPEED = 20.0
+local MISSION_GOTO = 4
+local HANG_UNDER = -6.5             -- a lifted vehicle's place under the Cargobob when it is fixed there by hand
+local ROPE_MS = 4000
+
+local tasked = {}                   -- ped -> the target it was last given (to give a task once, not every look)
+local lifting = {}                  -- vehicle index -> { at, hard } while this client hangs it under the Cargobob
+
+local function fly(ped, heli, to, speed, height)
+    TaskHeliMission(ped, heli, 0, 0, to.x, to.y, to.z, MISSION_GOTO, speed + 0.0, 5.0, -1.0, math.ceil(to.z), math.max(0, math.floor(height + 0.5)),
+                    -1.0, 0)
+    SetPedKeepTask(ped, true)
+end
+
+local function pilot(d, ped, s)
+    local heli = d.vehicle >= 0 and M.entity('vehicles', d.vehicle)
+    if not heli or GetPedInVehicleSeat(heli, -1) ~= ped or IsPedDeadOrDying(ped, true) then return end
+    local bag = Entity(ped).state
+    local at = bag.pdMissionRoute                 -- { n = the point flown to (0-based), since = arrived at (game timer) }
+    local here = GetEntityCoords(heli)
+    -- Their secondary goto: once its team reaches its rule the pilot flies there instead (the Cargobob leaves).
+    local sec = d.secondary
+    local secOn = sec and s.rules and (s.rules[tostring(sec.team)] or -1) >= sec.rule
+    if not at then
+        -- Not started: theirs waits for a player inside the ped's activation range.
+        local range = d.route.activation or 0
+        if range > 0 and #(GetEntityCoords(PlayerPedId()) - here) > range and not secOn then return end
+        at = { n = 0 }
+        bag:set('pdMissionRoute', at, true)
+    end
+    if not Entity(heli).state.pdMissionFlying then
+        Entity(heli).state:set('pdMissionFlying', true, true)
+        FreezeEntityPosition(heli, false)                 -- (client/peds.lua held it in the air until now)
+        SetVehicleEngineOn(heli, true, true, false)
+        SetHeliBladesFullSpeed(heli)
+        SetBlockingOfNonTemporaryEvents(ped, true)
+    end
+    local target, speed, height, key
+    if secOn then
+        target, speed, height, key = Mission.vec(sec.pos), DEFAULT_SPEED, sec.height or 20.0, 'secondary'
+    else
+        local pt = d.route.points[at.n + 1]
+        if not pt then return end
+        target, speed, height, key = Mission.vec(pt.pos), pt.speed > 0 and pt.speed or DEFAULT_SPEED, pt.height or 0.0, at.n
+        local dx, dy = here.x - target.x, here.y - target.y
+        if dx * dx + dy * dy < ARRIVE * ARRIVE and math.abs(here.z - target.z) < ARRIVE_HIGH then
+            -- Arrived: wait there if the point says so, then on to the next (round again if the route loops).
+            if not at.since then
+                at.since = GetGameTimer()
+                bag:set('pdMissionRoute', at, true)
+            end
+            if GetGameTimer() - at.since >= (pt.wait or 0) then
+                local nextN = at.n + 1
+                if nextN >= #d.route.points then nextN = d.route.loop and 0 or nil end
+                if nextN then
+                    at = { n = nextN }
+                    bag:set('pdMissionRoute', at, true)
+                end
+            end
+            return
+        end
+    end
+    if tasked[ped] ~= key then
+        tasked[ped] = key
+        fly(ped, heli, target, speed, height)
+    end
+end
+
+--- A vehicle the server says is lifted is hung under its Cargobob by the client that drives it: their pick-up
+--- magnet takes it (ATTACH_VEHICLE_TO_CARGOBOB); if the rope hasn't got it after a few seconds it is fixed under
+--- the helicopter by hand.
+local function lift(i, by)
+    local car, heli = M.entity('vehicles', i), M.entity('vehicles', by)
+    if not car or not heli then return end
+    if IsEntityAttachedToEntity(car, heli) or IsVehicleAttachedToCargobob(heli, car) then return end
+    local driver = GetPedInVehicleSeat(car, -1)
+    if driver ~= PlayerPedId() and not (driver == 0 and NetworkHasControlOfEntity(car)) then return end
+    if not NetworkHasControlOfEntity(car) then NetworkRequestControlOfEntity(car) end
+    if not NetworkHasControlOfEntity(heli) then NetworkRequestControlOfEntity(heli) end
+    if not NetworkHasControlOfEntity(car) or not NetworkHasControlOfEntity(heli) then return end
+    local l = lifting[i]
+    if not l then
+        l = { at = GetGameTimer() }
+        lifting[i] = l
+        if not DoesCargobobHavePickUpRope(heli) then                 -- their hook on its 4 m rope (the magnet is another mission's)
+            CreatePickUpRopeForCargobob(heli, 0)
+            SetPickupRopeLengthForCargobob(heli, 4.0, 4.0, false)
+        end
+        SetEntityNoCollisionEntity(heli, car, false)
+        AttachVehicleToCargobob(heli, car, -1, 0.0, 0.0, -0.5)
+    elseif not l.hard and GetGameTimer() - l.at > ROPE_MS then
+        l.hard = true
+        AttachEntityToEntity(car, heli, 0, 0.0, 0.0, HANG_UNDER, 0.0, 0.0, 0.0, false, false, true, false, 2, true)
+    end
+end
+
+CreateThread(function()
+    while true do
+        local s = M.state
+        if s and s.phase == 'running' and M.mission then
+            for idx in pairs(s.net.peds) do
+                local i = tonumber(idx)
+                local d = M.mission.peds[i + 1]
+                if d and d.route and d.vehicle >= 0 and (d.seat or -1) == -1 and M.mission.vehicles[d.vehicle + 1]
+                   and M.mission.vehicles[d.vehicle + 1].type == 'heli' then
+                    local ped = M.entity('peds', i)
+                    if ped and NetworkHasControlOfEntity(ped) then pilot(d, ped, s) else tasked[ped or 0] = nil end
+                end
+            end
+            for idx, by in pairs(s.lifted or {}) do lift(tonumber(idx), by) end
+            Wait(400)
+        else
+            tasked, lifting = {}, {}
+            Wait(1000)
+        end
+    end
+end)
+
+exports('devRoutes', function()
+    local out = {}
+    local s = M.state
+    for idx in pairs(s and s.net.peds or {}) do
+        local ped = M.entity('peds', tonumber(idx))
+        local r = ped and Entity(ped).state.pdMissionRoute
+        if r then
+            local veh = GetVehiclePedIsIn(ped, false)
+            out[idx] = { n = r.n, since = r.since, pos = GetEntityCoords(ped), speed = veh ~= 0 and GetEntitySpeed(veh) or 0.0,
+                         owned = NetworkHasControlOfEntity(ped) and true or false }
+        end
+    end
+    return { routes = out, lifted = s and s.lifted, lifting = lifting }
+end)

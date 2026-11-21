@@ -93,7 +93,7 @@ end
 --- (the Fleeca finale's Cargobob, which their pilot holds over the road).
 local function hover(v, i)
     local d = M.mission and M.mission.vehicles[i + 1]
-    if not d or d.type ~= 'heli' or Entity(v).state.pdMissionHover then return end
+    if not d or d.type ~= 'heli' or Entity(v).state.pdMissionHover or Entity(v).state.pdMissionFlying then return end
     local found, ground = GetGroundZFor_3dCoord(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 0.0, false)
     if found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
     FreezeEntityPosition(v, true)

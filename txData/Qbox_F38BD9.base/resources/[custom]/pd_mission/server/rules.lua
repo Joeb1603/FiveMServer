@@ -293,13 +293,26 @@ function Rules.dropFor(s, team)
     return out
 end
 
+local CARGOBOBS = { [joaat('cargobob')] = true, [joaat('cargobob2')] = true, [joaat('cargobob3')] = true, [joaat('cargobob4')] = true }
+
 local function atDrop(s, team, r, entity)
     local d = Rules.drop(s, team, r)
     if not d then return false end
     if d.type == Mission.DROP.VEHICLE and GetEntityType(entity) == 2 then
         -- A vehicle delivered to a vehicle (the Fleeca finale's Kuruma to the Cargobob): under or beside it.
         local to = d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
-        return to ~= nil and to ~= false and flat(GetEntityCoords(entity), GetEntityCoords(to)) <= math.max(d.radius, VEHICLE_DROP_RANGE)
+        local there = to ~= nil and to ~= false and flat(GetEntityCoords(entity), GetEntityCoords(to)) <= math.max(d.radius, VEHICLE_DROP_RANGE)
+        -- Delivered to a Cargobob it is lifted: the clients hang it under the helicopter (the state's `lifted`).
+        if there and CARGOBOBS[GetEntityModel(to)] then
+            local info = Entity(entity).state.pdMission
+            s.lifted = s.lifted or {}
+            if info and info.kind == 'vehicles' and s.lifted[info.i] ~= d.vehicle then
+                s.lifted[info.i] = d.vehicle
+                s:log('vehicle %d is lifted by the Cargobob (vehicle %d)', info.i, d.vehicle)
+                s:broadcast()
+            end
+        end
+        return there
     end
     if d.type == Mission.DROP.VEHICLE then
         local veh = GetVehiclePedIsIn(entity, false)
