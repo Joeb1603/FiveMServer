@@ -394,7 +394,11 @@ end
 --- `flatOnly` (a vehicle drop-off: the Cargobob hovers 15 m over its field).
 local function driveTo(s, veh, to, radius, ped, flatOnly)
     local p = GetEntityCoords(ped)
-    if flat(p, to) <= math.max(radius, DRIVE_ARRIVE) and (flatOnly or math.abs(p.z - to.z) <= 4.0) then
+    -- An aircraft is there inside the drop-off's own cylinder (Rules atDrop: as tall as it is wide), so a small
+    -- one on a runway means landed and a wide one in the sky (the Prison Break skydive: 320 m) is flown into.
+    local air = GetVehicleType(veh) == 'plane' or GetVehicleType(veh) == 'heli'
+    local high = air and math.max(radius, 4.0) or 4.0
+    if flat(p, to) <= math.max(radius, DRIVE_ARRIVE) and (flatOnly or math.abs(p.z - to.z) <= high) then
         return { act = 'park', veh = netOf(veh) }
     end
     if waitingFor(s, veh) then return { act = 'park', veh = netOf(veh), waiting = true } end
@@ -684,6 +688,13 @@ local function execute(s, b, ob)
         return { act = 'work', target = netOf(e), at = plain(pos), game = game, kind = kind, i = i }
     end
     if logic == L.PHOTO then return { act = 'photo', target = netOf(e), at = plain(pos) } end
+    -- Protecting a vehicle from the controls of a helicopter (the Prison Break Buzzard over the Velum): escort it.
+    if logic == L.PROTECT and kind == 'vehicles' then
+        local veh = GetVehiclePedIsIn(ped, false)
+        if veh ~= 0 and veh ~= e and GetPedInVehicleSeat(veh, -1) == ped and GetVehicleType(veh) == 'heli' then
+            return { act = 'escort', veh = netOf(veh), target = netOf(e) }
+        end
+    end
     return withCrew(s, b)
 end
 
@@ -886,8 +897,8 @@ end
 
 -- ---- what bots can't do yet, per role (the planning board warns of it) ---------------------------------------
 
---- Per team (1-based): { heli = true, plane = true (an aircraft the team must deliver or get into: a bot may have
---- to fly it, and bots can't), protect = true (something to protect or escort: bots only stay with the crew) }, or false.
+--- Per team (1-based): { protect = true (something to protect or escort: on foot or in a car bots only stay with the
+--- crew; flying a helicopter they escort) }, or false. (Flying itself bots do since 2026-11-22: client/flight.lua.)
 function Bots.weakSpots(m)
     local out = {}
     for t = 1, m.teamCount do
@@ -896,10 +907,6 @@ function Bots.weakSpots(m)
             for _, e in ipairs(m[kind] or {}) do
                 for _, entry in ipairs(e.chain and e.chain[t] or {}) do
                     local logic = entry[2] or 0
-                    if kind == 'vehicles' and (e.type == 'heli' or e.type == 'plane')
-                       and (logic == L.GET_AND_DELIVER or logic == L.GO_TO) then
-                        w[e.type] = true
-                    end
                     if logic == L.PROTECT then w.protect = true end
                 end
             end

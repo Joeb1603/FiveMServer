@@ -204,6 +204,10 @@ local function playerTakingWheel(veh)
     local stopped = GetEntitySpeed(veh) < 2.0
     for _, player in ipairs(GetActivePlayers()) do
         local pp = GetPlayerPed(player)
+        -- (not the watcher of a bots' run, carried along attached to a bot: found 2026-11-22, standing at the
+        -- Velum's door with its pilot, it made the bot swap between the pilot's and a passenger's seat for minutes)
+        local info = Player(GetPlayerServerId(player)).state.pdMission
+        if (info and info.watch) or IsEntityAttached(pp) then goto next end
         if GetVehiclePedIsTryingToEnter(pp) == veh and GetSeatPedIsTryingToEnter(pp) == -1 then return true end
         local at = GetEntityCoords(pp)
         local d0 = #(at - door)
@@ -212,6 +216,7 @@ local function playerTakingWheel(veh)
            and (not hasRear or d0 < #(at - rear)) then
             return true
         end
+        ::next::
     end
     return false
 end
@@ -420,6 +425,7 @@ function A.park(ped, it, x)
     if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x) end
     local driver = GetPedInVehicleSeat(veh, -1)
     if driver == ped then
+        if M.aircraft(veh) then return M.hold(ped, veh, x) end     -- (client/flight.lua)
         if not yieldWheel(ped, veh) then brake(ped, veh, x) end
     elseif driver == 0 then
         -- Waiting with nobody at the wheel: over to it, out of the passenger door's way (found 2026-11-21: the
@@ -440,6 +446,7 @@ function A.drive(ped, it, x)
         return
     end
     if yieldWheel(ped, veh) then return end
+    if M.aircraft(veh) then return M.fly(ped, veh, it, x) end      -- (client/flight.lua)
     local to = vec(it.to)
     local p = GetEntityCoords(veh)
     local d = flat(p, to)
@@ -508,6 +515,15 @@ function A.drive(ped, it, x)
         end
         x.issued = 'drive'
     end
+end
+
+--- A helicopter keeping with the vehicle the bot's team protects (client/flight.lua), else with the crew on foot.
+function A.escort(ped, it, x)
+    local veh, target = entityOf(it.veh), entityOf(it.target)
+    if not veh or not target then return end
+    if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x) end
+    if GetPedInVehicleSeat(veh, -1) ~= ped then return end
+    M.escort(ped, veh, target, x)
 end
 
 --- Lose the cops: away as fast as the car goes, GTA's own wandering escape.
@@ -716,15 +732,27 @@ end
 --- way somewhere is moved along the road network toward it at a car's or a runner's speed, a hop a tick, each on
 --- the nearest road node ahead (straight on where there is none), held still in between. GTA streams no collision
 --- that far from every player, so its own driving can't run there (found 2026-11-21: the Kuruma froze 4 km out).
-local HOP_SPEED = { car = 24.0, foot = 5.5 }
+local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0 }
+local AIR_HOP_HEIGHT = 150.0                -- an aircraft travelling off-screen keeps this far over the ground
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
 
-local function hop(e, to, speed)
+local function hop(e, to, speed, air)
     local p = GetEntityCoords(e)
     local step = speed * TICK_MS / 1000
     local left = #(vector2(p.x, p.y) - vector2(to.x, to.y))
     if left <= step then
         SetEntityCoords(e, to.x, to.y, to.z, false, false, false, false)
+        return
+    end
+    if air then
+        -- An aircraft: straight there over the ground (ours: a plane or helicopter no client sees is put along its
+        -- way as a car is along the roads), coming down to the target's height over its last stretch.
+        local dir = vector3(to.x - p.x, to.y - p.y, 0.0) / left
+        local at = p + dir * step
+        local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, 1000.0, false)
+        local z = math.max((ok and gz or at.z) + AIR_HOP_HEIGHT * math.min(1.0, left / 1500.0), to.z)
+        SetEntityCoords(e, at.x, at.y, z, false, false, false, false)
+        SetEntityHeading(e, GetHeadingFromVector_2d(dir.x, dir.y))
         return
     end
     local best, heading
@@ -736,9 +764,14 @@ local function hop(e, to, speed)
         end
     end
     if not best then
+        -- No road near (an airfield, a field): a straight step, on the ground under it. (Found 2026-11-22: the
+        -- road node's +0.3 m was added to these steps too, four times a second, and the Plane setup's ground team,
+        -- frozen off-screen, rose 100 m over McKenzie Field and fell to their deaths when let go.)
         local dir = vector3(to.x - p.x, to.y - p.y, 0.0)
         dir = dir / math.max(#dir, 0.01)
         best = p + dir * step
+        local ok, gz = GetGroundZFor_3dCoord(best.x, best.y, best.z + 5.0, false)
+        best = vector3(best.x, best.y, (ok and gz or best.z) - 0.3)
         heading = GetHeadingFromVector_2d(dir.x, dir.y)
     else
         -- the node's heading may point either way along the road: the one toward where it is going
@@ -752,7 +785,9 @@ end
 --- Where the intent takes the bot (for the off-screen hops), and how: by car or on foot. Nil when it stays put.
 local function farGoal(ped, it)
     local veh = GetVehiclePedIsIn(ped, false)
-    if (it.act == 'drive' or it.act == 'move') and it.to then return vec(it.to), veh ~= 0 and 'car' or 'foot' end
+    if (it.act == 'drive' or it.act == 'move') and it.to then
+        return vec(it.to), veh ~= 0 and (M.aircraft(veh) and 'air' or 'car') or 'foot'
+    end
     if it.act == 'enter' or it.act == 'ride' or it.act == 'park' then
         local v = entityOf(it.veh)
         if v and veh ~= v then return GetEntityCoords(v), 'foot', v end
@@ -797,7 +832,7 @@ function grounded(ped, x, it)
                 if GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') then seat = -1 end
                 if seat then SetPedIntoVehicle(ped, v, seat) end
             else
-                hop(e, to, HOP_SPEED[how])
+                hop(e, to, HOP_SPEED[how], how == 'air')
             end
         end
         return false

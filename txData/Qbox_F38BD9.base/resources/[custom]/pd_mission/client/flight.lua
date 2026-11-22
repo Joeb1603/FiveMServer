@@ -1,0 +1,336 @@
+-- A bot at the controls of a plane or helicopter (ours: Online has no bots; Joe's decision that a bot can fill any
+-- role). client/bots.lua's drive and park acts hand an aircraft over to this. The game's own flying tasks do the
+-- flying, as Rockstar's scripts use them: TASK_PLANE_MISSION and TASK_HELI_MISSION to a point, TASK_PLANE_LAND
+-- between a runway's two ends (their runways, below), TASK_PLANE_TAXI on the ground. A target on the ground is
+-- landed at; one in the air is flown to.
+--   A plane on the ground far from its target taxis to the nearest runway's end, lines up and takes off along it,
+--   climbs, cruises, lands on the runway nearest the target and taxis to it.
+--   A helicopter climbs, flies over, and lands on the spot (their HF_LandOnArrival), or hovers at an airborne one.
+
+local MISSION_GOTO, MISSION_ESCORT_REAR, MISSION_LAND = 4, 12, 19       -- their VEHICLE_MISSION
+local HF_LandOnArrival, HF_MaintainHeightAboveTerrain = 32, 4096       -- their HELIMODE
+
+-- Runways from their scripts, each touchdown end first: LSIA's two (net_gang_boss.sch), Sandy Shores' (the AI tests'
+-- gtest_airplane.sc), McKenzie Field's (Trevor2.sc). A plane lands between the two ends, from whichever is nearer.
+local RUNWAYS = {
+    { name = 'LSIA',         a = vector3(-804.025, -3345.826, 12.614), b = vector3(-1743.819, -2815.538, 13.9) },
+    { name = 'LSIA (short)', a = vector3(-1272.944, -2162.101, 12.445), b = vector3(-1622.164, -2778.220, 13.9) },
+    { name = 'Sandy Shores', a = vector3(1061.6, 3071.7, 41.0), b = vector3(1703.5, 3261.8, 40.9) },
+    { name = 'McKenzie',     a = vector3(1917.368, 4707.804, 40.192), b = vector3(2001.851, 4746.581, 40.060) },
+}
+
+local LAND_HEIGHT = 15.0            -- a target this near the ground is landed at
+local LAND_RADIUS = 80.0            -- ... unless it may be reached from further off than this (the skydive point: 320)
+local CRUISE_HEIGHT = 180.0         -- a plane's height over the ground on the way
+local PLANE_SPEED, HELI_SPEED = 60.0, 40.0
+local APPROACH = 2000.0             -- a landing plane lines up this far out on the runway's centreline
+local APPROACH_NEAR = 400.0         -- ... and starts the landing within this of that point
+local APPROACH_HEIGHT = 150.0
+local CRUISE_ALTITUDE = 450.0       -- a plane's height on the way (over the sea's level), until LOW_FROM out
+local LOW_FROM = 5000.0
+local TERRAIN_CLEAR = 150.0         -- at least this over the highest ground on the way
+local TAXI_SPEED = 10.0
+local RETASK_MS = 15000
+
+local function now() return GetGameTimer() end
+local function vec(t) return vector3(t[1] + 0.0, t[2] + 0.0, t[3] + 0.0) end
+local function flat(a, b) return #(vector2(a.x, a.y) - vector2(b.x, b.y)) end
+
+local function groundAt(p)
+    local ok, z = GetGroundZFor_3dCoord(p.x, p.y, p.z + 50.0, false)
+    return ok and z or p.z
+end
+
+function M.aircraft(veh)
+    local model = GetEntityModel(veh)
+    if IsThisModelAPlane(model) then return 'plane' end
+    if IsThisModelAHeli(model) then return 'heli' end
+end
+
+--- The highest ground (GTA's heightmap, known everywhere, unlike the ground probe that needs the place streamed in)
+--- on the straight line from a to b, sampled every 150 m.
+local function terrainMax(a, b)
+    local d = flat(a, b)
+    local n = math.max(1, math.ceil(d / 150.0))
+    local top = -100.0
+    for i = 0, n do
+        local q = a + (b - a) * (i / n)
+        top = math.max(top, GetHeightmapTopZForPosition(q.x, q.y))
+    end
+    return top
+end
+
+local function nearestRunway(p)
+    local best, bestD
+    for _, r in ipairs(RUNWAYS) do
+        local d = flat(p, (r.a + r.b) / 2)
+        if not bestD or d < bestD then best, bestD = r, d end
+    end
+    return best, bestD
+end
+
+--- How far from the runway's line (on the map), and how far along it from a (0 to 1 inside it).
+local function onRunway(r, p)
+    local ab = r.b - r.a
+    local len2 = ab.x * ab.x + ab.y * ab.y
+    local t = ((p.x - r.a.x) * ab.x + (p.y - r.a.y) * ab.y) / len2
+    local q = r.a + ab * math.max(0.0, math.min(1.0, t))
+    return flat(p, q), t
+end
+
+local DF_ForceStraightLine, DF_PreferNavmeshRoute = 16777216, 4194304
+local DF_TAXI = DF_PreferNavmeshRoute | 8 | 32 | 16           -- (and steer round stationary cars, objects and peds)
+
+--- On the ground at taxi speed, by the navmesh round what is in the way. Their TASK_PLANE_TAXI didn't move the Velum
+--- out of McKenzie Field's hangar at all (found 2026-11-22: it stood 6 m in, at 0 m/s, for minutes), and a straight
+--- line taxied it into an LSIA hangar's back wall (wrecked); the game's drive task does move a plane on the ground.
+local function taxi(ped, veh, to, straight)
+    TaskVehicleDriveToCoord(ped, veh, to.x, to.y, to.z, TAXI_SPEED, 0, GetEntityModel(veh), straight and DF_ForceStraightLine or DF_TAXI, 6.0, 0.0)
+end
+
+--- The last stretch on the ground, by script: none of the game's own taxiing moves a plane here (found 2026-11-22:
+--- TASK_PLANE_TAXI and a vehicle mission in DF_PlaneTaxiMode left the Velum standing on LSIA's apron, the drive task
+--- took off with it). Turned toward the spot at most 15 degrees a look and rolled at taxi speed while three probes
+--- 16 m ahead (the nose and both wingtips) are clear; blocked, it turns off 60 degrees one way, then the other.
+local TAXI_ROLL = 6.0
+local PROBE_AHEAD, WING = 16.0, 7.0
+
+--- Is the way along `heading` clear for the plane (three probes from its nose and wingtips, PROBE_AHEAD long)?
+local function clearAlong(veh, heading)
+    local p = GetEntityCoords(veh)
+    local r = math.rad(heading)
+    local fx, fy = -math.sin(r), math.cos(r)                -- (GTA's heading: 0 is north, turning left)
+    local sx, sy = fy, -fx
+    for _, side in ipairs({ -WING, 0.0, WING }) do
+        local a = vector3(p.x + sx * side + fx * 4.0, p.y + sy * side + fy * 4.0, p.z + 0.6)
+        local b = vector3(a.x + fx * PROBE_AHEAD, a.y + fy * PROBE_AHEAD, a.z)
+        local ray = StartExpensiveSynchronousShapeTestLosProbe(a.x, a.y, a.z, b.x, b.y, b.z, 1 | 16, veh, 7)
+        local _, hit = GetShapeTestResult(ray)
+        if hit == 1 then return false end
+    end
+    return true
+end
+
+local function scriptTaxi(ped, veh, to, x)
+    if not NetworkHasControlOfEntity(veh) then return end
+    if x.flyPhase ~= 'roll' then
+        x.flyPhase, x.flyAt, x.detour, x.detourUntil, x.side = 'roll', now(), nil, 0, 1.0
+        TaskVehicleTempAction(ped, veh, 1, 1000000)            -- (the pilot holds still; the script steers)
+    end
+    local p = GetEntityCoords(veh)
+    local toward = GetHeadingFromVector_2d(to.x - p.x, to.y - p.y)
+    local want = x.detour and now() < x.detourUntil and x.detour or toward
+    if not clearAlong(veh, want) then
+        -- Blocked: the first clear heading turning away on its own side (30 degrees at a time), for 1.5 s; it
+        -- follows the wall round (to a hangar's door).
+        want = nil
+        for _, sign in ipairs({ x.side, -x.side }) do
+            for step = 1, 6 do
+                local h = toward + sign * step * 30.0
+                if clearAlong(veh, h) then want = h break end
+            end
+            if want then
+                if sign ~= x.side then x.side = sign end        -- (boxed in on its side: the other way round)
+                break
+            end
+        end
+        if not want then SetVehicleForwardSpeed(veh, 0.0) return end
+        x.detour, x.detourUntil = want, now() + 1500
+    end
+    if want ~= toward and clearAlong(veh, toward) then want = toward end   -- round the corner as soon as it's clear
+    local h = GetEntityHeading(veh)
+    local diff = ((want - h + 180.0) % 360.0) - 180.0
+    SetEntityHeading(veh, h + math.max(-20.0, math.min(20.0, diff)))
+    SetVehicleForwardSpeed(veh, math.abs(diff) > 45.0 and 1.5 or math.min(TAXI_ROLL, math.max(2.0, flat(p, to) / 3.0)))
+end
+
+--- A plane on the ground that hasn't moved for 4 s (in a hangar, against a wall): straight ahead 40 m first.
+local function unstickGround(ped, veh, x)
+    if GetEntitySpeed(veh) > 0.5 then x.stillSince = nil return false end
+    x.stillSince = x.stillSince or now()
+    if now() - x.stillSince < 4000 then return false end
+    x.stillSince = nil
+    local ahead = GetOffsetFromEntityInWorldCoords(veh, 0.0, 40.0, 0.0)
+    taxi(ped, veh, ahead, true)
+    x.flyPhase, x.flyAt = 'out ahead', now()
+    return true
+end
+
+local function task(x, phase, fn)
+    if x.flyPhase == phase and x.flyAt and now() - x.flyAt < RETASK_MS then return end
+    x.flyPhase, x.flyAt = phase, now()
+    fn()
+end
+
+local function planeFly(ped, veh, to, radius, x)
+    local p = GetEntityCoords(veh)
+    local gz = groundAt(to)
+    local landing = to.z - gz < LAND_HEIGHT and radius < LAND_RADIUS
+    local air = IsEntityInAir(veh) and GetEntityHeightAboveGround(veh) > 3.0     -- (not a bounce on the ground)
+    if not landing then
+        return task(x, 'cruise', function()
+            TaskPlaneMission(ped, veh, 0, 0, to.x, to.y, to.z, MISSION_GOTO, PLANE_SPEED, radius + 0.0, -1.0,
+                             math.floor(to.z), 50, false)
+        end)
+    end
+    if not air then
+        if x.flyPhase == 'out ahead' and now() - x.flyAt < 8000 then return end
+        -- Just landed: the landing rolls out first (found 2026-11-22: taxiing at 17 m/s off the runway, into a hangar).
+        if x.flyPhase == 'land' and GetEntitySpeed(veh) > 5.0 then return end
+        if x.flyPhase == 'to runway' and now() - (x.flyAt or 0) > 3000 and unstickGround(ped, veh, x) then
+            return
+        end
+        local rw, rwD = nearestRunway(to)
+        if flat(p, to) < 600.0 and rwD < 3000.0 and onRunway(rw, p) < 400.0 then
+            return scriptTaxi(ped, veh, to, x)                               -- landed: in to the spot
+        end
+        -- On the ground and far from the target: out to the nearest runway's end, then along it into the air.
+        local here = nearestRunway(p)
+        local off, along = onRunway(here, p)
+        local from, toward = here.a, here.b
+        if along > 0.5 then from, toward = here.b, here.a end
+        if off > 25.0 then
+            return task(x, 'to runway', function() taxi(ped, veh, from) end)
+        end
+        local dir = (toward - from) / #(toward - from)
+        local climb = toward + dir * 1500.0
+        return task(x, 'take off', function()
+            TaskPlaneMission(ped, veh, 0, 0, climb.x, climb.y, groundAt(climb) + CRUISE_HEIGHT, MISSION_GOTO, PLANE_SPEED,
+                             100.0, -1.0, math.floor(CRUISE_HEIGHT), 100, false)
+        end)
+    end
+    -- In line with the runway first: a point on its centreline APPROACH out from the end it touches down at (the end
+    -- whose approach point is nearer), then their landing task (found 2026-11-22: started 2.2 km out and across the
+    -- runway, the Velum came down in Del Perro). Once the landing is under way it is left to it.
+    if x.flyPhase == 'land' then return task(x, 'land', function() end) end
+    local rw = nearestRunway(to)
+    local a, b = rw.a, rw.b
+    local function approachOf(touch, far)
+        local dir = (far - touch) / #(far - touch)
+        return touch - dir * APPROACH
+    end
+    local pa, pb = approachOf(a, b), approachOf(b, a)
+    if flat(p, pb) < flat(p, pa) then a, b, pa = b, a, pb end
+    -- High over the county (the hills west of Vinewood rise past 400 m: found 2026-11-22, a shot-up Velum flew into
+    -- them at 263 m), down to the approach height for the last few kilometres.
+    local high = flat(p, pa) > LOW_FROM
+    if flat(p, pa) > APPROACH_NEAR then
+        return task(x, high and 'approach high' or 'approach', function()
+            -- (and always over the highest ground between here and there: found 2026-11-22, down to the approach
+            -- height 5 km out, the Velum flew into the Chumash hills between it and the sea)
+            local z = math.max(high and CRUISE_ALTITUDE or groundAt(pa) + APPROACH_HEIGHT, terrainMax(p, pa) + TERRAIN_CLEAR)
+            TaskPlaneMission(ped, veh, 0, 0, pa.x, pa.y, z, MISSION_GOTO, PLANE_SPEED, APPROACH_NEAR * 0.5, -1.0,
+                             math.floor(z), high and 150 or 60, false)
+        end)
+    end
+    return task(x, 'land', function() TaskPlaneLand(ped, veh, a.x, a.y, a.z, b.x, b.y, b.z) end)
+end
+
+local function heliFly(ped, veh, to, radius, x)
+    local p = GetEntityCoords(veh)
+    local gz = groundAt(to)
+    local landing = to.z - gz < LAND_HEIGHT and radius < LAND_RADIUS
+    SetHeliBladesFullSpeed(veh)
+    if landing and flat(p, to) < 80.0 then
+        return task(x, 'land', function()
+            TaskHeliMission(ped, veh, 0, 0, to.x, to.y, gz, MISSION_LAND, 8.0, math.max(radius * 0.5, 2.0), -1.0, 0, 0,
+                            -1.0, HF_LandOnArrival)
+        end)
+    end
+    local height = landing and gz + 40.0 or to.z
+    return task(x, 'fly', function()
+        TaskHeliMission(ped, veh, 0, 0, to.x, to.y, height, MISSION_GOTO, HELI_SPEED, math.max(radius, 10.0), -1.0,
+                        landing and 40 or math.floor(height), 30, -1.0, landing and HF_MaintainHeightAboveTerrain or 0)
+    end)
+end
+
+--- Fly the aircraft the bot is at the controls of to `it.to` (within it.radius).
+function M.fly(ped, veh, it, x)
+    SetVehicleEngineOn(veh, true, true, false)
+    local to, radius = vec(it.to), (it.radius or 4.0) + 0.0
+    if M.aircraft(veh) == 'plane' then
+        SetVehicleLandingGear(veh, IsEntityInAir(veh) and 1 or 0)
+        return planeFly(ped, veh, to, radius, x)
+    end
+    return heliFly(ped, veh, to, radius, x)
+end
+
+--- Nowhere to go: a plane on the ground brakes, one in the air circles; a helicopter in the air holds where it is.
+function M.hold(ped, veh, x)
+    local p = GetEntityCoords(veh)
+    if not IsEntityInAir(veh) then
+        return task(x, 'hold ground', function() TaskVehicleTempAction(ped, veh, 27, 10000) end)
+    end
+    if M.aircraft(veh) == 'plane' then
+        return task(x, 'circle', function()
+            TaskPlaneMission(ped, veh, 0, 0, p.x, p.y, p.z, 9, PLANE_SPEED, 300.0, -1.0, math.floor(p.z), 80, false)
+        end)
+    end
+    return task(x, 'hover', function()
+        TaskHeliMission(ped, veh, 0, 0, p.x, p.y, p.z, MISSION_GOTO, 5.0, 5.0, -1.0, math.floor(p.z), 20, -1.0, 0)
+    end)
+end
+
+--- A helicopter keeping with a vehicle it protects (their MISSION_ESCORT_REAR), its guns on whatever threatens.
+function M.escort(ped, veh, target, x)
+    SetVehicleEngineOn(veh, true, true, false)
+    SetHeliBladesFullSpeed(veh)
+    return task(x, 'escort', function()
+        TaskHeliMission(ped, veh, target, 0, 0.0, 0.0, 0.0, MISSION_ESCORT_REAR, HELI_SPEED + 20.0, 40.0, -1.0, 40, 30, -1.0, 0)
+    end)
+end
+
+-- Dev: the flying on its own, without a run (a run's bots may never get to their aircraft). A local pilot in a
+-- local aircraft of `model` at `at` (vec4) is flown by M.fly to `to` within `radius`; devFlyTest() with no model
+-- reads where it is: its phase log, position, height over the ground, speed.
+local test
+exports('devFlyTest', function(model, at, to, radius)
+    if not model then
+        if not test then return nil end
+        local p = DoesEntityExist(test.veh) and GetEntityCoords(test.veh) or vector3(0, 0, 0)
+        return { log = test.log, pos = p, air = IsEntityInAir(test.veh), speed = GetEntitySpeed(test.veh),
+                 above = p.z - groundAt(p), left = flat(p, test.to), phase = test.x.flyPhase, done = test.done }
+    end
+    if test then
+        test.stop = true
+        if model == 'pause' then return true end                  -- (leaves the pilot and plane to other tasks)
+        if DoesEntityExist(test.ped) then DeleteEntity(test.ped) end
+        if DoesEntityExist(test.veh) then DeleteEntity(test.veh) end
+        if model == 'stop' then test = nil return true end
+    end
+    model = type(model) == 'string' and joaat(model) or model
+    RequestModel(model)
+    RequestModel(joaat('s_m_m_pilot_01'))
+    while not HasModelLoaded(model) or not HasModelLoaded(joaat('s_m_m_pilot_01')) do Wait(0) end
+    local veh = CreateVehicle(model, at.x, at.y, at.z, at.w, false, false)
+    local ped = CreatePedInsideVehicle(veh, 4, joaat('s_m_m_pilot_01'), -1, false, false)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    SetEntityLoadCollisionFlag(veh, true)
+    test = { veh = veh, ped = ped, to = vector3(to.x, to.y, to.z), x = {}, log = {}, started = now() }
+    local mine = test
+    CreateThread(function()
+        local last
+        while not mine.stop and DoesEntityExist(veh) and DoesEntityExist(ped) do
+            local p = GetEntityCoords(veh)
+            if flat(p, mine.to) <= radius and math.abs(p.z - mine.to.z) <= math.max(radius, 4.0) then
+                mine.done = math.floor((now() - mine.started) / 1000)
+                M.hold(ped, veh, mine.x)
+            else
+                M.fly(ped, veh, { to = { mine.to.x, mine.to.y, mine.to.z }, radius = radius }, mine.x)
+            end
+            if mine.x.flyPhase ~= last then
+                last = mine.x.flyPhase
+                mine.log[#mine.log + 1] = { t = math.floor((now() - mine.started) / 1000), phase = last,
+                                            pos = { math.floor(p.x), math.floor(p.y), math.floor(p.z) } }
+            end
+            Wait(500)
+        end
+    end)
+    return true
+end)
+
+exports('devFlight', function()
+    local out = {}
+    for _, r in ipairs(RUNWAYS) do out[#out + 1] = r.name end
+    return { runways = out, taxiNative = TaskPlaneTaxi ~= nil }
+end)
