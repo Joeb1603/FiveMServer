@@ -35,6 +35,7 @@ client_scripts {
     'client/dialogue.lua',
     'client/circuit.lua',
     'client/hack.lua',
+    'client/watch.lua',
 }
 
 files {

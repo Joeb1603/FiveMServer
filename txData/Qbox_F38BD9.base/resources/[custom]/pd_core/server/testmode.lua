@@ -49,7 +49,7 @@ specials.mission = function(src, opt, feature)
     end
     if not allowed then return false, 'Pick a mission' end
     if GetResourceState('pd_mission') ~= 'started' then return false, 'pd_mission is not running' end
-    local id, why = exports.pd_mission:start(opt, { src }, { bots = feature.setup.bots })
+    local id, why = exports.pd_mission:start(opt, { src }, { bots = feature.setup.bots, watch = feature.setup.watch })
     if not id then return false, 'Refused: ' .. tostring(why) end
     return true
 end

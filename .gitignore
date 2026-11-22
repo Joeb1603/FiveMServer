@@ -91,3 +91,5 @@ tools/fivem/frames/
 
 # Heist tools: scratch output of fmmc.py load / roundtrip
 /tools/heist/work/
+# ... and drive.py botrun's journals
+/tools/heist/botrun/

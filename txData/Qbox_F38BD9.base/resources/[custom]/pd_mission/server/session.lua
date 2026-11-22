@@ -19,14 +19,19 @@ local function takeBucket()
     return nextBucket - 1
 end
 
+Journal = {}                       -- dev: a watched run's log lines and end, kept after it closes (devJournal)
+
 local function log(s, fmt, ...)
-    print(('[pd_mission] #%d %s: ' .. fmt):format(s.id, s.mission.name, ...))
+    local line = ('[pd_mission] #%d %s: ' .. fmt):format(s.id, s.mission.name, ...)
+    print(line)
+    if s.journal then s.journal.lines[#s.journal.lines + 1] = { t = GetGameTimer() - s.journal.at, line = line } end
 end
 Session.log = log
 
 --- A new run of mission `root` for these players. opts: difficulty ('easy' | 'normal' | 'hard', normal when left
 --- out), teams ({ [source] = team }; left out, the players fill the teams in turn: the first on team 0, the next
---- on team 1... as far as the mission has teams). Returns the session or nil, why.
+--- on team 1... as far as the mission has teams), watch (dev: the first player only watches; see addMember).
+--- Returns the session or nil, why.
 function Session.start(root, members, opts)
     local m = Mission.load(root)
     if not m then return nil, 'no such mission' end
@@ -45,10 +50,19 @@ function Session.start(root, members, opts)
                              midpoint = {}, losing = {}, wantedSeen = {}, carried = {}, extras = {} }, Session)
     nextId = nextId + 1
     Sessions[s.id] = s
+    if opts and opts.watch then
+        s.watchRun = true
+        s.journal = { at = GetGameTimer(), root = root, name = m.name, difficulty = s.difficulty, lines = {} }
+        Journal[s.id] = s.journal
+    end
     -- Players fill the teams in turn (the first on team 0, the next on team 1...), passing over a team that already
     -- has its crew size (their iNumPlayersPerTeam: the Prison Break plane's one pilot).
     local per, onTeam, nextTeam = m.players and m.players.perTeam or {}, {}, 0
-    for _, src in ipairs(members) do
+    for n, src in ipairs(members) do
+        if s.watchRun and n == 1 then
+            s:addMember(src, 0, true)
+            goto next
+        end
         local team = opts and opts.teams and opts.teams[src]
         if not team then
             for _ = 1, m.teamCount do
@@ -61,16 +75,21 @@ function Session.start(root, members, opts)
         team = math.max(0, math.min(team, m.teamCount - 1))
         onTeam[team] = (onTeam[team] or 0) + 1
         s:addMember(src, team)
+        ::next::
     end
     Rules.init(s)
     log(s, 'started in bucket %d with %d player(s)', bucket, #members)
     return s
 end
 
-function Session:addMember(src, team)
-    self.members[src] = { team = team }
+--- A watcher (dev, `watch`) is on the run without a role: no team's player, never counted for objectives, lives,
+--- masks or crew size; their game carries them along with a bot (client/watch.lua) and runs the bots. It lets bots
+--- play a run alone, which can't happen otherwise (a bot needs a client to own it, and a run closes with its last
+--- player).
+function Session:addMember(src, team, watch)
+    self.members[src] = { team = team, watch = watch or nil }
     Sessions.bySource[src] = self.id
-    Player(src).state:set('pdMission', { sid = self.id, root = self.root, team = team }, true)
+    Player(src).state:set('pdMission', { sid = self.id, root = self.root, team = team, watch = watch or nil }, true)
     exports.qbx_core:SetPlayerBucket(src, self.bucket)
 end
 
@@ -112,7 +131,7 @@ end
 function Session:teamMembers(team)
     local out = {}
     for src, info in pairs(self.members) do
-        if info.team == team then out[#out + 1] = src end
+        if info.team == team and not info.watch then out[#out + 1] = src end
     end
     return out
 end
@@ -148,7 +167,7 @@ end
 function Session:actors(team)
     local out = {}
     for src, info in pairs(self.members) do
-        if (team == nil or info.team == team) and not info.dead then
+        if (team == nil or info.team == team) and not info.dead and not info.watch then
             local ped = GetPlayerPed(src)
             if ped ~= 0 and GetEntityHealth(ped) > 0 then out[#out + 1] = { src = src, ped = ped } end
         end
@@ -165,7 +184,7 @@ end
 --- Is anybody (a player or a bot) playing this team?
 function Session:teamPlayed(team)
     for _, info in pairs(self.members) do
-        if info.team == team then return true end
+        if info.team == team and not info.watch then return true end
     end
     for _, b in pairs(self.bots or {}) do
         if b.team == team then return true end
@@ -346,7 +365,7 @@ function Session:snapshot(src)
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, bots = Bots.snapshot(self) }
+             attempt = self.attempt or 1, bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
 --- Tell every member the run's state (coalesced to one send a tick).
@@ -388,10 +407,10 @@ end
 --- (their quick restart), and ends it if they don't take it.
 function Session:finish(phase, reason)
     if self.phase == 'passed' or self.phase == 'failed' or self.phase == 'closed' then return end
-    self.phase, self.reason = phase, reason
+    self.phase, self.reason, self.passedOrFailed = phase, reason, phase
     log(self, '%s (%s)', phase, tostring(reason))
     local attempt = self.attempt or 1
-    if phase == 'failed' and self.leader and self.members[self.leader] then
+    if phase == 'failed' and self.leader and self.members[self.leader] and not self.watchRun then   -- (a watched run: no retry)
         self.retryUntil = GetGameTimer() + RETRY_MS
         self:broadcast()
         SetTimeout(RETRY_MS, function()
@@ -496,6 +515,7 @@ function Session:close(why)
     if self.phase == 'closed' then return end
     if self.phase ~= 'passed' and self.phase ~= 'failed' then self.reason = why end
     self.phase = 'closed'
+    if self.journal then self.journal.done = { phase = self.passedOrFailed or why, reason = self.reason, ms = GetGameTimer() - self.journal.at } end
     for _, src in ipairs(self:memberList()) do self:removeMember(src, why) end
     self:deleteEntities()
     Bots.removeAll(self)

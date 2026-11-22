@@ -236,8 +236,11 @@ local function enter(ped, veh, driver, x)
         return false
     end
     local key = ('enter%d:%d'):format(veh, seat)
-    local stuckNow = x.issued == key and stuck(x, ped, 6000)
+    -- A try that got nowhere: stood still for 6 s, or not in after 10 s (found 2026-11-22: a bots' run, the bot
+    -- shuffled at a passenger door blocked by the car parked alongside for 25 minutes, never still long enough).
+    local stuckNow = x.issued == key and (stuck(x, ped, 6000) or now() - (x.enterAt or now()) > 10000)
     if x.issued ~= key or stuckNow then
+        x.enterAt = now()
         unstick(x)
         -- Held up on the way in (found 2026-11-21: the Kuruma's gang standing round the car kept the bot 4 m from
         -- its door, trying for minutes): after two tries it is put in its seat, out of sight if it can be,
@@ -452,7 +455,12 @@ function A.drive(ped, it, x)
     end
     if x.phase and x.phase ~= 'brake' and GetEntitySpeed(veh) < 1.0 and stuck(x, veh, 4000) then
         if x.phase == 'road' then x.roadStuck = (x.roadStuck or 0) + 1 end
-        TaskVehicleTempAction(ped, veh, 28, 1500)      -- back off and try again
+        -- Back off and try again: their brake-and-reverse, with a push back (found 2026-11-22: with temp action 28
+        -- the Kuruma stayed nosed into a parked car on the car park's roof for 25 minutes), steering one way and the
+        -- other on alternate tries.
+        x.backOffs = (x.backOffs or 0) + 1
+        TaskVehicleTempAction(ped, veh, x.backOffs % 2 == 1 and 3 or 5, 1500)
+        if NetworkHasControlOfEntity(veh) then SetVehicleForwardSpeed(veh, -4.0) end
         x.reverseUntil = now() + 1600
         return
     end
@@ -466,6 +474,8 @@ function A.drive(ped, it, x)
     -- toward a target the roads reach, twice the straight line went off a bridge's end into the parapet above
     -- it (found 2026-11-21 at Lester's factory). Elsewhere GTA's own driving finds the way in.
     local rise = math.abs(p.z - tz)
+    if GetEntitySpeed(veh) < 1.0 then x.slowSince = x.slowSince or now() else x.slowSince = nil end
+    if d > 80.0 then x.flatNear = nil end
     local phase
     if x.offRoad and d <= 300.0 and rise < 6.0 then
         phase = d > 30.0 and 'near' or 'close'
@@ -473,6 +483,12 @@ function A.drive(ped, it, x)
         phase = 'close'
     elseif (x.roadStuck or 0) >= 2 and d <= 40.0 and rise < 3.0 then
         phase = 'near'                                 -- the road driving gave up short of it (a yard's gate)
+    elseif it.flat and d <= 60.0 and (x.flatNear or (x.slowSince and now() - x.slowSince > 3000)) then
+        x.flatNear = true                              -- (until it is further off again)
+        -- A vehicle drop-off (the Cargobob) hanging over ground the roads don't reach, the road driving stopped at
+        -- the road (found 2026-11-22: a bots' run, the Cargobob ended its route over a hillside 16 m from the road
+        -- and 20 m above it, the Kuruma sat on the road for 18 minutes): straight at it, up the slope.
+        phase = 'near'
     else
         phase = d > 90.0 and 'far' or 'road'
     end
@@ -505,14 +521,32 @@ function A.escape(ped, it, x)
     end
 end
 
+--- Walk to `to` (within). Where GTA's navmesh has no way there (found 2026-11-22: the Fleeca vault, whose door is a
+--- plain object the mission turns by hand: the navigation task ended at once, every time, for 20 minutes), a straight
+--- walk after 20 s, and after 35 s the bot is put there out of sight, after 50 s whatever (as getting into a car).
 local function approach(ped, to, within, x)
     if IsPedInAnyVehicle(ped, false) then leave(ped, x) return false end
     x.leaving = nil
     local d = #(GetEntityCoords(ped) - to)
-    if d <= within then return true end
+    if d <= within then
+        x.approachTo, x.approachAt = nil, nil
+        return true
+    end
+    if not x.approachTo or #(x.approachTo - to) > 1.0 then x.approachTo, x.approachAt = to, now() end
+    local waited = now() - x.approachAt
+    if waited > 50000 or (waited > 35000 and not IsEntityOnScreen(ped)) then
+        ClearPedTasksImmediately(ped)
+        SetEntityCoords(ped, to.x, to.y, to.z - 1.0, false, false, false, false)
+        x.approachTo, x.approachAt, x.issued = nil, nil, nil
+        return false
+    end
     if x.issued ~= 'approach' or stuck(x, ped, 6000) then
         unstick(x)
-        TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 3.0, -1, within * 0.6, 0, 0.0)
+        if waited > 20000 then
+            TaskGoStraightToCoord(ped, to.x, to.y, to.z, 1.0, 8000, 0.0, within * 0.6)
+        else
+            TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 3.0, -1, within * 0.6, 0, 0.0)
+        end
         x.issued = 'approach'
     end
     return false
@@ -594,10 +628,18 @@ function A.work(ped, it, x)
     if not e then return end
     local op = GetEntityCoords(e)
     if not x.spot then
-        local from = GetEntityCoords(ped) - op
-        from = vector3(from.x, from.y, 0.0)
-        local len = math.max(#from, 0.1)
-        local spot = op + from / len * 0.9
+        local spot
+        if it.game == 'DRILLING' then
+            -- In front of the deposit box, as their driller stands (client/drill.lua: the object's -y side, by the
+            -- scene node). Found 2026-11-22: from the side it came from, the spot was behind the vault's wall and
+            -- the bot walked at it for 20 minutes.
+            spot = GetOffsetFromEntityInWorldCoords(e, -0.175, -0.9, 0.0)
+        else
+            local from = GetEntityCoords(ped) - op
+            from = vector3(from.x, from.y, 0.0)
+            local len = math.max(#from, 0.1)
+            spot = op + from / len * 0.9
+        end
         x.spot = vector3(spot.x, spot.y, GetEntityCoords(ped).z)
     end
     if x.issued ~= 'working' then
@@ -673,6 +715,7 @@ end
 --- the nearest road node ahead (straight on where there is none), held still in between. GTA streams no collision
 --- that far from every player, so its own driving can't run there (found 2026-11-21: the Kuruma froze 4 km out).
 local HOP_SPEED = { car = 24.0, foot = 5.5 }
+local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
 
 local function hop(e, to, speed)
     local p = GetEntityCoords(e)
@@ -733,13 +776,19 @@ function grounded(ped, x, it)
         end
         return false
     end
-    if not HasCollisionLoadedAroundEntity(e) then
+    -- Far from where this game looks (its camera and its player), GTA has no road data loaded around the bot even
+    -- where collision has come in, and its driving goes round in circles (found 2026-11-22: a bots' run, the car
+    -- 330 m from the watcher, turned on one spot for 25 minutes): it travels off-screen there too.
+    local cam, me = GetFinalRenderedCamCoord(), GetEntityCoords(PlayerPedId())
+    -- (only while on its way somewhere: arrived, or with nothing to go to, it acts as usual)
+    local to, how, v = farGoal(ped, it or {})
+    local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and #(vector2(p.x, p.y) - vector2(to.x, to.y)) > 12.0
+    if far or not HasCollisionLoadedAroundEntity(e) then
         if not x.held and NetworkHasControlOfEntity(e) then
             FreezeEntityPosition(e, true)
             x.held = e
         end
         RequestCollisionAtCoord(p.x, p.y, p.z)
-        local to, how, v = farGoal(ped, it or {})
         if to and NetworkHasControlOfEntity(e) and not IsEntityOnScreen(e) then
             if v and #(GetEntityCoords(v) - p) < 6.0 then
                 local seat = freeSeat(v)

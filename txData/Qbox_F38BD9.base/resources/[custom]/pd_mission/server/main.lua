@@ -51,6 +51,7 @@ local function start(root, sources, opts)
     -- With bots on, one also takes over the role of a player who leaves part-way.
     -- opts.botSeed: the crew's looks and names come from it (pd_heist: the leader's, so the board shows the same faces).
     s.botSeed = opts and tonumber(opts.botSeed) or nil
+    if opts and opts.watch then opts.bots = 'fill' end          -- (a watched run is the bots' alone)
     if opts and opts.bots then
         s.botFill = true
         Bots.fill(s, opts.bots)
@@ -194,6 +195,34 @@ exports('devSkip', function(src, team)
     return true
 end)
 
+--- Dev: a run played by bots alone, `src` watching (client/watch.lua). Returns the run's id.
+exports('devWatch', function(src, root, difficulty)
+    local id, why = start(root, { tonumber(src) }, { difficulty = difficulty, watch = true })
+    return id, why
+end)
+
+--- Dev: a watched run's journal (its log lines with times, and how it ended), kept after it closes.
+exports('devJournal', function(sid) return Journal[tonumber(sid)] end)
+
+--- Dev: a run by its id (the watched runs' driver, tools/heist/drive.py botrun).
+exports('devRun', function(sid)
+    local s = Sessions[tonumber(sid)]
+    if not s then return nil end
+    local rules = {}
+    for t, r in pairs(s.rule or {}) do rules[tostring(t)] = r end
+    local drops, held = {}, {}
+    for t, r in pairs(s.rule or {}) do drops[tostring(t)] = Rules.drop(s, t, r) end
+    for _, group in ipairs({ { 'peds', s.collected }, { 'objects', s.carried } }) do
+        for i, who in pairs(group[2]) do
+            local e = s:entity(group[1], i)
+            local p = e and GetEntityCoords(e)
+            held[#held + 1] = { kind = group[1], i = i, by = who, pos = p and { math.floor(p.x * 10) / 10, math.floor(p.y * 10) / 10, math.floor(p.z * 10) / 10 } }
+        end
+    end
+    return { phase = s.phase, reason = s.reason, rules = rules, bots = Bots.dev(s), hack = s.hack and s.hack.state,
+             checkpoint = s.checkpoint or 0, aggro = s.aggro == true, drops = drops, held = held }
+end)
+
 --- The run's bots as the brain sees them (server/bots.lua Bots.dev).
 exports('devBots', function(src)
     local s = sessionOf(src)
@@ -220,6 +249,11 @@ end)
 RegisterCommand('pd_mission', function(source, args)
     if source ~= 0 then return end
     local cmd, src = args[1], tonumber(args[2])
+    if cmd == 'watch' and src and args[3] then
+        local id, why = start(args[3], { src }, { difficulty = args[4], watch = true })
+        print(id and ('[pd_mission] watched run #%d started'):format(id) or ('[pd_mission] could not start: %s'):format(tostring(why)))
+        return
+    end
     if cmd == 'start' and src and args[3] then
         local bots = args[5] == 'fill' and 'fill' or tonumber(args[5])
         local id, why = start(args[3], { src }, { difficulty = args[4], bots = bots })

@@ -74,7 +74,7 @@ local function humans(s)
     local out = {}
     for src, info in pairs(s.members) do
         local ped = GetPlayerPed(src)
-        if not info.dead and alive(ped) then
+        if not info.dead and not info.watch and alive(ped) then
             out[#out + 1] = { src = src, ped = ped, team = info.team, veh = GetVehiclePedIsIn(ped, false) }
         end
     end
@@ -376,6 +376,16 @@ local function waitingFor(s, veh)
     for _, b in pairs(s.bots or {}) do
         if not b.dead and b.intent and b.intent.act == 'enter' and b.intent.veh == net then return true end
     end
+    -- A ped collected by somebody aboard comes too (found 2026-11-22: a bots' run, Crew 2 drove off from the bank
+    -- with Lester still on foot behind it).
+    for i, who in pairs(s.collected) do
+        local e = s:entity('peds', i)
+        local by = s:actorPed(who)
+        if e and by ~= 0 and GetVehiclePedIsIn(by, false) == veh and GetVehiclePedIsIn(e, false) ~= veh
+           and GetEntityHealth(e) > 0 and #(GetEntityCoords(e) - vp) < 150.0 then
+            return true
+        end
+    end
     return false
 end
 
@@ -392,16 +402,32 @@ local function driveTo(s, veh, to, radius, ped, flatOnly)
 end
 
 --- The nearest vehicle of the run within `range` with room for one more (the run's own: never a stranger's).
-local function runVehicleNear(s, pos, range)
+--- A run's vehicle near `pos` for a lift. One the team's rules use from now on comes first, however near another
+--- is (found 2026-11-22: after the bank in Scope Out the bots took the Granger, the rules and Lester's phone hack
+--- wanted his car, and the run waited on the hack for 20 minutes).
+local WANTED_RANGE = 250.0             -- a vehicle the team's rules still use is fetched from this far (Lester's car)
+
+local function runVehicleNear(s, pos, range, team)
     local best, bestD
+    local now = team and s.rule and s.rule[team] or 0
     for i, e in pairs(s.ents.vehicles) do
         if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > 0 then
             local d = #(GetEntityCoords(e) - pos)
             local d0 = s.mission.vehicles[i + 1]
-            if d <= range and d0 and d0.type ~= 'heli' and d0.type ~= 'plane' and (not bestD or d < bestD) then best, bestD = e, d end
+            if d <= math.max(range, WANTED_RANGE) and d0 and d0.type ~= 'heli' and d0.type ~= 'plane' then
+                -- (the one the rules want soonest: Lester's car at rule 8 before the Granger at 9; found
+                -- 2026-11-22: parked further than 60 m from the bank, the bot holding Lester set off on foot)
+                local score = d <= range and d or nil
+                for _, entry in ipairs(team and d0.chain and d0.chain[team + 1] or {}) do
+                    if entry[1] >= now and (entry[2] or 0) ~= 0 then
+                        score = math.min(score or math.huge, -100000.0 + (entry[1] - now) * 1000.0 + d)
+                    end
+                end
+                if score and (not bestD or score < bestD) then best, bestD = e, score end
+            end
         end
     end
-    return best
+    return best, bestD ~= nil and bestD < 0                 -- (and whether the rules use it)
 end
 
 --- Be at `to` (within radius): drive there when at the wheel, ride with whoever drives, take an empty wheel, get a
@@ -418,6 +444,11 @@ local function travel(s, b, to, radius)
         if d < WALK_RANGE and (driver == ped or driver == 0) and not playersIn(s, veh) then
             return { act = 'move', to = plain(to), radius = radius }
         end
+        -- A passenger whose way ends close by gets out once the car has stopped there (a bot holding Lester, driven
+        -- to the bank by another bot, walks him in).
+        if d < 30.0 and #GetEntityVelocity(veh) < 1.5 and not playersIn(s, veh) then
+            return { act = 'move', to = plain(to), radius = radius }
+        end
         if driver == ped or driver == 0 then return driveTo(s, veh, to, radius, ped) end
         return { act = 'ride', veh = netOf(veh), combat = true }      -- a player (or a bot going the same way) drives
     end
@@ -431,7 +462,16 @@ local function travel(s, b, to, radius)
             end
         end
         if best then return board(s, best.veh) end
-        local e = runVehicleNear(s, me, 60.0)
+        -- A teammate bot's vehicle close by first: the crew rides together (a bots' run split twice, one in Lester's
+        -- car, the one holding Lester in another or on foot); then the run's vehicle the team's rules use soonest
+        -- (else the first to board took the Granger, and Lester's phone hack wanted his car); then any.
+        for _, o in pairs(s.bots or {}) do
+            if o ~= b and o.team == b.team and not o.dead and alive(o.ped) then
+                local ov = GetVehiclePedIsIn(o.ped, false)
+                if ov ~= 0 and #(GetEntityCoords(ov) - me) < 150.0 then return board(s, ov) end
+            end
+        end
+        local e = runVehicleNear(s, me, 60.0, b.team)
         if e then return board(s, e, true) end
     end
     return { act = 'move', to = plain(to), radius = radius }
@@ -456,11 +496,56 @@ local function withCrew(s, b)
             if to then return driveTo(s, veh, to, radius, ped, flatOnly) end
             return { act = 'park', veh = netOf(veh) }
         end
-        if aboard or driver ~= 0 then return { act = 'ride', veh = netOf(veh), combat = true } end
+        -- At the wheel with only bots aboard: where its own team's rule wants to be, else where a bot riding with
+        -- it is going (found 2026-11-22: Crew 1 held Lester in the passenger seat waiting for the driver, Crew 2 sat
+        -- at the wheel waiting for a player, for 20 minutes).
+        if driver == ped or driver == 0 then
+            local to, radius, flatOnly = Bots.target(s, b.team, GetEntityCoords(ped))
+            if not to then
+                for _, o in pairs(s.bots or {}) do
+                    if o ~= b and not o.dead and alive(o.ped) and GetVehiclePedIsIn(o.ped, false) == veh then
+                        to, radius, flatOnly = Bots.target(s, o.team, GetEntityCoords(ped))
+                        if to then break end
+                    end
+                end
+            end
+            -- ... but not without a teammate on foot close by (found 2026-11-22: Crew 1 drove Lester's car to the
+            -- factory, leaving Crew 2 and Lester at the bank).
+            if to then
+                for _, o in pairs(s.bots or {}) do
+                    if o ~= b and o.team == b.team and not o.dead and alive(o.ped) and GetVehiclePedIsIn(o.ped, false) == 0
+                       and #(GetEntityCoords(o.ped) - GetEntityCoords(ped)) < 150.0 then
+                        return { act = 'park', veh = netOf(veh), waiting = true }
+                    end
+                end
+                return driveTo(s, veh, to, radius, ped, flatOnly)
+            end
+        end
+        if aboard or driver ~= 0 and driver ~= ped then return { act = 'ride', veh = netOf(veh), combat = true } end
     end
     local h = nearestHuman(s, GetEntityCoords(ped))
     if h then return { act = 'follow', target = netOf(h.ped), slot = b.n, combat = true } end
-    -- A run with no player on its feet: hold where it is and fight.
+    -- No player to go with (a run the bots play alone, drive.py botrun): go with a teammate bot that has something
+    -- of its own to do, into its vehicle or after it on foot (found 2026-11-22: Crew 1 stood at the start while
+    -- Crew 2 drove Lester to the bank).
+    local lead, leadD
+    for _, o in pairs(s.bots or {}) do
+        local act = o.intent and o.intent.act
+        if o ~= b and o.team == b.team and not o.dead and alive(o.ped) and act and act ~= 'follow' and act ~= 'idle'
+           and act ~= 'ride' then
+            local d = #(GetEntityCoords(o.ped) - GetEntityCoords(ped))
+            if not leadD or d < leadD then lead, leadD = o, d end
+        end
+    end
+    if lead then
+        local lv = GetVehiclePedIsIn(lead.ped, false)
+        if lv ~= 0 then
+            if veh == lv then return { act = 'ride', veh = netOf(lv), combat = true } end
+            return { act = 'enter', veh = netOf(lv) }
+        end
+        return { act = 'follow', target = netOf(lead.ped), slot = b.n, combat = true }
+    end
+    -- Nobody to go with: hold where it is and fight.
     return { act = 'idle', combat = true }
 end
 
@@ -541,6 +626,14 @@ local function execute(s, b, ob)
                 return withCrew(s, b)
             end
             local to, radius = dropPoint(s, team, me)
+            -- A ped is delivered when it is in the drop-off itself (Rules atDrop), and it trails its collector: near
+            -- it, the bot walks on past the drop-off's middle along the ped's way in, so the ped ends inside (found
+            -- 2026-11-22: the bot stopped at the drop-off's edge with Lester behind it, outside, for 17 minutes).
+            if to and kind == 'peds' and #(pos - to) < 20.0 then
+                local dir = vector3(to.x - pos.x, to.y - pos.y, 0.0)
+                local len = #dir
+                if len > 0.6 then return travel(s, b, to + dir / len * 2.0, 0.8) end
+            end
             if to then return travel(s, b, to, radius) end
             return withCrew(s, b)
         end

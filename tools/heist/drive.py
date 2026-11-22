@@ -8,6 +8,11 @@
     python tools/heist/drive.py status [ID...]    the run as the server and each player's game see it (players 1 and 2
                                                   without arguments): rules, HUD text, place, seat, minigames, wanted.
 
+    python tools/heist/drive.py botrun [ROOT...|fleeca] [--repeat N] [--difficulty D] [--minutes M]
+                                                  bots alone in every role, the first player watching, N runs of each
+                                                  mission (the three Fleeca ones and 3 by default): passed or not, how
+                                                  long, bot deaths, the longest a bot stood still. Writes botrun.md.
+
 The sweep checks that every mission's data loads and runs through the engine without errors. It does not play
 anything: a rule the engine can't finish by itself shows in the "not built" column, not as a failure.
 """
@@ -126,8 +131,119 @@ def status(targets) -> None:
     print(json.dumps(out, indent=1, default=str))
 
 
+FLEECA = ["hK5OgJk1BkinXGGXghhTMg", "V7yEdnL6TEyU3i-U1Rv_pQ", "33TxqLipLUintwlU_YDzMg"]   # Scope Out, Kuruma, finale
+
+WATCH = """
+local src = tonumber(GetPlayers()[1])
+if exports.pd_mission:inMission(src) then exports.pd_mission:devEnd(src) Wait(3000) end
+local id, why = exports.pd_mission:devWatch(src, %r, %r)
+return { id = id, why = why }
+"""
+RUN = "return { run = exports.pd_mission:devRun(%d) }"
+JOURNAL = "return exports.pd_mission:devJournal(%d)"
+STILL_M = 20.0         # a bot that stays within this (going round in circles counts) ...
+STUCK_S = 60.0         # ... for this long, outside work it stands still for, counts as stuck
+STILL_ACTS = {"work", "hold", "idle", "hack", "photo", "mask", "crowd"}
+
+
+def botrun(args) -> None:
+    """Bots alone on each mission, the first player watching (client/watch.lua), N times; writes botrun.md."""
+    repeat, difficulty, limit = 3, "normal", 30.0
+    roots = []
+    it = iter(args)
+    for a in it:
+        if a == "--repeat":
+            repeat = int(next(it))
+        elif a == "--difficulty":
+            difficulty = next(it)
+        elif a == "--minutes":
+            limit = float(next(it))
+        elif a == "fleeca":
+            roots += FLEECA
+        else:
+            roots.append(a)
+    roots = roots or FLEECA
+    data = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_mission" / "data" / "missions"
+    names = {r: json.loads((data / f"{r}.json").read_text(encoding="utf-8"))["name"] for r in roots}
+    rows = []
+    for root in roots:
+        for n in range(1, repeat + 1):
+            offset = log_size()
+            started = devexec(WATCH % (root, difficulty), "server", 30.0)
+            v = (started.get("values") or [{}])[0] if started.get("ok") else {}
+            sid = v.get("id")
+            if not sid:
+                print(f"{names[root]} #{n}: could not start: {v.get('why') or started.get('error')}")
+                rows.append({"name": names[root], "n": n, "result": "not started", "ms": 0, "detail": str(v.get("why"))})
+                continue
+            t0 = time.monotonic()
+            seen, stuck, last_rules, result = {}, {}, {}, None
+            while True:
+                time.sleep(5)
+                r = devexec(RUN % sid, "server", 20.0)
+                run = ((r.get("values") or [{}])[0] or {}).get("run") if r.get("ok") else None
+                elapsed = time.monotonic() - t0
+                if not run:
+                    break                                   # closed: the journal says how
+                last_rules = run.get("rules") or {}
+                for bid, b in (run.get("bots") or {}).items():
+                    pos, act = b.get("pos"), ((b.get("intent") or {}).get("act") or "?")
+                    if isinstance(pos, dict):                   # (a Lua list can come back as {"1": x, ...})
+                        pos = [pos[k] for k in sorted(pos, key=int)]
+                    if not pos or b.get("dead"):
+                        seen.pop(bid, None)
+                        continue
+                    at = seen.get(bid)
+                    if not at or sum((pos[k] - at["pos"][k]) ** 2 for k in range(3)) ** 0.5 > STILL_M or act != at["act"]:
+                        seen[bid] = {"pos": pos, "since": elapsed, "act": act}
+                    elif act not in STILL_ACTS and elapsed - at["since"] > stuck.get(bid, {}).get("s", 0):
+                        stuck[bid] = {"s": round(elapsed - at["since"]), "act": act, "pos": pos, "rules": dict(last_rules),
+                                      "name": b.get("name"), "held": run.get("held")}
+                if elapsed > limit * 60:
+                    devexec("exports.pd_mission:devEnd(tonumber(GetPlayers()[1])) return true", "server", 20.0)
+                    result = "timeout"
+                    time.sleep(3)
+                    break
+            j = devexec(JOURNAL % sid, "server", 20.0)
+            journal = (j.get("values") or [None])[0] if j.get("ok") else None
+            done = (journal or {}).get("done") or {}
+            result = result or done.get("phase") or "?"
+            text = log_since(offset)
+            errors = len(re.findall(r"SCRIPT ERROR|bots error|tick error", text))
+            deaths = len(re.findall(r"bot -?\d+ .*(died|killed)|was killed by", text))
+            worst = max(stuck.values(), key=lambda x: x["s"]) if stuck else None
+            detail = []
+            if done.get("reason"):
+                detail.append(f"reason: {done['reason']}")
+            if result != "passed":
+                detail.append("rules at the end: " + json.dumps(last_rules, sort_keys=True))
+            if worst and worst["s"] >= STUCK_S:
+                detail.append(f"stuck {worst['s']} s: {worst['name']} ({worst['act']}) at {worst['pos']}, rules {json.dumps(worst['rules'], sort_keys=True)}"
+                              + (f", held {json.dumps(worst['held'])}" if worst.get("held") else ""))
+            row = {"name": names[root], "n": n, "result": result, "ms": done.get("ms") or 0, "deaths": deaths,
+                   "errors": errors, "stuck": worst["s"] if worst else 0, "detail": "; ".join(detail) or "-"}
+            rows.append(row)
+            print(f"{row['name']:24} #{n}: {result:8} {row['ms'] / 60000:5.1f} min  bot deaths {deaths}  longest still {row['stuck']} s  errors {errors}  {row['detail']}")
+            (HERE / "botrun" ).mkdir(exist_ok=True)
+            (HERE / "botrun" / f"{root}_{n}.json").write_bytes(json.dumps(journal, indent=1).encode("utf-8"))
+            time.sleep(8)
+    out = ["# Bots alone (python tools/heist/drive.py botrun)", "",
+           f"Bots in every role, the first player only watching (`client/watch.lua`), difficulty {difficulty}, at most {limit:g} minutes a run.",
+           f"\"Longest still\": the longest a bot stood within {STILL_M:g} m on one intent other than work it stands for; {STUCK_S:g} s or more is called stuck.",
+           "Journals (every log line with its time) in `botrun/` (gitignored).", "",
+           "| Mission | Run | Result | Minutes | Bot deaths | Longest still (s) | Script errors | Notes |", "|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        out.append(f"| {r['name']} | {r['n']} | {r['result']} | {r['ms'] / 60000:.1f} | {r.get('deaths', '-')} | {r.get('stuck', '-')} | {r.get('errors', '-')} | {r['detail']} |")
+    passed = sum(1 for r in rows if r["result"] == "passed")
+    out += ["", f"{passed} of {len(rows)} passed."]
+    (HERE / "botrun.md").write_bytes(("\n".join(out) + "\n").encode("utf-8"))
+    print(f"\n{passed} of {len(rows)} passed; wrote tools/heist/botrun.md")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "sweep":
+    if len(sys.argv) > 1 and sys.argv[1] == "botrun":
+        botrun(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == "sweep":
         sweep(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == "status":
         status(sys.argv[2:])

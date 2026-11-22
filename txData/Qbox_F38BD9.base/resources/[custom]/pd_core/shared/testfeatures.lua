@@ -92,6 +92,20 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'heist_bots_alone', cat = 'Heists', label = 'Heist mission, bots alone (watch)',
+        setup = { special = 'mission', watch = true, choose = { label = 'Mission', options = {
+            { value = '33TxqLipLUintwlU_YDzMg', label = 'The Fleeca Job (finale)' },
+            { value = 'hK5OgJk1BkinXGGXghhTMg', label = 'Fleeca Job - Scope Out' },
+            { value = 'V7yEdnL6TEyU3i-U1Rv_pQ', label = 'Fleeca Job - Kuruma' },
+        } } },
+        steps = {
+            'Set me up starts the mission with bots in every role and you only watching: hidden, unhurt, carried along with a bot, the camera on it.',
+            'Left / right arrows switch which bot you watch.',
+            "It plays to the end by itself: Scope Out about 12 minutes, Kuruma about 5, the finale about 10. The run's text and blips are the watched bot's team's.",
+            'From the terminal, python tools/heist/drive.py botrun repeats this and reports each run (tools/heist/botrun.md).',
+        },
+    },
+    {
         id = 'heist_board', cat = 'Heists', label = 'Heist from the planning room',
         setup = { special = 'heist', money = { bank = 50000 }, choose = { label = 'Heist', options = {
             { value = '1:setups', label = 'The Fleeca Job - setups to do' },

@@ -100,6 +100,32 @@ local function follow(ped, leader)
     end
 end
 
+--- A ped following a bot keeps up with it: the game's group follow doesn't bring a group member out of a car after
+--- a leader that isn't a player (found 2026-11-22: a bots' run, Lester stayed in the car at the bank while his
+--- collector stood on the drop-off for 22 minutes), and can leave it standing out of reach.
+local catching = {}
+local function keepUp(ped, leader)
+    if not leader or leader == PlayerPedId() or (catching[ped] or 0) > GetGameTimer() then return end
+    local lv, pv = GetVehiclePedIsIn(leader, false), GetVehiclePedIsIn(ped, false)
+    if lv == 0 and pv ~= 0 then
+        TaskLeaveVehicle(ped, pv, 0)
+        catching[ped] = GetGameTimer() + 3000
+    elseif lv ~= 0 and pv ~= lv and #(GetEntityCoords(ped) - GetEntityCoords(lv)) < 60.0 then
+        -- the bot is in a car and the ped isn't: into the free seat nearest (found 2026-11-22: Lester stayed on
+        -- foot and the bot drove off)
+        for seat = 0, GetVehicleMaxNumberOfPassengers(lv) - 1 do
+            if IsVehicleSeatFree(lv, seat) then
+                TaskEnterVehicle(ped, lv, 10000, seat, 2.0, 1, 0)
+                break
+            end
+        end
+        catching[ped] = GetGameTimer() + 8000
+    elseif lv == 0 and pv == 0 and #(GetEntityCoords(ped) - GetEntityCoords(leader)) > 4.0 and GetEntitySpeed(ped) < 0.5 then
+        TaskGoToEntity(ped, leader, -1, 1.5, 2.0, 1073741824.0, 0)
+        catching[ped] = GetGameTimer() + 3000
+    end
+end
+
 local seated = {}                   -- ped -> put in its vehicle once (it may get out later by itself)
 
 --- A ped the mission places in a vehicle (their iVehicle / iVehicleSeat) is put there once, by whoever owns it.
@@ -187,6 +213,7 @@ CreateThread(function()
                     if NetworkHasControlOfEntity(ped) then
                         behave(ped, info, collector)
                         follow(ped, leader)
+                        keepUp(ped, leader)
                         seat(ped, i)
                     else
                         applied[ped] = nil

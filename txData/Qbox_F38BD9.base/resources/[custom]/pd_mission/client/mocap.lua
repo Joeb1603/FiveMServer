@@ -27,7 +27,8 @@ end
 --- The members of this run as this client sees them: the local player first in their own slot (their team's
 --- number), the others after.
 local function members(s)
-    local list = { { ped = PlayerPedId(), team = s.team, src = GetPlayerServerId(PlayerId()) } }
+    -- (a watcher of a bots' run, client/watch.lua, is no crew)
+    local list = s.watch and {} or { { ped = PlayerPedId(), team = s.team, src = GetPlayerServerId(PlayerId()) } }
     for _, player in ipairs(GetActivePlayers()) do
         if player ~= PlayerId() then
             local src = GetPlayerServerId(player)

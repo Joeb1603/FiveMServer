@@ -166,7 +166,7 @@ local function validFor(i, d, s, team, ped)
 
     local mid = has(s.midpoints and s.midpoints[tostring(team)], d.rule)
     if d.radius ~= 0.0 then
-        if (d.team == s.team or d.team == TEAM_ANY) and not IsEntityDead(ped) and not nearSent[i] then
+        if (d.team == s.team or d.team == TEAM_ANY or s.watch) and not IsEntityDead(ped) and not nearSent[i] then
             local inRange
             if bit(d.bits, B.PED_RANGE) then
                 inRange = speaker and not IsPedDeadOrDying(speaker, true) and #(here - GetEntityCoords(speaker)) <= d.radius
@@ -188,15 +188,23 @@ local function validFor(i, d, s, team, ped)
     return d.point <= 0
 end
 
+--- The ped a trigger is judged on: the local player's, or when watching a bots' run (client/watch.lua) a bot of
+--- the trigger's team.
+local function pedFor(s, team, ped)
+    return s.watch and M.watchPed and M.watchPed(team) or ped
+end
+
 local function valid(i, d, s, ped)
     if d.rule == -1 then return false end
     if d.team == TEAM_ANY then
         for t = 0, M.mission.teamCount - 1 do
-            if validFor(i, d, s, t, ped) then return true end
+            local p = pedFor(s, t, ped)
+            if p and validFor(i, d, s, t, p) then return true end
         end
         return false
     end
-    return validFor(i, d, s, d.team, ped)
+    local p = pedFor(s, d.team, ped)
+    return p ~= nil and validFor(i, d, s, d.team, p)
 end
 
 --- Their TRIGGER_DIALOGUE: true once the trigger has done what it does (played, shown, or had nothing to do).

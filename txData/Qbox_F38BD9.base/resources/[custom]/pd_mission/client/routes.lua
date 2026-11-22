@@ -32,6 +32,25 @@ local function fly(ped, heli, to, speed, height, h)
     SetPedKeepTask(ped, true)
 end
 
+local CARGOBOB = { [joaat('cargobob')] = true, [joaat('cargobob2')] = true, [joaat('cargobob3')] = true, [joaat('cargobob4')] = true }
+local PICKUP_RANGE, PICKUP_HEIGHT = 120.0, 10.0
+
+--- The run's car with somebody at the wheel nearest the helicopter on the map, within PICKUP_RANGE.
+local function waitingCar(s, here)
+    local best, bestD
+    for idx in pairs(s.net.vehicles or {}) do
+        local i = tonumber(idx)
+        local d0 = M.mission.vehicles[i + 1]
+        local car = d0 and d0.type ~= 'heli' and d0.type ~= 'plane' and M.entity('vehicles', i)
+        if car and GetPedInVehicleSeat(car, -1) ~= 0 then
+            local p = GetEntityCoords(car)
+            local dist = math.sqrt((p.x - here.x) ^ 2 + (p.y - here.y) ^ 2)
+            if dist <= PICKUP_RANGE and (not bestD or dist < bestD) then best, bestD = car, dist end
+        end
+    end
+    return best
+end
+
 local function pilot(d, ped, s)
     local heli = d.vehicle >= 0 and M.entity('vehicles', d.vehicle)
     if not heli or GetPedInVehicleSeat(heli, -1) ~= ped or IsPedDeadOrDying(ped, true) then return end
@@ -55,6 +74,21 @@ local function pilot(d, ped, s)
         SetHeliBladesFullSpeed(heli)
         SetBlockingOfNonTemporaryEvents(ped, true)
     end
+    -- Ours: a Cargobob at the end of its route comes over the run's car waiting near it, 10 m up (found 2026-11-22:
+    -- a bots' run, the Fleeca Cargobob's last point hangs over a hilltop 20 m above the road, out of a car's reach,
+    -- and the run waited there for 15 minutes). The delivery is still theirs: the car within 8 m under it.
+    if at.ended and not secOn and CARGOBOB[GetEntityModel(heli)] then
+        local car = waitingCar(s, here)
+        if car then
+            local cp = GetEntityCoords(car)
+            local key = ('pickup%d:%d'):format(math.floor(cp.x / 6), math.floor(cp.y / 6))
+            if tasked[ped] ~= key then
+                tasked[ped] = key
+                fly(ped, heli, vector3(cp.x, cp.y, cp.z + PICKUP_HEIGHT), 6.0, PICKUP_HEIGHT, nil)
+            end
+        end
+        return
+    end
     local target, speed, height, key
     if secOn then
         target, speed, height, key = Mission.vec(sec.pos), DEFAULT_SPEED, sec.height or 20.0, 'secondary'
@@ -74,6 +108,9 @@ local function pilot(d, ped, s)
                 if nextN >= #d.route.points then nextN = d.route.loop and 0 or nil end
                 if nextN then
                     at = { n = nextN }
+                    bag:set('pdMissionRoute', at, true)
+                elseif not at.ended then
+                    at.ended = true                       -- (the route is done: the pick-up above)
                     bag:set('pdMissionRoute', at, true)
                 end
             end
