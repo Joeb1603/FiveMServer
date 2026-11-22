@@ -869,6 +869,187 @@ function Bots.tick(s)
     end
 end
 
+-- ---- what bots can't do yet, per role (the planning board warns of it) ---------------------------------------
+
+--- Per team (1-based): { heli = true, plane = true (an aircraft the team must deliver or get into: a bot may have
+--- to fly it, and bots can't), protect = true (something to protect or escort: bots only stay with the crew) }, or false.
+function Bots.weakSpots(m)
+    local out = {}
+    for t = 1, m.teamCount do
+        local w = {}
+        for _, kind in ipairs({ 'vehicles', 'peds', 'objects' }) do
+            for _, e in ipairs(m[kind] or {}) do
+                for _, entry in ipairs(e.chain and e.chain[t] or {}) do
+                    local logic = entry[2] or 0
+                    if kind == 'vehicles' and (e.type == 'heli' or e.type == 'plane')
+                       and (logic == L.GET_AND_DELIVER or logic == L.GO_TO) then
+                        w[e.type] = true
+                    end
+                    if logic == L.PROTECT then w.protect = true end
+                end
+            end
+        end
+        out[t] = next(w) and w or false
+    end
+    return out
+end
+
+-- ---- Auto: a team of bots far from every player is simulated (the board's "Bots: Auto") -------------------------
+-- A team played only by bots, none of them within AUTO_RANGE of a player, doesn't play its rule out: the server
+-- passes it after the time it would take (the way there at a car's or a runner's speed, plus the work at it), and
+-- puts the bots and what they deliver where they would be. Rules that end by other means (protect, crowd control,
+-- a cutscene, waiting on another team) are left to them. A simulated rule can go wrong by difficulty: it takes
+-- longer, and on a fighting rule half of those cost the team a life (a bot "dies" and comes back as usual). Near a
+-- player the bots play for real again, from where the simulation left them.
+
+local AUTO_RANGE = 300.0
+local AUTO_SPEED = { car = 20.0, foot = 4.5 }
+local AUTO_WORK = { [L.MINIGAME] = 35000, [L.PHOTO] = 4000, [L.KILL] = 6000, [L.CAPTURE] = 60000 }
+local AUTO_DOABLE = { [L.GO_TO] = true, [L.GET_AND_DELIVER] = true, [L.KILL] = true, [L.MINIGAME] = true,
+                      [L.PHOTO] = true, [L.GET_MASKS] = true, [L.CAPTURE] = true, [L.LEAVE_LOCATION] = true }
+local AUTO_SLIP = { easy = 0.05, normal = 0.10, hard = 0.18 }
+local AUTO_MIN_MS = 8000
+
+local function autoRoll(s)
+    s.autoRng = ((s.autoRng or (s.id * 2654435761) % 2147483648) * 1103515245 + 12345) % 2147483648
+    return (s.autoRng % 100000) / 100000
+end
+
+--- The team's bots on their feet, or nil when a player is on the team or none is left.
+local function autoBots(s, t)
+    if #s:teamMembers(t) > 0 then return nil end
+    local out = {}
+    for _, b in pairs(s.bots or {}) do
+        if b.team == t and not b.dead and b.seenAlive and alive(b.ped) then out[#out + 1] = b end
+    end
+    return #out > 0 and out or nil
+end
+
+local function autoFar(s, bots)
+    for _, b in ipairs(bots) do
+        local p = GetEntityCoords(b.ped)
+        for _, h in ipairs(humans(s)) do
+            if #(GetEntityCoords(h.ped) - p) < AUTO_RANGE then return false end
+        end
+    end
+    return true
+end
+
+--- How long the rule would take the team's bots, and where they'd end up.
+local function autoEstimate(s, t, bots, objectives)
+    local sum = vector3(0.0, 0.0, 0.0)
+    local riding = false
+    for _, b in ipairs(bots) do
+        sum = sum + GetEntityCoords(b.ped)
+        if GetVehiclePedIsIn(b.ped, false) ~= 0 then riding = true end
+    end
+    local from = sum / #bots
+    local to = Bots.target(s, t, from) or from
+    local ms, fighting = 0, false
+    for _, ob in ipairs(objectives) do
+        local e = s:entity(ob.kind, ob.i)
+        if ob.logic == L.GET_AND_DELIVER and e then
+            -- (fetch it, then the way to the drop-off)
+            local drop = dropPoint(s, t, GetEntityCoords(e))
+            local leg = #(GetEntityCoords(e) - from) + (drop and #(drop - GetEntityCoords(e)) or 0.0)
+            ms = math.max(ms, leg / AUTO_SPEED[(riding or leg > 300.0 or ob.kind == 'vehicles') and 'car' or 'foot'] * 1000.0)
+            to = drop or to
+        end
+        if ob.logic == L.KILL then fighting = true end
+        ms = ms + (AUTO_WORK[ob.logic] or 0)
+    end
+    local d = #(to - from)
+    ms = ms + d / AUTO_SPEED[(riding or d > 300.0) and 'car' or 'foot'] * 1000.0
+    return math.max(math.floor(ms * 1.3), AUTO_MIN_MS), to, fighting
+end
+
+--- The rule done as simulated: what it delivers at the drop-off, the bots where they'd be, then the rule passed.
+local function autoApply(s, t, r, bots, objectives, st)
+    s:log('team %d rule %d simulated (Auto: no player near), %.0f s%s', t, r, st.ms / 1000, st.slipped and ', it went wrong' or '')
+    if st.loseLife then
+        local b = bots[math.floor(autoRoll(s) * #bots) + 1]
+        s:log('bot %d (%s) is lost in the simulation', b.id, b.name)
+        Bots.died(s, b)
+        if s.phase ~= 'running' then return end
+    end
+    local moved = {}
+    local d = Rules.drop(s, t, r)
+    for _, ob in ipairs(objectives) do
+        local e = s:entity(ob.kind, ob.i)
+        local into = d and d.type == Mission.DROP.VEHICLE and d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
+        if ob.logic == L.GET_AND_DELIVER and e and into then
+            -- Delivered to a vehicle (the Kuruma to the Cargobob): not moved into it; a Cargobob takes it on its
+            -- hook as a real delivery does (the state's `lifted`, client/routes.lua), and the bots stay aboard.
+            if ob.kind == 'vehicles' and CARGOBOB[GetEntityModel(into)] then
+                s.lifted = s.lifted or {}
+                s.lifted[ob.i] = d.vehicle
+                s:broadcast()
+            end
+            moved[e], st.to = true, nil
+        elseif ob.logic == L.GET_AND_DELIVER and e then
+            local drop = dropPoint(s, t, GetEntityCoords(e))
+            if drop then
+                SetEntityCoords(e, drop.x, drop.y, drop.z + 0.5, false, false, false, false)
+                moved[e] = true
+                if ob.kind == 'peds' and not s.collected[ob.i] then s:setCollected(ob.i, bots[1].id) end
+            end
+        end
+    end
+    for n, b in ipairs(bots) do
+        local v = GetVehiclePedIsIn(b.ped, false)
+        if st.to and not (v ~= 0 and moved[v]) and not b.dead then
+            local at = st.to + vector3(1.5 * (n - 1), 0.0, 0.0)
+            if v ~= 0 then
+                SetEntityCoords(v, at.x, at.y, at.z + 0.5, false, false, false, false)
+            else
+                SetEntityCoords(b.ped, at.x, at.y, at.z, false, false, false, false)
+            end
+        end
+    end
+    if s.rule[t] == r then Rules.skip(s, t) end
+end
+
+function Bots.simulate(s)
+    if not s.botAuto or s.phase ~= 'running' then return end
+    s.sim = s.sim or {}
+    for t = 0, s.mission.teamCount - 1 do
+        local r = s.rule and s.rule[t]
+        local bots = r and r >= 0 and r < Mission.MAX_RULES and autoBots(s, t)
+        local objectives = {}
+        local doable = bots ~= nil and bots ~= false
+        if doable then
+            for _, ob in ipairs(Rules.objectivesFor(s, t)) do
+                if not ob.done then
+                    objectives[#objectives + 1] = ob
+                    if not AUTO_DOABLE[ob.logic] then doable = false end
+                end
+            end
+            doable = doable and #objectives > 0
+        end
+        local st = s.sim[t]
+        if not doable then
+            s.sim[t] = nil
+        elseif not autoFar(s, bots) then
+            if st then st.at = nil end                     -- a player came near: played for real, the clock stops
+        else
+            if not st or st.rule ~= r then
+                local ms, to, fighting = autoEstimate(s, t, bots, objectives)
+                st = { rule = r, ms = ms, to = to }
+                if autoRoll(s) < (AUTO_SLIP[s.difficulty] or AUTO_SLIP.normal) then
+                    st.slipped, st.ms = true, math.floor(st.ms * 1.8)
+                    st.loseLife = fighting and autoRoll(s) < 0.5
+                end
+                s.sim[t] = st
+            end
+            st.at = st.at or GetGameTimer()
+            if GetGameTimer() - st.at >= st.ms then
+                s.sim[t] = nil
+                autoApply(s, t, r, bots, objectives, st)
+            end
+        end
+    end
+end
+
 --- What clients are told of the bots (the snapshot's `bots`): id -> { net, team, name }.
 function Bots.snapshot(s)
     local out = {}
@@ -902,6 +1083,8 @@ CreateThread(function()
             if type(id) == 'number' then
                 local ok, err = pcall(Bots.tick, s)
                 if not ok then print(('[pd_mission] #%d bots error: %s'):format(id, err)) end
+                ok, err = pcall(Bots.simulate, s)
+                if not ok then print(('[pd_mission] #%d bots auto error: %s'):format(id, err)) end
             end
         end
     end

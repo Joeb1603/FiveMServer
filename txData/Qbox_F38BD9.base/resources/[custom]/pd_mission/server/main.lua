@@ -51,6 +51,8 @@ local function start(root, sources, opts)
     -- With bots on, one also takes over the role of a player who leaves part-way.
     -- opts.botSeed: the crew's looks and names come from it (pd_heist: the leader's, so the board shows the same faces).
     s.botSeed = opts and tonumber(opts.botSeed) or nil
+    -- opts.botAuto: a team of bots far from every player is simulated (server/bots.lua Bots.simulate).
+    s.botAuto = opts and opts.botAuto == true or nil
     if opts and opts.watch then opts.bots = 'fill' end          -- (a watched run is the bots' alone)
     if opts and opts.bots then
         s.botFill = true
@@ -61,6 +63,13 @@ local function start(root, sources, opts)
 end
 
 exports('start', start)
+
+--- What bots can't do yet in each role of a mission (the planning board's warnings): per team (1-based)
+--- { heli = true, plane = true, protect = true } or false.
+exports('botWeakSpots', function(root)
+    local m = Mission.load(root)
+    return m and Bots.weakSpots(m) or nil
+end)
 
 --- The name and look bot n will have on a run started with `botSeed` (the planning board's portraits).
 exports('botPreview', function(seed, n) return Bots.preview(seed, n) end)
@@ -196,8 +205,9 @@ exports('devSkip', function(src, team)
 end)
 
 --- Dev: a run played by bots alone, `src` watching (client/watch.lua). Returns the run's id.
-exports('devWatch', function(src, root, difficulty)
-    local id, why = start(root, { tonumber(src) }, { difficulty = difficulty, watch = true })
+exports('devWatch', function(src, root, difficulty, auto)
+    -- (auto: Bots.simulate on: the watcher is no player, so every team counts as far from one: all simulated)
+    local id, why = start(root, { tonumber(src) }, { difficulty = difficulty, watch = true, botAuto = auto == true })
     return id, why
 end)
 

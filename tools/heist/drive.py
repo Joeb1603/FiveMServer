@@ -8,10 +8,11 @@
     python tools/heist/drive.py status [ID...]    the run as the server and each player's game see it (players 1 and 2
                                                   without arguments): rules, HUD text, place, seat, minigames, wanted.
 
-    python tools/heist/drive.py botrun [ROOT...|fleeca] [--repeat N] [--difficulty D] [--minutes M]
+    python tools/heist/drive.py botrun [ROOT...|fleeca] [--repeat N] [--difficulty D] [--minutes M] [--auto]
                                                   bots alone in every role, the first player watching, N runs of each
                                                   mission (the three Fleeca ones and 3 by default): passed or not, how
-                                                  long, bot deaths, the longest a bot stood still. Writes botrun.md.
+                                                  long, bot deaths, the longest a bot stood still. Writes botrun.md
+                                                  (botrun_auto.md with --auto: simulated where it can be).
 
 The sweep checks that every mission's data loads and runs through the engine without errors. It does not play
 anything: a rule the engine can't finish by itself shows in the "not built" column, not as a failure.
@@ -136,7 +137,7 @@ FLEECA = ["hK5OgJk1BkinXGGXghhTMg", "V7yEdnL6TEyU3i-U1Rv_pQ", "33TxqLipLUintwlU_
 WATCH = """
 local src = tonumber(GetPlayers()[1])
 if exports.pd_mission:inMission(src) then exports.pd_mission:devEnd(src) Wait(3000) end
-local id, why = exports.pd_mission:devWatch(src, %r, %r)
+local id, why = exports.pd_mission:devWatch(src, %r, %r, %s)
 return { id = id, why = why }
 """
 RUN = "return { run = exports.pd_mission:devRun(%d) }"
@@ -148,7 +149,7 @@ STILL_ACTS = {"work", "hold", "idle", "hack", "photo", "mask", "crowd"}
 
 def botrun(args) -> None:
     """Bots alone on each mission, the first player watching (client/watch.lua), N times; writes botrun.md."""
-    repeat, difficulty, limit = 3, "normal", 30.0
+    repeat, difficulty, limit, auto = 3, "normal", 30.0, False
     roots = []
     it = iter(args)
     for a in it:
@@ -156,6 +157,8 @@ def botrun(args) -> None:
             repeat = int(next(it))
         elif a == "--difficulty":
             difficulty = next(it)
+        elif a == "--auto":
+            auto = True
         elif a == "--minutes":
             limit = float(next(it))
         elif a == "fleeca":
@@ -169,7 +172,7 @@ def botrun(args) -> None:
     for root in roots:
         for n in range(1, repeat + 1):
             offset = log_size()
-            started = devexec(WATCH % (root, difficulty), "server", 30.0)
+            started = devexec(WATCH % (root, difficulty, "true" if auto else "false"), "server", 30.0)
             v = (started.get("values") or [{}])[0] if started.get("ok") else {}
             sid = v.get("id")
             if not sid:
@@ -228,7 +231,8 @@ def botrun(args) -> None:
             (HERE / "botrun" / f"{root}_{n}.json").write_bytes(json.dumps(journal, indent=1).encode("utf-8"))
             time.sleep(8)
     out = ["# Bots alone (python tools/heist/drive.py botrun)", "",
-           f"Bots in every role, the first player only watching (`client/watch.lua`), difficulty {difficulty}, at most {limit:g} minutes a run.",
+           f"Bots in every role, the first player only watching (`client/watch.lua`), difficulty {difficulty}, at most {limit:g} minutes a run"
+           + (", Auto on (every rule the bots can be simulated on is simulated)." if auto else "."),
            f"\"Longest still\": the longest a bot stood within {STILL_M:g} m on one intent other than work it stands for; {STUCK_S:g} s or more is called stuck.",
            "Journals (every log line with its time) in `botrun/` (gitignored).", "",
            "| Mission | Run | Result | Minutes | Bot deaths | Longest still (s) | Script errors | Notes |", "|---|---|---|---|---|---|---|---|"]
@@ -236,8 +240,9 @@ def botrun(args) -> None:
         out.append(f"| {r['name']} | {r['n']} | {r['result']} | {r['ms'] / 60000:.1f} | {r.get('deaths', '-')} | {r.get('stuck', '-')} | {r.get('errors', '-')} | {r['detail']} |")
     passed = sum(1 for r in rows if r["result"] == "passed")
     out += ["", f"{passed} of {len(rows)} passed."]
-    (HERE / "botrun.md").write_bytes(("\n".join(out) + "\n").encode("utf-8"))
-    print(f"\n{passed} of {len(rows)} passed; wrote tools/heist/botrun.md")
+    name = "botrun_auto.md" if auto else "botrun.md"
+    (HERE / name).write_bytes(("\n".join(out) + "\n").encode("utf-8"))
+    print(f"\n{passed} of {len(rows)} passed; wrote tools/heist/{name}")
 
 
 if __name__ == "__main__":

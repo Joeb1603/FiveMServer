@@ -127,6 +127,15 @@ end
 --- The seed of a leader's bots (pd_mission's botSeed): the same crew faces on the board and on the run.
 local function botSeed(cid) return GetHashKey(tostring(cid)) end
 
+--- The board's Bots setting: 'fill' (bots play the empty roles), 'auto' (the same, simulated where no player is
+--- near: pd_mission's botAuto) or 'none'. (Older clients sent true / false.)
+local BOT_MODES = { fill = true, auto = true, none = true }
+local function botMode(v)
+    if v == true then return 'fill' end
+    if v == false or v == nil then return 'none' end
+    return BOT_MODES[v] and v or 'fill'
+end
+
 local function lineUp(root, crew, leader, bots)
     local m = missionFile(root)
     local per = m and m.players and m.players.perTeam or { #crew }
@@ -154,12 +163,15 @@ local function lineUp(root, crew, leader, bots)
     end
     local cut = cuts(crew, leader, botCount)
     local roles = m and m.roles or {}
+    local weak = exports.pd_mission:botWeakSpots(root) or {}
     local total = {}
     for _, member in ipairs(out) do total[member.team] = (total[member.team] or 0) + 1 end
     for _, member in ipairs(out) do
         member.cut = member.bot and 15 or cut[member.src] or 0
         -- their GET_ROLE_INFO_FOR_PLAYER: the plural name when the team has more than one
         member.role = roles[member.team * 2 + ((total[member.team] or 0) > 1 and 2 or 1)] or ''
+        -- what a bot can't do yet in this role (the board warns of it): { fly, protect } or nil
+        if member.bot and weak[member.team + 1] then member.weak = weak[member.team + 1] end
     end
     return out
 end
@@ -167,6 +179,7 @@ end
 lib.callback.register('pd_heist:board', function(src, bots)
     local inst, cid = atOwnBoard(src)
     if not inst then return nil, cid end
+    bots = botMode(bots)
     local p = load(cid)
     local strand = order[p.heist]
     local setups, levels = {}, {}
@@ -186,11 +199,23 @@ lib.callback.register('pd_heist:board', function(src, bots)
     for _, member in ipairs(inst.members) do
         if member ~= src then crew[#crew + 1] = member end
     end
+    -- per setup, the bots' roles there that have something bots can't do yet (the board warns on its row)
+    if bots ~= 'none' then
+        for _, setup in ipairs(setups) do
+            for _, member in ipairs(lineUp(setup.root, crew, src, true)) do
+                if member.weak then
+                    setup.botWeak = setup.botWeak or {}
+                    setup.botWeak[#setup.botWeak + 1] = { role = member.role, weak = member.weak }
+                end
+            end
+        end
+    end
     local firstTime = (p.leader[strand.root] or 0) == 0
     return {
         name = strand.name, title = strand.title,
         finale = { root = strand.root, name = Heist.missions[strand.root].name, ready = finaleReady(p),
-                   lineUp = lineUp(strand.root, crew, src, bots ~= false) },
+                   lineUp = lineUp(strand.root, crew, src, bots ~= 'none') },
+        bots = bots,
         setups = setups, paid = p.paid == true,
         fee = firstTime and strand.feeFirstTime or strand.entryFee,
         take = Heist.missions[strand.root].cashValue,
@@ -205,6 +230,7 @@ local DIFFICULTY = { easy = true, normal = true, hard = true }
 lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local inst, cid = atOwnBoard(src)
     if not inst then return false, cid end
+    bots = botMode(bots)
     if not DIFFICULTY[difficulty] then return false, 'Pick a difficulty.' end
     local p = load(cid)
     local strand = order[p.heist]
@@ -240,10 +266,10 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
         crewCids[member] = cidOf(member)
         exports.pd_property:handOff(member)
     end
-    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots == true and 'fill' or nil,
-                                                                 botSeed = botSeed(cid) })
+    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
+                                                                 botAuto = bots == 'auto', botSeed = botSeed(cid) })
     if not sid then return false, 'The mission could not start: ' .. tostring(why) end
-    local botCount = bots == true and exports.pd_mission:botCount(sid) or 0
+    local botCount = bots ~= 'none' and exports.pd_mission:botCount(sid) or 0
     runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale,
                   cuts = isFinale and cuts(crew, src, botCount) or nil }
     return true

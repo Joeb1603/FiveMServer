@@ -34,11 +34,14 @@ local DIFFICULTIES = { 'easy', 'normal', 'hard' }
 local DIFF_NAME = { easy = 'Easy', normal = 'Normal', hard = 'Hard' }
 local C = { up = 172, down = 173, left = 174, right = 175, accept = 201, cancel = 202, x = 203 }
 
+local help                          -- (below)
 local movies = {}                   -- kind -> handle
 local data                          -- the server's board (pd_heist:board)
 local kind                          -- 'pre' | 'mp': which board the data wants
 local filledFor                     -- the data last pushed into the movie (to push only what changed)
-local view = { open = false, row = nil, difficulty = 2, bots = true }
+local view = { open = false, row = nil, difficulty = 2, bots = 'fill' }
+local BOT_MODES = { 'fill', 'auto', 'none' }               -- Space goes round them
+local BOT_TEXT = { fill = 'fill empty roles', auto = 'auto (simulated when no one is near)', none = 'none' }
 local cam, buttons
 local where                         -- { board, map, cam, look } for this apartment
 local gaps, lastFrame = 0, nil      -- frames the board missed while drawn (their boards are drawn every frame)
@@ -363,6 +366,124 @@ local function fillMp(m, d)
     method(m, 'LAUNCH_BUTTON_ENABLED', true)
 end
 
+-- ---- what bots can't do yet in a role (pd_mission's botWeakSpots, per role from the server) ----------------------
+
+local function roleName(role)
+    local text = role and role ~= '' and GetLabelText(role)
+    return text and text ~= 'NULL' and text or role or 'that role'
+end
+
+local function cannot(w)
+    local out = {}
+    if w.heli and w.plane then
+        out[#out + 1] = 'fly the helicopter or the plane'
+    elseif w.heli or w.plane then
+        out[#out + 1] = ('fly the %s'):format(w.plane and 'plane' or 'helicopter')
+    end
+    if w.protect then out[#out + 1] = 'guard or escort' end
+    return table.concat(out, ' or ')
+end
+
+--- A help text longer than one text component holds (99 characters): CELL_EMAIL_BCON is ten ~a~.
+--- The warning is drawn by the board itself every frame, as a box like the game's help (top left, dark, white text),
+--- not through the game's help messages. Found 2026-11-22: a warning longer than one text component (99 characters)
+--- shown as help through CELL_EMAIL_BCON (ten ~a~) worked once, then the next kept the old words, and after a few the
+--- game showed no help at all (not even the board's own "Press E" prompt) until it was restarted; FMMC_OFFLN_HD
+--- showed only its first piece as help, THREESTRINGS an empty box.
+--- (Wrapped here, a line a STRING: CELL_EMAIL_BCON, the usual label for long text, draws nothing in this build, and
+--- one STRING component holds 99 characters.)
+local BOX = { x = 0.0156, y = 0.0185, w = 0.228, scale = 0.42, pad = 0.0075 }
+local layout = { text = nil, lines = nil }
+
+local function lineWidth(s)
+    SetTextFont(0)
+    SetTextScale(0.0, BOX.scale)
+    BeginTextCommandGetWidth('STRING')
+    AddTextComponentSubstringPlayerName(s)
+    return EndTextCommandGetWidth(true)
+end
+
+local function wrapLines(text, maxW)
+    local lines, cur = {}, ''
+    for word in text:gmatch('%S+') do
+        local try = cur == '' and word or cur .. ' ' .. word
+        if cur ~= '' and lineWidth(try) > maxW then
+            lines[#lines + 1], cur = cur, word
+        else
+            cur = try
+        end
+    end
+    if cur ~= '' then lines[#lines + 1] = cur end
+    return lines
+end
+
+local function drawWarning(text)
+    local left, top, width, pad = BOX.x, BOX.y, BOX.w, BOX.pad
+    if layout.text ~= text then
+        layout.text, layout.lines = text, wrapLines(text, width - pad * 2)
+        layout.lineH = GetRenderedCharacterHeight(BOX.scale, 0) * 1.2
+    end
+    local height = #layout.lines * layout.lineH + pad * 2
+    DrawRect(left + width / 2, top + height / 2, width, height, 0, 0, 0, 190)
+    for n, line in ipairs(layout.lines) do
+        SetTextFont(0)
+        SetTextScale(0.0, BOX.scale)
+        SetTextColour(255, 255, 255, 255)
+        BeginTextCommandDisplayText('STRING')
+        AddTextComponentSubstringPlayerName(line)
+        EndTextCommandDisplayText(left + pad, top + pad + (n - 1) * layout.lineH)
+    end
+end
+
+local rowWarning                    -- the highlighted row's warning, drawn every frame at the board
+
+--- The warning for bots in these roles ({ { role, weak } }), by the Bots setting; nil when there is nothing to say.
+local function botWarning(list)
+    if not list or #list == 0 or view.bots == 'none' then return nil end
+    local names, can = {}, {}
+    for _, r in ipairs(list) do
+        names[#names + 1] = roleName(r.role)
+        can[cannot(r.weak)] = true
+    end
+    local what = {}
+    for k in pairs(can) do what[#what + 1] = k end
+    table.sort(what)
+    local roles, does = table.concat(names, ', '), table.concat(what, ' or ')
+    if view.bots == 'auto' then
+        return ('Bots on Auto: away from you the %s role is simulated, so it gets done. Near you a bot still can\'t %s.'):format(roles, does)
+    end
+    return ('Bots can\'t %s yet, and a bot plays %s here: the run may stall. Take that role yourself, or set Bots to Auto (Space).'):format(does, roles)
+end
+
+--- The help for the highlighted row: a setup not open yet (their HEIST_NOTE_2), else what its bots can't do.
+local function rowHelp()
+    if not data or not view.row then return end
+    local text
+    if kind == 'pre' then
+        local s = data.setups[view.row + 1]
+        if s and not s.available then
+            rowWarning = nil
+            help('HEIST_NOTE_2')
+            view.helpFor = 'note'
+            return
+        end
+        text = s and botWarning(s.botWeak)
+    else
+        local m = data.finale.lineUp and data.finale.lineUp[view.row + 1]
+        text = m and m.bot and m.weak and botWarning({ { role = m.role, weak = m.weak } })
+    end
+    local key = text or ''
+    if view.helpFor == key then return end
+    if view.helpFor == 'note' then ClearHelp(true) end      -- (the setup note was the game's help)
+    view.helpFor = key
+    rowWarning = text
+end
+
+--- Every frame at the board: the highlighted row's warning.
+local function showPendingHelp()
+    if rowWarning then drawWarning(rowWarning) end
+end
+
 --- Their SET_HEIST_PLANNING_UPDATE_CREW_SLOT for every place (their UPDATE_HEIST_PLAYERS does it each frame the data
 --- changed): the portraits come in this way once ready.
 local function updateCrew(m, d)
@@ -381,9 +502,11 @@ local function highlight()
     if not m or not view.row then return end
     if kind == 'pre' then
         method(m, 'HIGHLIGHT_ITEM', PRE_START + view.row, 0, -1, -1)
+        if view.open then rowHelp() end
         return
     end
     method(m, 'HIGHLIGHT_ITEM', view.row)
+    if view.open then rowHelp() end
     -- The highlighted crew member's tasks and their notes on the map; none on the launch button.
     local member = data and data.finale.lineUp and data.finale.lineUp[view.row + 1]
     local team = view.row ~= ROW_LAUNCH and member and member.team or nil
@@ -470,7 +593,7 @@ end
 
 local function sound(n) PlaySoundFrontend(-1, n, SOUNDS, true) end
 
-local function help(label)
+function help(label)
     BeginTextCommandDisplayHelp(label)
     EndTextCommandDisplayHelp(0, false, true, -1)
 end
@@ -498,7 +621,7 @@ local function drawButtons()
         method(buttons, 'SET_CLEAR_SPACE', 200)
         addButton(buttons, 0, C.accept, 'HEIST_IB_LAUNCH', true)
         addButton(buttons, 1, C.cancel, 'HUD_INPUT3', true)                               -- Back
-        addButton(buttons, 2, C.x, ('Bots: %s'):format(view.bots and 'fill empty places' or 'none'))
+        addButton(buttons, 2, C.x, ('Bots: %s'):format(BOT_TEXT[view.bots] or view.bots))
         addButton(buttons, 3, C.right, ('Difficulty: %s'):format(DIFF_NAME[DIFFICULTIES[view.difficulty]]))
         method(buttons, 'DRAW_INSTRUCTIONAL_BUTTONS')
         method(buttons, 'SET_BACKGROUND_COLOUR', 0, 0, 0, 80)
@@ -546,12 +669,12 @@ local function move(step)
     if row == view.row then return end
     view.row = row
     sound('Highlight_Move')
-    if data.setups[row + 1].available then ClearHelp(true) else help('HEIST_NOTE_2') end
     highlight()
 end
 
 local function close()
     view.open = false
+    rowWarning = nil
     LocalPlayer.state:set('invBusy', false, true)
     ClearHelp(true)
     if cam then
@@ -593,7 +716,7 @@ end
 function Board.open()
     where = where or spot()
     if not where or view.open then return end
-    view.open, view.row, view.buttonsFor = true, nil, nil
+    view.open, view.row, view.buttonsFor, view.helpFor = true, nil, nil, nil
     -- Busy: no phone (its Up key is the board's) or Interaction Menu while at the board (found 2026-11-22: Up opened
     -- the iFruit over the board). Replicated, as the shops set it.
     LocalPlayer.state:set('invBusy', true, true)
@@ -641,6 +764,7 @@ CreateThread(function()
                     highlight()
                 end
                 drawButtons()
+                showPendingHelp()
                 if IsDisabledControlJustPressed(2, C.cancel) then
                     sound('Highlight_Cancel')
                     close()
@@ -655,7 +779,10 @@ CreateThread(function()
                     view.difficulty = math.min(3, view.difficulty + 1)
                     sound('Highlight_Move')
                 elseif IsDisabledControlJustPressed(2, C.x) then
-                    view.bots = not view.bots
+                    for n, mode in ipairs(BOT_MODES) do
+                        if mode == view.bots then view.bots = BOT_MODES[n % #BOT_MODES + 1] break end
+                    end
+                    view.helpFor = nil
                     sound('Highlight_Move')
                     fetch()
                 elseif IsDisabledControlJustPressed(2, C.accept) and data then
