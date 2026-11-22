@@ -384,14 +384,12 @@ local function cannot(w)
     return table.concat(out, ' or ')
 end
 
---- A help text longer than one text component holds (99 characters): CELL_EMAIL_BCON is ten ~a~.
 --- The warning is drawn by the board itself every frame, as a box like the game's help (top left, dark, white text),
---- not through the game's help messages. Found 2026-11-22: a warning longer than one text component (99 characters)
---- shown as help through CELL_EMAIL_BCON (ten ~a~) worked once, then the next kept the old words, and after a few the
---- game showed no help at all (not even the board's own "Press E" prompt) until it was restarted; FMMC_OFFLN_HD
---- showed only its first piece as help, THREESTRINGS an empty box.
---- (Wrapped here, a line a STRING: CELL_EMAIL_BCON, the usual label for long text, draws nothing in this build, and
---- one STRING component holds 99 characters.)
+--- not through the game's help messages, wrapped here by measured width, a STRING a line (one component holds 99
+--- characters). Found 2026-11-22: shown as help through CELL_EMAIL_BCON with all ten of its pieces given, most of
+--- them empty, it worked once, then the next kept the old words, and after a few the game showed no help at all (not
+--- even the board's own "Press E") until it was restarted; drawn that way it showed nothing. The cause was the empty
+--- pieces (pd_guns draws with that label, giving only the pieces the text needs): never pass empty components.
 local BOX = { x = 0.0156, y = 0.0185, w = 0.228, scale = 0.42, pad = 0.0075 }
 local layout = { text = nil, lines = nil }
 
