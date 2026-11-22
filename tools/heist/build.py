@@ -411,7 +411,7 @@ class Builder:
                 "dropOff": per_rule("vDropOff"), "dropOff2": per_rule("vDropOff2"), "dropOffRadius": per_rule("fDropOffRadius"),
                 "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
                 "timeLimit": per_rule("iObjectiveTimeLimitRule"), "wantedReq": per_rule("iWantedLevelReq"),
-                "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset")}
+                "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset"), "ruleBits2": per_rule("iRuleBitSetTwo")}
 
     def wanted(self, ec, r) -> dict:
         """A rule's police settings (their PROCESS_WANTED_CHANGE_FOR_OBJECTIVE and CURRENT_OBJECTIVE_LOSE_COPS):

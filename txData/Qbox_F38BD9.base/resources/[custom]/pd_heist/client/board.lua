@@ -149,6 +149,101 @@ local function headshotOf(member)
     return ''
 end
 
+-- ---- "The Plan" and the map (their SET_HEIST_PLANNING_UPDATE_TASK_LIST and the map update of net_heists_planning) --
+
+local MAX_HEIST_TASKS = 17
+local HIDE_ON_BOARD, HIDE_ON_MAP = 11, 21          -- ciBS_RULE_HIDE_ON_PLANNING_BOARD (iRuleBitset), ciBS_RULE2_HIDE_ON_MAP
+local MAX_NOTES_PER_RULE, NOTE_SPACING, PED_ZONE = 5, 1000.0, 500.0    -- ci_MAX_MAP_POSTITS_PER_RULE, ci_MIN_WORLD_SPACE_DIST_BETWEEN_POSITS, cf_HEIST_MAP_PED_ZONE_RADIUS
+local AREA_COLOUR = { 224, 50, 50 }
+
+local missionFiles = {}
+local function missionOf(root)
+    if missionFiles[root] == nil then
+        local raw = LoadResourceFile('pd_mission', ('data/missions/%s.json'):format(root))
+        missionFiles[root] = raw and json.decode(raw) or false
+    end
+    return missionFiles[root] or nil
+end
+
+--- The team's rules the board lists: not hidden from the board, with an objective text; `onMap` unless hidden there.
+local function planRules(m, team)
+    local tm = m and m.teams[team + 1]
+    local out = {}
+    if not tm then return out end
+    for r = 0, math.min(tm.rules, MAX_HEIST_TASKS) - 1 do
+        local text = tm.text[r + 1]
+        if ((tm.ruleBits[r + 1] or 0) >> HIDE_ON_BOARD) & 1 == 0 and text and text ~= '' then
+            out[#out + 1] = { rule = r, text = text, onMap = ((tm.ruleBits2 and tm.ruleBits2[r + 1] or 0) >> HIDE_ON_MAP) & 1 == 0 }
+        end
+    end
+    return out
+end
+
+--- Their to-do list: "[" before a task with a note on the map, "]" before one without, then its text.
+local function todoList(m, methodName, team)
+    BeginScaleformMovieMethod(m.movie, methodName)
+    if team == nil then
+        ScaleformMovieMethodAddParamPlayerNameString('')
+    else
+        for _, v in ipairs(planRules(m.file, team)) do
+            BeginTextCommandScaleformString('BRIEF_STRING2')
+            AddTextComponentSubstringPlayerName(v.onMap and '[' or ']')
+            AddTextComponentSubstringPlayerName(v.text)
+            EndTextCommandScaleformString()
+        end
+    end
+    EndScaleformMovieMethod()
+end
+
+local function atRule(entity, team, rule)
+    for _, entry in ipairs(entity.chain and entity.chain[team + 1] or {}) do
+        if entry[1] == rule and (entry[2] or 0) ~= 0 then return true end
+    end
+    return false
+end
+
+--- Their map for a team: per task shown on the map, a shaded area where its peds are (their average), and a pin with
+--- the task's numbered note at each location, vehicle and object of it, at most five, none within 1 km of another.
+local function mapNotes(mapMovie, file, team)
+    method(mapMovie, 'REMOVE_ALL_PINS')
+    method(mapMovie, 'REMOVE_ALL_POSTITS')
+    method(mapMovie, 'REMOVE_ALL_AREAS')
+    if team == nil or not file then return end
+    local id, n = 0, 0
+    for _, v in ipairs(planRules(file, team)) do
+        if v.onMap then
+            n = n + 1                                   -- (the note's number: the movie numbers only the "[" tasks)
+            local placed = {}
+            local function free(x, y)
+                if #placed >= MAX_NOTES_PER_RULE then return false end
+                for _, at in ipairs(placed) do
+                    if (at[1] - x) ^ 2 + (at[2] - y) ^ 2 < NOTE_SPACING ^ 2 then return false end
+                end
+                placed[#placed + 1] = { x, y }
+                return true
+            end
+            local sx, sy, count = 0.0, 0.0, 0
+            for _, ped in ipairs(file.peds or {}) do
+                if atRule(ped, team, v.rule) then sx, sy, count = sx + ped.pos[1], sy + ped.pos[2], count + 1 end
+            end
+            if count > 0 and free(sx / count, sy / count) then
+                id = id + 1
+                method(mapMovie, 'ADD_AREA', id, sx / count + 0.0, sy / count + 0.0, PED_ZONE, AREA_COLOUR[1], AREA_COLOUR[2], AREA_COLOUR[3], 50)
+                method(mapMovie, 'ADD_POSTIT', id, n, sx / count + 0.0, sy / count + 0.0)
+            end
+            for _, group in ipairs({ 'locations', 'vehicles', 'objects' }) do
+                for _, e in ipairs(file[group] or {}) do
+                    if atRule(e, team, v.rule) and e.pos and (e.pos[1] ~= 0 or e.pos[2] ~= 0) and free(e.pos[1], e.pos[2]) then
+                        id = id + 1
+                        method(mapMovie, 'ADD_PIN', id, 0, math.floor(e.pos[1] + 0.5), math.floor(e.pos[2] + 0.5), 100, 255, 255, 255, 100)
+                        method(mapMovie, 'ADD_POSTIT', id, n, e.pos[1] + 0.0, e.pos[2] + 0.0)
+                    end
+                end
+            end
+        end
+    end
+end
+
 local function take(d)
     local diff = DIFFICULTIES[view.difficulty]
     local t = math.floor((d.take or 0) * (d.takeScale and d.takeScale[diff] or 1.0) + 0.5)
@@ -173,6 +268,7 @@ local function fillMp(m, d)
                c.cut * math.floor(total / 100), c.cut, 0, '')
     end
     method(m, 'ADD_PIECHART', total, cuts[1], cuts[2], cuts[3], cuts[4], cuts[5])
+    todoList({ movie = m }, 'ADD_TODO_LIST', nil)                   -- (their SET_HEIST_PLANNING_TASK_LIST(INVALID))
     method(m, 'INITIALISE_HEISTBOARD')
     method(m, 'SET_LEADER_COST', 'HEIST_LCOST', d.paid and 0 or d.fee or 0)
     method(m, 'LAUNCH_BUTTON_VISIBLE', true)
@@ -184,8 +280,17 @@ local function highlight()
     if not m or not view.row then return end
     if kind == 'pre' then
         method(m, 'HIGHLIGHT_ITEM', PRE_START + view.row, 0, -1, -1)
-    else
-        method(m, 'HIGHLIGHT_ITEM', view.row)
+        return
+    end
+    method(m, 'HIGHLIGHT_ITEM', view.row)
+    -- The highlighted crew member's tasks and their notes on the map; none on the launch button.
+    local member = data and data.finale.lineUp and data.finale.lineUp[view.row + 1]
+    local team = view.row ~= ROW_LAUNCH and member and member.team or nil
+    if view.planTeam ~= (team or -1) then
+        view.planTeam = team or -1
+        local file = missionOf(data.finale.root)
+        todoList({ movie = m, file = file }, 'UPDATE_TODO_LIST', team)
+        if movies.map then mapNotes(movies.map, file, team) end
     end
 end
 
@@ -201,9 +306,22 @@ local function fill()
     if kind and kind ~= want then release('board') end
     local m = load('board')
     if not m then return end
-    local key = json.encode(data) .. view.difficulty .. tostring(view.bots)
+    -- The players' headshots first (up to 3 s): crew places added again after the board has started aren't redrawn,
+    -- so a portrait that comes late never shows (found 2026-11-22: the portraits stayed blank).
+    local shots, pending = '', false
+    for _, c in ipairs(data.finale.lineUp or {}) do
+        local s = headshotOf(c)
+        if s == '' and not c.bot then pending = true end
+        shots = shots .. s
+    end
+    if want == 'mp' and pending then
+        view.shotsSince = view.shotsSince or GetGameTimer()
+        if GetGameTimer() - view.shotsSince < 3000 then return end
+    end
+    local key = json.encode(data) .. view.difficulty .. tostring(view.bots) .. shots
     if kind == want and filledFor == key then return end
     kind, filledFor = want, key
+    view.planTeam = nil
     if want == 'pre' then fillPre(m, data) else fillMp(m, data) end
     highlight()
 end
@@ -275,7 +393,21 @@ end
 
 --- Their UPDATE_INPUT_SELECTION_DETAILS: up / down, wrapping, past setups already done.
 local function move(step)
-    if not data or data.finale.ready then return end
+    if not data then return end
+    if data.finale.ready then
+        -- the crew places (0..n-1) and the launch button (their ci_HEIST_ROW_LAUNCH), in a ring
+        local rows = {}
+        for i = 1, #(data.finale.lineUp or {}) do rows[#rows + 1] = i - 1 end
+        rows[#rows + 1] = ROW_LAUNCH
+        local at = #rows
+        for i, r in ipairs(rows) do
+            if r == view.row then at = i end
+        end
+        view.row = rows[(at - 1 + step) % #rows + 1]
+        sound('Highlight_Move')
+        highlight()
+        return
+    end
     local n = #data.setups
     local row = view.row or 0
     for _ = 1, n do
@@ -291,6 +423,7 @@ end
 
 local function close()
     view.open = false
+    LocalPlayer.state:set('invBusy', false, true)
     ClearHelp(true)
     if cam then
         RenderScriptCams(false, true, CAM_MS, true, false)
@@ -304,6 +437,7 @@ end
 local function launch()
     local root
     if data.finale.ready then
+        if view.row ~= ROW_LAUNCH then return end           -- Enter on a crew place does nothing (theirs: its options)
         root = data.finale.root
     else
         local s = data.setups[(view.row or 0) + 1]
@@ -331,6 +465,9 @@ function Board.open()
     where = where or spot()
     if not where or view.open then return end
     view.open, view.row, view.buttonsFor = true, nil, nil
+    -- Busy: no phone (its Up key is the board's) or Interaction Menu while at the board (found 2026-11-22: Up opened
+    -- the iFruit over the board). Replicated, as the shops set it.
+    LocalPlayer.state:set('invBusy', true, true)
     fetch()
     FreezeEntityPosition(PlayerPedId(), true)
     cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', where.cam.x, where.cam.y, where.cam.z, 0.0, 0.0, 0.0, where.fov, false, 2)
