@@ -578,6 +578,8 @@ function A.shoot(ped, it, x)
         local dir = tp - from
         from = from + dir / math.max(#dir, 0.01) * 0.6
         ShootSingleBulletBetweenCoordsIgnoreEntity(from.x, from.y, from.z, tp.x, tp.y, tp.z, 50, true, RIFLE, ped, true, false, 1000.0, ped)
+        -- A container's lock: the shot is the bot's, which the players' lock test doesn't see; its owner says so.
+        if it.lockOf and clear then TriggerServerEvent('pd_mission:server:lockShot', it.lockOf, Entity(ped).state.pdBot and Entity(ped).state.pdBot.id) end
         x.fireAt = now() + 1200
         x.issued = nil                                  -- back to aiming after the shot
     end

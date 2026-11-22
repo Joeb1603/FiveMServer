@@ -642,7 +642,17 @@ local function execute(s, b, ob)
         if mate and mateD < #(pos - me) and mateD < 60.0 then return withCrew(s, b) end
         return travel(s, b, pos, kind == 'objects' and 1.0 or 2.5)
     end
-    if logic == L.GO_TO then return travel(s, b, pos, kind == 'peds' and 3.0 or 2.0) end
+    if logic == L.GO_TO then
+        -- A ped or object's own goto range (Rules complete): an object with none is picked up by walking into it,
+        -- a ped with none is no player's to reach (the Wet Work prosecutors) and the bot stays with the crew.
+        local d = s.mission[kind][i + 1] or {}
+        local range = d.gotoRange or 0
+        if range == 0 then
+            if kind == 'peds' then return withCrew(s, b) end
+            return travel(s, b, pos, 1.0)
+        end
+        return travel(s, b, pos, math.max(range - 1.0, 1.0))
+    end
     if logic == L.KILL then
         if #(pos - me) > 200.0 then return travel(s, b, pos, 60.0) end
         return { act = kind == 'objects' and 'shoot' or 'fight', target = netOf(e), at = plain(pos) }
@@ -666,6 +676,11 @@ local function execute(s, b, ob)
             return withCrew(s, b)                    -- somebody else is at it: cover them
         end
         local game = kind == 'objects' and s.mission.objects[i + 1] and s.mission.objects[i + 1].minigame or nil
+        -- A hack container: its lock is shot off from where the bot can see it (client/container.lua, Rules.lockShot).
+        local lock = kind == 'objects' and s.mission.objects[i + 1].container and s.extras[i] and s.extras[i].lock
+        if lock and DoesEntityExist(lock) then
+            return { act = 'shoot', target = netOf(lock), at = plain(GetEntityCoords(lock)), lockOf = i }
+        end
         return { act = 'work', target = netOf(e), at = plain(pos), game = game, kind = kind, i = i }
     end
     if logic == L.PHOTO then return { act = 'photo', target = netOf(e), at = plain(pos) } end

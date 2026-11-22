@@ -15,6 +15,7 @@ server_scripts {
     'server/rules.lua',
     'server/lives.lua',
     'server/bots.lua',
+    'server/brain.lua',
     'server/main.lua',
 }
 
@@ -26,12 +27,14 @@ client_scripts {
     'client/peds.lua',
     'client/bots.lua',
     'client/routes.lua',
+    'client/brain.lua',
     'client/mocap.lua',
     'client/respawn.lua',
     'client/tasks.lua',
     'client/police.lua',
     'client/doors.lua',
     'client/drill.lua',
+    'client/container.lua',
     'client/dialogue.lua',
     'client/circuit.lua',
     'client/hack.lua',

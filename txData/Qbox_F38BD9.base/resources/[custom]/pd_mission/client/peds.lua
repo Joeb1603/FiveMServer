@@ -24,8 +24,9 @@ local ACCURACY = { [0] = 10, [1] = 25, [2] = 40, [3] = 60, [4] = 80 }      -- th
 local COMBAT_RANGE = 120.0
 
 --- A ped that fights: its gun in its hands (the mission's `gun`; given here if the server's didn't reach it), its
---- accuracy, and after every player in range.
-local function fight(ped, d)
+--- accuracy, and after every player in range. A ped the brain has on its way somewhere (client/brain.lua) keeps
+--- going, armed, and shoots from where it is (theirs: a spooked ped's goto shoots at threats on the way).
+local function fight(ped, d, going)
     local weapon = d and d.weapon or 0
     if weapon ~= 0 then
         if not HasPedGotWeapon(ped, weapon, false) then GiveWeaponToPed(ped, weapon, 250, false, true) end
@@ -36,7 +37,7 @@ local function fight(ped, d)
     SetPedCombatAttributes(ped, 5, true)               -- fights armed peds when unarmed too
     SetPedFleeAttributes(ped, 0, false)
     SetPedDropsWeaponsWhenDead(ped, false)
-    TaskCombatHatedTargetsAroundPed(ped, COMBAT_RANGE, 0)
+    if not going then TaskCombatHatedTargetsAroundPed(ped, COMBAT_RANGE, 0) end
 end
 
 --- The ped's relation to the local player's team as it stands: a "dislike" ped (theirs: leaves you alone until
@@ -62,7 +63,8 @@ local function behave(ped, info, collector)
     local rel = relationOf(info)
     local d = M.mission and M.mission.peds[(info.i or 0) + 1]
     local scared = rel == R.HATE and cowers(info, d)
-    local key = ('%s:%s:%s'):format(tostring(rel), tostring(collector), tostring(scared))
+    local going = M.brainGoing and M.brainGoing(ped) or false
+    local key = ('%s:%s:%s:%s'):format(tostring(rel), tostring(collector), tostring(scared), tostring(going))
     if applied[ped] == key then return end
     applied[ped] = key
     local g = GROUPS[rel] or GROUPS[R.DISLIKE]
@@ -73,7 +75,7 @@ local function behave(ped, info, collector)
         TaskCower(ped, -1)
         SetPedKeepTask(ped, true)
     elseif rel == R.HATE then
-        fight(ped, d)
+        fight(ped, d, going)
     elseif rel == R.LIKE then
         SetBlockingOfNonTemporaryEvents(ped, true)     -- a friend on the job doesn't run off when shots go off
         SetPedFleeAttributes(ped, 0, false)

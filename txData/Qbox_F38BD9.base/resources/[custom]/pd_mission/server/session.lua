@@ -231,6 +231,13 @@ function Session:spawn(kind, i)
         if d.rot then SetEntityRotation(e, d.rot[1] + 0.0, d.rot[2] + 0.0, d.rot[3] + 0.0, 2, true) else SetEntityHeading(e, h) end
         FreezeEntityPosition(e, true)
         if d.minigame == 'DRILLING' then self:spawnDrillWall(i, p, d.rot and d.rot[3] + 0.0 or h) end
+        if d.container then self:spawnCrate(i, p, d.rot and d.rot[3] + 0.0 or h) end
+    end
+    -- A car in a container (the Station's Casco) is held there, locked, until the container is opened
+    -- (their FMMC_ATTACH_VEHICLE_TO_OBJECT; freed by client/container.lua).
+    if kind == 'vehicles' and d.inObject then
+        FreezeEntityPosition(e, true)
+        SetVehicleDoorsLocked(e, 2)
     end
     if kind == 'peds' and d.weapon and d.weapon ~= 0 then GiveWeaponToPed(e, d.weapon, 200, false, false) end
     Entity(e).state:set('pdMission', { sid = self.id, kind = kind, i = i, relation = d.relation }, true)
@@ -261,6 +268,37 @@ function Session:spawnDrillWall(i, pos, heading)
             made[name] = e
         else
             log(self, 'could not make the drill %s of object %d', name, i)
+        end
+    end
+    self.extras[i] = made
+end
+
+--- Their CREATE_AND_ATTACH_CRATE_DOORS (FMMC_Shared_Controllers.sch): a hack container's two doors and its lock,
+--- each where their attachment puts it (the negated offset, in the container's frame). Members find them in the
+--- state's `extras` (object index -> { left, right, lock }).
+local CRATE = {
+    left = { model = joaat('hei_prop_cntrdoor_mph_l'), offset = vec3(1.295, 6.075, -1.4) },
+    right = { model = joaat('hei_prop_cntrdoor_mph_r'), offset = vec3(-1.295, 6.075, -1.4) },
+    lock = { model = joaat('hei_prop_container_lock'), offset = vec3(-0.001, 6.130, -1.7) },
+}
+
+function Session:spawnCrate(i, pos, heading)
+    local rad = math.rad(heading)
+    local made = {}
+    for name, part in pairs(CRATE) do
+        local o = -part.offset
+        local at = vec3(pos.x + o.x * math.cos(rad) - o.y * math.sin(rad), pos.y + o.x * math.sin(rad) + o.y * math.cos(rad), pos.z + o.z)
+        local e = CreateObjectNoOffset(part.model, at.x, at.y, at.z, true, true, false)
+        if e and e ~= 0 and waitFor(e) then
+            SetEntityRoutingBucket(e, self.bucket)
+            SetEntityOrphanMode(e, 2)
+            SetEntityDistanceCullingRadius(e, CULL_RADIUS)
+            SetEntityRotation(e, 0.0, 0.0, heading, 2, true)
+            FreezeEntityPosition(e, true)
+            Entity(e).state:set('pdMission', { sid = self.id, kind = 'extras', i = i, part = name }, true)
+            made[name] = e
+        else
+            log(self, 'could not make the container %s of object %d', name, i)
         end
     end
     self.extras[i] = made
@@ -358,10 +396,12 @@ function Session:snapshot(src)
                                                                vehicle = self.hack.vehicle, dialogue = self.hack.dialogue } or nil
     local rules = {}                         -- every team's rule (doors change on another team's rule)
     for t, r in pairs(self.rule or {}) do rules[tostring(t)] = r end
+    local opened = {}                        -- hack containers whose lock has been shot off (client/container.lua)
+    for i in pairs(self.opened or {}) do opened[#opened + 1] = i end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, carried = carried, rules = rules,
-             dialogueNear = near, midpoints = midpoints, lifted = lifted, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
+             dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
@@ -477,6 +517,7 @@ function Session:retry(src, again)
     self.deaths = { all = 0, team = {} }
     self.broken, self.worked, self.workBy, self.aggro, self.alive = nil, nil, nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
+    self.brain, self.skipRules, self.opened = nil, nil, nil
     local cp = self.checkpoint or 0
     local from, places = {}, {}
     for src2, info in pairs(self.members) do

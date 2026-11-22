@@ -13,7 +13,6 @@ Rules = {}
 local L = Mission.LOGIC
 local TICK_MS = 250
 local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a ped (on foot or in a vehicle)
-local GOTO_PED_RANGE = 5.0
 local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
 local APARTMENT_RADIUS = 5.0        -- a location that is "the heist apartment": this near the leader's front door
 local CUTSCENE_PAD_MS = 1500        -- the fades around a cutscene's shots
@@ -191,16 +190,26 @@ end
 
 -- ---- spawns and cleanups ---------------------------------------------------------------------------------------
 
-function Rules.shouldSpawn(s, d)
-    local mode = d.mode or Mission.SPAWN.OFF
-    local team = d.team or -1
-    local rule = team >= 0 and s.rule[team] or -1
+--- Their HAS_TEAM_REACHED_ENTITY_SPAWN_CONDITIONS (FM_Mission_Controller_Utility.sch): has a team reached a rule, by
+--- a spawn mode? For spawns (iAssociatedSpawn) and for a ped's tasks starting (server/brain.lua, iAssociatedActionStart).
+function Rules.reached(s, mode, team, rule)
+    mode = mode or Mission.SPAWN.OFF
+    rule = rule or 0
     if mode == Mission.SPAWN.OFF then return true end
-    if team < 0 then return mode ~= Mission.SPAWN.OnImminentAggroFail end
-    if mode == Mission.SPAWN.ON then return rule >= (d.rule or 0) end
-    if mode == Mission.SPAWN.ON_COLLECTION then return rule > (d.rule or 0) end
-    if mode == Mission.SPAWN.ON_OBJECTIVE_ONLY then return rule == (d.rule or 0) end
-    return false                     -- quick restarts, scores, kills: not yet (logged by the coverage list)
+    if (team or -1) < 0 then return mode ~= Mission.SPAWN.OnImminentAggroFail end
+    local now = s.rule[team] or -1
+    if mode == Mission.SPAWN.ON then return rule <= now end
+    if mode == Mission.SPAWN.ON_OBJECTIVE_ONLY then return rule == now end
+    if mode == Mission.SPAWN.ON_COLLECTION then
+        -- after the rule, or on it once its objective is held (its midpoint)
+        return rule < now or (rule == now and s.midpoint[team] ~= nil and s.midpoint[team][rule] == true)
+    end
+    if mode == Mission.SPAWN.OnImminentAggroFail then return s.aggro == true end     -- (theirs on a heist: the alarm)
+    return false                     -- scores, kills: not yet (logged by the coverage list)
+end
+
+function Rules.shouldSpawn(s, d)
+    return Rules.reached(s, d.mode, d.team, d.rule)
 end
 
 local function playersBeyond(s, pos, range)
@@ -434,10 +443,36 @@ local function complete(s, t, r, kind, i, logic)
         if logic == L.PHOTO then return s.worked ~= nil and s.worked[kind .. i] == true end
         if not e then return false end
         if logic == L.GO_TO then
-            for _, m in ipairs(members) do
-                if kind == 'vehicles' then
+            if kind == 'vehicles' then
+                for _, m in ipairs(members) do
                     if GetVehiclePedIsIn(m.ped, false) == e then return true end
-                elseif #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= (kind == 'peds' and GOTO_PED_RANGE or 3.0) then
+                end
+                return false
+            end
+            -- A ped or object: a player within its own iGotoRange (FM_Mission_Controller_Peds.sch / _Objects.sch),
+            -- unless proximity is off for this one of its objectives (their multirule number: its place in the
+            -- chain). An object with no range is done once picked up (walked into, as a delivery's is); a ped with
+            -- none isn't done by players at all (the Wet Work prosecutors: their escort's arrival moves the rule on).
+            local d = o.data
+            local range = d.gotoRange or 0
+            local proximity = range ~= 0
+            for _, n in ipairs(d.noProximity or {}) do
+                if n == (o.cursor[t] or 1) - 1 then proximity = false end
+            end
+            if proximity then
+                for _, m in ipairs(members) do
+                    if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= range then return true end
+                end
+                return false
+            end
+            if kind ~= 'objects' then return false end
+            local carrier = s.carried[i]
+            local info = carrier and s:actorInfo(carrier)
+            if info then return info.team == t end
+            for _, m in ipairs(members) do
+                if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= PICKUP_RANGE then
+                    s:setCarried(i, m.src)
+                    s:log('object %d picked up by %d', i, m.src)
                     return true
                 end
             end
@@ -521,6 +556,41 @@ function Rules.broken(s, src, i)
     end
 end
 
+--- A hack container's lock shot off (their PROCESS_BLOW_OPEN_DOOR on PROP_CONTAINER_LD: a bullet or explosion at
+--- the lock, the shooter within 90 m): taken from a member of a team whose rule is that container's minigame now,
+--- within 100 m of it. The minigame is done and the container opens (client/container.lua); the lock falls and
+--- is gone 4 s later (their cleanup once it has dropped clear of the doors).
+local LOCK_RANGE = 100.0
+
+function Rules.lockShot(s, src, i, bot)
+    local o = type(i) == 'number' and s.obj.objects[i]
+    if not o or not o.data.container or not s.members[src] then return end
+    -- A bot's shot is told by the client that owns the bot's ped (its bullets aren't that player's own).
+    local info, shooter = s.members[src], GetPlayerPed(src)
+    if bot and bot < 0 then
+        info, shooter = s.bots and s.bots[bot], s:actorPed(bot)
+        if not info or shooter == 0 or NetworkGetEntityOwner(shooter) ~= src then return end
+    elseif info.watch then
+        return
+    end
+    if not info or info.dead then return end
+    local e = s:entity('objects', i)
+    if not e or #(GetEntityCoords(shooter) - GetEntityCoords(e)) > LOCK_RANGE then return end
+    local pri, logic = Mission.current(o.data.chain[info.team + 1], o.cursor[info.team])
+    if pri ~= s.rule[info.team] or logic ~= L.MINIGAME then return end
+    s.worked = s.worked or {}
+    if s.worked['objects' .. i] then return end
+    s.worked['objects' .. i] = true
+    s.opened = s.opened or {}
+    s.opened[i] = true
+    s:log('the lock of container %d was shot off by %d', i, src)
+    s:broadcast()
+    SetTimeout(4000, function()
+        local lock = s.extras[i] and s.extras[i].lock
+        if lock and DoesEntityExist(lock) then DeleteEntity(lock) end
+    end)
+end
+
 --- The hold that stands in for a minigame: started, stopped or done by a member standing at the object.
 function Rules.work(s, src, i, what, kind)
     kind = kind == 'vehicles' and 'vehicles' or 'objects'
@@ -593,8 +663,12 @@ function Rules.loseCops(s, team, r)
         return 'wanted'
     end
     if w.endOnLost then
+        -- Theirs (FM_Mission_Controller_Players.sch, "Removing wanted levels logic") ends it the moment nobody who
+        -- counts is wanted. Ours waits for the stars only when the rule itself hands them out (they land after its
+        -- delay): found 2026-11-22, Wet Work's rule 3 gives none and waited 13 s while the prosecutors got inside.
+        local gives = (w.set or -1) > 0 or (w.add or 0) > 0 or (w.force or 0) > 0
         local since = GetGameTimer() - (s.ruleAt and s.ruleAt[team] or GetGameTimer())
-        if s.wantedSeen[team][r] or since > w.delay + LOSE_GRACE_MS then return 'lost' end
+        if not gives or s.wantedSeen[team][r] or since > w.delay + LOSE_GRACE_MS then return 'lost' end
     end
     return false
 end
@@ -830,6 +904,11 @@ function Rules.tick(s)
                 passRule(s, t, r)
                 r = s.rule[t]
             end
+            if r < Mission.MAX_RULES and s.skipRules and s.skipRules[t] and s.skipRules[t][r] then
+                s:log('team %d rule %d: skipped (a ped got there first)', t, r)
+                passRule(s, t, r)
+                r = s.rule[t]
+            end
             local losing = r < Mission.MAX_RULES and Rules.loseCops(s, t, r)
             if losing == 'lost' then
                 s:log('team %d rule %d: the cops are lost', t, r)
@@ -864,7 +943,21 @@ function Rules.tick(s)
     if s.hack and s.hack.state == 'find' then hackFindPlayer(s) end
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
+    Brain.tick(s)
     if anyTeam and allDone then s:finish('passed', 'every rule done') end
+end
+
+--- Pass every rule of a team up to and including r (their INVALIDATE_UP_TO_AND_INCLUDING_OBJECTIVE): a ped's
+--- arrival results (server/brain.lua).
+function Rules.passUpTo(s, team, r)
+    if (s.rule[team] or -1) <= r then passRule(s, team, r) end
+end
+
+--- Their INVALIDATE_SINGLE_OBJECTIVE for a rule the team hasn't reached: it passes as soon as the team gets there.
+function Rules.skipLater(s, team, r)
+    s.skipRules = s.skipRules or {}
+    s.skipRules[team] = s.skipRules[team] or {}
+    s.skipRules[team][r] = true
 end
 
 --- Dev: pass a team's current rule as if every objective of it were done.

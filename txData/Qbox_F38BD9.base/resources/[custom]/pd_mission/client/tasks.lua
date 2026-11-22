@@ -100,7 +100,7 @@ local function working(ped)
     end
     -- An object whose minigame is built (client/drill.lua...) is that minigame's from here on.
     local data = w and w.kind == 'objects' and M.mission and M.mission.objects[ob.i + 1]
-    local game = data and data.minigame and M.games and M.games[data.minigame]
+    local game = data and M.games and (data.container and M.games.CONTAINER_LOCK or data.minigame and M.games[data.minigame])
     if game then
         work, M.extraBars = nil, nil
         return game.tick(ped, ob, e)

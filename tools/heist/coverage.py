@@ -24,7 +24,7 @@ BUILT_OBJECTIVES = {("locations", "GO_TO"), ("vehicles", "GO_TO"), ("peds", "GO_
                     ("objects", "PROTECT"), ("vehicles", "PROTECT"), ("peds", "PROTECT"), ("playerRules", "GET_MASKS"),
                     ("objects", "GET_AND_DELIVER"), ("locations", "CAPTURE")}
 # Stand-ins, counted as not built: ("objects", "MINIGAME") is a hold, ("peds", "CROWD_CONTROL") has no fear meter.
-BUILT_SPAWNS = {"OFF", "ON", "ON_COLLECTION", "ON_OBJECTIVE_ONLY"}
+BUILT_SPAWNS = {"OFF", "ON", "ON_COLLECTION", "ON_OBJECTIVE_ONLY", "OnImminentAggroFail"}
 # The minigames built as theirs (pd_mission's client `M.games`): an object's `minigame`. The rest is the hold.
 BUILT_MINIGAMES = {"DRILLING"}
 BUILT_DROPS = {"CYLINDER", "AREA", "SPHERE", "VEHICLE", "LEADER_GARAGE", "PROPERTY"}

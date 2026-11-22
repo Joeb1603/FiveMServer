@@ -133,7 +133,21 @@ class Builder:
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
                "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])],
-               "critical": self.critical(g, e, len(teams))}
+               "critical": self.critical(g, e, len(teams)),
+               "arrivals": self.arrivals(g, e, len(teams))}
+        return out
+
+    def arrivals(self, g, e, teams) -> list:
+        """Per team, the peds whose route ending fails it (iCriticalGoToPedDoubleBS: the Wet Work prosecutors getting
+        inside City Hall) and those whose route ending passes its rule (iGoToPedCompletesRuleDoubleBS), as their
+        MANAGE_PED_ARRIVAL_RESULTS reads them."""
+        out = []
+        for t in range(teams):
+            fail = [g["iCriticalGoToPedDoubleBS"][t][k] for k in range(2)]
+            done = [g["iGoToPedCompletesRuleDoubleBS"][t][k] for k in range(2)]
+            n = e["iNumberOfPeds"]
+            out.append({"fail": [i for i in range(n) if fail[i // 32] >> (i % 32) & 1],
+                        "pass": [i for i in range(n) if done[i // 32] >> (i % 32) & 1]})
         return out
 
     def critical(self, g, e, teams) -> list:
@@ -218,11 +232,19 @@ class Builder:
         for i in range(self.script.enums["MAX_ASSOCIATED_GOTO_TASKS"]):
             pt = task["sPointData"][i]
             if any(pt["vPosition"]):
-                points.append({"pos": pt["vPosition"], "wait": pt["iWaitTime"], "height": pt["fCustomArrivalHeight"],
-                               "speed": pt["iVehicleGotoSpeed"]})
+                # Per point (their GET_ASSOCIATED_GOTO_TASK_DATA__* getters): the rule its team must have reached
+                # and a place a player must be near before the ped sets off for it, its own arrival radii, and its
+                # task bits (PED_ASSOCIATED_GOTO_TASK_TYPE_*: get out here, ignore the navmesh, taxi a plane...).
+                point = {"pos": pt["vPosition"], "wait": pt["iWaitTime"], "height": pt["fCustomArrivalHeight"],
+                         "speed": pt["iVehicleGotoSpeed"], "rule": pt["iAssociatedRule"], "bits": pt["iBitset"][0],
+                         "radius": pt["fCustomArrivalRadius"], "vehRadius": pt["fCustomVehArriveRadius"]}
+                if any(pt["vPlayerActivated_Pos"]) and pt["iPlayerActivated_Radius"] > 0:
+                    point["area"] = [pt["vPlayerActivated_Pos"], pt["iPlayerActivated_Radius"]]
+                points.append(point)
         if points:
             loop = task["iEntireTaskBitset"][0] >> self.script.enums["ciENTIRE_TASK_BITSET_LOOP_GOTO"] & 1
-            out["route"] = {"points": points, "loop": bool(loop), "activation": p["iActivationRange"]}
+            out["route"] = {"points": points, "loop": bool(loop), "activation": p["iActivationRange"],
+                            "arrival": task["iArrivalRadius"]}
             heli = self.heli_goto(p)
             if heli:
                 out["route"]["heli"] = heli
@@ -230,6 +252,53 @@ class Builder:
         if any(p["vSecondaryVector"]):
             out["secondary"] = {"team": p["iSecondaryTeam"], "rule": p["iSecondaryObjective"], "pos": p["vSecondaryVector"],
                                 "height": p["fSecondaryVectorGroundHeight"]}
+        out["brain"] = self.brain(p)
+        out.update(self.goto_range(p["iGotoRange"], p["iPedBitsetFour"], "ciPED_BSFour_IgnoreProximityPrimaryRule"))
+        return out
+
+    def brain(self, p) -> dict:
+        """What their ped brain (FM_Mission_Controller_Peds_Brain.sch) needs to know of a ped: when its tasks
+        start (MANAGE_PED_TASK_ACTIVATION: a player within its activation range or angled area, and a team at the
+        rule of any of its four associations, by their action start mode), its action once its goto is done
+        (iAssociatedAction: combat, go to / defend / attack the rule's target, take cover), its secondary task, when
+        its tasks stop, and the settings their goto task reads (TASK_PED_GOTO_ANY_MEANS)."""
+        c = self.script.enums
+        bit = lambda field, name: bool(p[field] >> c[name] & 1)
+        out = {"action": p["iAssociatedAction"], "style": p["iCombatStyle"], "range": p["iActivationRange"],
+               "sight": bit("iPedBitset", "ciPED_BS_ActivationSight"), "driveSpeed": p["iDriveSpeed"],
+               "walk": bit("iPedBitset", "ciPED_BS_AssActionWalk"), "onFoot": bit("iPedBitset", "ciPED_BS_GoToOnFoot"),
+               "shootOnGoto": bit("iPedBitset", "ciPED_BS_PedAttackWhileGoto")
+                              and not bit("iPedBitsetSix", "ciPED_BSSix_NeverShootOnGoto"),
+               "canMove": bit("iPedBitset", "ciPED_BS_CanMoveBeforeCombat"),
+               "stayOnAggro": bit("iPedBitsetFour", "ciPED_BSFour_StayInTasks_On_Aggro"),
+               "alwaysCover": bit("iPedBitsetFour", "ciPED_BSFour_TakeCover_AlwaysTakeCover"),
+               "stayIn": bit("iPedBitset", "ciPED_BS_DontGetOutAtEndOfGoto") or bit("iPedBitsetEight", "ciPed_BSEight_NeverLeaveVehicle"),
+               "neverLeave": bit("iPedBitsetEight", "ciPed_BSEight_NeverLeaveVehicle"),
+               "keepIfMoving": bit("iPedBitsetSix", "ciPED_BSSix_DontAbandonVehicleOnGoto_IfMoving"),
+               "wander": p["fRange"] == c["cfMAX_PATROL_RANGE"], "flee": p["iFlee"] == c["ciPED_FLEE_ON"],
+               "idle": p["iIdleAnim"] != c["ciPED_IDLE_ANIM__NONE"] or p["iSpecialAnim"] != c["ciPED_IDLE_ANIM__NONE"]}
+        # HAS_ANY_TEAM_HIT_PED_TASK_ACTIVATION: with no first association the tasks are on at once.
+        if p["iAssociatedTeam"] == -1 or p["iAssociatedObjective"] == -1:
+            out["activate"] = None
+        else:
+            out["activate"] = [[p["iAssociatedTeam"], p["iAssociatedObjective"], p["iAssociatedActionStart"]]]
+            for n in ("Second", "Third", "Fourth"):
+                team, rule = p[f"i{n}AssociatedTeam"], p[f"i{n}AssociatedObjective"]
+                if team != -1 and rule != -1:
+                    out["activate"].append([team, rule, p[f"i{n}ActionStart"]])
+        if any(p["vActivationAAPos1"]) and any(p["vActivationAAPos2"]) and p["fActivationAAWidth"] != 0:
+            out["area"] = [p["vActivationAAPos1"], p["vActivationAAPos2"], p["fActivationAAWidth"]]
+        if p["iSecondaryTeam"] != -1 and p["iSecondaryObjective"] != -1:
+            out["secondary"] = {"team": p["iSecondaryTeam"], "rule": p["iSecondaryObjective"],
+                                "start": p["iSecondaryActionStart"], "action": p["iSecondaryAction"]}
+        if p["iStopTasksTeam"] != -1 and p["iStopTasksRule"] != -1:
+            out["stop"] = [p["iStopTasksTeam"], p["iStopTasksRule"], bit("iPedBitsetFour", "ciPED_BSFour_StopTasks_OnMidpoint")]
+        # Their arrival results (MANAGE_PED_ARRIVAL_RESULTS): per team the rule its route ending moves on (-1: the
+        # team's current one; any other negative: any rule), and whether that skips a future rule or every rule up to it.
+        out["progresses"] = [p["iGotoProgressesRule"][t] for t in range(TEAMS)]
+        out["future"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateFutureRule_T{t}") for t in range(TEAMS)]
+        out["upTo"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateAllRulesUpToAndIncl_T{t}") for t in range(TEAMS)]
+        out["onTaskDone"] = bit("iPedBitsetSix", "ciPED_BSSix_PedArrivalResultsTriggerOnTaskCompletion")
         return out
 
     def heli_goto(self, p):
@@ -259,10 +328,15 @@ class Builder:
         return out
 
     def vehicle(self, v, extra, teams) -> dict:
-        return {"model": v["mn"], "type": self.vehicle_type(v["mn"]), "pos": v["vPos"], "heading": v["fHead"],
-                "colour": v["iColour"], "restartPos": [v["vRestartPos"][c] for c in range(2)],
-                "restartHeading": [v["fRestartHeading"][c] for c in range(2)],
-                "chain": self.chain(v["iPriority"], v["iRule"], extra, teams), **self.spawn(v)}
+        out = {"model": v["mn"], "type": self.vehicle_type(v["mn"]), "pos": v["vPos"], "heading": v["fHead"],
+               "colour": v["iColour"], "restartPos": [v["vRestartPos"][c] for c in range(2)],
+               "restartHeading": [v["fRestartHeading"][c] for c in range(2)],
+               "chain": self.chain(v["iPriority"], v["iRule"], extra, teams), **self.spawn(v)}
+        # A car placed inside a container object (their iAttachParent on CREATION_TYPE_OBJECTS: the Station's
+        # Casco), locked in it until the container is opened (FMMC_ATTACH_VEHICLE_TO_OBJECT).
+        if v["iAttachParentType"] == self.script.enums["CREATION_TYPE_OBJECTS"] and v["iAttachParent"] >= 0:
+            out["inObject"] = v["iAttachParent"]
+        return out
 
     # Which minigame an object's MINIGAME rule is: the first of these bits set in iLegacyMiniGameBitSet, in the
     # order their controller tests them (FM_Mission_Controller_Objects.sch, "= FMMC_OBJECTIVE_LOGIC_MINIGAME").
@@ -283,7 +357,21 @@ class Builder:
         game = self.minigame(o["iLegacyMiniGameBitSet"])
         if game:
             out["minigame"] = game
+        # Their hack container (PROP_CONTAINER_LD with a minigame: PROCESS_BLOW_OPEN_DOOR shoots its lock off, the
+        # Station's Casco is inside): its doors and lock are made beside it (CREATE_AND_ATTACH_CRATE_DOORS).
+        if game and o["mn"] == fmmc.signed_hash("prop_container_ld"):
+            out["container"] = True
+        out.update(self.goto_range(o["iGotoRange"], o["iObjectBitSet"], "cibsOBJ_IgnoreProximityPrimaryRule"))
         return out
+
+    def goto_range(self, rng, bits, base) -> dict:
+        """A GO_TO on a ped or object (FM_Mission_Controller_Peds.sch / _Objects.sch): done with a player within its
+        iGotoRange, unless proximity is switched off for that one of its objectives (the bit base + its multirule
+        number, GET_ENTITY_MULTIRULE_NUMBER: 0 its own, 1.. its extra objectives). An object with no range is done
+        once picked up; a ped with none never by a player coming near."""
+        c = self.script.enums
+        off = [n for n in range(c["MAX_NUM_EXTRA_OBJECTIVE_PER_ENTITY"] + 1) if bits >> (c[base] + n) & 1]
+        return {"gotoRange": rng, "noProximity": off}
 
     def location(self, loc, extra, teams) -> dict:
         # Their GET_LOCATION_VECTOR: the place is vLoc[0] for every team (the other slots are unused in these files).

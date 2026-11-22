@@ -114,6 +114,11 @@ RegisterNetEvent('pd_mission:server:broken', function(i)
     if s and s.phase == 'running' then Rules.broken(s, source, i) end
 end)
 
+RegisterNetEvent('pd_mission:server:lockShot', function(i, bot)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Rules.lockShot(s, source, i, tonumber(bot)) end
+end)
+
 RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end
@@ -231,6 +236,20 @@ exports('devRun', function(sid)
     end
     return { phase = s.phase, reason = s.reason, rules = rules, bots = Bots.dev(s), hack = s.hack and s.hack.state,
              checkpoint = s.checkpoint or 0, aggro = s.aggro == true, drops = drops, held = held }
+end)
+
+--- The mission peds' brain states (server/brain.lua): by the player's run, or by a run id ({ sid = n }).
+exports('devBrain', function(src)
+    local s = type(src) == 'table' and Sessions[tonumber(src.sid)] or sessionOf(src)
+    if not s then return nil end
+    local out = Brain.dev(s)
+    for i, b in pairs(out) do
+        local e = s:entity('peds', tonumber(i))
+        local p = e and GetEntityCoords(e)
+        b.pos = p and { math.floor(p.x), math.floor(p.y), math.floor(p.z) } or nil
+        b.vehicle = e and GetVehiclePedIsIn(e, false) ~= 0 or nil
+    end
+    return out
 end)
 
 --- The run's bots as the brain sees them (server/bots.lua Bots.dev).
