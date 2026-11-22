@@ -49,6 +49,8 @@ local function start(root, sources, opts)
     end
     -- Bots (server/bots.lua): opts.bots 'fill' (one on every team no player is on), a number, or { [team] = n }.
     -- With bots on, one also takes over the role of a player who leaves part-way.
+    -- opts.botSeed: the crew's looks and names come from it (pd_heist: the leader's, so the board shows the same faces).
+    s.botSeed = opts and tonumber(opts.botSeed) or nil
     if opts and opts.bots then
         s.botFill = true
         Bots.fill(s, opts.bots)
@@ -58,6 +60,9 @@ local function start(root, sources, opts)
 end
 
 exports('start', start)
+
+--- The name and look bot n will have on a run started with `botSeed` (the planning board's portraits).
+exports('botPreview', function(seed, n) return Bots.preview(seed, n) end)
 
 --- How many bots a run has (pd_heist's cuts).
 exports('botCount', function(sid)

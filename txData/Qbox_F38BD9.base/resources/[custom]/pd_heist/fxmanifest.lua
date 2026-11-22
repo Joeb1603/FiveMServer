@@ -24,6 +24,7 @@ client_scripts {
 
 files {
     'data/heists.json',
+    'photos/*.jpg',                 -- each mission's photo from Rockstar's cloud (tools/heist/build.py), the board's pictures
 }
 
 dependencies {

@@ -103,7 +103,7 @@ PD.testFeatures = {
         } } },
         steps = {
             'Set me up gives you a high-end apartment (Eclipse Towers) if you have none, puts you on that heist and at the front door.',
-            'Go in, walk to the planning room (the yellow circle by the board wall) and press E: the board is a menu for now.',
+            'Go in, walk to the planning room (the yellow circle by the board wall) and press E: Rockstar\'s planning board, with each setup\'s photo, the map and (on the finale board) the crew\'s portraits, bots included.',
             'Pick a setup or the finale (left / right changes the difficulty) and press Enter: everyone in the apartment goes on the mission.',
             'Passing a setup ticks it on the board; the finale pays each player their cut into the bank and moves you to the next heist.',
             'A second player joins by being invited into the apartment (Interaction Menu > Invite to Apartment).',

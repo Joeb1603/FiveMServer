@@ -124,6 +124,9 @@ end
 
 --- The finale's crew as it would launch: players in turn on the teams (passing over a full one, as pd_mission
 --- does), then a bot in every place left when bots are on; each with their role and cut.
+--- The seed of a leader's bots (pd_mission's botSeed): the same crew faces on the board and on the run.
+local function botSeed(cid) return GetHashKey(tostring(cid)) end
+
 local function lineUp(root, crew, leader, bots)
     local m = missionFile(root)
     local per = m and m.players and m.players.perTeam or { #crew }
@@ -144,7 +147,8 @@ local function lineUp(root, crew, leader, bots)
         for t = 0, teams - 1 do
             for _ = (onTeam[t] or 0) + 1, math.max(per[t + 1] or 1, 1) do
                 botCount = botCount + 1
-                out[#out + 1] = { bot = true, name = ('Crew %d'):format(botCount), team = t }
+                local made = exports.pd_mission:botPreview(botSeed(cidOf(leader)), botCount)
+                out[#out + 1] = { bot = true, name = made.name, look = made.look, team = t }
             end
         end
     end
@@ -236,7 +240,8 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
         crewCids[member] = cidOf(member)
         exports.pd_property:handOff(member)
     end
-    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots == true and 'fill' or nil })
+    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots == true and 'fill' or nil,
+                                                                 botSeed = botSeed(cid) })
     if not sid then return false, 'The mission could not start: ' .. tostring(why) end
     local botCount = bots == true and exports.pd_mission:botCount(sid) or 0
     runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale,

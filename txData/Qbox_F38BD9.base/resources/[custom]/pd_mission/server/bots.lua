@@ -149,13 +149,25 @@ function Bots.spawn(s, b, at)
 end
 
 --- A new bot on `team`, standing at `at` (vec4). Returns it.
+--- Bot n's seed, sex, name and look: from the run's seed (the leader's, pd_heist) or its id.
+local function made(seed, n)
+    local b = { n = n, name = NAMES[n] or ('Crew %d'):format(n), rng = (math.floor(seed) % 1000003 * 7919 + n * 104729) % 2147483648 }
+    b.sex = rand(b, 0, 1) < 0.25 and 'f' or 'm'
+    b.look = look(b)
+    return b
+end
+
+function Bots.preview(seed, n)
+    local b = made(tonumber(seed) or 0, n)
+    return { name = b.name, look = b.look }
+end
+
 function Bots.add(s, team, at)
     s.bots = s.bots or {}
     s.botCount = (s.botCount or 0) + 1
     local n = s.botCount
-    local b = { id = -n, n = n, team = team, name = NAMES[n] or ('Crew %d'):format(n), seq = 0,
-                rng = (s.id * 7919 + n * 104729) % 2147483648 }
-    b.sex = rand(b, 0, 1) < 0.25 and 'f' or 'm'
+    local b = made(s.botSeed or s.id, n)
+    b.id, b.team, b.seq = -n, team, 0
     s.bots[b.id] = b                      -- on the team from now on (Session:teamPlayed), before the ped exists
     Bots.spawn(s, b, at)
     s:log('bot %d (%s) joins team %d', b.id, b.name, team)

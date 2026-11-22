@@ -118,6 +118,13 @@ local function dress(ped, look)
     if look.mask then SetPedComponentVariation(ped, 1, MASK.drawable, MASK.texture, 0) end
 end
 
+-- A bot's look on any ped (pd_heist's board dresses a local stand-in for its portrait).
+exports('dressBot', function(ped, look)
+    dressed[ped] = nil
+    dress(ped, look)
+    dressed[ped] = nil
+end)
+
 -- ---- what threatens the crew -----------------------------------------------------------------------------------
 
 local threats = {}                      -- this tick: hostile peds near any bot this client owns

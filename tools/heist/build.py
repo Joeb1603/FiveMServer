@@ -112,6 +112,8 @@ class Builder:
                # name on the planning board (their GET_CORONA_TEAM_NAME: COR_TEAM_[S_]<iTeamNames>, or the custom label)
                "description": "".join(v for _, v in sorted((int(k), v) for k, v in g["tl63MissionDecription"].data.items())),
                "roles": [self.role_label(g, t, single) for t in range(len(teams)) for single in (True, False)],
+               # where the job starts (their header's vStartPos: its corona; the setup board's map marks it)
+               "startPos": g["vStartPos"],
                "teamCount": len(teams), "teams": teams,
                "peds": [self.ped(e["sPlacedPed"][i], extra.get((self.script.enums["ciRULE_TYPE_PED"], i)), len(teams))
                         for i in range(e["iNumberOfPeds"])],
@@ -519,6 +521,28 @@ def heists(rs: dict) -> None:
     (HEIST_DATA / "payout_grid.json").write_bytes((json.dumps(grid, separators=(",", ":")) + "\n").encode("utf-8"))
 
 
+PHOTOS_IN = HERE / "raw" / "cloud" / "photos"
+PHOTOS_OUT = RESOURCE.parent / "pd_heist" / "photos"
+
+
+def photos(published: dict) -> None:
+    """The board's pictures: each mission's photo from their cloud (cloud.py photos, by published ID), decoded and
+    written again by Pillow (nothing downloaded is shipped as it came) as pd_heist/photos/<root id>.jpg. The board
+    makes a runtime texture of each (their DOWNLOAD_PHOTO_FOR_FMMC_LITE's texture)."""
+    from PIL import Image
+    PHOTOS_OUT.mkdir(parents=True, exist_ok=True)
+    for root, pub in sorted(published.items()):
+        src = PHOTOS_IN / f"{pub}.jpg"
+        if not src.exists():
+            print(f"no photo for {root} ({pub})")
+            continue
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            if im.size != (320, 180):
+                im = im.resize((320, 180), Image.LANCZOS)
+            im.save(PHOTOS_OUT / f"{root}.jpg", "JPEG", quality=90)
+
+
 def main() -> None:
     builder = Builder()
     LOGIC.update({v: k.replace("FMMC_OBJECTIVE_LOGIC_", "") for v, k in builder.fmmc()["logic"].items()})
@@ -529,6 +553,12 @@ def main() -> None:
     (DATA / "missions").mkdir(parents=True, exist_ok=True)
     (DATA / "fmmc.json").write_bytes((json.dumps(builder.fmmc(), indent=1) + "\n").encode("utf-8"))
     heists(json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8")))
+    published = {}
+    for path in paths:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            head = json.load(f)
+        published[head["root"]] = head["published"]
+    photos(published)
     for path in paths:
         m = builder.mission(path)
         out = DATA / "missions" / f"{m['root']}.json"

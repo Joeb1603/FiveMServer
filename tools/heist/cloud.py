@@ -5,6 +5,7 @@
     python -I tools/heist/cloud.py show ID                   # print a saved details answer
     python -I tools/heist/cloud.py list                      # what the saved details point at: file URL and size (HEAD only)
     python -I tools/heist/cloud.py fetch ID [ID...] | --all  # download the mission files the list found
+    python -I tools/heist/cloud.py photos [ID...]            # each published copy's photo (the board's pictures)
 
 `resolve` saves raw/cloud/details/ID.json, `fetch` saves raw/cloud/missions/ID.json.
 Rules: no sign-in, no cookies, a generic user agent, at most one request a second. Everything that comes back is
@@ -137,6 +138,33 @@ def fetch(args: list) -> None:
         print(pub, row["name"], status, len(body), "bytes, sections:", ",".join(sorted(data["mission"])))
 
 
+PHOTOS = RAW / "photos"
+PHOTO_LIMIT = 2 << 20  # bytes; theirs are small JPEGs
+
+
+def photos(args: list) -> None:
+    """Each published copy's own photo (its details' imgSrc, the picture their board downloads per mission with
+    DOWNLOAD_PHOTO_FOR_FMMC_LITE), saved byte for byte once it starts as a JPEG. build.py turns them into the board's
+    textures (re-encoded by Pillow, never used as they came)."""
+    PHOTOS.mkdir(parents=True, exist_ok=True)
+    for path in sorted(DETAILS.glob("*.json")):
+        content = json.loads(path.read_text(encoding="utf-8")).get("content")
+        if not isinstance(content, dict):
+            continue
+        pub, src = content.get("id"), str(content.get("imgSrc") or "")
+        if not src.startswith(FILES) or not src.endswith(".jpg") or (args and pub not in args and path.stem not in args):
+            continue
+        out = PHOTOS / f"{pub}.jpg"
+        if out.exists():
+            continue
+        status, headers, body = request(src, limit=PHOTO_LIMIT)
+        if status != 200 or not body.startswith(b"\xff\xd8\xff"):
+            print(pub, content.get("name"), status, "not a JPEG:", headers.get("Content-Type"), len(body))
+            continue
+        out.write_bytes(body)
+        print(pub, "|", content.get("name"), "|", status, len(body), "bytes")
+
+
 SEARCH = "https://scapi.rockstargames.com/search/mission?title=gtav&platform={}&searchTerm={}&pageIndex=0&pageSize=30"
 
 
@@ -179,6 +207,8 @@ def main() -> None:
         find_files(args)
     elif cmd == "fetch":
         fetch(args)
+    elif cmd == "photos":
+        photos(args)
     elif cmd == "search":
         search(args[0], args[1] if len(args) > 1 else "pc")
     else:

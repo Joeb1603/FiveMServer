@@ -14,8 +14,10 @@
 --   - heistmap_mp, their blueprint map, beside it.
 -- Ours on top: left / right choose the difficulty and Space whether bots fill the empty places (their corona's
 -- choices, which follow the board in Online); both are shown in the instructional buttons.
--- The setups' photos (theirs are downloaded from Rockstar's cloud per mission) are not here yet: the slots show
--- without pictures, as theirs do when the download fails.
+-- The setups' photos are theirs (each mission's picture on Rockstar's cloud, the one their board downloads with
+-- DOWNLOAD_PHOTO_FOR_FMMC_LITE), shipped in photos/ by tools/heist/build.py and made runtime textures here. The
+-- crew's portraits are headshots (a bot's from a local stand-in dressed as that bot will be), given to the board
+-- through their UPDATE_CREW_MEMBER as theirs are once ready.
 
 Board = {}
 
@@ -111,6 +113,21 @@ end
 
 -- ---- filling them, as their code does -------------------------------------------------------------------------
 
+local photos = {}                   -- root -> runtime texture name (both its dictionary and texture), or false
+
+--- A mission's photo as a texture: a runtime dictionary and texture of the same name, as their downloaded ones are
+--- (TEXTURE_DOWNLOAD_GET_NAME names both).
+local function photoOf(root)
+    if not root then return '' end
+    if photos[root] == nil then
+        local n = 'pdh_' .. root:gsub('[^%w]', ''):sub(1, 16)
+        local txd = CreateRuntimeTxd(n)
+        local ok = txd and CreateRuntimeTextureFromImage(txd, n, ('photos/%s.jpg'):format(root))
+        photos[root] = ok and n or false
+    end
+    return photos[root] or ''
+end
+
 --- Their CREATE_HEIST_PRE_PLANNING_SLOTS and the per-frame slot update (UPDATE_PLANNING_SLOT and friends).
 local function fillPre(m, d)
     method(m, 'SET_HEIST_NAME', name(d.name), 'HEIST_PP_INFO', '')
@@ -122,12 +139,21 @@ local function fillPre(m, d)
         local row = i - 1
         -- (slot, their texture dictionary, title, picture A and its name, B, C, the chosen option (a done setup's
         -- is crossed through), open by level, the circle, faded crosses on the tutorial strand)
-        method(m, 'UPDATE_PLANNING_SLOT', row, tex('MPHEIST_BIOLAB'), name(s.name), tex(''), name(''), tex(''), name(''), tex(''), name(''),
+        method(m, 'UPDATE_PLANNING_SLOT', row, tex('MPHEIST_BIOLAB'), name(s.name), tex(photoOf(s.root)), name(''), tex(''), name(''), tex(''), name(''),
                s.done and 0 or -1, s.available, false, d.title == 'HTITLE_TUT')
         BeginScaleformMovieMethod(m, 'UPDATE_PLANNING_SLOT_LEFT')
         ScaleformMovieMethodAddParamInt(row)
-        BeginTextCommandScaleformString('STRING')                   -- (theirs: FMMC_OFFLN_HD with the 63-char pieces)
-        AddTextComponentSubstringPlayerName(s.description or '')
+        -- Theirs: FMMC_OFFLN_HD (eight ~a~) with the description's 63-character pieces (tl63MissionDecription).
+        -- Found 2026-11-22: as one STRING component it was cut at 99 characters mid-word.
+        BeginTextCommandScaleformString('FMMC_OFFLN_HD')
+        local text, pieces = s.description or '', 0
+        while text ~= '' and pieces < 8 do
+            local cut = math.min(#text, 63)
+            while cut < #text and cut > 1 and (text:byte(cut + 1) & 0xC0) == 0x80 do cut = cut - 1 end   -- (whole UTF-8 characters)
+            AddTextComponentSubstringPlayerName(text:sub(1, cut))
+            text, pieces = text:sub(cut + 1), pieces + 1
+        end
+        for _ = pieces + 1, 8 do AddTextComponentSubstringPlayerName('') end
         EndTextCommandScaleformString()
         EndScaleformMovieMethod()
         method(m, 'UPDATE_PLANNING_SLOT_RIGHT', row, name(''), name(''), name(''), name(''), name(''))
@@ -135,18 +161,60 @@ local function fillPre(m, d)
     method(m, 'UPDATE_HEIST_NAME', name(d.name), 'HEIST_PP_INFO', '')
 end
 
-local headshots = {}                -- server id -> { handle, txd }
+local headshots = {}                -- 'src:<id>' / 'bot:<look>' -> { handle, ped (a bot's stand-in) }
+local BOT_MODELS = { m = joaat('mp_m_freemode_01'), f = joaat('mp_f_freemode_01') }
 
+--- A local, frozen ped under the floor dressed as the bot will be (pd_mission's look), for its headshot.
+local function standIn(look)
+    local model = BOT_MODELS[look.sex] or BOT_MODELS.m
+    RequestModel(model)
+    if not HasModelLoaded(model) then return nil end
+    local at = GetEntityCoords(PlayerPedId())
+    local ped = CreatePed(4, model, at.x, at.y, at.z - 15.0, 0.0, false, false)
+    SetModelAsNoLongerNeeded(model)
+    if ped == 0 then return nil end
+    FreezeEntityPosition(ped, true)
+    SetEntityCollision(ped, false, false)
+    SetEntityInvincible(ped, true)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    exports.pd_mission:dressBot(ped, look)
+    return ped
+end
+
+--- Their GET_HEIST_MEMBER_HEADSHOT: the member's headshot texture once it is ready, '' until then.
 local function headshotOf(member)
-    if member.bot or not member.src then return '' end
-    local h = headshots[member.src]
-    if h and IsPedheadshotValid(h.handle) and IsPedheadshotReady(h.handle) then return GetPedheadshotTxdString(h.handle) end
+    local key = member.bot and member.look and ('bot:' .. json.encode(member.look)) or member.src and ('src:' .. member.src)
+    if not key then return '' end
+    local h = headshots[key]
+    if h and IsPedheadshotValid(h.handle) and IsPedheadshotReady(h.handle) then
+        local txd = GetPedheadshotTxdString(h.handle)
+        if txd and txd ~= '' and txd ~= ' ' then return txd end
+    end
+    if h and not IsPedheadshotValid(h.handle) then       -- (theirs ask again when the handle went bad)
+        UnregisterPedheadshot(h.handle)
+        h = nil
+    end
     if not h then
-        local player = GetPlayerFromServerId(member.src)
-        local ped = player ~= -1 and GetPlayerPed(player) or 0
-        if ped ~= 0 then headshots[member.src] = { handle = RegisterPedheadshot(ped) } end
+        local ped
+        if member.bot then
+            ped = standIn(member.look)
+        else
+            local player = GetPlayerFromServerId(member.src)
+            ped = player ~= -1 and GetPlayerPed(player) or 0
+        end
+        if not ped or ped == 0 then return '' end
+        local old = headshots[key]
+        headshots[key] = { handle = RegisterPedheadshot(ped), ped = member.bot and ped or (old and old.ped) }
     end
     return ''
+end
+
+local function forgetHeadshots()
+    for key, h in pairs(headshots) do
+        UnregisterPedheadshot(h.handle)
+        if h.ped and DoesEntityExist(h.ped) then DeleteEntity(h.ped) end
+        headshots[key] = nil
+    end
 end
 
 -- ---- "The Plan" and the map (their SET_HEIST_PLANNING_UPDATE_TASK_LIST and the map update of net_heists_planning) --
@@ -204,10 +272,30 @@ end
 
 --- Their map for a team: per task shown on the map, a shaded area where its peds are (their average), and a pin with
 --- the task's numbered note at each location, vehicle and object of it, at most five, none within 1 km of another.
-local function mapNotes(mapMovie, file, team)
+local function clearMap(mapMovie)
     method(mapMovie, 'REMOVE_ALL_PINS')
     method(mapMovie, 'REMOVE_ALL_POSTITS')
     method(mapMovie, 'REMOVE_ALL_AREAS')
+    method(mapMovie, 'REMOVE_ALL_HIGHLIGHTS')
+end
+
+--- Their CREATE_HEIST_PRE_PLANNING_MAP_GRAPHICS: per setup, a highlight where the job starts (its header's start,
+--- ci_HEIST_MAP_HIGHLIGHT_ZONE 900, yellow) and its numbered note 200 north of it; ids by ci_HEIST_MAP_ITEM_ID_MODIFIER.
+local function preMap(mapMovie, d)
+    clearMap(mapMovie)
+    for i, s in ipairs(d.setups) do
+        local f = missionOf(s.root)
+        local at = f and f.startPos
+        if at then
+            local id = (i - 1) * 100
+            method(mapMovie, 'ADD_HIGHLIGHT', id, at[1] + 0.0, at[2] + 0.0, 900, 200, 200, 50, 100)
+            method(mapMovie, 'ADD_POSTIT', id, i, at[1] + 0.0, at[2] + 200.0)
+        end
+    end
+end
+
+local function mapNotes(mapMovie, file, team)
+    clearMap(mapMovie)
     if team == nil or not file then return end
     local id, n = 0, 0
     for _, v in ipairs(planRules(file, team)) do
@@ -275,6 +363,19 @@ local function fillMp(m, d)
     method(m, 'LAUNCH_BUTTON_ENABLED', true)
 end
 
+--- Their SET_HEIST_PLANNING_UPDATE_CREW_SLOT for every place (their UPDATE_HEIST_PLAYERS does it each frame the data
+--- changed): the portraits come in this way once ready.
+local function updateCrew(m, d)
+    local total = take(d)
+    for i, c in ipairs(d.finale.lineUp or {}) do
+        -- (slot, name, rank, portrait, role, role icon, status, status icon, pay, percent, 0, code name, outfit,
+        -- roles left on the team, headset, team invalid)
+        method(m, 'UPDATE_CREW_MEMBER', i - 1, name(c.name), c.bot and 0 or 1, tex(headshotOf(c)), c.role,
+               c.leader and ROLE_LEADER or ROLE_NONE, 'HEIST_RDY_YES', STATUS_READY,
+               c.cut * math.floor(total / 100), c.cut, 0, '', '', 0, 0, false)
+    end
+end
+
 local function highlight()
     local m = movies.board
     if not m or not view.row then return end
@@ -296,34 +397,62 @@ end
 
 --- Push the data into the movie when it changed (or the movie was loaded again). The movie is loaded afresh when
 --- the setup board gives way to the finale board.
+--- What is on the wall never goes blank (found 2026-11-22: entering the room and the switch from the setup board to
+--- the finale board each left the wall empty for 8-20 frames while the movie loaded): the clutter (heist_pre) is up
+--- whenever no filled board is, and the old board stays until the clutter is loaded to take its place.
 local function fill()
     load('map')
-    if not data then
-        load('bg')
-        return
-    end
+    if not kind then load('bg') end
+    if not data then return end
     local want = data.finale.ready and 'mp' or 'pre'
-    if kind and kind ~= want then release('board') end
+    local shots, pending = '', false
+    if want == 'mp' then
+        -- The headshots first (up to 5 s, their HAVE_REACHED_HEADSHOT_TIMEOUT), the old board staying up meanwhile.
+        for _, c in ipairs(data.finale.lineUp or {}) do
+            local s = headshotOf(c)
+            if s == '' then pending = true end
+            shots = shots .. s .. ';'
+        end
+        if pending then
+            view.shotsSince = view.shotsSince or GetGameTimer()
+            if GetGameTimer() - view.shotsSince < 5000 then return end
+        end
+    end
+    if kind and kind ~= want then
+        -- (a second instance of heist_mp loaded beside the old one came up blank once the old was let go: the clutter
+        -- covers the reload instead)
+        if not load('bg') then return end
+        release('board')
+        kind = nil
+    end
     local m = load('board')
     if not m then return end
-    -- The players' headshots first (up to 3 s): crew places added again after the board has started aren't redrawn,
-    -- so a portrait that comes late never shows (found 2026-11-22: the portraits stayed blank).
-    local shots, pending = '', false
-    for _, c in ipairs(data.finale.lineUp or {}) do
-        local s = headshotOf(c)
-        if s == '' and not c.bot then pending = true end
-        shots = shots .. s
+    local key = json.encode(data) .. view.difficulty .. tostring(view.bots)
+    if kind ~= want or filledFor ~= key then
+        kind, filledFor = want, key
+        view.planTeam, view.shotsFor, view.mapFor = nil, nil, nil
+        if want == 'pre' then fillPre(m, data) else fillMp(m, data) end
+        highlight()
+        if movies.bg then                                   -- (the clutter is done with; not release(): it forgets the fill)
+            SetScaleformMovieAsNoLongerNeeded(movies.bg)
+            movies.bg = nil
+        end
     end
-    if want == 'mp' and pending then
-        view.shotsSince = view.shotsSince or GetGameTimer()
-        if GetGameTimer() - view.shotsSince < 3000 then return end
+    if want == 'mp' and view.shotsFor ~= shots then
+        view.shotsFor = shots
+        updateCrew(m, data)
     end
-    local key = json.encode(data) .. view.difficulty .. tostring(view.bots) .. shots
-    if kind == want and filledFor == key then return end
-    kind, filledFor = want, key
-    view.planTeam = nil
-    if want == 'pre' then fillPre(m, data) else fillMp(m, data) end
-    highlight()
+    local mm = movies.map
+    if mm and view.mapFor ~= filledFor then
+        view.mapFor = filledFor
+        if want == 'pre' then
+            preMap(mm, data)
+        else
+            clearMap(mm)
+            view.planTeam = nil
+            highlight()
+        end
+    end
 end
 
 local fetching
@@ -492,7 +621,7 @@ CreateThread(function()
                 fetch()
             end
             fill()
-            local m = data and kind and movies.board or not data and movies.bg
+            local m = kind and movies.board or movies.bg
             if m and movies.map then
                 DrawScaleformMovie_3d(m, s.board.x, s.board.y, s.board.z, ROT.x, ROT.y, ROT.z, 1.0, 1.0, 1.0,
                                       BOARD_SIZE.x, BOARD_SIZE.y, BOARD_SIZE.z, 2)
@@ -537,11 +666,9 @@ CreateThread(function()
         else
             if view.open then close() end
             if next(movies) then release() end
-            for src, h in pairs(headshots) do
-                UnregisterPedheadshot(h.handle)
-                headshots[src] = nil
-            end
+            forgetHeadshots()
             data, kind, where, lastFrame = nil, nil, nil, nil
+            view.shotsSince, view.shotsFor, view.mapFor = nil, nil, nil
             Wait(500)
         end
     end
@@ -551,11 +678,13 @@ AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     if view.open then close() end
     release()
+    forgetHeadshots()
 end)
 
 exports('devBoardView', function()
     return { open = view.open, kind = kind, row = view.row, difficulty = DIFFICULTIES[view.difficulty], bots = view.bots,
              gaps = gaps, loaded = { board = movies.board ~= nil, bg = movies.bg ~= nil, map = movies.map ~= nil },
              setups = data and #data.setups, finaleReady = data and data.finale.ready,
-             lineUp = data and data.finale.lineUp }
+             lineUp = data and data.finale.lineUp, shots = view.shotsFor, mapFor = view.mapFor ~= nil,
+             photos = photos }
 end)
