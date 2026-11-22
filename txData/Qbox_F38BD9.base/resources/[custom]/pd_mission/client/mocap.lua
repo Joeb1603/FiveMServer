@@ -76,7 +76,18 @@ local function play(s, scene)
     fade(true)
     RequestCutscene(scene.name, 8)
     local t = GetGameTimer()
-    while not HasCutsceneLoaded() and GetGameTimer() - t < LOAD_MS do Wait(0) end
+    -- The crew slots keep the looks of the peds registered to them: their SET_PLAYER_COMPONENTS_FOR_CUTSCENE
+    -- (CES_DONT_STREAM_AND_APPLY_VARIATIONS on each MP_n while it streams). Found 2026-11-21: without it the
+    -- cutscene dressed the player and the bot in its own white T-shirts, the bot without its hair.
+    local flagged = false
+    while not HasCutsceneLoaded() and GetGameTimer() - t < LOAD_MS do
+        if not flagged and CanRequestAssetsForCutsceneEntity() then
+            for slot = 1, MAX_PLAYERS do SetCutsceneEntityStreamingFlags('MP_' .. slot, 0, 1) end
+            flagged = true
+        end
+        Wait(0)
+    end
+    last.flagged = flagged
     local me = PlayerPedId()
     local clones = {}
     local place = 0                                        -- this member's place among the crew, by server id

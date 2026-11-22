@@ -50,7 +50,12 @@ The full plan Joe approved on 2026-11-20 is in the session plan file; this file 
     - **Scope Out, the bot on the player's team:** it collected Lester, got in his car with him, and waited for the player, who then took the wheel.
     - **A bot's death:** it cost its life (Scope Out: one each), and it came back in the player's car 8 s later.
     - **The rest of the Fleeca Job, the same day:** Scope Out launched from the planning board with real keys and passed with the bot driving every leg. Kuruma passed: the gang wasn't set off, the area drop-offs were driven, and the garage was reached. `fill` now fills each team to its crew size from their file. So all three Fleeca missions pass with one player and one bot (M1.7's first criterion).
-    - Not tested yet: a bot alone on a team that has to fly or kill a gang; two players with bots; a finale's pay with bots; the bot in the end cutscene looked at (it is registered as crew). Bot-only runs (no player on any team) aren't possible: a run closes when its last player leaves.
+    - **The Fleeca loose ends, the same day:**
+      - A finale launched from the board with a bot paid the leader 70% ($140,875).
+      - The end cutscene now dresses the crew as themselves (their streaming flags).
+      - A player leaving a two-player run is replaced by a bot.
+      - **The real planning board** replaced the menu (`pd_heist/client/board.lua`): their `heist_mp` movie on the wall, filled with their calls as the setup board and the finale board, with their highlight, keys, help and launch, at their camera spot.
+    - **Not done yet:** the setups' photos (Rockstar's cloud images: needs Joe's OK to fetch), the board map's pins and "The Plan" list, role and cut changes, a bot alone on a team that has to fly or kill a gang. Bot-only runs (no player on any team) aren't possible: a run closes when its last player leaves.
   - **Next:** bots for the other heists' roles (flying, protect and escort, the minigames as theirs); peds walking and driving their routes and their ped brain (aggro, cover); the other minigames (thermite, sync lock, cash grab, the hacking computer); crowd control's fear meter; mid-mission mocaps and the apartment intro cutscenes; the real planning board (their scaleform); spectating.
 - **Interpreter changes** (`tools/clothing/rscript.py`, shared): `BREAKLOOP` / `RELOOP`, `To`, declared array sizes and type names, `Struct.blank()`. Every tool's Rockstar step was re-run afterwards (`clothing` gloves m, hats f and toplegs m; `guns`, `robbery`, `tattoo`, `barber`, `phone`, `property` with its activities and transitions): all answers unchanged. Two things showed up that predate this work, both left as committed:
   - `tools/clothing/toplegs_m.json` is stale. The same run with the old interpreter gives the same new answer, which adds the refusals for trousers 202-234 (newer than build 3258, and not sold).
@@ -94,7 +99,7 @@ Without `SET_CUTSCENE_ORIGIN` it plays at its authored spot (camera around -25, 
 ### Board probe: the planning-board movies draw in place
 `snippets/heist_board_probe.lua` follows their `MAINTAIN_HEIST_BACKGROUND_BOARD` call: `DRAW_SCALEFORM_MOVIE_3D`, scale <<1,1,1>>, world size <<4.025, 2.3, 1>> for the board and <<3.815, 2.27, 1>> for the map, rotation <<180, -180, 0>>. Positions are elements 142 and 143 of the high-end base shell, which match property 1's `house.heistplanning` and `tools/property/raw/elements.json`.
 
-In property 1's heist room, `heist_pre` (the pinned background board) and `heistmap_mp` (the blueprint map) appear where they belong on the wall, which is blank without them. No missed frames.
+In property 1's heist room, `heist_pre` (the pinned background board) and `heistmap_mp` (the blueprint map) appear where they belong on the wall, which is blank without them. No missed frames. (Corrected 2026-11-21: `heist_pre` is only their background clutter for when no heist is on; the planning board, setups and finale both, is `heist_mp`: see `pd_heist`'s board in `tools/heist/CLAUDE.md`.)
 
 ### Second client: possible, not run
 `FiveM.exe -cl2 +connect localhost:30120` starts a second instance with its own profile.

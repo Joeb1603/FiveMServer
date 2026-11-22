@@ -100,28 +100,6 @@ local function atOwnBoard(src)
     return inst, cid
 end
 
-lib.callback.register('pd_heist:board', function(src)
-    local inst, cid = atOwnBoard(src)
-    if not inst then return nil, cid end
-    local p = load(cid)
-    local strand = order[p.heist]
-    local setups = {}
-    for _, root in ipairs(setupsOf(p)) do
-        setups[#setups + 1] = { root = root, name = Heist.missions[root].name, done = p.done[root] == true }
-    end
-    local crew = {}
-    for _, member in ipairs(inst.members) do crew[#crew + 1] = { src = member, name = GetPlayerName(member) } end
-    local firstTime = (p.leader[strand.root] or 0) == 0
-    return {
-        name = strand.name, finale = { root = strand.root, name = Heist.missions[strand.root].name, ready = finaleReady(p) },
-        setups = setups, crew = crew, paid = p.paid == true,
-        fee = firstTime and strand.feeFirstTime or strand.entryFee,
-        take = Heist.missions[strand.root].cashValue,
-    }
-end)
-
-local DIFFICULTY = { easy = true, normal = true, hard = true }
-
 --- Their default cuts: two players 60 / 40, otherwise 15 each for the crew and the rest to the leader (at most 70).
 --- A bot takes the least cut (15), which is paid to nobody (as story mode's crew; PLAN.md "Bots").
 local function cuts(crew, leader, bots)
@@ -133,6 +111,92 @@ local function cuts(crew, leader, bots)
     out[leader] = pair and 60 or math.min(70, 100 - 15 * (n - 1))
     return out
 end
+
+--- pd_mission's file of a mission (its description, its teams' role names and crew sizes), cached.
+local missionFiles = {}
+local function missionFile(root)
+    if missionFiles[root] == nil then
+        local raw = LoadResourceFile('pd_mission', ('data/missions/%s.json'):format(root))
+        missionFiles[root] = raw and json.decode(raw) or false
+    end
+    return missionFiles[root] or nil
+end
+
+--- The finale's crew as it would launch: players in turn on the teams (passing over a full one, as pd_mission
+--- does), then a bot in every place left when bots are on; each with their role and cut.
+local function lineUp(root, crew, leader, bots)
+    local m = missionFile(root)
+    local per = m and m.players and m.players.perTeam or { #crew }
+    local teams = m and m.teamCount or 1
+    local onTeam, nextTeam, out = {}, 0, {}
+    for _, src in ipairs(crew) do
+        local team = 0
+        for _ = 1, teams do
+            local t = nextTeam
+            nextTeam = (nextTeam + 1) % teams
+            if (onTeam[t] or 0) < math.max(per[t + 1] or 1, 1) then team = t break end
+        end
+        onTeam[team] = (onTeam[team] or 0) + 1
+        out[#out + 1] = { src = src, name = GetPlayerName(src), team = team, leader = src == leader }
+    end
+    local botCount = 0
+    if bots then
+        for t = 0, teams - 1 do
+            for _ = (onTeam[t] or 0) + 1, math.max(per[t + 1] or 1, 1) do
+                botCount = botCount + 1
+                out[#out + 1] = { bot = true, name = ('Crew %d'):format(botCount), team = t }
+            end
+        end
+    end
+    local cut = cuts(crew, leader, botCount)
+    local roles = m and m.roles or {}
+    local total = {}
+    for _, member in ipairs(out) do total[member.team] = (total[member.team] or 0) + 1 end
+    for _, member in ipairs(out) do
+        member.cut = member.bot and 15 or cut[member.src] or 0
+        -- their GET_ROLE_INFO_FOR_PLAYER: the plural name when the team has more than one
+        member.role = roles[member.team * 2 + ((total[member.team] or 0) > 1 and 2 or 1)] or ''
+    end
+    return out
+end
+
+lib.callback.register('pd_heist:board', function(src, bots)
+    local inst, cid = atOwnBoard(src)
+    if not inst then return nil, cid end
+    local p = load(cid)
+    local strand = order[p.heist]
+    local setups, levels = {}, {}
+    for _, s in ipairs(strand.setups) do levels[s.root] = s.level or 0 end
+    local roots = setupsOf(p)
+    for _, root in ipairs(roots) do
+        -- their IS_MISSION_DEPTH_EQUAL_OR_BELOW_BOARD_DEPTH: open once every setup on a lower level is done
+        local open = true
+        for _, other in ipairs(roots) do
+            if (levels[other] or 0) < (levels[root] or 0) and not p.done[other] then open = false end
+        end
+        local file = missionFile(root)
+        setups[#setups + 1] = { root = root, name = Heist.missions[root].name, done = p.done[root] == true, level = levels[root] or 0,
+                                available = open, description = file and file.description or '' }
+    end
+    local crew = { src }
+    for _, member in ipairs(inst.members) do
+        if member ~= src then crew[#crew + 1] = member end
+    end
+    local firstTime = (p.leader[strand.root] or 0) == 0
+    return {
+        name = strand.name, title = strand.title,
+        finale = { root = strand.root, name = Heist.missions[strand.root].name, ready = finaleReady(p),
+                   lineUp = lineUp(strand.root, crew, src, bots ~= false) },
+        setups = setups, paid = p.paid == true,
+        fee = firstTime and strand.feeFirstTime or strand.entryFee,
+        take = Heist.missions[strand.root].cashValue,
+        -- their difficulty multipliers on the take (Easy, Normal, Hard), and its bounds
+        takeScale = { easy = 0.5, normal = 1.0, hard = 1.25 }, takeMin = 100000, takeMax = 1500000,
+    }
+end)
+
+local DIFFICULTY = { easy = true, normal = true, hard = true }
+
 
 lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local inst, cid = atOwnBoard(src)

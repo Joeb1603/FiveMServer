@@ -18,6 +18,7 @@ server_scripts {
 }
 
 client_scripts {
+    'client/board.lua',
     'client/main.lua',
 }
 

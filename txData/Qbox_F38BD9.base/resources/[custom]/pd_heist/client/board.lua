@@ -1,0 +1,424 @@
+-- The planning board on the heist room's wall, as theirs (net_heists_pre_planning.sch, net_heists_planning.sch,
+-- net_heists_scaleform_header.sch): their movies drawn in 3D where their MAINTAIN_HEIST_BACKGROUND_BOARD draws them,
+-- filled with their own calls in their order, and their controls at it.
+--   - heist_mp is the board movie for both (their HEIST_MOVIE_BOARD: "finale and pre-planning board movie"); heist_pre
+--     is only the clutter pinned up when no heist is on (HEIST_MOVIE_BG_BOARD), shown when there is no board data.
+--     Found 2026-11-21: filled as the setup board, heist_pre drew its clutter and nothing else.
+--   - The setup board while setups are left: SET_HEIST_NAME, BLANK_PLANNING_SLOT per row,
+--     INITIALISE_PLANNINGBOARD, then per setup UPDATE_PLANNING_SLOT / _LEFT / _RIGHT, and HIGHLIGHT_ITEM from their
+--     ci_HEIST_HIGHLIGHT_PRE_PLAN_START_INDEX (14). Up/down moves (wrapping, past setups already done), Enter
+--     launches the highlighted one if its level is open (else their HEIST_NOTE_2).
+--   - The finale board once they are done (heist_mp loaded afresh): SET_LABELS, SET_HEIST_NAME, ADD_CREW_MEMBER per crew place
+--     (players and the bots that will fill the rest), ADD_PIECHART, INITIALISE_HEISTBOARD, SET_LEADER_COST and the
+--     launch button; the highlight on their ci_HEIST_ROW_LAUNCH (8), Enter launches.
+--   - heistmap_mp, their blueprint map, beside it.
+-- Ours on top: left / right choose the difficulty and Space whether bots fill the empty places (their corona's
+-- choices, which follow the board in Online); both are shown in the instructional buttons.
+-- The setups' photos (theirs are downloaded from Rockstar's cloud per mission) are not here yet: the slots show
+-- without pictures, as theirs do when the download fails.
+
+Board = {}
+
+local MOVIES = { board = 'heist_mp', bg = 'heist_pre', map = 'heistmap_mp' }
+local ROT = vector3(180.0, -180.0, 0.0)                     -- their board's rotation
+local BOARD_SIZE, MAP_SIZE = vector3(4.025, 2.3, 1.0), vector3(3.815, 2.27, 1.0)
+local DRAW_RANGE = 25.0
+local PRE_START = 14                                        -- ci_HEIST_HIGHLIGHT_PRE_PLAN_START_INDEX
+local ROW_LAUNCH = 8                                        -- ci_HEIST_ROW_LAUNCH
+local STATUS_READY, ROLE_NONE, ROLE_LEADER = 6, 0, 1        -- their eHEIST_READY_STATUS / eROLE_ICON
+local SOUNDS = 'DLC_HEIST_PLANNING_BOARD_SOUNDS'
+local CAM_MS = 500                                          -- their GET_HEIST_CAMERA_TRANSITION_TIME
+local DIFFICULTIES = { 'easy', 'normal', 'hard' }
+local DIFF_NAME = { easy = 'Easy', normal = 'Normal', hard = 'Hard' }
+local C = { up = 172, down = 173, left = 174, right = 175, accept = 201, cancel = 202, x = 203 }
+
+local movies = {}                   -- kind -> handle
+local data                          -- the server's board (pd_heist:board)
+local kind                          -- 'pre' | 'mp': which board the data wants
+local filledFor                     -- the data last pushed into the movie (to push only what changed)
+local view = { open = false, row = nil, difficulty = 2, bots = true }
+local cam, buttons
+local where                         -- { board, map, cam, look } for this apartment
+local gaps, lastFrame = 0, nil      -- frames the board missed while drawn (their boards are drawn every frame)
+
+-- ---- the movies --------------------------------------------------------------------------------------------------
+
+local function method(movie, name, ...)
+    BeginScaleformMovieMethod(movie, name)
+    for _, v in ipairs({ ... }) do
+        local t = type(v)
+        if t == 'number' then
+            if math.type(v) == 'integer' then ScaleformMovieMethodAddParamInt(v) else ScaleformMovieMethodAddParamFloat(v) end
+        elseif t == 'boolean' then
+            ScaleformMovieMethodAddParamBool(v)
+        elseif t == 'table' and v.tex then                          -- their ADD_PARAM_TEXTURE_NAME_STRING
+            ScaleformMovieMethodAddParamTextureNameString(v.tex)
+        elseif t == 'table' and v.player then                       -- their ADD_PARAM_PLAYER_NAME (literal text)
+            ScaleformMovieMethodAddParamPlayerNameString(v.player)
+        else                                                        -- their ADD_PARAM_STRING: a text label
+            BeginTextCommandScaleformString(tostring(v))
+            EndTextCommandScaleformString()
+        end
+    end
+    EndScaleformMovieMethod()
+end
+
+local function name(text) return { player = text or '' } end
+local function tex(t) return { tex = t or '' } end
+
+local function load(kindName)
+    if movies[kindName] and HasScaleformMovieLoaded(movies[kindName]) then return movies[kindName] end
+    movies[kindName] = movies[kindName] or RequestScaleformMovie(MOVIES[kindName])
+    return HasScaleformMovieLoaded(movies[kindName]) and movies[kindName] or nil
+end
+
+local function release(only)
+    for k, m in pairs(movies) do
+        if not only or k == only then
+            SetScaleformMovieAsNoLongerNeeded(m)
+            movies[k] = nil
+        end
+    end
+    filledFor = nil
+end
+
+-- ---- where it is ----------------------------------------------------------------------------------------------
+
+local planning                      -- property id -> its house.heistplanning (positions) and fov
+
+local function spot()
+    local state = LocalPlayer.state.pdProperty
+    if not state or state.part ~= 'house' then return nil end
+    if not planning then
+        planning = {}
+        local file = json.decode(LoadResourceFile('pd_property', 'data/property.json'))
+        for id, prop in pairs(file.properties) do
+            local h = prop.house and prop.house.heistplanning
+            if h and h.vboardposition and (h.vboardposition.x ~= 0 or h.vboardposition.y ~= 0) then
+                planning[tonumber(id)] = { h = h, fov = prop.house.fheistfov }
+            end
+        end
+    end
+    local p = planning[state.property]
+    if not p then return nil end
+    local function v(t) return vector3(t.x + 0.0, t.y + 0.0, t.z + 0.0) end
+    local board, map = v(p.h.vboardposition), v(p.h.vmapposition)
+    -- The camera at their vcampos_board, looking straight at the wall (found 2026-11-21: aimed between board and
+    -- map, half the board was cut off; at the movie's middle by its size, the room's corner filled half the view).
+    local at = v(p.h.vcampos_board)
+    return { board = board, map = map, cam = at, look = vector3(at.x, board.y, at.z), fov = 50.0 }
+end
+
+-- ---- filling them, as their code does -------------------------------------------------------------------------
+
+--- Their CREATE_HEIST_PRE_PLANNING_SLOTS and the per-frame slot update (UPDATE_PLANNING_SLOT and friends).
+local function fillPre(m, d)
+    method(m, 'SET_HEIST_NAME', name(d.name), 'HEIST_PP_INFO', '')
+    for _ = 1, #d.setups do method(m, 'BLANK_PLANNING_SLOT') end
+    method(m, 'INITIALISE_PLANNINGBOARD')
+    method(m, 'SHOW_PLANNING_IMAGES', true)
+    method(m, 'SHOW_ALL_TEXT')
+    for i, s in ipairs(d.setups) do
+        local row = i - 1
+        -- (slot, their texture dictionary, title, picture A and its name, B, C, the chosen option (a done setup's
+        -- is crossed through), open by level, the circle, faded crosses on the tutorial strand)
+        method(m, 'UPDATE_PLANNING_SLOT', row, tex('MPHEIST_BIOLAB'), name(s.name), tex(''), name(''), tex(''), name(''), tex(''), name(''),
+               s.done and 0 or -1, s.available, false, d.title == 'HTITLE_TUT')
+        BeginScaleformMovieMethod(m, 'UPDATE_PLANNING_SLOT_LEFT')
+        ScaleformMovieMethodAddParamInt(row)
+        BeginTextCommandScaleformString('STRING')                   -- (theirs: FMMC_OFFLN_HD with the 63-char pieces)
+        AddTextComponentSubstringPlayerName(s.description or '')
+        EndTextCommandScaleformString()
+        EndScaleformMovieMethod()
+        method(m, 'UPDATE_PLANNING_SLOT_RIGHT', row, name(''), name(''), name(''), name(''), name(''))
+    end
+    method(m, 'UPDATE_HEIST_NAME', name(d.name), 'HEIST_PP_INFO', '')
+end
+
+local headshots = {}                -- server id -> { handle, txd }
+
+local function headshotOf(member)
+    if member.bot or not member.src then return '' end
+    local h = headshots[member.src]
+    if h and IsPedheadshotValid(h.handle) and IsPedheadshotReady(h.handle) then return GetPedheadshotTxdString(h.handle) end
+    if not h then
+        local player = GetPlayerFromServerId(member.src)
+        local ped = player ~= -1 and GetPlayerPed(player) or 0
+        if ped ~= 0 then headshots[member.src] = { handle = RegisterPedheadshot(ped) } end
+    end
+    return ''
+end
+
+local function take(d)
+    local diff = DIFFICULTIES[view.difficulty]
+    local t = math.floor((d.take or 0) * (d.takeScale and d.takeScale[diff] or 1.0) + 0.5)
+    return math.max(d.takeMin or 0, math.min(d.takeMax or t, t))
+end
+
+--- Their HEIST_INIT_PLANNING_BOARD: labels, name, the crew places, the pie chart, then the board's own start, the
+--- leader's cost and the launch button.
+local function fillMp(m, d)
+    local crew = d.finale.lineUp or {}
+    local total = take(d)
+    method(m, 'SET_LABELS', '', 'HEIST_LAUN_0', 'HEIST_TAKE', 'HEIST_PLAN', 'HEIST_TOTAL', 'HEIST_COSTS', 'HEIST_ROLE',
+           'HEIST_CUT', 'HEIST_STATUS', '')
+    method(m, 'SET_HEIST_NAME', name(d.finale.name), '', '', 'HTITLE_DEF')
+    for i = 1, #crew do method(m, 'ADD_CREW_MEMBER', i - 1) end
+    local cuts = { 0, 0, 0, 0, 0 }
+    for i, c in ipairs(crew) do
+        if i <= 4 then cuts[i] = c.cut end
+        -- (slot, name, rank, portrait, role, role icon, status, status icon, pay, percent, 0, code name)
+        method(m, 'ADD_CREW_MEMBER', i - 1, name(c.name), c.bot and 0 or 1, tex(headshotOf(c)), c.role,
+               c.leader and ROLE_LEADER or ROLE_NONE, 'HEIST_RDY_YES', STATUS_READY,
+               c.cut * math.floor(total / 100), c.cut, 0, '')
+    end
+    method(m, 'ADD_PIECHART', total, cuts[1], cuts[2], cuts[3], cuts[4], cuts[5])
+    method(m, 'INITIALISE_HEISTBOARD')
+    method(m, 'SET_LEADER_COST', 'HEIST_LCOST', d.paid and 0 or d.fee or 0)
+    method(m, 'LAUNCH_BUTTON_VISIBLE', true)
+    method(m, 'LAUNCH_BUTTON_ENABLED', true)
+end
+
+local function highlight()
+    local m = movies.board
+    if not m or not view.row then return end
+    if kind == 'pre' then
+        method(m, 'HIGHLIGHT_ITEM', PRE_START + view.row, 0, -1, -1)
+    else
+        method(m, 'HIGHLIGHT_ITEM', view.row)
+    end
+end
+
+--- Push the data into the movie when it changed (or the movie was loaded again). The movie is loaded afresh when
+--- the setup board gives way to the finale board.
+local function fill()
+    load('map')
+    if not data then
+        load('bg')
+        return
+    end
+    local want = data.finale.ready and 'mp' or 'pre'
+    if kind and kind ~= want then release('board') end
+    local m = load('board')
+    if not m then return end
+    local key = json.encode(data) .. view.difficulty .. tostring(view.bots)
+    if kind == want and filledFor == key then return end
+    kind, filledFor = want, key
+    if want == 'pre' then fillPre(m, data) else fillMp(m, data) end
+    highlight()
+end
+
+local fetching
+local function fetch()
+    if fetching then return end
+    fetching = true
+    CreateThread(function()
+        local d = lib.callback.await('pd_heist:board', false, view.bots)
+        if d then data = d end
+        fetching = false
+    end)
+end
+
+-- ---- at the board -------------------------------------------------------------------------------------------------
+
+local function sound(n) PlaySoundFrontend(-1, n, SOUNDS, true) end
+
+local function help(label)
+    BeginTextCommandDisplayHelp(label)
+    EndTextCommandDisplayHelp(0, false, true, -1)
+end
+
+local function addButton(m, slot, control, text, isLabel)
+    BeginScaleformMovieMethod(m, 'SET_DATA_SLOT')
+    ScaleformMovieMethodAddParamInt(slot)
+    ScaleformMovieMethodAddParamPlayerNameString(GetControlInstructionalButton(2, control, true))
+    if isLabel then
+        BeginTextCommandScaleformString(text)
+    else
+        BeginTextCommandScaleformString('STRING')
+        AddTextComponentSubstringPlayerName(text)
+    end
+    EndTextCommandScaleformString()
+    EndScaleformMovieMethod()
+end
+
+local function drawButtons()
+    buttons = buttons or RequestScaleformMovie('instructional_buttons')
+    if not HasScaleformMovieLoaded(buttons) then return end
+    if view.buttonsFor ~= (kind or '') .. view.difficulty .. tostring(view.bots) then
+        view.buttonsFor = (kind or '') .. view.difficulty .. tostring(view.bots)
+        method(buttons, 'CLEAR_ALL')
+        method(buttons, 'SET_CLEAR_SPACE', 200)
+        addButton(buttons, 0, C.accept, 'HEIST_IB_LAUNCH', true)
+        addButton(buttons, 1, C.cancel, 'HUD_INPUT3', true)                               -- Back
+        addButton(buttons, 2, C.x, ('Bots: %s'):format(view.bots and 'fill empty places' or 'none'))
+        addButton(buttons, 3, C.right, ('Difficulty: %s'):format(DIFF_NAME[DIFFICULTIES[view.difficulty]]))
+        method(buttons, 'DRAW_INSTRUCTIONAL_BUTTONS')
+        method(buttons, 'SET_BACKGROUND_COLOUR', 0, 0, 0, 80)
+    end
+    DrawScaleformMovieFullscreen(buttons, 255, 255, 255, 255, 0)
+end
+
+--- The row the highlight starts on: the first setup not done whose level is open (else the first not done), or the
+--- launch button on the finale board.
+local function firstRow()
+    if not data then return nil end
+    if data.finale.ready then return ROW_LAUNCH end
+    for i, s in ipairs(data.setups) do
+        if not s.done and s.available then return i - 1 end
+    end
+    for i, s in ipairs(data.setups) do
+        if not s.done then return i - 1 end
+    end
+    return 0
+end
+
+--- Their UPDATE_INPUT_SELECTION_DETAILS: up / down, wrapping, past setups already done.
+local function move(step)
+    if not data or data.finale.ready then return end
+    local n = #data.setups
+    local row = view.row or 0
+    for _ = 1, n do
+        row = (row + step) % n
+        if not data.setups[row + 1].done then break end
+    end
+    if row == view.row then return end
+    view.row = row
+    sound('Highlight_Move')
+    if data.setups[row + 1].available then ClearHelp(true) else help('HEIST_NOTE_2') end
+    highlight()
+end
+
+local function close()
+    view.open = false
+    ClearHelp(true)
+    if cam then
+        RenderScriptCams(false, true, CAM_MS, true, false)
+        DestroyCam(cam, false)
+        cam = nil
+    end
+    if buttons then SetScaleformMovieAsNoLongerNeeded(buttons) buttons = nil end
+    FreezeEntityPosition(PlayerPedId(), false)
+end
+
+local function launch()
+    local root
+    if data.finale.ready then
+        root = data.finale.root
+    else
+        local s = data.setups[(view.row or 0) + 1]
+        if not s or s.done then return end
+        if not s.available then
+            sound('Highlight_Error')
+            help('HEIST_NOTE_2')
+            return
+        end
+        root = s.root
+    end
+    sound('Highlight_Accept')
+    close()
+    DoScreenFadeOut(500)
+    while not IsScreenFadedOut() do Wait(0) end
+    local ok, why = lib.callback.await('pd_heist:launch', false, root, DIFFICULTIES[view.difficulty], view.bots)
+    if not ok then
+        DoScreenFadeIn(500)
+        lib.notify({ type = 'error', description = why or 'The heist could not start.' })
+    end
+    -- started: pd_mission moves everyone and fades back in
+end
+
+function Board.open()
+    where = where or spot()
+    if not where or view.open then return end
+    view.open, view.row, view.buttonsFor = true, nil, nil
+    fetch()
+    FreezeEntityPosition(PlayerPedId(), true)
+    cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', where.cam.x, where.cam.y, where.cam.z, 0.0, 0.0, 0.0, where.fov, false, 2)
+    PointCamAtCoord(cam, where.look.x, where.look.y, where.look.z)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, true, CAM_MS, true, false)
+    sound('Paper_Shuffle')
+end
+
+function Board.isOpen() return view.open end
+
+-- Drawn every frame near it (their MAINTAIN_HEIST_BACKGROUND_BOARD), the controls while at it.
+CreateThread(function()
+    local refreshAt = 0
+    while true do
+        local s = spot()
+        local near = s and #(GetEntityCoords(PlayerPedId()) - s.board) < DRAW_RANGE
+        if near then
+            where = s
+            if GetGameTimer() > refreshAt then
+                refreshAt = GetGameTimer() + (view.open and 2000 or 6000)
+                fetch()
+            end
+            fill()
+            local m = data and kind and movies.board or not data and movies.bg
+            if m and movies.map then
+                DrawScaleformMovie_3d(m, s.board.x, s.board.y, s.board.z, ROT.x, ROT.y, ROT.z, 1.0, 1.0, 1.0,
+                                      BOARD_SIZE.x, BOARD_SIZE.y, BOARD_SIZE.z, 2)
+                DrawScaleformMovie_3d(movies.map, s.map.x, s.map.y, s.map.z, ROT.x, ROT.y, ROT.z, 1.0, 1.0, 1.0,
+                                      MAP_SIZE.x, MAP_SIZE.y, MAP_SIZE.z, 2)
+                local f = GetFrameCount()
+                if lastFrame and f - lastFrame > 1 then gaps = gaps + (f - lastFrame - 1) end
+                lastFrame = f
+            end
+            if view.open then
+                SetEntityLocallyInvisible(PlayerPedId())           -- (the camera is behind where the player stands)
+                DisableAllControlActions(0)
+                DisableAllControlActions(2)
+                HideHudAndRadarThisFrame()
+                if data and view.row == nil then
+                    view.row = firstRow()
+                    highlight()
+                end
+                drawButtons()
+                if IsDisabledControlJustPressed(2, C.cancel) then
+                    sound('Highlight_Cancel')
+                    close()
+                elseif IsDisabledControlJustPressed(2, C.up) then
+                    move(-1)
+                elseif IsDisabledControlJustPressed(2, C.down) then
+                    move(1)
+                elseif IsDisabledControlJustPressed(2, C.left) then
+                    view.difficulty = math.max(1, view.difficulty - 1)
+                    sound('Highlight_Move')
+                elseif IsDisabledControlJustPressed(2, C.right) then
+                    view.difficulty = math.min(3, view.difficulty + 1)
+                    sound('Highlight_Move')
+                elseif IsDisabledControlJustPressed(2, C.x) then
+                    view.bots = not view.bots
+                    sound('Highlight_Move')
+                    fetch()
+                elseif IsDisabledControlJustPressed(2, C.accept) and data then
+                    CreateThread(launch)
+                end
+            end
+            Wait(0)
+        else
+            if view.open then close() end
+            if next(movies) then release() end
+            for src, h in pairs(headshots) do
+                UnregisterPedheadshot(h.handle)
+                headshots[src] = nil
+            end
+            data, kind, where, lastFrame = nil, nil, nil, nil
+            Wait(500)
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    if view.open then close() end
+    release()
+end)
+
+exports('devBoardView', function()
+    return { open = view.open, kind = kind, row = view.row, difficulty = DIFFICULTIES[view.difficulty], bots = view.bots,
+             gaps = gaps, loaded = { board = movies.board ~= nil, bg = movies.bg ~= nil, map = movies.map ~= nil },
+             setups = data and #data.setups, finaleReady = data and data.finale.ready,
+             lineUp = data and data.finale.lineUp }
+end)

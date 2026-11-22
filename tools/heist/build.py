@@ -108,6 +108,10 @@ class Builder:
                            "maxPerTeam": [g["iMaxNumPlayersPerTeam"][t] for t in range(len(teams))]},
                # whose deaths count against a team's lives (their IS_MISSION_TEAM_LIVES / _COOP_TEAM_LIVES / _PLAYER_LIVES)
                "livesMode": self.lives_mode(g["iOptionsMenuBitSet"]),
+               # the mission's description (their tl63MissionDecription, in 63-character pieces) and each team's role
+               # name on the planning board (their GET_CORONA_TEAM_NAME: COR_TEAM_[S_]<iTeamNames>, or the custom label)
+               "description": "".join(v for _, v in sorted((int(k), v) for k, v in g["tl63MissionDecription"].data.items())),
+               "roles": [self.role_label(g, t, single) for t in range(len(teams)) for single in (True, False)],
                "teamCount": len(teams), "teams": teams,
                "peds": [self.ped(e["sPlacedPed"][i], extra.get((self.script.enums["ciRULE_TYPE_PED"], i)), len(teams))
                         for i in range(e["iNumberOfPeds"])],
@@ -365,6 +369,12 @@ class Builder:
         while out and not out[-1]["shots"] and not out[-1]["name"]:
             out.pop()
         return out
+
+    def role_label(self, g, t, singular) -> str:
+        n = g["iTeamNames"][t]
+        if n == self.script.enums["ciTEAM_NAME_MAX"]:
+            return g["tlCustomName"][t]
+        return ("COR_TEAM_S_" if singular else "COR_TEAM_") + str(n)
 
     def team(self, g, t) -> dict:
         ec = g["sFMMCEndConditions"][t]

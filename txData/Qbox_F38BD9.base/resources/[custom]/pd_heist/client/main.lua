@@ -1,11 +1,9 @@
--- The planning board in the apartment's heist room (a menu stands in for their board for now), Lester's calls, and
--- what a mission paid. The server decides everything (server/main.lua); this shows it.
+-- The way to the planning board in the apartment's heist room (the board itself: client/board.lua), Lester's calls,
+-- and what a mission paid. The server decides everything (server/main.lua); this shows it.
 
 local INPUT_CONTEXT = 51
 local RANGE = 1.6
-local DIFFICULTIES = { 'Easy', 'Normal', 'Hard' }
 local locates                       -- property id -> vec3 of its planning locate
-local open = false
 
 local function feed(title, subtitle, body)
     BeginTextCommandThefeedPost('STRING')
@@ -80,62 +78,10 @@ local function locate()
     return locates[state.property]
 end
 
--- Bots for the roles nobody in the apartment takes (pd_mission's bots): on unless the leader turns them off.
-local BOTS = { 'Fill empty roles', 'None' }
-local botsChoice = 1
-
-local function launch(root, difficulty)
-    open = false
-    DoScreenFadeOut(500)
-    while not IsScreenFadedOut() do Wait(0) end
-    local ok, why = lib.callback.await('pd_heist:launch', false, root, difficulty, botsChoice == 1)
-    if not ok then
-        DoScreenFadeIn(500)
-        lib.notify({ type = 'error', description = why or 'The heist could not start.' })
-    end
-    -- started: pd_mission moves everyone and fades back in
-end
-
-local function showBoard()
-    local board, why = lib.callback.await('pd_heist:board', false)
-    if not board then
-        lib.notify({ type = 'error', description = why or 'The board is not available.' })
-        return
-    end
-    local options, missions = {}, {}
-    local crew = {}
-    for _, member in ipairs(board.crew) do crew[#crew + 1] = member.name end
-    options[#options + 1] = { label = ('Crew in the apartment: %s'):format(table.concat(crew, ', ')), close = false }
-    options[#options + 1] = { label = 'Bots', values = BOTS, defaultIndex = botsChoice,
-                              description = 'Crew members the game plays, in the roles nobody here takes' }
-    local botsRow = #options
-    options[#options + 1] = { label = board.paid and 'Setup cost: paid' or ('Setup cost: $%d (taken when you start the first mission)'):format(board.fee),
-                              close = false }
-    for _, setup in ipairs(board.setups) do
-        options[#options + 1] = { label = (setup.done and '[done] ' or 'Setup: ') .. setup.name, values = DIFFICULTIES, defaultIndex = 2 }
-        missions[#options] = setup.root
-    end
-    options[#options + 1] = { label = (board.finale.ready and 'Finale: ' or '[locked] Finale: ') .. board.finale.name
-                                      .. (' (take $%d)'):format(board.take), values = DIFFICULTIES, defaultIndex = 2 }
-    missions[#options] = board.finale.root
-    lib.registerMenu({ id = 'pd_heist_board', title = board.name, position = 'top-left', options = options,
-                       onClose = function() open = false end,
-                       onSideScroll = function(selected, scrollIndex)
-                           if selected == botsRow then botsChoice = scrollIndex end
-                       end },
-        function(selected, scrollIndex)
-            local root = missions[selected]
-            if not root then return end
-            CreateThread(function() launch(root, DIFFICULTIES[scrollIndex or 2]:lower()) end)
-        end)
-    open = true
-    lib.showMenu('pd_heist_board')
-end
-
 CreateThread(function()
     while true do
         local at = locate()
-        if at and not open then
+        if at and not Board.isOpen() then
             local dist = #(GetEntityCoords(PlayerPedId()) - at)
             if dist < 12.0 and (GetResourceState('pd_core') ~= 'started' or exports.pd_core:shopCircles()) then
                 DrawMarker(1, at.x, at.y, at.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.4, 240, 200, 80, 120,
@@ -145,7 +91,7 @@ CreateThread(function()
                 BeginTextCommandDisplayHelp('STRING')
                 AddTextComponentSubstringPlayerName('Press ~INPUT_CONTEXT~ to plan a heist.')
                 EndTextCommandDisplayHelp(0, false, false, -1)
-                if IsControlJustPressed(0, INPUT_CONTEXT) then showBoard() end
+                if IsControlJustPressed(0, INPUT_CONTEXT) then Board.open() end
             end
             Wait(0)
         else
@@ -154,4 +100,4 @@ CreateThread(function()
     end
 end)
 
-exports('devBoard', function() return { open = open, at = locate() } end)
+exports('devBoard', function() return { open = Board.isOpen(), at = locate() } end)
