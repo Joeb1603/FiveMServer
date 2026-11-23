@@ -23,7 +23,9 @@ for name, level in pairs({ PD_MISSION_LIKE = 1, PD_MISSION_DISLIKE = 1, PD_MISSI
 end
 
 local TICK_MS = 250
-local ACCURACY = { easy = 45, normal = 55, hard = 65 }
+-- (a player's aim, with aim assist, at the 60-75 m bots fight from: found 2026-11-22, at 55 three bots took minutes
+-- over each of the Plane setup's Vagos)
+local ACCURACY = { easy = 65, normal = 75, hard = 85 }
 local RIFLE, SMG = joaat('WEAPON_CARBINERIFLE'), joaat('WEAPON_SMG')
 local LAW_TYPES = { [6] = true, [27] = true, [29] = true }
 local THREAT_RANGE = 60.0
@@ -66,6 +68,8 @@ end
 
 -- ---- set up and dressed -----------------------------------------------------------------------------------------
 
+local ARMOUR_AFTER_MS = 8000
+
 local function setup(ped, bag)
     SetPedRelationshipGroupHash(ped, CREW)
     SetBlockingOfNonTemporaryEvents(ped, true)
@@ -78,8 +82,14 @@ local function setup(ped, bag)
     SetPedCombatAttributes(ped, 5, true)
     SetPedCombatAttributes(ped, 46, true)          -- fights to the end
     SetPedCombatAbility(ped, 2)                    -- professional
-    SetPedCombatMovement(ped, 2)
-    SetPedCombatRange(ped, 1)
+    -- From cover at range, not advancing on them (found 2026-11-22: offensive at medium range, three bots walked into
+    -- the Plane setup's fifty Vagos and were dead within two minutes)
+    SetPedCombatMovement(ped, 1)                   -- defensive
+    SetPedCombatRange(ped, 2)                      -- far
+    SetPedCombatAttributes(ped, 12, true)          -- CA_BLIND_FIRE_IN_COVER
+    SetPedCombatAttributes(ped, 34, true)          -- CA_CAN_USE_PEEKING_VARIATIONS
+    SetPedCombatAttributes(ped, 44, true)          -- CA_SWITCH_TO_DEFENSIVE_IF_IN_COVER
+    SetPedCombatAttributes(ped, 50, false)         -- CA_CAN_CHARGE (their names: commands_ped.sch COMBAT_ATTRIBUTE)
     SetPedAccuracy(ped, ACCURACY[bag.difficulty] or ACCURACY.normal)
     SetPedSuffersCriticalHits(ped, false)          -- no one-shot head kills: a crew member, not a target
     SetPedDropsWeaponsWhenDead(ped, false)
@@ -243,7 +253,10 @@ local function enter(ped, veh, driver, x)
     local key = ('enter%d:%d'):format(veh, seat)
     -- A try that got nowhere: stood still for 6 s, or not in after 10 s (found 2026-11-22: a bots' run, the bot
     -- shuffled at a passenger door blocked by the car parked alongside for 25 minutes, never still long enough).
-    local stuckNow = x.issued == key and (stuck(x, ped, 6000) or now() - (x.enterAt or now()) > 10000)
+    -- Under fire, a try is shorter and one is enough (found 2026-11-22: the alarm up as the pilot reached the Velum,
+    -- each hit broke off its way in and it died at the door 25 s later).
+    local hot = threatNear(ped)
+    local stuckNow = x.issued == key and (stuck(x, ped, 6000) or now() - (x.enterAt or now()) > (hot and 5000 or 10000))
     if x.issued ~= key or stuckNow then
         x.enterAt = now()
         unstick(x)
@@ -251,7 +264,7 @@ local function enter(ped, veh, driver, x)
         -- its door, trying for minutes): after two tries it is put in its seat, out of sight if it can be,
         -- after a third whatever.
         x.enterTries = x.issued == key and (x.enterTries or 0) + 1 or 0
-        local warp = x.enterTries >= 3 or (x.enterTries >= 2 and not IsEntityOnScreen(ped))
+        local warp = x.enterTries >= 3 or (x.enterTries >= 2 and not IsEntityOnScreen(ped)) or (x.enterTries >= 1 and hot)
         TaskEnterVehicle(ped, veh, 20000, seat, 2.0, warp and 16 or 1, 0)
         x.issued = ('enter%d:%d'):format(veh, seat)
     end
@@ -324,6 +337,23 @@ function A.hold(ped, it, x)
     end
 end
 
+local LEG = 150.0
+
+--- The next leg's end: LEG on toward the target, turned aside as little as it takes to keep it on dry land (found
+--- 2026-11-22: legs drawn straight across the Alamo Sea, the bots swam out on them and drowned).
+local function landLeg(p, dir)
+    local base = math.deg(math.atan(dir.y, dir.x))
+    for _, turn in ipairs({ 0, 20, -20, 40, -40, 60, -60, 80, -80 }) do
+        local a = math.rad(base + turn)
+        for _, len in ipairs({ LEG, LEG * 0.5 }) do
+            local at = p + vector3(math.cos(a), math.sin(a), 0.0) * len
+            local gz = ground(vector3(at.x, at.y, p.z + 30.0))
+            local wet, wz = GetWaterHeight(at.x, at.y, gz + 2.0)
+            if not (wet and wz > gz) then return vector3(at.x, at.y, gz) end
+        end
+    end
+end
+
 function A.move(ped, it, x)
     if IsPedInAnyVehicle(ped, false) then return leave(ped, x) end
     x.leaving = nil
@@ -336,16 +366,30 @@ function A.move(ped, it, x)
         end
         return
     end
+    -- A long way on foot in legs of LEG, each on the navmesh (found 2026-11-22: GTA's go-anywhere task, used past
+    -- 250 m, put the Plane setup's ground team out of sight straight onto where they were going, 800 m on, in the
+    -- middle of the Vagos camp; and it walked one of them 400 m the wrong way first).
+    local p = GetEntityCoords(ped)
+    local leg = to
+    if d > LEG * 1.3 then
+        local dir = vector3(to.x - p.x, to.y - p.y, 0.0) / d
+        if x.leg and flat(p, x.leg) > 15.0 and flat(x.leg, to) < d then
+            leg = x.leg
+        else
+            leg = landLeg(p, dir) or vector3(to.x, to.y, to.z)
+        end
+    end
+    local newLeg = x.leg == nil and leg ~= to or x.leg ~= nil and #(x.leg - leg) > 1.0
     local stuckNow = x.issued and stuck(x, ped, 5000)
-    if not x.issued or x.issued == 'there' or stuckNow then
+    if not x.issued or x.issued == 'there' or stuckNow or newLeg then
         unstick(x)
+        x.leg = leg ~= to and leg or nil
         if stuckNow then
             x.tries = (x.tries or 0) + 1
-            TaskGoStraightToCoord(ped, to.x, to.y, to.z, 3.0, 8000, 0.0, 0.5)
-        elseif d > 250.0 then
-            TaskGoToCoordAnyMeans(ped, to.x, to.y, to.z, 3.0, 0, false, STYLE_ROAD, -1.0)
+            TaskGoStraightToCoord(ped, leg.x, leg.y, leg.z, 3.0, 8000, 0.0, 0.5)
         else
-            TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 3.0, -1, math.max((it.radius or 2.0) * 0.5, 0.5), 0, 0.0)
+            local within = leg == to and math.max((it.radius or 2.0) * 0.5, 0.5) or 5.0
+            TaskFollowNavMeshToCoord(ped, leg.x, leg.y, leg.z, 3.0, -1, within, 0, 0.0)
         end
         x.issued = 'go'
     end
@@ -601,14 +645,41 @@ function A.shoot(ped, it, x)
     end
 end
 
+local FIGHT_RANGE = 90.0
+
 function A.fight(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
     weaponFor(ped)
-    if x.issued ~= 'fight' or stuck(x, ped, 20000) then
+    -- An enemy on foot is fought on foot: out of the car first (found 2026-11-22: told to fight from the car it came
+    -- in, the bot at the wheel drove at the Vagos into the middle of their camp).
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 and IsEntityAPed(e) and not IsPedInAnyVehicle(e, false) and not IsEntityInAir(veh)
+        and GetVehicleClass(veh) ~= 15 and GetVehicleClass(veh) ~= 16 then
+        leave(ped, x)
+        x.issued = nil
+        return
+    end
+    -- Out of combat with its target still alive, it goes back to it (found 2026-11-22: a bot standing 48 m from a Vago
+    -- it could see, its combat task over, not firing until the 20 s stuck check came round).
+    local idle = IsEntityAPed(e) and not IsPedDeadOrDying(e, true) and not IsPedInCombat(ped, 0)
+        and now() - (x.fightAt or 0) > 2000
+    if x.issued ~= 'fight' or idle or stuck(x, ped, 20000) then
         unstick(x)
+        x.fightAt = now()
         if IsEntityAPed(e) then
-            TaskCombatPed(ped, e, 0, 16)
+            -- Holding its ground where it opened fire (and the cover about it), not closing on the target.
+            local here = GetEntityCoords(ped)
+            SetPedSphereDefensiveArea(ped, here.x, here.y, here.z, 12.0, false, false)
+            -- Among enemies, GTA's own choice of whom to shoot (those it can see), the server's target only placing
+            -- the bot (found 2026-11-22: all three bots on one Vago in a car 60 m off with no line to him, two
+            -- firing a shot every few seconds, the third not in combat at all). A target it doesn't hate (one to
+            -- kill that isn't an enemy) is fought on its own.
+            if GetRelationshipBetweenPeds(ped, e) == 5 then
+                TaskCombatHatedTargetsAroundPed(ped, FIGHT_RANGE, 0)
+            else
+                TaskCombatPed(ped, e, 0, 16)
+            end
         else
             TaskShootAtEntity(ped, e, -1, joaat('FIRING_PATTERN_FULL_AUTO'))
         end
@@ -749,8 +820,10 @@ local function hop(e, to, speed, air)
         -- way as a car is along the roads), coming down to the target's height over its last stretch.
         local dir = vector3(to.x - p.x, to.y - p.y, 0.0) / left
         local at = p + dir * step
-        local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, 1000.0, false)
-        local z = math.max((ok and gz or at.z) + AIR_HOP_HEIGHT * math.min(1.0, left / 1500.0), to.z)
+        -- (GTA's heightmap, which needs nothing streamed in: found 2026-11-22, with no collision there the ground
+        -- read as the aircraft's own height, and each hop put the Velum 150 m higher, 2.6 km up)
+        local gz = GetHeightmapTopZForPosition(at.x, at.y)
+        local z = math.max(gz + AIR_HOP_HEIGHT * math.min(1.0, left / 1500.0), to.z)
         SetEntityCoords(e, at.x, at.y, z, false, false, false, false)
         SetEntityHeading(e, GetHeadingFromVector_2d(dir.x, dir.y))
         return
@@ -767,12 +840,28 @@ local function hop(e, to, speed, air)
         -- No road near (an airfield, a field): a straight step, on the ground under it. (Found 2026-11-22: the
         -- road node's +0.3 m was added to these steps too, four times a second, and the Plane setup's ground team,
         -- frozen off-screen, rose 100 m over McKenzie Field and fell to their deaths when let go.)
+        -- Turned aside as little as it takes to stay out of the water (found 2026-11-22: the straight steps took the
+        -- ground team's car across the Alamo Sea, where the road round it led away from the airfield).
         local dir = vector3(to.x - p.x, to.y - p.y, 0.0)
         dir = dir / math.max(#dir, 0.01)
-        best = p + dir * step
-        local ok, gz = GetGroundZFor_3dCoord(best.x, best.y, best.z + 5.0, false)
-        best = vector3(best.x, best.y, (ok and gz or best.z) - 0.3)
-        heading = GetHeadingFromVector_2d(dir.x, dir.y)
+        local base = math.deg(math.atan(dir.y, dir.x))
+        for _, turn in ipairs({ 0, 25, -25, 50, -50, 75, -75, 100, -100 }) do
+            local a = math.rad(base + turn)
+            local d2 = vector3(math.cos(a), math.sin(a), 0.0)
+            local at = p + d2 * step
+            local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, at.z + 5.0, false)
+            gz = ok and gz or at.z
+            -- (looked at a few steps on, so it turns before the shore, not on it)
+            local ahead = p + d2 * math.max(step * 4.0, 20.0)
+            local okA, gzA = GetGroundZFor_3dCoord(ahead.x, ahead.y, ahead.z + 30.0, false)
+            local wet, wz = GetWaterHeight(at.x, at.y, gz + 2.0)
+            local wetA, wzA = GetWaterHeight(ahead.x, ahead.y, (okA and gzA or ahead.z) + 2.0)
+            if not (wet and wz > gz) and not (wetA and wzA > (okA and gzA or ahead.z)) then
+                best, heading = vector3(at.x, at.y, gz - 0.3), GetHeadingFromVector_2d(d2.x, d2.y)
+                break
+            end
+        end
+        if not best then return end                    -- (water all round: it waits)
     else
         -- the node's heading may point either way along the road: the one toward where it is going
         local want = GetHeadingFromVector_2d(to.x - p.x, to.y - p.y)
@@ -819,7 +908,10 @@ function grounded(ped, x, it)
     local cam, me = GetFinalRenderedCamCoord(), GetEntityCoords(PlayerPedId())
     -- (only while on its way somewhere: arrived, or with nothing to go to, it acts as usual)
     local to, how, v = farGoal(ped, it or {})
-    local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and #(vector2(p.x, p.y) - vector2(to.x, to.y)) > 12.0
+    -- (and only until it is within its way's radius: found 2026-11-22, hopped on to the very middle of the Plane
+    -- setup's first place, 125 m across, the ground team was let go among the Vagos)
+    local stopAt = math.max(12.0, (it and (it.act == 'drive' or it.act == 'move') and tonumber(it.radius) or 0) + 0.0)
+    local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and #(vector2(p.x, p.y) - vector2(to.x, to.y)) > stopAt
     if far or not HasCollisionLoadedAroundEntity(e) then
         if not x.held and NetworkHasControlOfEntity(e) then
             FreezeEntityPosition(e, true)
@@ -848,7 +940,7 @@ local COMBAT_OK = { idle = true, hold = true, follow = true, ride = true, park =
 
 local function reset(x)
     dropProp(x)
-    local keep = { setup = x.setup, held = x.held, collisionVeh = x.collisionVeh }
+    local keep = { setup = x.setup, held = x.held, collisionVeh = x.collisionVeh, bailed = x.bailed }
     for k in pairs(x) do x[k] = nil end
     for k, v in pairs(keep) do x[k] = v end
 end
@@ -865,10 +957,54 @@ local function body(ped, bag)
         dressed[ped] = nil
     end
     dress(ped, bag.look)
+    -- Ours: armour back up between fights, 8 s after the last (a player in Online buys armour and eats snacks).
+    if IsPedInCombat(ped, 0) or IsPedShooting(ped) or HasEntityBeenDamagedByAnyPed(ped) then
+        x.calmSince = nil
+        ClearEntityLastDamageEntity(ped)
+    else
+        x.calmSince = x.calmSince or now()
+        if now() - x.calmSince > ARMOUR_AFTER_MS and GetPedArmour(ped) < 100 then
+            SetPedArmour(ped, math.min(100, GetPedArmour(ped) + 5))
+        end
+        -- (and health, as a player's snacks between waves: found 2026-11-22, the Plane setup's ground team went into
+        -- the last reinforcements at a third of their health)
+        local hp, maxHp = GetEntityHealth(ped), GetEntityMaxHealth(ped)
+        if now() - x.calmSince > ARMOUR_AFTER_MS and hp > 0 and hp < maxHp and NetworkHasControlOfEntity(ped) then
+            SetEntityHealth(ped, math.min(maxHp, hp + 5))
+        end
+    end
     local it = Entity(ped).state.pdBotIntent
+    -- Out of a car that is going under, as a player gets out (found 2026-11-22: the crew car went into the Alamo Sea
+    -- and the three bots in it drowned in their seats).
+    local inVeh = GetVehiclePedIsIn(ped, false)
+    if inVeh ~= 0 and GetVehicleClass(inVeh) ~= 14 and GetEntitySubmergedLevel(inVeh) > 0.4 then
+        if x.bailed ~= inVeh then
+            TaskLeaveVehicle(ped, inVeh, 4160)          -- (out at once, the door left open)
+            x.bailed, x.issued = inVeh, nil
+            -- (the server's brain takes it for wrecked: no bot is sent back into it)
+            if NetworkHasControlOfEntity(inVeh) then Entity(inVeh).state:set('pdSunk', true, true) end
+        end
+        return
+    end
+    -- Away from a car on fire close by, as a player gets clear of one (found 2026-11-22: two of the Plane setup's ground
+    -- team, their reactions blocked, stood by a Vagos car they had shot until it blew up under them).
+    if inVeh == 0 and (x.fleeUntil or 0) < now() then
+        local p = GetEntityCoords(ped)
+        for _, v in ipairs(GetGamePool('CVehicle')) do
+            if #(GetEntityCoords(v) - p) < 12.0 and not IsEntityDead(v)
+                and (IsEntityOnFire(v) or GetVehicleEngineHealth(v) < 0.0 or GetVehiclePetrolTankHealth(v) < 650.0) then
+                TaskSmartFleeCoord(ped, GetEntityCoords(v), 30.0, 4000, false, false)
+                x.fleeUntil, x.issued = now() + 4000, nil
+                return
+            end
+        end
+    elseif (x.fleeUntil or 0) >= now() then
+        return
+    end
     if not grounded(ped, x, it) then return end
     if not it then return end
     if x.seq ~= it.seq then
+        if x.issued == 'fight' then RemovePedDefensiveArea(ped, false) end
         reset(x)
         x.seq = it.seq
         if it.act ~= 'work' and it.act ~= 'photo' and it.act ~= 'hack' and it.act ~= 'mask' then

@@ -6,8 +6,23 @@ local function sessionOf(src)
 end
 
 --- Where a team starts: beside its first rule's objective (Online starts a heist setup outside the leader's
---- apartment; the missions were made around Eclipse Towers, where their first objectives stand).
+--- apartment; the missions were made around Eclipse Towers, where their first objectives stand), but at the team's
+--- own start (their vStartPos, the mission's spawn) when that first rule is to go somewhere more than START_TRIP from
+--- it: found 2026-11-22, the Plane setup's crews were put down in the middle of McKenzie Field's Vagos (its first
+--- rule, "Go to McKenzie Airfield") instead of 830 m out, and the first fight began at point-blank range.
+local START_TRIP = 200.0
+
 local function startPointOf(s, team)
+    local first = Rules.objectivesFor(s, team)[1]
+    local tm0 = s.mission.teams[team + 1]
+    -- (only where it is a trip from there: found 2026-11-23, the Fleeca finale's start is 12 m from Lester's door
+    -- round a wall the navmesh has no way past, and the bots walked into it for minutes)
+    local place = first and s.mission[first.kind][first.i + 1]
+    if first and first.kind == 'locations' and first.logic == Mission.LOGIC.GO_TO and tm0 and not Mission.isZero(tm0.start)
+        and place and place.pos and #(Mission.vec(place.pos) - Mission.vec(tm0.start)) > START_TRIP then
+        local v = Mission.vec(tm0.start)
+        return vec4(v.x, v.y, v.z, (tm0.heading or 0.0) + 0.0)
+    end
     for _, ob in ipairs(Rules.objectivesFor(s, team)) do
         local d = s.mission[ob.kind][ob.i + 1]
         local p = d and d.pos

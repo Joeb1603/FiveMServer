@@ -26,6 +26,8 @@ local PLANE_SPEED, HELI_SPEED = 60.0, 40.0
 local APPROACH = 2000.0             -- a landing plane lines up this far out on the runway's centreline
 local APPROACH_NEAR = 400.0         -- ... and starts the landing within this of that point
 local APPROACH_HEIGHT = 150.0
+local LAND_STOP = 0.7               -- the landing task's stop: this far down the runway from its touchdown end
+local ROLL_BRAKE_FROM = 300.0       -- still rolling fast this near the runway's far end: braked by hand
 local CRUISE_ALTITUDE = 450.0       -- a plane's height on the way (over the sea's level), until LOW_FROM out
 local LOW_FROM = 5000.0
 local TERRAIN_CLEAR = 150.0         -- at least this over the highest ground on the way
@@ -162,6 +164,17 @@ local function task(x, phase, fn)
     fn()
 end
 
+--- Is another vehicle on the way ahead of this plane on the ground (within 120 m ahead, 14 m either side)?
+local function runwayBlocked(veh)
+    for _, v in ipairs(GetGamePool('CVehicle')) do
+        if v ~= veh and not IsEntityDead(v) then
+            local rel = GetOffsetFromEntityGivenWorldCoords(veh, GetEntityCoords(v))
+            if rel.y > 4.0 and rel.y < 120.0 and math.abs(rel.x) < 14.0 and math.abs(rel.z) < 8.0 then return true end
+        end
+    end
+    return false
+end
+
 local function planeFly(ped, veh, to, radius, x)
     local p = GetEntityCoords(veh)
     local gz = groundAt(to)
@@ -175,8 +188,15 @@ local function planeFly(ped, veh, to, radius, x)
     end
     if not air then
         if x.flyPhase == 'out ahead' and now() - x.flyAt < 8000 then return end
-        -- Just landed: the landing rolls out first (found 2026-11-22: taxiing at 17 m/s off the runway, into a hangar).
-        if x.flyPhase == 'land' and GetEntitySpeed(veh) > 5.0 then return end
+        -- Just landed: the landing rolls out first (found 2026-11-22: taxiing at 17 m/s off the runway, into a hangar),
+        -- braked by hand if it is still fast near the runway's end (found 2026-11-22: the Velum rolled the length of
+        -- LSIA's main runway at 20 m/s and off its end into the fence).
+        if x.flyPhase == 'land' and GetEntitySpeed(veh) > 5.0 then
+            if x.landEnd and flat(p, x.landEnd) < ROLL_BRAKE_FROM and NetworkHasControlOfEntity(veh) then
+                SetVehicleForwardSpeed(veh, GetEntitySpeed(veh) * 0.8)
+            end
+            return
+        end
         if x.flyPhase == 'to runway' and now() - (x.flyAt or 0) > 3000 and unstickGround(ped, veh, x) then
             return
         end
@@ -191,6 +211,18 @@ local function planeFly(ped, veh, to, radius, x)
         if along > 0.5 then from, toward = here.b, here.a end
         if off > 25.0 then
             return task(x, 'to runway', function() taxi(ped, veh, from) end)
+        end
+        -- A vehicle on the runway ahead: brakes and waits for it (found 2026-11-22: the Vagos' reinforcements drive
+        -- in along McKenzie's runway, and the Velum on its take-off roll hit one and blew up).
+        -- (for 25 s at most: a car parked there for good would hold it for ever)
+        local blocked = runwayBlocked(veh)
+        if blocked then x.blockedSince = x.blockedSince or now() else x.blockedSince = nil end
+        if blocked and now() - x.blockedSince < 25000 then
+            if x.flyPhase ~= 'runway blocked' then
+                TaskVehicleTempAction(ped, veh, 27, 4000)
+                x.flyPhase, x.flyAt = 'runway blocked', now()
+            end
+            return
         end
         local dir = (toward - from) / #(toward - from)
         local climb = toward + dir * 1500.0
@@ -223,7 +255,10 @@ local function planeFly(ped, veh, to, radius, x)
                              math.floor(z), high and 150 or 60, false)
         end)
     end
-    return task(x, 'land', function() TaskPlaneLand(ped, veh, a.x, a.y, a.z, b.x, b.y, b.z) end)
+    -- (stopping LAND_STOP of the way down, not at the far end, where the fence is)
+    local stop = a + (b - a) * LAND_STOP
+    x.landEnd = b
+    return task(x, 'land', function() TaskPlaneLand(ped, veh, a.x, a.y, a.z, stop.x, stop.y, stop.z) end)
 end
 
 local function heliFly(ped, veh, to, radius, x)

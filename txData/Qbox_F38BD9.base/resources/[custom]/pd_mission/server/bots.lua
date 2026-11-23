@@ -268,6 +268,10 @@ function Bots.removeAll(s)
         if b.ped and DoesEntityExist(b.ped) then DeleteEntity(b.ped) end
         s.bots[id] = nil
     end
+    for t, e in pairs(s.crewCars or {}) do
+        if DoesEntityExist(e) then DeleteEntity(e) end
+        s.crewCars[t] = nil
+    end
 end
 
 -- ---- what the team needs ----------------------------------------------------------------------------------------
@@ -415,7 +419,7 @@ local function runVehicleNear(s, pos, range, team)
     local best, bestD
     local now = team and s.rule and s.rule[team] or 0
     for i, e in pairs(s.ents.vehicles) do
-        if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > 0 then
+        if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > 0 and not Entity(e).state.pdSunk then
             local d = #(GetEntityCoords(e) - pos)
             local d0 = s.mission.vehicles[i + 1]
             if d <= math.max(range, WANTED_RANGE) and d0 and d0.type ~= 'heli' and d0.type ~= 'plane' then
@@ -434,13 +438,63 @@ local function runVehicleNear(s, pos, range, team)
     return best, bestD ~= nil and bestD < 0                 -- (and whether the rules use it)
 end
 
+-- ---- the crew car (ours) ------------------------------------------------------------------------------------------
+-- Players come to a heist in cars of their own; a team played only by bots, with a long way to go and no car of the
+-- run's to hand, has one put beside it (found 2026-11-22: the Plane setup's ground team walked 850 m cross-country
+-- from their start and stuck on the hills by Grapeseed). One per team at a time, a new one when it is wrecked or
+-- left far behind, deleted with the run.
+local CREW_CAR = joaat('granger')
+local CREW_CAR_FAR = 300.0
+
+local function crewCar(s, b, me)
+    if #s:teamMembers(b.team) > 0 then return nil end
+    s.crewCars = s.crewCars or {}
+    local e = s.crewCars[b.team]
+    -- (a new car's engine health reads 0 here until a client has synced it: found 2026-11-22, a new crew car every
+    -- 10 s)
+    local fresh = s.crewCarAt and GetGameTimer() - s.crewCarAt < 30000
+    if e and DoesEntityExist(e) and (fresh or GetVehicleEngineHealth(e) > 0) and not Entity(e).state.pdSunk
+        and #(GetEntityCoords(e) - me) < CREW_CAR_FAR then
+        return e
+    end
+    if e and DoesEntityExist(e) then
+        for seat = -1, 6 do
+            if GetPedInVehicleSeat(e, seat) ~= 0 then return nil end
+        end
+        DeleteEntity(e)
+    end
+    if s.crewCarAt and GetGameTimer() - s.crewCarAt < 10000 then return nil end
+    s.crewCarAt = GetGameTimer()
+    local h = GetEntityHeading(b.ped)
+    local side = vector3(math.cos(math.rad(h)), math.sin(math.rad(h)), 0.0) * 4.0
+    local at = me + side
+    e = CreateVehicleServerSetter(CREW_CAR, 'automobile', at.x, at.y, at.z + 0.5, h)
+    if not e or e == 0 then return nil end
+    local t = GetGameTimer()
+    while not DoesEntityExist(e) and GetGameTimer() - t < 2000 do Wait(0) end
+    if not DoesEntityExist(e) then return nil end
+    SetEntityRoutingBucket(e, s.bucket)
+    SetEntityOrphanMode(e, 2)
+    SetEntityDistanceCullingRadius(e, CULL_RADIUS)
+    SetVehicleDoorsLocked(e, 1)
+    s.crewCars[b.team] = e
+    s:log('a crew car for team %d (%s)', b.team, b.name)
+    return e
+end
+
 --- Be at `to` (within radius): drive there when at the wheel, ride with whoever drives, take an empty wheel, get a
 --- lift for a long way, else go on foot.
-local function travel(s, b, to, radius)
+local function travel(s, b, to, radius, onFoot)
     local ped = b.ped
     local me = GetEntityCoords(ped)
     local veh = GetVehiclePedIsIn(ped, false)
     local d = flat(me, to)
+    -- On foot (to a fight: found 2026-11-22, the ground team drove the crew car out at the Vagos' last reinforcements
+    -- and were shot in it): out of any vehicle, no lift.
+    if onFoot then
+        if d <= radius then return { act = 'hold', at = plain(radius > 3.0 and me or to), combat = true } end
+        return { act = 'move', to = plain(to), radius = radius }
+    end
     if veh ~= 0 then
         local driver = GetPedInVehicleSeat(veh, -1)
         -- A short way, with nobody waiting on it to drive: out and on foot (into the bank, not parked at its door:
@@ -456,7 +510,9 @@ local function travel(s, b, to, radius)
         if driver == ped or driver == 0 then return driveTo(s, veh, to, radius, ped) end
         return { act = 'ride', veh = netOf(veh), combat = true }      -- a player (or a bot going the same way) drives
     end
-    if d <= radius then return { act = 'hold', at = plain(to), combat = true } end
+    -- Arrived: held where it stands, within the radius (found 2026-11-22: held at the place's middle, the Plane
+    -- setup's ground team walked on from 75 m out into the centre of the Vagos camp).
+    if d <= radius then return { act = 'hold', at = plain(radius > 3.0 and me or to), combat = true } end
     if d > LIFT_RANGE then
         local best, bestD
         for _, h in ipairs(humans(s)) do
@@ -477,6 +533,8 @@ local function travel(s, b, to, radius)
         end
         local e = runVehicleNear(s, me, 60.0, b.team)
         if e then return board(s, e, true) end
+        local car = crewCar(s, b, me)
+        if car then return board(s, car, true) end
     end
     return { act = 'move', to = plain(to), radius = radius }
 end
@@ -555,6 +613,89 @@ end
 
 local HANDS_ON = { [L.MINIGAME] = 1, [L.KILL] = 2, [L.CROWD_CONTROL] = 3, [L.GET_AND_DELIVER] = 4, [L.PHOTO] = 5 }
 
+-- ---- a fight's ground (ours) ---------------------------------------------------------------------------------------
+-- Found 2026-11-22 in the Plane setup: three bots chased the Vagos one by one into the middle of their camp and the
+-- pilot ran through the crossfire to the Velum; two were dead within 30 s of the alarm. A bot fights a kill rule from
+-- up to STAND_OFF away, and one with hands-on work (getting into a vehicle, a minigame) at a place with two or more
+-- armed enemies within HOT_RANGE waits on guard WAIT_OFF away until it is clearer.
+local HOT_RANGE, STAND_OFF, WAIT_OFF = 35.0, 60.0, 90.0
+local AIRCRAFT_CLEAR = 70.0
+local COMING_MS = 90000
+local KILL_WALK = 400.0                -- a kill rule's enemies nearer than this are gone to on foot
+local REL = Mission.RELATION
+local NO_GUN = joaat('WEAPON_UNARMED')
+
+--- The armed mission peds hostile to `team` (hate, or wary once the alarm is up, or with `wary` before it) within
+--- `range` of pos: how many, and the nearest.
+local function hostilesNear(s, team, pos, range, wary)
+    local n, nearest, nd = 0, nil, nil
+    for i, e in pairs(s.ents.peds) do
+        local d = s.mission.peds[i + 1]
+        if d and not s.released.peds[i] and DoesEntityExist(e) and GetEntityHealth(e) > 0 then
+            local rel = d.relation and d.relation[team + 1]
+            if (rel == REL.HATE or (rel == REL.DISLIKE and (s.aggro or wary))) and (d.weapon or 0) ~= 0 and d.weapon ~= NO_GUN then
+                local dist = #(GetEntityCoords(e) - pos)
+                if dist <= range then
+                    n = n + 1
+                    if not nd or dist < nd then nearest, nd = e, dist end
+                end
+            end
+        end
+    end
+    return n, nearest
+end
+
+--- The enemy the bot is fighting, while it is alive and within `range`: kept rather than turning to whoever is
+--- nearest this tick.
+local function stillFighting(b, range)
+    local was = b.intent
+    if not (was and was.act == 'fight' and was.target) then return nil end
+    local e = NetworkGetEntityFromNetworkId(was.target)
+    if not e or e == 0 or not DoesEntityExist(e) or GetEntityHealth(e) <= 0 then return nil end
+    if #(GetEntityCoords(e) - GetEntityCoords(b.ped)) > range then return nil end
+    return e
+end
+
+--- Hang back STAND_OFF from pos on the bot's own side, then fight the threat from there.
+local function standOff(s, b, pos)
+    -- Waiting on guard, out of it, not joining the fight: it fights back only if attacked (the body's own
+    -- self-defence, `combat`). Found 2026-11-22: fighting from 60 m off the Velum, among the camp's outer Vagos,
+    -- the pilot was the first to die.
+    local me = GetEntityCoords(b.ped)
+    local away = vector3(me.x - pos.x, me.y - pos.y, 0.0)
+    local len = #away
+    local dir = len > 0.1 and away / len or vector3(1.0, 0.0, 0.0)
+    -- In the very vehicle it is to keep off (the Velum): out, and away on foot.
+    local veh = GetVehiclePedIsIn(b.ped, false)
+    if veh ~= 0 and #(GetEntityCoords(veh) - pos) < 10.0 then
+        return { act = 'move', to = plain(pos + dir * WAIT_OFF), radius = 10.0 }
+    end
+    if len > WAIT_OFF + 25.0 then
+        return travel(s, b, pos + dir * WAIT_OFF, 10.0)            -- on its way: up to the ring, on its own side
+    end
+    if len >= WAIT_OFF - 15.0 then
+        return { act = 'hold', at = plain(me), combat = true, standOff = true }
+    end
+    return travel(s, b, pos + dir * WAIT_OFF, 6.0)
+end
+
+--- Is a bot of another team doing quiet work among the enemy (the pilot while the ground team holds): on its way, getting in, at work or waiting (not
+--- fighting), with two or more of them within 80 m, and not on its way out of there at speed?
+local HOLD_FIRE_MS = 60000
+local QUIET = { move = true, enter = true, hold = true, work = true, drive = true, park = true }
+
+local function quietWork(s, b)
+    for _, o in pairs(s.bots or {}) do
+        local it = o.intent
+        if o.team ~= b.team and not o.dead and alive(o.ped) and it and QUIET[it.act] and it.standOff == nil then
+            local p = GetEntityCoords(o.ped)
+            local v = GetVehiclePedIsIn(o.ped, false)
+            if (v == 0 or GetEntitySpeed(v) < 15.0) and hostilesNear(s, o.team, p, 80.0, true) >= 2 then return true end
+        end
+    end
+    return false
+end
+
 --- The objective of the team's current rule this bot takes on: one per bot where the rule has several to share
 --- (the cameras, the witnesses), the nearest not taken by another bot; nil when nothing is left for it.
 local function pick(s, b, claims)
@@ -566,7 +707,9 @@ local function pick(s, b, claims)
             local e = (ob.kind == 'peds' or ob.kind == 'vehicles' or ob.kind == 'objects') and s:entity(ob.kind, ob.i)
             local pos = e and GetEntityCoords(e) or ob.kind == 'locations' and placeOf(s, ob) or me
             local score = #(pos - me) + (HANDS_ON[ob.logic] or 6) * 5.0
+            -- Peds to kill too: the crew takes them on together, from the nearest, not one each across the camp.
             local shared = ob.kind == 'locations' or ob.kind == 'playerRules' or ob.kind == 'vehicles'
+                or ob.kind == 'peds' and ob.logic == L.KILL
             if not shared and claims[key] then score = score + 500.0 end
             if not bestScore or score < bestScore then best, bestScore = ob, score end
         end
@@ -604,6 +747,12 @@ local function execute(s, b, ob)
         if mate and not driving and logic == L.GO_TO and flat(GetEntityCoords(mate.ped), at) > radius then
             return withCrew(s, b)
         end
+        -- A spot to stand on among the enemy (the Plane setup's pilot, at the Velum in the Vagos camp): the same hang
+        -- back and fight as hands-on work.
+        if logic == L.GO_TO and radius < HOT_RANGE and flat(me, at) > radius then
+            local n = hostilesNear(s, team, at, HOT_RANGE)
+            if n >= 2 then return standOff(s, b, at) end
+        end
         return travel(s, b, at, math.max(radius * 0.6, 1.5))
     end
     local e = s:entity(kind, i)
@@ -611,7 +760,20 @@ local function execute(s, b, ob)
     local pos = GetEntityCoords(e)
     if kind == 'vehicles' and (logic == L.GO_TO or logic == L.GET_AND_DELIVER) then
         local veh = GetVehiclePedIsIn(ped, false)
-        if veh ~= e then return board(s, e) end
+        -- An aircraft still on its spot among the enemy (the Velum in the Vagos' hangar) is left alone, and left,
+        -- until they are cleared from round it: it can't run, and the bot in it is what they shoot at (found
+        -- 2026-11-22: the alarm up as the pilot got in, the Velum was shot to pieces taxiing out through the camp).
+        local d0 = s.mission.vehicles[i + 1] or {}
+        local grounded = (d0.type == 'plane' or d0.type == 'heli') and d0.pos and #(pos - Mission.vec(d0.pos)) < 60.0
+            and GetEntitySpeed(e) < 3.0
+        if grounded and hostilesNear(s, team, pos, AIRCRAFT_CLEAR) >= 2 then return standOff(s, b, pos) end
+        if veh ~= e then
+            -- (already at its door, in: found 2026-11-22, the alarm up as the pilot reached the Velum, the stand-off
+            -- sent it running back out through the gunfire)
+            local n = hostilesNear(s, team, pos, HOT_RANGE)
+            if n >= 2 and #(pos - me) > 15.0 then return standOff(s, b, pos) end
+            return board(s, e)
+        end
         if logic == L.GO_TO then return withCrew(s, b) end
         local to, radius, flatOnly = dropPoint(s, team, me)
         local driver = GetPedInVehicleSeat(e, -1)
@@ -658,6 +820,38 @@ local function execute(s, b, ob)
         return travel(s, b, pos, math.max(range - 1.0, 1.0))
     end
     if logic == L.KILL then
+        -- Before the alarm, fire held while a crewmate does quiet work among the enemy, up to HOLD_FIRE_MS (ours, as
+        -- a crew agrees by voice; found 2026-11-22: the ground team opened up on the Vagos the moment they were in
+        -- range, with the pilot just at the Velum in the middle of their camp, and it died there).
+        if kind == 'peds' and not s.aggro and quietWork(s, b) then
+            s.holdFireAt = s.holdFireAt or GetGameTimer()
+            if GetGameTimer() - s.holdFireAt < HOLD_FIRE_MS then return { act = 'hold', at = plain(me) } end
+        end
+        if kind == 'peds' then
+            -- Whoever is shooting at it first: the nearest armed enemy in range, rule target or not (found
+            -- 2026-11-22: a bot sent to stand 60 m off its own target, on the far side of the Vagos camp, walked to
+            -- the stand-off point through the middle of the camp and was shot down by the others there).
+            local nearest = stillFighting(b, STAND_OFF + 25.0)
+            if not nearest then nearest = select(2, hostilesNear(s, team, me, STAND_OFF + 15.0)) end
+            if nearest then
+                return { act = 'fight', target = netOf(nearest), at = plain(GetEntityCoords(nearest)) }
+            end
+            -- One on its way here (along its route, or driving) is waited for where the crew is, up to COMING_MS
+            -- (found 2026-11-22: the ground team walked 300 m out into the open to meet the Vagos' last
+            -- reinforcements, who were driving in to the camp, and lost the run's last life there).
+            local br = s.brain and s.brain[i]
+            local v = GetVehiclePedIsIn(e, false)
+            local coming = br and (br.st == 'goto' or br.st == 'goto_target' or br.st == 'attack')
+                or (v ~= 0 and GetEntitySpeed(v) > 2.0)
+            if coming and #(pos - me) > STAND_OFF then
+                -- (once a rule, whichever of them is nearest: found 2026-11-22, a new wait for each, the bots held
+                -- through most of the last rule's 7 minutes and killed 3 of its 14)
+                local r = s.rule[team]
+                b.comingFor = b.comingFor and b.comingFor.rule == r and b.comingFor or { rule = r, at = GetGameTimer() }
+                if GetGameTimer() - b.comingFor.at < COMING_MS then return { act = 'hold', at = plain(me), combat = true } end
+            end
+            if #(pos - me) > STAND_OFF then return travel(s, b, pos, STAND_OFF, #(pos - me) < KILL_WALK) end
+        end
         if #(pos - me) > 200.0 then return travel(s, b, pos, 60.0) end
         return { act = kind == 'objects' and 'shoot' or 'fight', target = netOf(e), at = plain(pos) }
     end
@@ -675,6 +869,8 @@ local function execute(s, b, ob)
         return { act = 'crowd', targets = targets, at = plain(sum / n), first = b.n }
     end
     if logic == L.MINIGAME then
+        local n = hostilesNear(s, team, pos, HOT_RANGE)
+        if n >= 2 then return standOff(s, b, pos) end
         local holder = s.workBy and s.workBy['objects' .. i]
         if holder and holder ~= b.id and (holder > 0 and s.members[holder] or s.bots and s.bots[holder]) then
             return withCrew(s, b)                    -- somebody else is at it: cover them
@@ -835,6 +1031,9 @@ local function push(b, intent)
     end
     if was and was.act == intent.act and intent.at and was.at then
         if #(Mission.vec(intent.at) - Mission.vec(was.at)) < 3.0 then cmp.at = was.at end
+        -- A fight goes on while its target moves about (found 2026-11-22: every 3 m a Vago ran restarted the bot's
+        -- combat task, and three bots killed one Vago in four minutes).
+        if intent.act == 'fight' and intent.target == was.target then cmp.at = was.at end
     end
     if was and same(cmp, was) and b.intentPed == b.ped then return end
     b.seq = b.seq + 1

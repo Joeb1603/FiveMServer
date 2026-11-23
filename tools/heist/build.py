@@ -220,8 +220,13 @@ class Builder:
                 "cleanupTeam": x["iCleanupTeam"], "cleanupRule": x["iCleanupObjective"], "cleanupRange": x["iCleanupRange"]}
 
     def ped(self, p, extra, teams) -> dict:
+        # Health: their GET_PED_HEALTH_FROM_MENU of the menu value, or the precise value over 100 (SET_UP_FMMC_PED_RC);
+        # the difficulty scaling is applied in the game (client/peds.lua).
+        health = self.script.call("GET_PED_HEALTH_FROM_MENU", p["iHealth"])
+        if p["iPedPreciseHealth"] > 100:
+            health = p["iPedPreciseHealth"]
         out = {"model": p["mn"], "pos": p["vPos"], "heading": p["fHead"], "weapon": p["gun"],
-               "relation": [p["iTeam"][t] for t in range(teams)], "health": p["iHealth"], "accuracy": p["iAccuracy"],
+               "relation": [p["iTeam"][t] for t in range(teams)], "health": health, "accuracy": p["iAccuracy"],
                "range": p["fRange"],
                "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
                **self.spawn(p)}
@@ -332,6 +337,11 @@ class Builder:
                "colour": v["iColour"], "restartPos": [v["vRestartPos"][c] for c in range(2)],
                "restartHeading": [v["fRestartHeading"][c] for c in range(2)],
                "chain": self.chain(v["iPriority"], v["iRule"], extra, teams), **self.spawn(v)}
+        # Their SET_UP_FMMC_VEH_RC: entity health iHealth percent of 1000 (GET_FMMC_VEHICLE_MAX_HEALTH), tyres that
+        # don't burst by a bit.
+        out["health"] = max(1, v["iHealth"]) * 10
+        if v["iVehBitsetSeven"] >> self.script.enums["ciFMMC_VEHICLE7_BULLETPROOF_TYRES"] & 1:
+            out["proofTyres"] = True
         # A car placed inside a container object (their iAttachParent on CREATION_TYPE_OBJECTS: the Station's
         # Casco), locked in it until the container is opened (FMMC_ATTACH_VEHICLE_TO_OBJECT).
         if v["iAttachParentType"] == self.script.enums["CREATION_TYPE_OBJECTS"] and v["iAttachParent"] >= 0:

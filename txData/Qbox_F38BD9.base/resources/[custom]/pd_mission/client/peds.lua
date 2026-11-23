@@ -20,8 +20,45 @@ end
 
 local applied = {}                  -- ped -> the setting applied last (re-applied when it changes or ownership moves)
 
-local ACCURACY = { [0] = 10, [1] = 25, [2] = 40, [3] = 60, [4] = 80 }      -- their accuracy menu value -> percent
 local COMBAT_RANGE = 120.0
+
+-- Their SET_UP_FMMC_PED_RC (FM_Mission_Controller_Entities.sch), on a heist: the accuracy menu value (FMMC_PED_ACCURACY_*:
+-- MEDIUM 0, HIGH 1, LOW 2, EXTRA_LOW 3, EXTRA_HIGH 4, 100_PERCENT 5) is a base and a combat ability, raised by a quarter
+-- times the difficulty's factor and taken down by their 0.8 (fLesMultiplier); health over 100 is scaled by the same
+-- factor; on Easy they fire at 60% of the rate. Found 2026-11-22: ours read the menu value as 0-4 low to high, so the
+-- Plane setup's "low" Vagos (15%) shot at 40%.
+local ACCURACY = { [0] = { 25, 1 }, [1] = { 40, 2 }, [2] = { 15, 0 }, [3] = { 5, 0 }, [4] = { 60, 2 }, [5] = { 100, 2 } }
+local DIFFICULTY = { easy = 0.8, normal = 1.0, hard = 1.5 }
+
+local function setupPed(ped, d)
+    if not d or Entity(ped).state.pdMissionSetup then return end
+    local diff = DIFFICULTY[M.state and M.state.difficulty or 'normal'] or 1.0
+    local health = math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))
+    SetEntityMaxHealth(ped, health)
+    SetEntityHealth(ped, health)
+    local a = ACCURACY[d.accuracy or 0] or ACCURACY[0]
+    local accuracy = a[1]
+    if (d.accuracy or 0) ~= 5 then accuracy = math.floor((a[1] + 0.25 * a[1] * diff) * 0.8 + 0.5) end
+    SetPedAccuracy(ped, math.max(0, math.min(100, accuracy)))
+    SetPedCombatAbility(ped, a[2])
+    if M.state and M.state.difficulty == 'easy' and not IsPedInAnyPlane(ped) then SetPedShootRate(ped, 60) end
+    Entity(ped).state:set('pdMissionSetup', true, true)
+end
+
+--- Their SET_UP_FMMC_VEH_RC, the parts that make a mission vehicle hold up: its entity health (iHealth percent of
+--- 1000), strong axles, an engine that doesn't wear down, tyres that don't burst where the mission says, and no
+--- explosion from heavy explosive damage at 4000 health or more.
+local function setupVehicle(v, d)
+    if not d or Entity(v).state.pdMissionSetup then return end
+    local health = d.health or 1000
+    SetEntityMaxHealth(v, health)
+    SetEntityHealth(v, health)
+    SetVehicleHasStrongAxles(v, true)
+    SetVehicleEngineCanDegrade(v, false)
+    if d.proofTyres then SetVehicleTyresCanBurst(v, false) end
+    if health >= 4000 then SetVehicleExplodesOnHighExplosionDamage(v, false) end
+    Entity(v).state:set('pdMissionSetup', true, true)
+end
 
 --- A ped that fights: its gun in its hands (the mission's `gun`; given here if the server's didn't reach it), its
 --- accuracy, and after every player in range. A ped the brain has on its way somewhere (client/brain.lua) keeps
@@ -32,7 +69,6 @@ local function fight(ped, d, going)
         if not HasPedGotWeapon(ped, weapon, false) then GiveWeaponToPed(ped, weapon, 250, false, true) end
         SetCurrentPedWeapon(ped, weapon, true)
     end
-    SetPedAccuracy(ped, ACCURACY[d and d.accuracy or 2] or 40)
     SetPedCombatAttributes(ped, 46, true)              -- fight to the end
     SetPedCombatAttributes(ped, 5, true)               -- fights armed peds when unarmed too
     SetPedFleeAttributes(ped, 0, false)
@@ -213,6 +249,7 @@ CreateThread(function()
                         NetworkRequestControlOfEntity(ped)
                     end
                     if NetworkHasControlOfEntity(ped) then
+                        setupPed(ped, M.mission and M.mission.peds[i + 1])
                         behave(ped, info, collector)
                         follow(ped, leader)
                         keepUp(ped, leader)
@@ -224,7 +261,10 @@ CreateThread(function()
             end
             for idx in pairs(s.net.vehicles) do
                 local v = M.entity('vehicles', tonumber(idx))
-                if v and NetworkHasControlOfEntity(v) then hover(v, tonumber(idx)) end
+                if v and NetworkHasControlOfEntity(v) then
+                    setupVehicle(v, M.mission and M.mission.vehicles[tonumber(idx) + 1])
+                    hover(v, tonumber(idx))
+                end
             end
             Wait(500)
         else

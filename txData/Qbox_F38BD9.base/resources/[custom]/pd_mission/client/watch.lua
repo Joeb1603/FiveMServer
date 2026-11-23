@@ -6,6 +6,9 @@
 
 local target, attachedTo, spectating = nil, nil, nil
 local order = {}                          -- the bots' ids in a stable order (team, then id)
+local IDLE_ACTS = { idle = true, hold = true }
+local IDLE_SWITCH_MS, FIGHT_SWITCH_MS = 20000, 10000
+local idleSince, calmSince, manualAt = nil, nil, nil
 
 local function botPeds(s)
     local out = {}
@@ -68,6 +71,7 @@ CreateThread(function()
             local bots = botPeds(s)
             order = bots
             if IsControlJustPressed(0, 174) or IsControlJustPressed(0, 175) then     -- left / right: the next bot
+                manualAt = true                                -- (chosen by hand: no switching by itself)
                 local step = IsControlJustPressed(0, 175) and 1 or -1
                 for n, b in ipairs(bots) do
                     if b.id == target then
@@ -79,6 +83,32 @@ CreateThread(function()
             local watched
             for _, b in ipairs(bots) do
                 if b.id == target and not b.dead then watched = b end
+            end
+            -- The watched bot idle for IDLE_SWITCH_MS while another has something to do: over to that one, so the
+            -- world streams in where the run goes on (found 2026-11-22: the camera stayed with the Plane setup's pilot
+            -- waiting at LSIA, and the ground team, 7 km off with nothing streamed round them, stood frozen).
+            -- And the fight first: the watched bot not fighting for FIGHT_SWITCH_MS while another is, over to that
+            -- one (found 2026-11-22: with the camera on the pilot flying to LSIA, the ground team stood frozen by a
+            -- burning Vagos car for 5 minutes and died of it the moment the camera came back). A bot travelling
+            -- away from the camera goes on off-screen as usual (client/bots.lua grounded).
+            if watched and not manualAt then
+                local act = (Entity(watched.ped).state.pdBotIntent or {}).act
+                local function busiest(want)
+                    for _, b in ipairs(bots) do
+                        local other = (Entity(b.ped).state.pdBotIntent or {}).act
+                        if not b.dead and b.id ~= watched.id and other and want(other) then return b end
+                    end
+                end
+                if IDLE_ACTS[act] then idleSince = idleSince or GetGameTimer() else idleSince = nil end
+                if act ~= 'fight' then calmSince = calmSince or GetGameTimer() else calmSince = nil end
+                local to
+                if calmSince and GetGameTimer() - calmSince > FIGHT_SWITCH_MS then
+                    to = busiest(function(a) return a == 'fight' end)
+                end
+                if not to and idleSince and GetGameTimer() - idleSince > IDLE_SWITCH_MS then
+                    to = busiest(function(a) return not IDLE_ACTS[a] end)
+                end
+                if to then target, watched, idleSince, calmSince = to.id, to, nil, nil end
             end
             if not watched then
                 for _, b in ipairs(bots) do
@@ -100,7 +130,7 @@ CreateThread(function()
             if was then
                 was = false
                 release()
-                target = nil
+                target, idleSince, calmSince, manualAt = nil, nil, nil, nil
             end
             Wait(500)
         end
