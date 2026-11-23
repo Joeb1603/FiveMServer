@@ -200,6 +200,28 @@ local function waitFor(entity)
     return DoesEntityExist(entity)
 end
 
+--- A mission aircraft with a pilot placed in it, or that pilot: it stays owned by a player however far off (their
+--- host owns everything). Found 2026-11-23: the Prison Break finale's Lazer waits on Fort Zancudo's runway, 4-5 km
+--- from where the Velum flies, and at the 2 km of the other entities nobody's game had it to fly it.
+local AIR_CULL_RADIUS = 12000.0
+function Session:piloted(kind, i)
+    local m = self.mission
+    local function aircraft(v)
+        local d = v and v >= 0 and m.vehicles[v + 1]
+        return d and (d.type == 'plane' or d.type == 'heli')
+    end
+    if kind == 'peds' then
+        local d = m.peds[i + 1]
+        return d ~= nil and (d.seat or -1) == -1 and aircraft(d.vehicle) or false
+    end
+    if kind == 'vehicles' and aircraft(i) then
+        for _, p in ipairs(m.peds or {}) do
+            if p.vehicle == i and (p.seat or -1) == -1 then return true end
+        end
+    end
+    return false
+end
+
 --- Make one of the mission's peds, vehicles or objects (0-based index) in the run's bucket.
 function Session:spawn(kind, i)
     if self.ents[kind][i] or self.spawned[kind][i] then return end
@@ -226,7 +248,7 @@ function Session:spawn(kind, i)
     end
     SetEntityRoutingBucket(e, self.bucket)
     SetEntityOrphanMode(e, 2)
-    SetEntityDistanceCullingRadius(e, CULL_RADIUS)
+    SetEntityDistanceCullingRadius(e, self:piloted(kind, i) and AIR_CULL_RADIUS or CULL_RADIUS)
     if kind == 'objects' then
         if d.rot then SetEntityRotation(e, d.rot[1] + 0.0, d.rot[2] + 0.0, d.rot[3] + 0.0, 2, true) else SetEntityHeading(e, h) end
         FreezeEntityPosition(e, true)

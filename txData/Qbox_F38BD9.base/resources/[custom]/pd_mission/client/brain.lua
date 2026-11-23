@@ -142,6 +142,92 @@ local function targetPos(target)
     return e and GetEntityCoords(e) or nil
 end
 
+-- ---- aircraft: their DEFEND_ENTITY / ATTACK_ENTITY body for a pilot (FM_Mission_Controller_Peds_Body.sch) --------
+-- Farther than 298 m from the target, TASK_PED_GENERAL_GOTO: a plane on the ground takes off towards it (their goto
+-- by any means), in the air it chases the target's driver 20 m behind and 20 above (TASK_PLANE_CHASE, at the ped's
+-- drive speed or 30). Nearer, TASK_PED_GENERAL_COMBAT as a driver: in a combat vehicle (their IS_COMBAT_VEHICLE)
+-- with its own weapons, their accuracy 3 and shoot rate 50, the plane started up (INIT_PLANE), against hated
+-- targets within 299 m (an attacking pilot goes for the target's driver itself: TASK_PED_COMBAT_PED).
+local AIR_RANGE = 298.0
+local MISSION_CRASH = 21
+local COMBAT_VEHICLES = {}
+for _, name in ipairs({ 'RHINO', 'LAZER', 'BUZZARD', 'ANNIHILATOR', 'SAVAGE', 'TAMPA3', 'HUNTER', 'VALKYRIE', 'THRUSTER' }) do
+    COMBAT_VEHICLES[joaat(name)] = true
+end
+
+--- The aircraft this ped flies (it is at the controls), and whether it is a plane.
+local function aircraftOf(ped)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped then return nil end
+    local model = GetEntityModel(veh)
+    if IsThisModelAPlane(model) then return veh, true end
+    if IsThisModelAHeli(model) then return veh, false end
+    return nil
+end
+
+--- Their INIT_PLANE: physics on, engine and rotors running.
+local function initPlane(veh)
+    SetEntityDynamic(veh, true)
+    ActivatePhysics(veh)
+    SetVehicleEngineOn(veh, true, true, false)
+    SetHeliBladesFullSpeed(veh)
+end
+
+--- What an aircraft pilot's defend or attack calls for right now: 'combat' near the target, 'chase' a plane in the
+--- air after it, 'goto' otherwise.
+local function airMode(ped, veh, plane, target)
+    local e = target and target.kind and M.entity(target.kind, target.i)
+    local to = target and (target.pos and Mission.vec(target.pos) or (e and GetEntityCoords(e)))
+    if not to then return nil end
+    if #(GetEntityCoords(ped) - to) <= AIR_RANGE then return 'combat' end
+    if plane and IsEntityInAir(veh) then return 'chase' end
+    return 'goto'
+end
+
+local function airAct(ped, d, t, veh, plane)
+    local mode = airMode(ped, veh, plane, t.target)
+    if not mode then return false, nil end
+    local e = t.target.kind and M.entity(t.target.kind, t.target.i)
+    local targetPed = e and (IsEntityAPed(e) and e or (IsEntityAVehicle(e) and GetPedInVehicleSeat(e, -1))) or 0
+    if mode == 'combat' then
+        SetPedCombatAttributes(ped, 1, true)                       -- CA_USE_VEHICLE
+        if COMBAT_VEHICLES[GetEntityModel(veh)] then
+            SetPedAccuracy(ped, 3)
+            SetPedShootRate(ped, 50)
+            SetPedCombatAttributes(ped, 52, true)                  -- CA_USE_VEHICLE_ATTACK
+        else
+            SetPedCombatAttributes(ped, 52, false)
+        end
+        SetPedConfigFlag(ped, 447, true)                           -- PCF_DontHitVehicleWithProjectiles
+        RemovePedDefensiveArea(ped, false)
+        initPlane(veh)
+        SetBlockingOfNonTemporaryEvents(ped, false)
+        if t.st == 'attack' and targetPed ~= 0 and not IsPedDeadOrDying(targetPed, true) then
+            TaskCombatPed(ped, targetPed, 0, 16)
+        else
+            TaskCombatHatedTargetsAroundPed(ped, 299.0, 0)
+        end
+    elseif mode == 'chase' and targetPed ~= 0 and not IsPedDeadOrDying(targetPed, true) then
+        initPlane(veh)
+        SetPedCombatAttributes(ped, 1, true)
+        SetPedCombatAttributes(ped, 52, false)
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        TaskPlaneChase(ped, targetPed, 0.0, -20.0, 20.0)
+        local b = d.brain or {}
+        SetDriveTaskCruiseSpeed(ped, ((b.driveSpeed or -1) ~= -1 and b.driveSpeed or 30) + 0.0)
+    else
+        local to = targetPos(t.target)
+        if plane then
+            initPlane(veh)
+            goTo(ped, d, t, to, nil, nil)
+        else                                                       -- their heli goto: TASK_HELI_MISSION to it
+            SetBlockingOfNonTemporaryEvents(ped, true)
+            TaskHeliMission(ped, veh, 0, 0, to.x, to.y, to.z, MISSION_GOTO, 30.0, 20.0, -1.0, 50, 40, -1.0, 0)
+        end
+    end
+    return true, mode
+end
+
 local function nearestPlayerPos(here)
     local best, bestD
     for _, pl in ipairs(GetActivePlayers()) do
@@ -152,9 +238,14 @@ local function nearestPlayerPos(here)
     return best
 end
 
---- Give the ped what its state asks for. Returns false when it couldn't be given yet (try again next look).
+--- Give the ped what its state asks for. Returns false when it couldn't be given yet (try again next look), and
+--- for an aircraft pilot's defend or attack the mode it was given (re-given when that changes).
 local function act(ped, d, t)
     local st = t.st
+    if st == 'defend' or st == 'attack' then
+        local veh, plane = aircraftOf(ped)
+        if veh then return airAct(ped, d, t, veh, plane) end
+    end
     if st == 'goto' and t.leave then
         -- Arrived where the car is to be left (server/brain.lua onRoute): their TASK_PED_STOP_VEHICLE until it has
         -- stopped, then TASK_PED_LEAVE_VEHICLE (out, and not back in to fight).
@@ -219,6 +310,82 @@ end
 
 local GOING = { ['goto'] = true, goto_target = true, defend = true }
 
+-- Off-screen flight (ours, as the bots' off-screen travel in client/bots.lua): GTA runs no flying AI or physics far
+-- from every player (found 2026-11-23: the Prison Break finale's Lazer stood on Fort Zancudo's runway for minutes
+-- with the only player 4 km off, and took off at once with them 250 m away). A pilot on its way to defend or attack,
+-- beyond AIR_FAR of this game's camera and player, is held still and moved straight at its target at AIR_HOP_SPEED,
+-- AIR_HOP_HEIGHT over the ground (GTA's heightmap, known everywhere); in range of a player it is let go at that
+-- speed and given its task again.
+local AIR_FAR = 250.0
+local AIR_FAR_FLYING = 500.0
+local AIR_NEAR = 180.0
+local AIR_HOP_SPEED, AIR_HOP_HEIGHT = 60.0, 150.0
+local held = {}                     -- vehicle -> when it was last moved
+
+local function farFlight(ped, t)
+    if t.st ~= 'defend' and t.st ~= 'attack' then return false end
+    local veh = aircraftOf(ped)
+    if not veh or not NetworkHasControlOfEntity(veh) then return false end
+    local to = targetPos(t.target)
+    if not to then return false end
+    local p = GetEntityCoords(veh)
+    -- (one already let go and flying is taken back only from AIR_FAR_FLYING: found 2026-11-23, held again at 267 m
+    -- in the middle of its pursuit, the Lazer's pilot bailed out of the frozen jet and fell into the sea)
+    local limit = (not held[veh] and IsEntityInAir(veh) and GetEntitySpeed(veh) > 20.0) and AIR_FAR_FLYING or AIR_FAR
+    local far = math.min(#(GetFinalRenderedCamCoord() - p), #(GetEntityCoords(PlayerPedId()) - p)) > limit
+    if far then
+        local now = GetGameTimer()
+        if not held[veh] then
+            FreezeEntityPosition(veh, true)
+            held[veh] = now
+        end
+        local flat = vector2(to.x - p.x, to.y - p.y)
+        local left = #flat
+        -- (in to AIR_NEAR of its target, inside the player's AIR_FAR when the target is theirs: found 2026-11-23, held
+        -- at its 298 m it shadowed the Velum frozen for a minute and a half, never near enough to be let go)
+        if left > AIR_NEAR then
+            local step = math.min(left - AIR_NEAR, AIR_HOP_SPEED * math.min(now - held[veh], 2000) / 1000)
+            local dir = flat / left
+            local at = vector2(p.x, p.y) + dir * step
+            local z = math.max(GetHeightmapTopZForPosition(at.x, at.y) + AIR_HOP_HEIGHT, to.z)
+            SetEntityCoords(veh, at.x, at.y, z, false, false, false, false)
+            SetEntityHeading(veh, GetHeadingFromVector_2d(dir.x, dir.y))
+        end
+        held[veh] = now
+        return true
+    end
+    if held[veh] then
+        held[veh] = nil
+        FreezeEntityPosition(veh, false)
+        initPlane(veh)
+        if IsThisModelAPlane(GetEntityModel(veh)) and IsEntityInAir(veh) then
+            ControlLandingGear(veh, 3)                               -- (gear up: it was moved into the air)
+            SetVehicleForwardSpeed(veh, AIR_HOP_SPEED)
+        end
+        return 'released'
+    end
+    return false
+end
+
+--- Their PROCESS_PED_BODY: a pilot of a plane in the air whose controls are shot out crashes it (MISSION_CRASH,
+--- with the broken parts no longer spoiling its handling, so it can).
+local crashing = {}
+local function crashIfBroken(ped)
+    local veh, plane = aircraftOf(ped)
+    if not veh then return end
+    -- (an aircraft this game flies from far off, server/session.lua piloted: the ground under it while it is on it)
+    if not IsEntityInAir(veh) then
+        local p = GetEntityCoords(veh)
+        if #(p - GetFinalRenderedCamCoord()) > 300.0 then RequestCollisionAtCoord(p.x, p.y, p.z) end
+    end
+    if not plane or crashing[ped] or not IsEntityInAir(veh) or ArePlaneControlPanelsIntact(veh, true) then return end
+    if not NetworkHasControlOfEntity(veh) then NetworkRequestControlOfEntity(veh) return end
+    crashing[ped] = true
+    SetVehicleBrokenPartsDontAffectAiHandling(veh, true)
+    local p = GetEntityCoords(ped)
+    TaskPlaneMission(ped, veh, 0, 0, p.x, p.y, p.z, MISSION_CRASH, GetEntitySpeed(veh), 0.0, -1.0, 0.0, 0.0, false)
+end
+
 --- Is this ped the brain's to move (and not another script's)?
 local function brainPed(s, idx, ped, d)
     if s.collected[idx] or not d then return false end
@@ -239,13 +406,20 @@ CreateThread(function()
                 local d = M.mission.peds[i + 1]
                 if ped and NetworkHasControlOfEntity(ped) and brainPed(s, idx, ped, d) then
                     local t = Entity(ped).state.pdMissionTask
+                    local flying = t and t.v and farFlight(ped, t)
+                    if flying == 'released' then given[ped] = nil end
                     local g = given[ped]
-                    if t and t.v then
+                    if t and t.v and flying ~= true then
                         local stalled = g and g.v == t.v and GOING[t.st] and not t.wait and now - g.at > STALL_MS
                                         and #(GetEntityCoords(ped) - g.from) < 1.0 and not IsPedInCombat(ped, 0)
-                        if not g or g.v ~= t.v or g.pending or stalled then
-                            local ok = act(ped, d, t)
-                            given[ped] = { v = t.v, at = now, from = GetEntityCoords(ped), pending = not ok }
+                        -- an aircraft pilot's defend or attack changes task with its distance and flight
+                        local air = g and g.air and (function()
+                            local veh, plane = aircraftOf(ped)
+                            return veh and airMode(ped, veh, plane, t.target) or nil
+                        end)()
+                        if not g or g.v ~= t.v or g.pending or stalled or (g.air and air and air ~= g.air) then
+                            local ok, mode = act(ped, d, t)
+                            given[ped] = { v = t.v, at = now, from = GetEntityCoords(ped), pending = not ok, air = mode }
                         elseif GOING[t.st] and t.k and not t.wait then
                             -- Their drive speed is set again as the ped nears the point (SET_DRIVE_TASK_CRUISE_SPEED).
                             local veh = GetVehiclePedIsIn(ped, false)
@@ -257,6 +431,7 @@ CreateThread(function()
                             if #(GetEntityCoords(ped) - g.from) >= 1.0 then g.from, g.at = GetEntityCoords(ped), now end
                         end
                     end
+                    crashIfBroken(ped)
                 elseif ped then
                     given[ped] = nil
                 end
@@ -280,7 +455,7 @@ exports('devBrainBody', function()
     for ped, g in pairs(given) do
         local info = Entity(ped).state.pdMission
         local t = Entity(ped).state.pdMissionTask
-        out[tostring(info and info.i or ped)] = { v = g.v, st = t and t.st, n = t and t.n, pending = g.pending,
+        out[tostring(info and info.i or ped)] = { v = g.v, st = t and t.st, n = t and t.n, pending = g.pending, air = g.air,
                                                    speed = GetEntitySpeed(ped), inCar = GetVehiclePedIsIn(ped, false) ~= 0 }
     end
     return out

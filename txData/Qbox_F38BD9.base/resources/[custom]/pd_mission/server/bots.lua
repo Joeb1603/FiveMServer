@@ -779,6 +779,77 @@ local function pick(s, b, claims)
 end
 
 --- The bot's intent for its objective.
+-- ---- protecting on the ground (ours: their protect rules are a player's to play) -------------------------------
+-- Until 2026-11-23 a bot on a protect rule only stayed with its own crew (PLAN.md M2: the Station's ground team
+-- would leave the Casco to team 1 alone on the road to Sandy Shores). Now, for a vehicle or a ped: in the vehicle it
+-- protects it rides along and shoots from it; the armed enemy nearest what it protects, within PROTECT_RANGE of it,
+-- is fought; a vehicle somebody else drives is boarded if it stands close by with a seat free, else followed
+-- (driven after, ESCORT_RADIUS off); anything else is guarded from GUARD_RADIUS. An aircraft is the helicopter
+-- escort's (or the crew's), and the mission's stand-in objects ("wait for your team to...") are not guarded.
+local PROTECT_RANGE, ESCORT_RADIUS, GUARD_RADIUS = 85.0, 25.0, 12.0
+
+local function protect(s, b, e, pos, kind)
+    local ped = b.ped
+    local me = GetEntityCoords(ped)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if kind == 'vehicles' then
+        local vt = GetVehicleType(e)
+        if vt == 'plane' or vt == 'heli' then return nil end
+        local driver = GetPedInVehicleSeat(e, -1)
+        if veh == e then
+            if driver == ped or driver == 0 then return nil end    -- at its wheel: the crew's own way (withCrew)
+            return { act = 'ride', veh = netOf(e), combat = true }
+        end
+    end
+    -- (only once near it: found 2026-11-23, the Station's ground team, 2.3 km off at the police station, took on the
+    -- ship's guards round the Casco's container from there and never set off)
+    local near
+    if flat(me, pos) < PROTECT_RANGE + 60.0 then
+        near = stillFighting(b, PROTECT_RANGE + 40.0) or select(2, hostilesNear(s, b.team, pos, PROTECT_RANGE))
+    end
+    if near then return { act = 'fight', target = netOf(near), at = plain(GetEntityCoords(near)) } end
+    if kind == 'vehicles' then
+        local driver = GetPedInVehicleSeat(e, -1)
+        if driver ~= 0 and driver ~= ped then
+            local moving = #GetEntityVelocity(e) > 3.0
+            local full = seatless(s)
+            -- In a car after it: kept in the car, up to ESCORT_RADIUS behind and waiting there at the wheel
+            -- (travel gets out for the last 150 m: found 2026-11-23, the ground team got out whenever the Casco
+            -- slowed in traffic, it drove on, and three crew cars were made in six minutes), or kept riding.
+            if veh ~= 0 and not wrecked(s, veh) then
+                local d0 = GetPedInVehicleSeat(veh, -1)
+                if d0 ~= ped and d0 ~= 0 then return { act = 'ride', veh = netOf(veh), combat = true } end
+                if flat(me, pos) > ESCORT_RADIUS then return driveTo(s, veh, pos, ESCORT_RADIUS, ped) end
+                return { act = 'park', veh = netOf(veh) }
+            end
+            if not moving and flat(me, pos) < 60.0 and not full[e] and not wrecked(s, e) then return board(s, e) end
+            if moving or flat(me, pos) > ESCORT_RADIUS then
+                -- After it in a car of its own (a teammate's, the run's, the crew car), not a lift in the very car
+                -- it is after (found 2026-11-23: travel's lift had the Station's ground team walk 5 minutes after
+                -- the Casco, 2 km off and driving away, to get into it).
+                if veh == 0 and flat(me, pos) > LIFT_RANGE then
+                    for _, o in pairs(s.bots or {}) do
+                        if o ~= b and o.team == b.team and not o.dead and alive(o.ped) then
+                            local ov = GetVehiclePedIsIn(o.ped, false)
+                            if ov ~= 0 and ov ~= e and not full[ov] and not wrecked(s, ov) and #(GetEntityCoords(ov) - me) < 150.0 then
+                                return board(s, ov)
+                            end
+                        end
+                    end
+                    local car = runVehicleNear(s, me, 60.0, b.team)
+                    if car == e then car = nil end
+                    car = car or crewCar(s, b, me)
+                    if car then return board(s, car, true) end
+                end
+                return travel(s, b, pos, ESCORT_RADIUS)
+            end
+            return { act = 'hold', at = plain(me), combat = true }
+        end
+    end
+    if flat(me, pos) > GUARD_RADIUS then return travel(s, b, pos, GUARD_RADIUS * 0.75) end
+    return { act = 'hold', at = plain(me), combat = true }
+end
+
 local function execute(s, b, ob)
     local ped, team = b.ped, b.team
     local me = GetEntityCoords(ped)
@@ -950,6 +1021,10 @@ local function execute(s, b, ob)
         if veh ~= 0 and veh ~= e and GetPedInVehicleSeat(veh, -1) == ped and GetVehicleType(veh) == 'heli' then
             return { act = 'escort', veh = netOf(veh), target = netOf(e) }
         end
+    end
+    if logic == L.PROTECT and (kind == 'vehicles' or kind == 'peds') then
+        local guard = protect(s, b, e, pos, kind)
+        if guard then return guard end
     end
     return withCrew(s, b)
 end

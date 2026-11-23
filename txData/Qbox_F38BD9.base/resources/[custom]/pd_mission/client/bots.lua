@@ -45,6 +45,7 @@ local grounded                          -- (below)
 
 --- Where no player sees the bot (a dev watcher of a bots-alone run is no player: client/watch.lua), so it may be
 --- put somewhere instead of walked or driven there.
+local ENTER_STUCK_MS = 20000        -- close to a vehicle and not in it this long, unseen: put in (A.enter)
 local function unseen(ped)
     return IsEntityOnScreen(ped) ~= 1 or (M.state and M.state.watch) and true or false
 end
@@ -562,6 +563,32 @@ function A.enter(ped, it, x)
         if it.driver and driver == 0 then takeWheel(ped, veh, x) end
         return
     end
+    -- Out of the water first, as a walk (found 2026-11-23: by the LA River channel, Crew 2 stood in the water 8 m
+    -- from the crew car on "enter" for 100 s and drowned).
+    local here = GetEntityCoords(ped)
+    if not IsPedInAnyVehicle(ped, false) and inWater(here) then
+        if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
+            local dry = dryLand(here, GetEntityCoords(veh))
+            if dry then
+                unstick(x)
+                TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
+                x.issued, x.leg = 'ashore', nil
+            end
+        end
+        return
+    end
+    if x.issued == 'ashore' then x.issued = nil end
+    -- Close by and still not in after ENTER_STUCK_MS, with no player to see: put in (as the walk's watchdog).
+    x.enterFor = x.enterFor == it.veh and x.enterFor or it.veh
+    if x.enterFor ~= x.enterSeen then x.enterSeen, x.enterAt = x.enterFor, now() end
+    if now() - x.enterAt > ENTER_STUCK_MS and #(here - GetEntityCoords(veh)) < 30.0 and unseen(ped) then
+        local seat = (it.driver and driver == 0) and -1 or freeSeat(veh)
+        if seat then
+            SetPedIntoVehicle(ped, veh, seat)
+            x.enterAt = now()
+            return
+        end
+    end
     -- The seat it was going for has been taken (a player got in first): any other.
     enter(ped, veh, it.driver and driver == 0, x)
 end
@@ -935,6 +962,7 @@ end
 local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0 }
 local AIR_HOP_HEIGHT = 150.0                -- an aircraft travelling off-screen keeps this far over the ground
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
+local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
 
 local function hop(e, to, speed, air)
     local p = GetEntityCoords(e)
@@ -1073,6 +1101,19 @@ function grounded(ped, x, it)
                 hop(e, to, HOP_SPEED[how], how == 'air')
                 -- (how long the hops have got nowhere: devBots' hopStill, for the traces)
                 if #(GetEntityCoords(e) - was) > 0.2 then x.hopStill = nil else x.hopStill = x.hopStill or now() end
+                -- Hops that get nowhere for HOP_STUCK_MS (water every way ahead, on a river channel's bank) put it
+                -- there: into the vehicle it is boarding, else on dry ground by its goal (found 2026-11-23: Crew 1
+                -- stood three minutes by the LA River channel, 62 m from Crew 2's car across it).
+                if x.hopStill and now() - x.hopStill > HOP_STUCK_MS then
+                    x.hopStill = nil
+                    local seat = v and (GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') and -1 or freeSeat(v))
+                    if v and seat then
+                        SetPedIntoVehicle(ped, v, seat)
+                    elseif not v then
+                        local at = dryLand(to, to) or to
+                        SetEntityCoords(e, at.x, at.y, at.z + 0.5, false, false, false, false)
+                    end
+                end
             end
         end
         return false
