@@ -3,7 +3,7 @@
 -- a bullet inside the lock's own box, or an explosion by it, from a player within 90 m. Then, on whichever client
 -- owns each part, the lock is knocked off and falls (their break_off_container_lock_system), the doors burst open
 -- and swing wide (their OPEN_CONTAINER_HACK_DOORS: 8 degrees at once, then to 145) and the car inside is freed.
--- Their mocap of the Casco driven out (MPH_PRI_STA_MCS1) is not built: the rule after it is a short fade here.
+-- Their mocap of the Casco driven out (MPH_PRI_STA_MCS1) is the next rule's (client/mocap.lua).
 
 local SHOT_RANGE = 90.0
 local LOCK_PUSH = 2.0               -- their lock_force_multiplayer: the lock's speed off the door

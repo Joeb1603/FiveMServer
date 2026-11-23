@@ -346,6 +346,110 @@ end
 
 local unsupported = {}
 
+-- ---- mid-mission mocaps -----------------------------------------------------------------------------------------
+-- Their PROCESS_MOCAP_CUTSCENE for a cutscene rule that names a mocap (iPlayerRuleLimit past scriptedMax): the
+-- team's players watch it (client/mocap.lua), all starting together, and the rule ends once each has seen it.
+-- Each is in it as MP_1, MP_2... by their order (the nearest to the scene first: their TeamN_Closest bits, which
+-- every one of these sets), then the team's bots. Their end warp (a seat in a mission vehicle, or a place) is done
+-- by each player's game for itself and, for a bot, by the game that owns it. A team with no player on it (a bots'
+-- run) has the end warp and a short fade's time. An end cutscene (_EXT) stays the run's end (client/mocap.lua).
+
+local MOCAP_MAX_MS = 120000         -- the longest a mocap holds its rule (a member's game stuck in it)
+local MOCAP_LOAD_MS = 10000         -- how long the others wait for a member still loading it
+local MOCAP_EMPTY_MS = 3000         -- a team with no player on it: the stand-in fade's time
+local KIND_OF = { [0] = 'peds', [1] = 'vehicles', [2] = 'objects' }
+
+--- The mocap a cutscene rule plays, or nil (a scripted cutscene, an end cutscene, none).
+function Rules.ruleMocap(s, limit)
+    local max = s.mission.scriptedMax
+    if not max or not limit or limit < max then return nil end
+    for _, m in ipairs(s.mission.mocaps or {}) do
+        if m.index == limit - max then
+            return not m.name:upper():find('_EXT$') and m or nil
+        end
+    end
+end
+
+--- Who is in the mocap, in order: the team's players, nearest to the scene's first entity first, then its bots.
+local function mocapOrder(s, mocap, members)
+    local first = mocap.entities[1]
+    local anchor = first and KIND_OF[first.type] and s:entity(KIND_OF[first.type], first.index)
+    local at = anchor and GetEntityCoords(anchor)
+    local players, bots = {}, {}
+    for _, m in ipairs(members) do
+        if m.bot then
+            bots[#bots + 1] = m.src
+        else
+            players[#players + 1] = { src = m.src, d = at and #(GetEntityCoords(m.ped) - at) or 0.0 }
+        end
+    end
+    table.sort(players, function(a, b) return a.d ~= b.d and a.d < b.d or a.src < b.src end)
+    table.sort(bots, function(a, b) return a > b end)
+    local order, list = {}, {}
+    for _, p in ipairs(players) do order[#order + 1], list[#list + 1] = p.src, p.src end
+    for _, id in ipairs(bots) do order[#order + 1] = id end
+    return order, list
+end
+
+local function mocapRule(s, t, r, mocap, members)
+    s.mocapRuns = s.mocapRuns or {}
+    local key = ('%d:%d:%d:%d'):format(s.attempt or 1, t, r, mocap.index)
+    local run = s.mocapRuns[key]
+    if not run then
+        local order, players = mocapOrder(s, mocap, members)
+        run = { key = key, at = GetGameTimer(), order = order, players = players, ready = {}, seen = {}, mocap = mocap.index }
+        s.mocapRuns[key] = run
+        print(('[pd_mission] #%d %s: team %d rule %d: mocap %s for %s'):format(s.id, s.mission.name, t, r, mocap.name,
+                                                                            json.encode(order)))
+        for _, src in ipairs(players) do
+            TriggerClientEvent('pd_mission:client:mocap', src, s.id, key, mocap.index, order)
+        end
+    end
+    local now = GetGameTimer()
+    local done = now - run.at > (#run.players == 0 and MOCAP_EMPTY_MS or MOCAP_MAX_MS)
+    if not done and #run.players > 0 then
+        done = true
+        for _, src in ipairs(run.players) do
+            if s.members[src] and not run.seen[src] then done = false end
+        end
+    end
+    if done and not run.warped then
+        run.warped = true                -- the bots' end warp, by whichever game owns each
+        for src in pairs(s.members) do
+            TriggerClientEvent('pd_mission:client:mocapWarp', src, s.id, mocap.index, run.order)
+        end
+    end
+    return done
+end
+
+--- A member's game has the mocap loaded: once every player in it has (or MOCAP_LOAD_MS after the first did), all
+--- are told to start at once (as the end cutscene, Session:endLoaded).
+function Rules.mocapLoaded(s, src, key)
+    local run = s.mocapRuns and s.mocapRuns[key]
+    if not run or run.go or not s.members[src] then return end
+    local first = next(run.ready) == nil
+    run.ready[src] = true
+    local function go()
+        if run.go then return end
+        run.go = true
+        for _, p in ipairs(run.players) do
+            if s.members[p] then TriggerClientEvent('pd_mission:client:mocapGo', p, s.id, key) end
+        end
+    end
+    for _, p in ipairs(run.players) do
+        if s.members[p] and not run.ready[p] then
+            if first then SetTimeout(MOCAP_LOAD_MS, go) end
+            return
+        end
+    end
+    go()
+end
+
+function Rules.mocapSeen(s, src, key)
+    local run = s.mocapRuns and s.mocapRuns[key]
+    if run and s.members[src] then run.seen[src] = true end
+end
+
 --- Is objective (kind, i) of team t done at rule r? Also collects peds as players reach them.
 local function complete(s, t, r, kind, i, logic)
     local members = memberPeds(s, t)
@@ -409,7 +513,10 @@ local function complete(s, t, r, kind, i, logic)
         if logic == L.SCRIPTED_CUTSCENE then
             -- Their scripted cutscene: the camera shots of the cutscene the rule names (the mission's
             -- `cutscenes`), played on each member's client for as long as the shots take. One with no shots
-            -- here (a mocap, or shots tied to a vehicle) is a short fade.
+            -- here (an end mocap, or shots tied to a vehicle) is a short fade. One that names a mid-mission
+            -- mocap plays it (mocapRule).
+            local mocap = Rules.ruleMocap(s, o.data.limit and o.data.limit[t + 1])
+            if mocap then return mocapRule(s, t, r, mocap, members) end
             local index = (o.data.limit and o.data.limit[t + 1] or 0) + 1
             local cut = s.mission.cutscenes and s.mission.cutscenes[index]
             local length = 3000

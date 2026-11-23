@@ -130,6 +130,10 @@ class Builder:
                # each speaker number of the conversations.
                "speakers": self.speakers(g), "dialogue": self.dialogue(g, len(teams)),
                "endMocap": self.end_mocap(g),
+               # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
+               # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
+               "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
+               "mocaps": self.mocaps(g),
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
                "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])],
@@ -418,6 +422,31 @@ class Builder:
             if c["tlCutsceneHandle"] and c["iType"] in (0, 1, 2) and c["iIndex"] >= 0:
                 entities.append({"handle": c["tlCutsceneHandle"], "type": c["iType"], "index": c["iIndex"]})
         return {"name": name, "entities": entities}
+
+    def mocaps(self, g) -> list:
+        """Every mocap of the mission (sMocapCutsceneData), in their order: the name, their bits (ci_CSBS_*), the
+        mission entities it takes under their handles, and per cutscene player (their GET_LOCAL_PLAYER_CUTSCENE_INDEX)
+        the end warp: a vehicle and seat preference (ciFMMC_SeatPreference_*) and a place and heading."""
+        out = []
+        e = self.script.enums
+        for i in range(e["MAX_MOCAP_CUTSCENES"]):
+            m = g["sMocapCutsceneData"][i]
+            name = m["tlName"] or ""
+            if not name:
+                continue
+            entities = []
+            for k in range(e["FMMC_MAX_CUTSCENE_ENTITIES"]):
+                c = m["sCutsceneEntities"][k]
+                if c["tlCutsceneHandle"] and c["iType"] in (0, 1, 2) and c["iIndex"] >= 0:
+                    entities.append({"handle": c["tlCutsceneHandle"], "type": c["iType"], "index": c["iIndex"]})
+            players = []
+            for k in range(e["FMMC_MAX_CUTSCENE_PLAYERS"]):
+                w = m["sPlayerEndWarp"][k]
+                players.append({"veh": w["iVehID"], "seat": w["iVehSeat"], "pos": m["vPlayerEndPos"][k],
+                                "heading": m["fPlayerEndHeading"][k]})
+            out.append({"index": i, "name": name, "bits": m["iCutsceneBitset"], "entities": entities, "players": players,
+                        "rolling": m["fCutsceneRollingStartSpeed"]})
+        return out
 
     def speakers(self, g) -> list:
         out = [g["sSpeakers"][i] or "" for i in range(self.script.enums["FMMC_MAX_SPEAKERS"])]

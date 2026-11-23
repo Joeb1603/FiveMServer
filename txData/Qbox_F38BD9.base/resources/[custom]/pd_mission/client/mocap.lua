@@ -1,10 +1,16 @@
--- The mission's end cutscene (their end mocap: the Fleeca finale's MPH_TUT_EXT, the Cargobob carrying the Kuruma
--- off). When the run is passed each member's client plays it, before the big message: the picture goes
--- black, the cutscene is loaded (then held until the server says every member has it loaded, so all start together), the mission's own vehicles and peds it names are handed to it under their
--- handles (MPH_Heli, MPH_Car), every member is in it as a local copy of their ped (MP_1, MP_2..., as their heist
--- cutscenes take them: tools/heist/PLAN.md "Mocap probe"), it plays, the picture goes black again, and the player
--- is stood on the ground under where they were (the run's vehicles are about to go). Then the server is told,
--- and closes the run once everyone has seen it.
+-- The mission's mocaps (their motion-captured cutscenes), on each member's client:
+--   - The end cutscene (their end mocap: the Fleeca finale's MPH_TUT_EXT, the Cargobob carrying the Kuruma off).
+--     When the run is passed each member's client plays it, before the big message, and the player is stood on
+--     the ground under where they were (the run's vehicles are about to go). Then the server is told, and closes
+--     the run once everyone has seen it.
+--   - A mid-mission mocap (their PROCESS_MOCAP_CUTSCENE for a cutscene rule that names one: the Prison Break
+--     Station's MPH_PRI_STA_MCS1, the Casco driven out of its container), when the server says (server/rules.lua
+--     mocapRule), with the cast in the server's order. Afterwards each player gets their end warp (a seat in a
+--     mission vehicle, or a place) and the server is told; the rule ends once everyone in it has seen it.
+-- Both: the picture goes black, the cutscene is loaded (then held until the server says every member in it has it
+-- loaded, so all start together), the mission's own vehicles and peds it names are handed to it under their
+-- handles, the crew is in it as local copies of their peds (MP_1, MP_2..., as their heist cutscenes take them:
+-- tools/heist/PLAN.md "Mocap probe"), it plays, and the picture goes black again.
 
 local FADE_MS = 500
 local LOAD_MS = 15000
@@ -13,15 +19,37 @@ local PED_OPTIONS = 67                          -- ignore the model name, keep b
 local MAX_PLAYERS = 4
 local GO_WAIT_MS = 15000                        -- the longest to wait for the server's go (it sends one by 10 s)
 local played                                    -- the sid whose end cutscene this client has played
-local goSid                                     -- the sid the server has said "go" for
+local goSid                                     -- the sid the server has said "go" for (the end cutscene)
+local goKey                                     -- the mid-mission mocap the server has said "go" for
 local last = {}
 
+-- their ci_CSBS_* bits of a mocap
+local BS_REMOVE_FROM_VEH_START, BS_WARP_PLAYERS_END = 2, 3
+-- their ciFMMC_SeatPreference_* -> a seat (GET_CUTSCENE_PED_WARP_VEHICLE_SEAT): driver, rear right, rear left, front
+-- right; Passenger and the extra seats take the first free seat; None places nobody
+local SEAT_PREF = { [1] = -1, [3] = 2, [4] = 1, [5] = 0 }
+
 RegisterNetEvent('pd_mission:client:endGo', function(sid) goSid = sid end)
+RegisterNetEvent('pd_mission:client:mocapGo', function(sid, key)
+    if M.state and M.state.sid == sid then goKey = key end
+end)
+
+local function bit(v, n) return ((v or 0) >> n) & 1 == 1 end
 
 local function fade(out)
+    -- (asked to fade out when already black, the game fades out again from black: half a second more of it, and
+    -- the fade in after it was skipped; found 2026-11-23)
+    if out and IsScreenFadedOut() or not out and IsScreenFadedIn() then return end
     if out then DoScreenFadeOut(FADE_MS) else DoScreenFadeIn(FADE_MS) end
     local t = GetGameTimer()
     while (out and not IsScreenFadedOut() or not out and not IsScreenFadedIn()) and GetGameTimer() - t < 2000 do Wait(0) end
+end
+
+--- A bot of this run's ped (0 when it has none here).
+local function botPed(s, id)
+    local info = s.bots and s.bots[tostring(id)]
+    local ped = info and not info.dead and info.net and NetworkDoesNetworkIdExist(info.net) and NetworkGetEntityFromNetworkId(info.net)
+    return ped and ped ~= 0 and DoesEntityExist(ped) and ped or 0
 end
 
 --- The members of this run as this client sees them: the local player first in their own slot (their team's
@@ -50,6 +78,21 @@ local function members(s)
     return list
 end
 
+--- The server's cast order (players' server ids, then bots' negative ids) as peds.
+local function castOf(s, order)
+    local list = {}
+    for _, id in ipairs(order or {}) do
+        if id > 0 then
+            local player = GetPlayerFromServerId(id)
+            local ped = player ~= -1 and GetPlayerPed(player) or 0
+            list[#list + 1] = { ped = ped, src = id, bot = false }
+        else
+            list[#list + 1] = { ped = botPed(s, id), src = id, bot = true }
+        end
+    end
+    return list
+end
+
 --- Out of any vehicle and onto the pavement by the nearest road: where the player stands when the run closes
 --- (the first try stood them on the ground straight below, which under the Cargobob was the river bed).
 --- n: this member's place in the crew (0-based): each stands 1.5 m further along the road's side, not all on one
@@ -71,11 +114,14 @@ local function toGround(ped, at, n)
     while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 3000 do Wait(0) end
 end
 
-local function play(s, scene)
-    last = { name = scene.name, sid = s.sid, state = 'loading' }
-    local before = GetEntityCoords(PlayerPedId())          -- where the run was passed: the cutscene moves what it animates
+--- Load, cast and play one mocap under a black screen, and leave the screen black. cast: the peds for MP_1, MP_2...
+--- in order (their copies play; the real ones are hidden); ready(): tell the server it's loaded; go(): has the
+--- server said go; stillOn(): is the run still on (cut short if it closes meanwhile: a dev end, the last member
+--- leaving).
+local function perform(name, entities, cast, ready, go, stillOn)
+    local me = PlayerPedId()
     fade(true)
-    RequestCutscene(scene.name, 8)
+    RequestCutscene(name, 8)
     local t = GetGameTimer()
     -- The crew slots keep the looks of the peds registered to them: their SET_PLAYER_COMPONENTS_FOR_CUTSCENE
     -- (CES_DONT_STREAM_AND_APPLY_VARIATIONS on each MP_n while it streams). Found 2026-11-21: without it the
@@ -89,16 +135,10 @@ local function play(s, scene)
         Wait(0)
     end
     last.flagged = flagged
-    local me = PlayerPedId()
     local clones = {}
-    local place = 0                                        -- this member's place among the crew, by server id
-    local mine = GetPlayerServerId(PlayerId())
-    for _, m in ipairs(members(s)) do
-        if m.src < mine then place = place + 1 end
-    end
     if HasCutsceneLoaded() then
         NetworkSetInMpCutscene(true, true)
-        for _, e in ipairs(scene.entities or {}) do
+        for _, e in ipairs(entities or {}) do
             local kind = e.type == 1 and 'vehicles' or e.type == 0 and 'peds' or e.type == 2 and 'objects'
             local entity = kind and M.entity(kind, e.index)
             if entity then
@@ -106,10 +146,9 @@ local function play(s, scene)
                 RegisterEntityForCutscene(entity, e.handle, ANIMATE, 0, 0)
             end
         end
-        local list = members(s)
         for slot = 1, MAX_PLAYERS do
-            local m = list[slot]
-            if m and DoesEntityExist(m.ped) then
+            local m = cast[slot]
+            if m and m.ped ~= 0 and DoesEntityExist(m.ped) then
                 local clone = ClonePed(m.ped, false, false, true)
                 clones[#clones + 1] = clone
                 RegisterEntityForCutscene(clone, 'MP_' .. slot, ANIMATE, 0, PED_OPTIONS)
@@ -119,9 +158,9 @@ local function play(s, scene)
         end
         SetEntityVisible(me, false, false)
         -- Everyone starts together: loaded, tell the server, and wait (still black) for its go to every member.
-        TriggerServerEvent('pd_mission:server:endLoaded')
+        ready()
         t = GetGameTimer()
-        while goSid ~= s.sid and GetGameTimer() - t < GO_WAIT_MS and M.state and M.state.sid == s.sid do Wait(0) end
+        while not go() and GetGameTimer() - t < GO_WAIT_MS and stillOn() do Wait(0) end
         last.waitedMs = GetGameTimer() - t
         StartCutscene(0)
         t = GetGameTimer()
@@ -130,30 +169,52 @@ local function play(s, scene)
         last.startedNet = GetNetworkTimeAccurate()          -- the session's shared clock: compare across members
         fade(false)
         local t0, duration = GetGameTimer(), GetCutsceneTotalDuration()
-        -- (cut short if the run closes meanwhile: a dev end, the last member leaving)
-        while IsCutscenePlaying() and GetGameTimer() - t0 < duration + 5000 and M.state and M.state.sid == s.sid do
+        local fadingAt
+        while IsCutscenePlaying() and GetGameTimer() - t0 < duration + 5000 and stillOn() do
+            -- The fade to black runs over the cutscene's own last frames: started once it had ended, the game's
+            -- camera showed through the fade for half a second (found 2026-11-23 in the Station's MCS1).
+            if not fadingAt and GetCutsceneTime() >= duration - FADE_MS - 100 then
+                fadingAt = GetCutsceneTime()
+                DoScreenFadeOut(FADE_MS)
+            end
             for _, player in ipairs(GetActivePlayers()) do                     -- the real players stay out of the picture
                 if player ~= PlayerId() then SetEntityLocallyInvisible(GetPlayerPed(player)) end
             end
-            for _, m in ipairs(list) do                                        -- and the bots (their copies play)
-                if m.bot and DoesEntityExist(m.ped) then SetEntityLocallyInvisible(m.ped) end
+            for _, m in ipairs(cast) do                                        -- and the bots (their copies play)
+                if m.bot and m.ped ~= 0 and DoesEntityExist(m.ped) then SetEntityLocallyInvisible(m.ped) end
             end
             HideHudAndRadarThisFrame()
             Wait(0)
         end
-        last.ran = GetGameTimer() - t0
+        last.ran, last.fadingAt = GetGameTimer() - t0, fadingAt
         fade(true)
         if IsCutscenePlaying() then StopCutsceneImmediately() end
         NetworkSetInMpCutscene(false, false)
     else
         last.state = 'not loaded'
-        TriggerServerEvent('pd_mission:server:endLoaded')       -- (so the others aren't held waiting for this one)
+        ready()                                                 -- (so the others aren't held waiting for this one)
     end
     RemoveCutscene()
     for _, clone in ipairs(clones) do
         if DoesEntityExist(clone) then DeleteEntity(clone) end
     end
-    me = PlayerPedId()
+end
+
+-- ---- the end cutscene ------------------------------------------------------------------------------------------
+
+local function playEnd(s, scene)
+    last = { name = scene.name, sid = s.sid, state = 'loading' }
+    local before = GetEntityCoords(PlayerPedId())          -- where the run was passed: the cutscene moves what it animates
+    local place = 0                                        -- this member's place among the crew, by server id
+    local mine = GetPlayerServerId(PlayerId())
+    for _, m in ipairs(members(s)) do
+        if m.src < mine then place = place + 1 end
+    end
+    perform(scene.name, scene.entities, members(s),
+            function() TriggerServerEvent('pd_mission:server:endLoaded') end,
+            function() return goSid == s.sid end,
+            function() return M.state and M.state.sid == s.sid end)
+    local me = PlayerPedId()
     toGround(me, before, place)
     SetEntityVisible(me, true, false)
     last.state = last.state == 'playing' and 'played' or last.state
@@ -168,9 +229,208 @@ CreateThread(function()
         local scene = s and s.phase == 'passed' and M.mission and M.mission.endMocap
         if scene and played ~= s.sid then
             played = s.sid
-            play(s, scene)
+            playEnd(s, scene)
         end
         Wait(250)
+    end
+end)
+
+-- ---- mid-mission mocaps ----------------------------------------------------------------------------------------
+
+local function mocapData(index)
+    for _, m in ipairs(M.mission and M.mission.mocaps or {}) do
+        if m.index == index then return m end
+    end
+end
+
+--- Their end warp for one of the cast (UPDATE_ON_PLAYER_EXIT_STATE, CUTSCENE_WARP_PED_TO_VEHICLE_COMMON): into its
+--- seat of a mission vehicle, else (their WarpPlayersEnd bit, on foot) to its place. Returns the vehicle it went in.
+local function endWarp(ped, w, bits)
+    if not w or not DoesEntityExist(ped) or IsEntityDead(ped) then return nil end
+    if (w.veh or -1) >= 0 and (w.seat or 0) > 0 then
+        local veh = M.entity('vehicles', w.veh)
+        if veh and IsVehicleDriveable(veh, false) then
+            local seat = SEAT_PREF[w.seat]
+            if seat and not IsVehicleSeatFree(veh, seat) and GetPedInVehicleSeat(veh, seat) ~= ped then seat = nil end
+            if not seat then
+                for n = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
+                    if IsVehicleSeatFree(veh, n) then seat = n break end
+                end
+            end
+            if seat then
+                SetPedIntoVehicle(ped, veh, seat)
+                return veh
+            end
+        end
+    end
+    local p = w.pos
+    if bit(bits, BS_WARP_PLAYERS_END) and p and (p[1] ~= 0.0 or p[2] ~= 0.0) and not IsPedInAnyVehicle(ped, true) then
+        RequestCollisionAtCoord(p[1], p[2], p[3])
+        SetEntityCoords(ped, p[1] + 0.0, p[2] + 0.0, p[3] - 1.0, false, false, false, false)
+        SetEntityHeading(ped, (w.heading or 0.0) + 0.0)
+        if ped == PlayerPedId() then                       -- (their exit state: the camera behind the player)
+            SetGameplayCamRelativeHeading(0.0)
+            SetGameplayCamRelativePitch(0.0, 1.0)
+        end
+    end
+end
+
+-- Their special case for MPH_PRI_STA_MCS1 (the Casco out of its container, FM_Mission_Controller_Cutscene_2.sch:
+-- RUN_MOCAP_CUTSCENE's casco camera, PROCESS_MOCAP_CUTSCENE's MOCAPPROG_CLEANUP and apply_force_to_caso_system):
+-- the driver in third person sees the car roll out from a fixed, shaking camera on the deck, which hands back to the
+-- gameplay camera once the car is 8 m out; steering, braking and getting out are held off till then, its top speed
+-- is raised a quarter, and over the ship's edge it is pushed up at the front so it drops cleanly off the side.
+local CASCO = {
+    cam = vector3(871.636475, -2885.569092, 19.007753), rot = vector3(0.553330, -0.018307, -14.566518), fov = 39.489414,
+    out = vector3(872.91, -2878.82, 18.41), outDist2 = 65.0,
+    edgeA = vector3(878.38, -2898.845, 15.346), edgeB = vector3(864.98, -2898.745, 21.446), edgeW = 5.5,
+    longestMs = 180000,             -- ours: a safety (theirs waits for the driver as long as it takes)
+}
+
+--- The gameplay camera back from the deck camera, quicker the faster the car is: 750 ms flat out, 3250 standing.
+local function handBack(cam, veh)
+    local unit = math.min(math.max(GetEntitySpeed(veh), 0.0), 13.0) / 13.0
+    SetFollowVehicleCamViewMode(1)                         -- CAM_VIEW_MODE_THIRD_PERSON_MEDIUM
+    SetGameplayCamRelativeHeading(0.0)
+    RenderScriptCams(false, true, 750 + math.floor((1.0 - unit) * 2500.0 + 0.5), true, false)
+    DestroyCam(cam, false)
+end
+
+local function cascoOut(veh)
+    local ped = PlayerPedId()
+    local cam
+    local camContext = 1                                   -- CAM_VIEW_MODE_CONTEXT_IN_VEHICLE
+    if GetCamViewModeForContext(camContext) ~= 4 then      -- (not first person: theirs leaves first person alone)
+        cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', CASCO.cam.x, CASCO.cam.y, CASCO.cam.z, CASCO.rot.x,
+                                  CASCO.rot.y, CASCO.rot.z, CASCO.fov, true, 2)
+        PointCamAtEntity(cam, veh, 0.0, 0.0, 0.0, true)
+        ShakeCam(cam, 'HAND_SHAKE', 0.1)
+        RenderScriptCams(true, false, 0, true, false)
+    end
+    last.casco = { cam = cam ~= nil }
+    CreateThread(function()
+        local t0, pushed, step = GetGameTimer(), false, 0
+        local held = true                                  -- their LBOOL7_PRISON_BREAK_CARGO_SCENE_TRIGGERED
+        while (held or not pushed) and GetGameTimer() - t0 < CASCO.longestMs do
+            ped = PlayerPedId()
+            if not DoesEntityExist(veh) or not IsVehicleDriveable(veh, false) or IsEntityDead(ped) or not M.state then
+                break
+            end
+            if held then
+                DisableControlAction(0, 75, true)          -- INPUT_VEH_EXIT
+                DisableControlAction(0, 72, true)          -- INPUT_VEH_BRAKE
+                DisableControlAction(0, 59, true)          -- INPUT_VEH_MOVE_LR
+                DisableControlAction(0, 0, true)           -- INPUT_NEXT_CAMERA (their DISABLE_CAMERA_VIEW_MODE_CYCLE)
+                if GetEntitySpeed(veh) < 3.0 and GetPedInVehicleSeat(veh, -1) == ped then
+                    BeginTextCommandDisplayHelp('HEIST_HELP_26')
+                    EndTextCommandDisplayHelp(0, false, false, -1)
+                end
+                if NetworkHasControlOfEntity(veh) then ModifyVehicleTopSpeed(veh, 25.0) end
+                local p = GetEntityCoords(ped)
+                local d = p - CASCO.out
+                if d.x * d.x + d.y * d.y + d.z * d.z > CASCO.outDist2 then
+                    if cam then
+                        handBack(cam, veh)
+                        cam = nil
+                    end
+                    held = false
+                    last.casco.handedBackMs = GetGameTimer() - t0
+                end
+            end
+            if not pushed then
+                if GetPedInVehicleSeat(veh, -1) ~= ped then
+                    pushed = true                          -- (only the driver's game pushes it)
+                elseif NetworkHasControlOfEntity(veh) then
+                    local inEdge = IsEntityInAngledArea(veh, CASCO.edgeA.x, CASCO.edgeA.y, CASCO.edgeA.z, CASCO.edgeB.x,
+                                                        CASCO.edgeB.y, CASCO.edgeB.z, CASCO.edgeW, false, true, 0)
+                    if GetEntityCoords(veh).z < 13.0 then
+                        pushed = true                      -- (off the ship some other way)
+                    elseif step == 0 and inEdge or step == 1 then
+                        ApplyForceToEntity(veh, 0, 0.0, 0.0, 4.5, 0.0, 1.2, 0.0, 0, true, true, true, false, true)
+                        if step == 0 then step = 1 elseif not inEdge then pushed = true end
+                        last.casco.pushes = (last.casco.pushes or 0) + 1
+                    end
+                end
+            end
+            Wait(0)
+        end
+        if cam then
+            if DoesEntityExist(veh) then
+                handBack(cam, veh)
+            else
+                RenderScriptCams(false, false, 0, true, false)
+                DestroyCam(cam, false)
+            end
+        end
+        if DoesEntityExist(veh) and NetworkHasControlOfEntity(veh) then
+            ModifyVehicleTopSpeed(veh, 0.0)
+            SetEntityProofs(veh, false, true, false, true, false, false, false, false)
+        end
+        last.casco.endedMs = GetGameTimer() - t0
+    end)
+end
+
+local SPECIAL = { MPH_PRI_STA_MCS1 = cascoOut }
+
+local function playMid(s, key, index, order)
+    local scene = mocapData(index)
+    if not scene then return end
+    last = { name = scene.name, sid = s.sid, key = key, state = 'loading', order = order }
+    M.lastCutscene = { mocap = true, name = scene.name, key = key }
+    local mine = GetPlayerServerId(PlayerId())
+    local slot
+    for n, id in ipairs(order) do
+        if id == mine then slot = n end
+    end
+    local me = PlayerPedId()
+    SetEntityInvincible(me, true)
+    if bit(scene.bits, BS_REMOVE_FROM_VEH_START) then
+        fade(true)
+        if IsPedInAnyVehicle(me, false) then ClearPedTasksImmediately(me) end
+    end
+    perform(scene.name, scene.entities, castOf(s, order),
+            function() TriggerServerEvent('pd_mission:server:mocapLoaded', key) end,
+            function() return goKey == key end,
+            function() return M.state and M.state.sid == s.sid and M.state.phase == 'running' end)
+    me = PlayerPedId()
+    local veh = slot and endWarp(me, scene.players[slot], scene.bits)
+    SetEntityVisible(me, true, false)
+    SetEntityInvincible(me, false)
+    last.slot, last.seat = slot, veh and true or false
+    local special = SPECIAL[scene.name:upper()]
+    if special and veh then special(veh) end
+    last.state = last.state == 'playing' and 'played' or last.state
+    TriggerServerEvent('pd_mission:server:mocapSeen', key)
+    fade(false)
+    M.lastCutscene.done = true
+end
+
+RegisterNetEvent('pd_mission:client:mocap', function(sid, key, index, order)
+    local s = M.state
+    if not s or s.sid ~= sid then return end
+    CreateThread(function() playMid(s, key, index, order) end)
+end)
+
+--- The bots' end warp: every client is told, and the one that owns each bot's ped does it.
+RegisterNetEvent('pd_mission:client:mocapWarp', function(sid, index, order)
+    local s = M.state
+    local scene = mocapData(index)
+    if not s or s.sid ~= sid or not scene then return end
+    for n, id in ipairs(order) do
+        if id < 0 and n <= MAX_PLAYERS then
+            local ped = botPed(s, id)
+            if ped ~= 0 and NetworkHasControlOfEntity(ped) then
+                -- (their RemoveFromVehStart takes the players out as it starts; a bot isn't in the cutscene's
+                -- world, so it gets out here, before its end warp)
+                if bit(scene.bits, BS_REMOVE_FROM_VEH_START) and IsPedInAnyVehicle(ped, false) then
+                    ClearPedTasksImmediately(ped)
+                end
+                local veh = endWarp(ped, scene.players[n], scene.bits)
+                local p = GetEntityCoords(ped)
+                last.botWarps = last.botWarps or {}
+                last.botWarps[tostring(id)] = veh and 'seat' or ('%.1f,%.1f,%.1f'):format(p.x, p.y, p.z)
+            end
+        end
     end
 end)
 

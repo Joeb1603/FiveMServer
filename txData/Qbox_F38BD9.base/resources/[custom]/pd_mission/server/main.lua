@@ -149,6 +149,16 @@ RegisterNetEvent('pd_mission:server:endSeen', function()
     if s then s:sawEnd(source) end
 end)
 
+RegisterNetEvent('pd_mission:server:mocapLoaded', function(key)
+    local s = sessionOf(source)
+    if s and type(key) == 'string' then Rules.mocapLoaded(s, source, key) end
+end)
+
+RegisterNetEvent('pd_mission:server:mocapSeen', function(key)
+    local s = sessionOf(source)
+    if s and type(key) == 'string' then Rules.mocapSeen(s, source, key) end
+end)
+
 RegisterNetEvent('pd_mission:server:dialogueNear', function(i)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.dialogueNear(s, source, i) end
