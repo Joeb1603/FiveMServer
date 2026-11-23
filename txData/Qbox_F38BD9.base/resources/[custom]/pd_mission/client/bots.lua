@@ -39,7 +39,15 @@ local DRILL = { dict = 'anim@heists@fleeca_bank@drilling', clips = { 'drill_stra
 local FIRING_SINGLE = joaat('FIRING_PATTERN_SINGLE_SHOT')
 
 local st = {}                           -- ped -> what this client has done with it while owning it
+local walked = {}                       -- ped -> { to, best, at }: its walk's progress, kept across new intents
+local wedged = {}                       -- vehicle -> { from, n }: back-offs that got it nowhere, kept likewise
 local grounded                          -- (below)
+
+--- Where no player sees the bot (a dev watcher of a bots-alone run is no player: client/watch.lua), so it may be
+--- put somewhere instead of walked or driven there.
+local function unseen(ped)
+    return IsEntityOnScreen(ped) ~= 1 or (M.state and M.state.watch) and true or false
+end
 local blips = {}                        -- bot id -> blip
 local dressed = {}                      -- ped -> the look applied
 
@@ -197,6 +205,13 @@ local function leave(ped, x)
     end
 end
 
+--- Out of a car given up on (wrecked, or wedged where it is), marked so that no bot is sent back to it: state bag
+--- pdSunk, which the server's brain takes for wrecked, as it does a sunk one.
+local function abandon(ped, veh, x)
+    if NetworkHasControlOfEntity(veh) and not Entity(veh).state.pdSunk then Entity(veh).state:set('pdSunk', true, true) end
+    leave(ped, x)
+end
+
 local function freeSeat(veh)
     for seat = 0, GetVehicleMaxNumberOfPassengers(veh) - 1 do
         if IsVehicleSeatFree(veh, seat) then return seat end
@@ -231,6 +246,18 @@ local function playerTakingWheel(veh)
     return false
 end
 
+--- No seat for the bot in veh: after 4 s the server is told (state bag pdNoSeat), so it isn't taken as a lift
+--- again (found 2026-11-23: the ground team's lift out of McKenzie Field was the camp's one-seat bulldozer; one bot
+--- at the wheel, two waited by it for 15 minutes). Also from the off-screen boarding (grounded), which is where it
+--- happened: no client sees McKenzie Field from the PD.
+local function noSeat(ped, veh, x)
+    x.noSeatAt = x.noSeatAt or now()
+    if now() - x.noSeatAt > 4000 and NetworkHasControlOfEntity(ped) and NetworkGetEntityIsNetworked(veh) then
+        local net = VehToNet(veh)
+        if Entity(ped).state.pdNoSeat ~= net then Entity(ped).state:set('pdNoSeat', net, true) end
+    end
+end
+
 --- Into veh: at the wheel (driver) or any passenger seat.
 local function enter(ped, veh, driver, x)
     local mine = GetVehiclePedIsIn(ped, false)
@@ -244,12 +271,14 @@ local function enter(ped, veh, driver, x)
     local seat = driver and GetPedInVehicleSeat(veh, -1) == 0 and -1 or freeSeat(veh) or -2
     if seat == -2 then
         -- No seat: stay by it (the brain sees it and chooses again).
+        noSeat(ped, veh, x)
         if x.issued ~= 'wait' .. veh then
             TaskGoToEntity(ped, veh, -1, 4.0, 2.0, 0, 0)
             x.issued = 'wait' .. veh
         end
         return false
     end
+    x.noSeatAt = nil
     local key = ('enter%d:%d'):format(veh, seat)
     -- A try that got nowhere: stood still for 6 s, or not in after 10 s (found 2026-11-22: a bots' run, the bot
     -- shuffled at a passenger door blocked by the car parked alongside for 25 minutes, never still long enough).
@@ -310,7 +339,18 @@ end
 local A = {}
 
 function A.idle(ped, _, x)
-    if IsPedInAnyVehicle(ped, false) then return end
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 then
+        -- An aircraft parked with nothing left to do: engine off (found 2026-11-23: the Velum, delivered to LSIA with
+        -- a damaged engine, wore it down idling for eight minutes and blew up with the pilot in it, a critical
+        -- vehicle lost after its team's rules were all done).
+        local cls = GetVehicleClass(veh)
+        if (cls == 15 or cls == 16) and GetPedInVehicleSeat(veh, -1) == ped and GetEntitySpeed(veh) < 1.0
+            and not IsEntityInAir(veh) and GetIsVehicleEngineRunning(veh) then
+            SetVehicleEngineOn(veh, false, true, true)
+        end
+        return
+    end
     if x.issued ~= 'idle' then
         TaskStandGuard(ped, GetEntityCoords(ped), GetEntityHeading(ped), 'WORLD_HUMAN_GUARD_STAND')
         x.issued = 'idle'
@@ -354,8 +394,44 @@ local function landLeg(p, dir)
     end
 end
 
+--- Standing in water (a pond's shallows have no navmesh): the nearest dry ground, toward `to` first.
+local function inWater(p)
+    local wet, wz = GetWaterHeight(p.x, p.y, p.z + 2.0)
+    return wet and wz > ground(p) + 0.2
+end
+
+local function dryLand(p, to)
+    local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
+    for _, r in ipairs({ 10.0, 20.0, 35.0, 50.0 }) do
+        for _, turn in ipairs({ 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }) do
+            local a = math.rad(base + turn)
+            local at = vector3(p.x + math.cos(a) * r, p.y + math.sin(a) * r, p.z + 30.0)
+            -- (GTA's heightmap where no collision is loaded: off-screen, the hops below)
+            local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, at.z, false)
+            if not ok then gz = GetHeightmapTopZForPosition(at.x, at.y) end
+            local wet, wz = GetWaterHeight(at.x, at.y, gz + 2.0)
+            if not (wet and wz > gz) then return vector3(at.x, at.y, gz) end
+        end
+    end
+end
+
 function A.move(ped, it, x)
     if IsPedInAnyVehicle(ped, false) then return leave(ped, x) end
+    -- Out of the water first, straight (found 2026-11-23: the ground team, out of the crew car in a pond east of
+    -- McKenzie Field, stood in its shallows for twenty minutes: no navmesh there, and each way they tried ended).
+    local here = GetEntityCoords(ped)
+    if inWater(here) then
+        if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
+            local dry = dryLand(here, vec(it.to))
+            if dry then
+                unstick(x)
+                TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
+                x.issued, x.leg = 'ashore', nil
+            end
+        end
+        return
+    end
+    if x.issued == 'ashore' then x.issued = nil end
     x.leaving = nil
     local to = vec(it.to)
     local d = flat(GetEntityCoords(ped), to)
@@ -379,14 +455,54 @@ function A.move(ped, it, x)
             leg = landLeg(p, dir) or vector3(to.x, to.y, to.z)
         end
     end
+    -- No nearer in 40 s, however often the intent changed (each new one starts the tries below again): put at the
+    -- leg's end where no player sees it (found 2026-11-23: leaving McKenzie Field, a bot walked at a fence 15 m short
+    -- of its place for 18 minutes, its intent switching between the walk and boarding a car every half minute).
+    local w = walked[ped]
+    if not w or flat(w.to, to) > 20.0 then
+        w = { to = to, best = d, at = now() }
+        walked[ped] = w
+    end
+    -- (a minute of something else, a fight, is no walk: the clock starts again; and each spell of walking gets 8 s
+    -- before it counts)
+    if w.last and now() - w.last > 60000 then w.at = now() end
+    if not w.last or now() - w.last > 1000 then w.spell = now() end
+    w.last = now()
+    if d < w.best - 3.0 then
+        w.best, w.at = d, now()
+    elseif now() - w.at > 40000 and now() - w.spell > 8000 and unseen(ped) then
+        SetEntityCoords(ped, leg.x, leg.y, ground(leg), false, false, false, false)
+        walked[ped], x.issued, x.leg = nil, nil, nil
+        unstick(x)
+        return
+    end
     local newLeg = x.leg == nil and leg ~= to or x.leg ~= nil and #(x.leg - leg) > 1.0
     local stuckNow = x.issued and stuck(x, ped, 5000)
     if not x.issued or x.issued == 'there' or stuckNow or newLeg then
         unstick(x)
         x.leg = leg ~= to and leg or nil
-        if stuckNow then
+        if stuckNow and x.side then
+            -- (back from a step aside: the navmesh again, from there)
+            x.side = nil
+            TaskFollowNavMeshToCoord(ped, leg.x, leg.y, leg.z, 3.0, -1, 5.0, 0, 0.0)
+        elseif stuckNow then
             x.tries = (x.tries or 0) + 1
-            TaskGoStraightToCoord(ped, leg.x, leg.y, leg.z, 3.0, 8000, 0.0, 0.5)
+            -- Straight at it twice for nothing: 12 m aside first, one side then the other, and after six tries out
+            -- of sight, put at the leg's end (found 2026-11-23: leaving McKenzie Field, a bot walked into the same
+            -- spot for four and a half minutes, 45 m short of the line).
+            local dx, dy = leg.x - p.x, leg.y - p.y
+            local len = math.sqrt(dx * dx + dy * dy)
+            if x.tries >= 6 and unseen(ped) then
+                SetEntityCoords(ped, leg.x, leg.y, ground(leg), false, false, false, false)
+                x.tries = 0
+            elseif x.tries >= 2 and len > 0.1 then
+                local a = math.rad(x.tries % 2 == 0 and 70.0 or -70.0)
+                local sx, sy = (dx * math.cos(a) - dy * math.sin(a)) / len, (dx * math.sin(a) + dy * math.cos(a)) / len
+                TaskGoStraightToCoord(ped, p.x + sx * 12.0, p.y + sy * 12.0, p.z, 3.0, 6000, 0.0, 0.5)
+                x.side = true
+            else
+                TaskGoStraightToCoord(ped, leg.x, leg.y, leg.z, 3.0, 8000, 0.0, 0.5)
+            end
         else
             local within = leg == to and math.max((it.radius or 2.0) * 0.5, 0.5) or 5.0
             TaskFollowNavMeshToCoord(ped, leg.x, leg.y, leg.z, 3.0, -1, within, 0, 0.0)
@@ -491,6 +607,9 @@ function A.drive(ped, it, x)
     end
     if yieldWheel(ped, veh) then return end
     if M.aircraft(veh) then return M.fly(ped, veh, it, x) end      -- (client/flight.lua)
+    -- Wrecked (found 2026-11-23: shot to an engine health of -4000, the crew car was still "driven" for ten minutes
+    -- in the Vagos camp): out. (Not one the rules still use, it.keep: server/bots.lua driveTo.)
+    if not it.keep and (GetVehicleEngineHealth(veh) <= 0.0 or IsEntityOnFire(veh)) then return abandon(ped, veh, x) end
     local to = vec(it.to)
     local p = GetEntityCoords(veh)
     local d = flat(p, to)
@@ -506,6 +625,16 @@ function A.drive(ped, it, x)
     end
     if x.phase and x.phase ~= 'brake' and GetEntitySpeed(veh) < 1.0 and stuck(x, veh, 4000) then
         if x.phase == 'road' then x.roadStuck = (x.roadStuck or 0) + 1 end
+        -- Wedged: six back-offs within 12 m of the first, counted for the car (each new intent starts x afresh:
+        -- found 2026-11-23, the crew car stuck in the Vagos camp for 18 minutes, its driver told to drive and to wait
+        -- by turns every half minute): given up, and the crew goes on foot or finds another.
+        local wg = wedged[veh]
+        if not wg or #(p - wg.from) > 12.0 then
+            wg = { from = p, n = 0 }
+            wedged[veh] = wg
+        end
+        wg.n = wg.n + 1
+        if wg.n >= 6 and not it.keep then return abandon(ped, veh, x) end
         -- Back off and try again: their brake-and-reverse, with a push back (found 2026-11-22: with temp action 28
         -- the Kuruma stayed nosed into a parked car on the car park's roof for 25 minutes), steering one way and the
         -- other on alternate tries.
@@ -828,6 +957,17 @@ local function hop(e, to, speed, air)
         SetEntityHeading(e, GetHeadingFromVector_2d(dir.x, dir.y))
         return
     end
+    -- Standing in water (a pond's shallows): put on the nearest dry ground first, whichever way (found 2026-11-23:
+    -- out of every player's sight the ground team stood in a pond east of McKenzie Field for seventeen minutes;
+    -- every step from there was wet, so none was taken).
+    local okH, gzH = GetGroundZFor_3dCoord(p.x, p.y, p.z + 5.0, false)
+    if not okH then gzH = GetHeightmapBottomZForPosition(p.x, p.y) end
+    local wetH, wzH = GetWaterHeight(p.x, p.y, gzH + 2.0)
+    if wetH and wzH > gzH + 0.2 then
+        local dry = dryLand(p, to)
+        if dry then SetEntityCoords(e, dry.x, dry.y, dry.z + 0.5, false, false, false, false) end
+        return
+    end
     local best, heading
     for n = 1, 10 do
         local ok, node, h = GetNthClosestVehicleNodeFavourDirection(p.x, p.y, p.z, to.x, to.y, to.z, n, 1, 0x40400000, 0)
@@ -922,9 +1062,17 @@ function grounded(ped, x, it)
             if v and #(GetEntityCoords(v) - p) < 6.0 then
                 local seat = freeSeat(v)
                 if GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') then seat = -1 end
-                if seat then SetPedIntoVehicle(ped, v, seat) end
+                if seat then
+                    SetPedIntoVehicle(ped, v, seat)
+                    x.noSeatAt = nil
+                else
+                    noSeat(ped, v, x)
+                end
             else
+                local was = GetEntityCoords(e)
                 hop(e, to, HOP_SPEED[how], how == 'air')
+                -- (how long the hops have got nowhere: devBots' hopStill, for the traces)
+                if #(GetEntityCoords(e) - was) > 0.2 then x.hopStill = nil else x.hopStill = x.hopStill or now() end
             end
         end
         return false
@@ -933,6 +1081,7 @@ function grounded(ped, x, it)
         if DoesEntityExist(x.held) then FreezeEntityPosition(x.held, false) end
         x.held, x.issued, x.phase = nil, nil, nil
     end
+    x.hopStill = nil
     return true
 end
 
@@ -1206,7 +1355,11 @@ exports('devBots', function()
         local x = ped and st[ped]
         out[id] = { owned = ped and NetworkHasControlOfEntity(ped) or false, host = ped and Entity(ped).state.pdBotHost,
                     intent = ped and Entity(ped).state.pdBotIntent, issued = x and x.issued, phase = x and x.phase,
-                    fighting = x and x.fighting, task = ped and GetScriptTaskStatus(ped, 0x93A5526E) }
+                    fighting = x and x.fighting, task = ped and GetScriptTaskStatus(ped, 0x93A5526E),
+                    held = x and x.held ~= nil, onScreen = ped and IsEntityOnScreen(ped) == 1,
+                    camDist = ped and #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)),
+                    hopStill = x and x.hopStill and now() - x.hopStill or nil,
+                    pos = ped and GetEntityCoords(ped), collision = ped and HasCollisionLoadedAroundEntity(ped) == 1 }
     end
     out.enter = enterLog
     return out

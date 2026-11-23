@@ -20,7 +20,10 @@ end
 
 local applied = {}                  -- ped -> the setting applied last (re-applied when it changes or ownership moves)
 
-local COMBAT_RANGE = 120.0
+-- Theirs (TASK_PED_GENERAL_COMBAT and the respawn's: TASK_COMBAT_HATED_TARGETS_AROUND_PED, 299). Found 2026-11-23: at
+-- 120 m the Plane setup's last reinforcements, put down 200-400 m out in their cars, sat there; the ground team went
+-- out across the open fields after them and was shot down.
+local COMBAT_RANGE = 299.0
 
 -- Their SET_UP_FMMC_PED_RC (FM_Mission_Controller_Entities.sch), on a heist: the accuracy menu value (FMMC_PED_ACCURACY_*:
 -- MEDIUM 0, HIGH 1, LOW 2, EXTRA_LOW 3, EXTRA_HIGH 4, 100_PERCENT 5) is a base and a combat ability, raised by a quarter

@@ -393,6 +393,27 @@ local function waitingFor(s, veh)
     return false
 end
 
+--- A run vehicle that some team's rules still use (to take, deliver or keep safe: the Kuruma, Lester's car).
+local function needed(s, veh)
+    for i, e in pairs(s.ents.vehicles) do
+        if e == veh then
+            local d0 = s.mission.vehicles[i + 1]
+            for t, chain in pairs(d0 and d0.chain or {}) do
+                local now = s.rule and s.rule[t - 1] or 0
+                for _, entry in ipairs(chain) do
+                    if entry[1] >= now and (entry[2] or 0) ~= 0 then return true end
+                end
+            end
+        end
+    end
+    return false
+end
+
+--- Given up on: sunk, wrecked, or wedged where it stood (client/bots.lua abandon), and not one the rules use.
+local function wrecked(s, veh)
+    return (Entity(veh).state.pdSunk or GetVehicleEngineHealth(veh) <= 0) and not needed(s, veh)
+end
+
 --- Take the wheel of the vehicle the bot sits in (or drives) towards `to`, once the crew is aboard. Arrived is on
 --- the map and at its height (found 2026-11-21: parked on the bridge straight over Lester's factory yard), but for
 --- `flatOnly` (a vehicle drop-off: the Cargobob hovers 15 m over its field).
@@ -406,7 +427,9 @@ local function driveTo(s, veh, to, radius, ped, flatOnly)
         return { act = 'park', veh = netOf(veh) }
     end
     if waitingFor(s, veh) then return { act = 'park', veh = netOf(veh), waiting = true } end
-    return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil }
+    -- (keep: one the rules still use is never given up as wedged or wrecked, client/bots.lua A.drive)
+    return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil,
+             keep = needed(s, veh) or nil }
 end
 
 --- The nearest vehicle of the run within `range` with room for one more (the run's own: never a stranger's).
@@ -415,9 +438,32 @@ end
 --- wanted his car, and the run waited on the hack for 20 minutes).
 local WANTED_RANGE = 250.0             -- a vehicle the team's rules still use is fetched from this far (Lester's car)
 
+--- Someone not of the crew in one of the vehicle's seats, alive or dead (a gang's car with its dead still in it).
+local function strangerIn(s, e)
+    local crew = {}
+    for _, a in ipairs(s:actors()) do crew[a.ped] = true end
+    for seat = -1, 6 do
+        local p = GetPedInVehicleSeat(e, seat)
+        if p and p ~= 0 and not crew[p] then return true end
+    end
+    return false
+end
+
+--- The vehicles a bot found no seat in, from its client (client/bots.lua noSeat), kept for the run.
+local function seatless(s)
+    s.noSeat = s.noSeat or {}
+    for _, b in pairs(s.bots or {}) do
+        local net = alive(b.ped) and Entity(b.ped).state.pdNoSeat
+        local v = net and NetworkGetEntityFromNetworkId(net)
+        if v and v ~= 0 then s.noSeat[v] = true end
+    end
+    return s.noSeat
+end
+
 local function runVehicleNear(s, pos, range, team)
     local best, bestD
     local now = team and s.rule and s.rule[team] or 0
+    seatless(s)
     for i, e in pairs(s.ents.vehicles) do
         if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > 0 and not Entity(e).state.pdSunk then
             local d = #(GetEntityCoords(e) - pos)
@@ -431,6 +477,10 @@ local function runVehicleNear(s, pos, range, team)
                         score = math.min(score or math.huge, -100000.0 + (entry[1] - now) * 1000.0 + d)
                     end
                 end
+                -- (not a car the rules don't want with someone else in it: found 2026-11-23, the Plane setup's
+                -- ground team took a Vagos car with its dead still in the seats to leave the airfield; one got the
+                -- wheel, the others found no seat and stood at its doors until the run ended)
+                if score and score >= 0 and (strangerIn(s, e) or s.noSeat[e]) then score = nil end
                 if score and (not bestD or score < bestD) then best, bestD = e, score end
             end
         end
@@ -495,6 +545,11 @@ local function travel(s, b, to, radius, onFoot)
         if d <= radius then return { act = 'hold', at = plain(radius > 3.0 and me or to), combat = true } end
         return { act = 'move', to = plain(to), radius = radius }
     end
+    -- In a car given up on, with no player aboard: out, and on (found 2026-11-23: two bots sat ten minutes in the
+    -- crew car wedged in the Vagos camp, shot to pieces).
+    if veh ~= 0 and wrecked(s, veh) and not playersIn(s, veh) then
+        return { act = 'move', to = plain(to), radius = radius }
+    end
     if veh ~= 0 then
         local driver = GetPedInVehicleSeat(veh, -1)
         -- A short way, with nobody waiting on it to drive: out and on foot (into the bank, not parked at its door:
@@ -525,10 +580,15 @@ local function travel(s, b, to, radius, onFoot)
         -- A teammate bot's vehicle close by first: the crew rides together (a bots' run split twice, one in Lester's
         -- car, the one holding Lester in another or on foot); then the run's vehicle the team's rules use soonest
         -- (else the first to board took the Granger, and Lester's phone hack wanted his car); then any.
+        -- (Not one a bot found no seat in: found 2026-11-23, Crew 2 took the Plane setup's one-seat bulldozer to
+        -- leave the airfield, and the other two stood at it till the run ended.)
+        local full = seatless(s)
         for _, o in pairs(s.bots or {}) do
             if o ~= b and o.team == b.team and not o.dead and alive(o.ped) then
                 local ov = GetVehiclePedIsIn(o.ped, false)
-                if ov ~= 0 and #(GetEntityCoords(ov) - me) < 150.0 then return board(s, ov) end
+                if ov ~= 0 and not full[ov] and not wrecked(s, ov) and #(GetEntityCoords(ov) - me) < 150.0 then
+                    return board(s, ov)
+                end
             end
         end
         local e = runVehicleNear(s, me, 60.0, b.team)

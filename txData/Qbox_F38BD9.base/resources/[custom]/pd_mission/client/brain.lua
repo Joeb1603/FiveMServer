@@ -155,6 +155,20 @@ end
 --- Give the ped what its state asks for. Returns false when it couldn't be given yet (try again next look).
 local function act(ped, d, t)
     local st = t.st
+    if st == 'goto' and t.leave then
+        -- Arrived where the car is to be left (server/brain.lua onRoute): their TASK_PED_STOP_VEHICLE until it has
+        -- stopped, then TASK_PED_LEAVE_VEHICLE (out, and not back in to fight).
+        local veh = GetVehiclePedIsIn(ped, false)
+        if veh == 0 then return true end
+        if GetPedInVehicleSeat(veh, -1) == ped and GetEntitySpeed(veh) > 1.0 then
+            TaskVehicleTempAction(ped, veh, 27, 3000)
+            return false                                            -- (again on the next look, until stopped)
+        end
+        if GetEntitySpeed(veh) > 1.0 then return false end
+        SetPedCombatAttributes(ped, 1, false)                       -- CA_USE_VEHICLE
+        TaskLeaveVehicle(ped, veh, 0)
+        return true
+    end
     if st == 'goto' then
         if t.wait then return true end                              -- (waiting at the point: nothing to do)
         local pt, prev, to

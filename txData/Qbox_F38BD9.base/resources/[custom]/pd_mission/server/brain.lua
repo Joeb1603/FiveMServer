@@ -143,7 +143,7 @@ end
 --- Their PROCESS_PED_TASK_NOTHING_BRAIN: what the ped does now.
 local function choose(s, b, d, ped)
     local bd = d.brain or {}
-    b.k, b.target, b.waitFrom = nil, nil, nil
+    b.k, b.target, b.waitFrom, b.leave = nil, nil, nil, nil
     if not b.active and not b.sec then b.st = 'nothing' return end
     if b.sec then
         if d.secondary and not b.atSec then b.st, b.k = 'goto', 'sec' return end
@@ -274,6 +274,7 @@ local function onRoute(s, b, d, ped)
     end
     local target = b.k == 'sec' and Mission.vec(d.secondary.pos) or Mission.vec(d.route.points[b.n + 1].pos)
     b.out = getsOut(b, d, vtype)
+    b.leave = nil
     if #(GetEntityCoords(ped) - target) >= arriveSize(b, d, vtype) then return end
     if b.k == 'sec' then
         b.atSec = true
@@ -281,7 +282,13 @@ local function onRoute(s, b, d, ped)
     end
     local pt = d.route.points[b.n + 1]
     if (hasBit(pt.bits, PT.EXIT_VEHICLE) or b.out) and veh ~= 0 then
-        if hasBit(pt.bits, PT.EXIT_VEHICLE) or not (vtype == 'heli' or vtype == 'plane') then return end
+        -- Arrived in a car that is to be left: stopped, then out (their TASK_PED_STOP_VEHICLE / TASK_PED_LEAVE_VEHICLE,
+        -- client/brain.lua). Found 2026-11-23: left to GTA's own 4 m arrival, the Plane setup's reinforcements
+        -- circled their stop in the Vagos camp for six minutes, shooting from their cars, and none got out.
+        if hasBit(pt.bits, PT.EXIT_VEHICLE) or not (vtype == 'heli' or vtype == 'plane') then
+            b.leave = true
+            return
+        end
     end
     if (pt.wait or 0) > 0 then
         b.waitFrom = b.waitFrom or GetGameTimer()
@@ -302,7 +309,7 @@ end
 
 local function publish(s, i, b, ped)
     local msg = { st = b.st, n = b.n, k = b.k, target = b.target, wait = b.waitFrom ~= nil or nil, out = b.out or nil,
-                  spooked = s.aggro or nil }
+                  leave = b.leave or nil, spooked = s.aggro or nil }
     local key = json.encode(msg)
     if key == b.sent then return end
     b.sent = key
