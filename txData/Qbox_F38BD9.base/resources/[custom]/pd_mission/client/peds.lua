@@ -226,6 +226,9 @@ end
 local function hover(v, i)
     local d = M.mission and M.mission.vehicles[i + 1]
     if not d or d.type ~= 'heli' or Entity(v).state.pdMissionHover or Entity(v).state.pdMissionFlying then return end
+    -- (only once the ground there has loaded: found 2026-11-24, the Bus setup's escort, made on its pad while the
+    -- player was 1.7 km off, found no ground under it, was held for good and never took off after the bus)
+    if not HasCollisionLoadedAroundEntity(v) then return end
     local found, ground = GetGroundZFor_3dCoord(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 0.0, false)
     if found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
     FreezeEntityPosition(v, true)

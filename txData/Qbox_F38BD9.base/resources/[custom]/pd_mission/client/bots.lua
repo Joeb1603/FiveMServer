@@ -785,6 +785,7 @@ end
 function A.escape(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh or GetPedInVehicleSeat(veh, -1) ~= ped then return end
+    if GetVehicleEngineHealth(veh) <= 0.0 or IsEntityOnFire(veh) then return abandon(ped, veh, x) end   -- (a wreck: out)
     if x.issued ~= 'escape' or stuck(x, veh, 6000) then
         unstick(x)
         TaskVehicleDriveWander(ped, veh, 40.0, STYLE_ROAD)
@@ -1178,7 +1179,10 @@ function grounded(ped, x, it)
     local stopAt = math.max(12.0, (it and (it.act == 'drive' or it.act == 'move') and tonumber(it.radius) or 0) + 0.0)
     -- (or level with it on the map but far off its height: on a higher roof over the place, server/bots.lua travel)
     local off = to and (#(vector2(p.x, p.y) - vector2(to.x, to.y)) > stopAt
-                        or how == 'foot' and p.z - to.z > math.max(stopAt, 3.0))       -- (over it: a higher roof)
+                        or how == 'foot' and p.z - to.z > math.max(stopAt, 3.0)        -- (over it: a higher roof)
+                        -- (an aircraft over it too: found 2026-11-24, the hops' heightmap over LSIA's hangar is its
+                        -- roof, and the Velum was held 46 m over the drop-off inside it, no player near, for good)
+                        or how == 'air' and p.z - to.z > math.max(stopAt, 3.0))
     local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and off
     if far or not HasCollisionLoadedAroundEntity(e) then
         if not x.held and NetworkHasControlOfEntity(e) then

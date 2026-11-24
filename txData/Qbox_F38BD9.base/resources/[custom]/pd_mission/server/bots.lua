@@ -1080,7 +1080,11 @@ local function decide(s, b, claims)
         -- Lose the cops: at the wheel, away from them as fast as the car goes (GTA's own escape driving); a
         -- passenger rides and shoots back; on foot, with the crew.
         local veh = GetVehiclePedIsIn(ped, false)
-        if veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped then return { act = 'escape', veh = netOf(veh) } end
+        -- (not in a wreck: found 2026-11-24, the Bus setup's crew car shot to an engine health of -4000, two bots
+        -- sat in it on "escape" and the player's F did nothing at its door)
+        if veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped and not wrecked(s, veh) then
+            return { act = 'escape', veh = netOf(veh) }
+        end
         return withCrew(s, b)
     end
     local ob = pick(s, b, claims)

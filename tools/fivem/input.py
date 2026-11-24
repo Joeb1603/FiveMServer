@@ -213,6 +213,14 @@ def main(argv):
         if not focus(hwnd):
             print("could not bring the game window to the front")
             return 1
+        # A click goes to the window under the cursor: with the cursor off the game window (found 2026-11-24: at the
+        # desktop's right edge, past the game's 1920 px) no button reached the game. Into its middle first.
+        if any(s.split(":")[0].lower() in MOUSE_BUTTONS for s in steps):
+            rect = wintypes.RECT()
+            user32.GetClientRect(hwnd, ctypes.byref(rect))
+            middle = wintypes.POINT(rect.right // 2, rect.bottom // 2)
+            user32.ClientToScreen(hwnd, ctypes.byref(middle))
+            user32.SetCursorPos(middle.x, middle.y)
     for step in steps:
         run(step)
     if "--back" in argv and previous:
