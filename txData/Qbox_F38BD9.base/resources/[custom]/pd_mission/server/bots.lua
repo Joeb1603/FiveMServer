@@ -81,6 +81,8 @@ local function humans(s)
     return out
 end
 
+local OTHER_TEAM_NEAR = 300.0          -- a bot with nothing to do goes with another team's player only this near
+
 local function nearestHuman(s, pos, team)
     local best, bestD
     for _, h in ipairs(humans(s)) do
@@ -295,7 +297,10 @@ local function intoArea(a, b2, width, from)
     local ux, uy = dx / len, dy / len
     local nx, ny = -uy, ux
     local rx, ry = from.x - a.x, from.y - a.y
-    local margin = math.min(4.0, len / 4, width / 4)
+    -- (in a big one, 40 m in: the car crosses its edge on the way, whichever road it takes; found 2026-11-24, the
+    -- point 4 m inside the Kuruma setup's 900 m area was behind a building from the car park beside it, and the car
+    -- pushed at the kerb 12 m from it for six minutes)
+    local margin = math.min((len > 200.0 and width > 200.0) and 40.0 or 4.0, len / 4, width / 4)
     local t = math.max(margin, math.min(len - margin, rx * ux + ry * uy))
     local half = width / 2 - margin
     local c = math.max(-half, math.min(half, rx * nx + ry * ny))
@@ -360,14 +365,15 @@ end
 --- Is anybody of the run still to get into this vehicle? A player whose team's rule has it as an objective (get
 --- in it, deliver it), or a bot on its way in. The crew rides together: a bot at the wheel waits for them (found
 --- 2026-11-21: the bot drove the Kuruma off to the bank with the player still at the factory).
-local function waitingFor(s, veh)
+local function waitingFor(s, veh, team)
     local info = Entity(veh).state.pdMission
     local vp = GetEntityCoords(veh)
     for _, h in ipairs(humans(s)) do
         if h.veh ~= veh then
             -- A player on foot close by comes too (found 2026-11-21: in Scope Out the bot drove Lester off and left
-            -- the player standing). One in a vehicle of their own, or further off, is going their own way.
-            if h.veh == 0 and #(GetEntityCoords(h.ped) - vp) < 40.0 then return true end
+            -- the player standing). One in a vehicle of their own, or further off, is going their own way. (Of the
+            -- driver's own team: found 2026-11-23, Wet Work's City Hall team sat parked by the mansion team's player.)
+            if h.veh == 0 and (not team or h.team == team) and #(GetEntityCoords(h.ped) - vp) < 40.0 then return true end
             if info and info.kind == 'vehicles' then
                 for _, ob in ipairs(Rules.objectivesFor(s, h.team)) do
                     if ob.kind == 'vehicles' and ob.i == info.i and not ob.done
@@ -426,7 +432,11 @@ local function driveTo(s, veh, to, radius, ped, flatOnly)
     if flat(p, to) <= math.max(radius, DRIVE_ARRIVE) and (flatOnly or math.abs(p.z - to.z) <= high) then
         return { act = 'park', veh = netOf(veh) }
     end
-    if waitingFor(s, veh) then return { act = 'park', veh = netOf(veh), waiting = true } end
+    local team
+    for _, o in pairs(s.bots or {}) do
+        if o.ped == ped then team = o.team break end
+    end
+    if waitingFor(s, veh, team) then return { act = 'park', veh = netOf(veh), waiting = true } end
     -- (keep: one the rules still use is never given up as wedged or wrecked, client/bots.lua A.drive)
     return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil,
              keep = needed(s, veh) or nil }
@@ -645,7 +655,14 @@ local function withCrew(s, b)
         end
         if aboard or driver ~= 0 and driver ~= ped then return { act = 'ride', veh = netOf(veh), combat = true } end
     end
-    local h = nearestHuman(s, GetEntityCoords(ped))
+    -- A player of its own team; another team's only close by (found 2026-11-23: Wet Work's City Hall team, with
+    -- nothing to do for a moment, drove 4 km to the mansion team's player and sat by them, its prosecutors to kill
+    -- back at City Hall).
+    local h = nearestHuman(s, GetEntityCoords(ped), b.team)
+    if not h then
+        local o, od = nearestHuman(s, GetEntityCoords(ped))
+        if o and od < OTHER_TEAM_NEAR then h = o end
+    end
     if h then return { act = 'follow', target = netOf(h.ped), slot = b.n, combat = true } end
     -- No player to go with (a run the bots play alone, drive.py botrun): go with a teammate bot that has something
     -- of its own to do, into its vehicle or after it on foot (found 2026-11-22: Crew 1 stood at the start while
@@ -866,16 +883,33 @@ local function execute(s, b, ob)
         local at, radius = placeOf(s, ob)
         if logic == L.LEAVE_LOCATION then
             if flat(me, at) > radius then return withCrew(s, b) end
-            local away = me - at
+            -- (out on the map, at the bot's own height: found 2026-11-23, taken along the line from Wet Work's
+            -- mansion area's centre, 50 m up, the way out stood 1 m outside the area and the bot held inside it)
+            local away = vector3(me.x - at.x, me.y - at.y, 0.0)
             local len = math.max(#away, 0.1)
-            return travel(s, b, at + away / len * (radius + 15.0), 6.0)
+            local out = at + away / len * (radius + 15.0)
+            return travel(s, b, vector3(out.x, out.y, me.z), 6.0)
         end
         -- With a player of its own team on their feet the bot goes along with them (any of the team there will do),
         -- unless it is the one at the wheel.
         local mate = nearestHuman(s, me, team)
         local veh = GetVehiclePedIsIn(ped, false)
         local driving = veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped
-        if mate and not driving and logic == L.GO_TO and flat(GetEntityCoords(mate.ped), at) > radius then
+        -- ... but where the rule has another place to go to that the player is nearer, the bot takes this one
+        -- (found 2026-11-23: Wet Work's mansion team must stand at the outlook and in the area by the mansion; the
+        -- bot followed the player to the outlook and the rule waited).
+        local mateAt = mate and GetEntityCoords(mate.ped)
+        local elsewhere = false
+        if mate and logic == L.GO_TO then
+            local mine = flat(mateAt, at)
+            for _, other in ipairs(Rules.objectivesFor(s, team)) do
+                if other.kind == 'locations' and other.logic == L.GO_TO and other.i ~= i then
+                    local oat = placeOf(s, other)
+                    if oat and flat(mateAt, oat) < mine then elsewhere = true break end
+                end
+            end
+        end
+        if mate and not driving and logic == L.GO_TO and flat(mateAt, at) > radius and not elsewhere then
             return withCrew(s, b)
         end
         -- A spot to stand on among the enemy (the Plane setup's pilot, at the Velum in the Vagos camp): the same hang
@@ -884,7 +918,15 @@ local function execute(s, b, ob)
             local n = hostilesNear(s, team, at, HOT_RANGE)
             if n >= 2 then return standOff(s, b, at) end
         end
-        return travel(s, b, at, math.max(radius * 0.6, 1.5))
+        local go = travel(s, b, at, math.max(radius * 0.6, 1.5))
+        -- Arrived at a mission place means level with it too, as the rules' cylinder (found 2026-11-23: off-screen
+        -- hops put Wet Work's City Hall team on the building's higher part, 18 m over the 7 m vantage point, and
+        -- they held there). Only here: a fight's stand-off points take the enemy's height, and a check there kept
+        -- bots walking into the Plane setup's fight.
+        if go.act == 'hold' and math.abs(me.z - at.z) > math.max(radius, 3.0) then
+            return { act = 'move', to = plain(at), radius = math.max(radius * 0.6, 1.5) }
+        end
+        return go
     end
     local e = s:entity(kind, i)
     if not e then return withCrew(s, b) end

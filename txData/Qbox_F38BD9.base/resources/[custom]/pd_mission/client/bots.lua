@@ -294,6 +294,13 @@ local function enter(ped, veh, driver, x)
         -- its door, trying for minutes): after two tries it is put in its seat, out of sight if it can be,
         -- after a third whatever.
         x.enterTries = x.issued == key and (x.enterTries or 0) + 1 or 0
+        -- The warp tried as well and it is still out (found 2026-11-24: a bots' run, both crew on "enter" 7 m from
+        -- the Kuruma on the car park's top deck, each try ending at once, warps too, for ten minutes): put in.
+        if x.enterTries >= 5 and #(GetEntityCoords(ped) - GetEntityCoords(veh)) < 30.0 then
+            SetPedIntoVehicle(ped, veh, seat)
+            x.issued = nil
+            return false
+        end
         local warp = x.enterTries >= 3 or (x.enterTries >= 2 and not IsEntityOnScreen(ped)) or (x.enterTries >= 1 and hot)
         TaskEnterVehicle(ped, veh, 20000, seat, 2.0, warp and 16 or 1, 0)
         x.issued = ('enter%d:%d'):format(veh, seat)
@@ -401,7 +408,8 @@ local function inWater(p)
     return wet and wz > ground(p) + 0.2
 end
 
-local function dryLand(p, to)
+local function dryLand(p, to, skip)
+    skip = skip or 0
     local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
     for _, r in ipairs({ 10.0, 20.0, 35.0, 50.0 }) do
         for _, turn in ipairs({ 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }) do
@@ -411,7 +419,10 @@ local function dryLand(p, to)
             local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, at.z, false)
             if not ok then gz = GetHeightmapTopZForPosition(at.x, at.y) end
             local wet, wz = GetWaterHeight(at.x, at.y, gz + 2.0)
-            if not (wet and wz > gz) then return vector3(at.x, at.y, gz) end
+            if not (wet and wz > gz) then
+                if skip <= 0 then return vector3(at.x, at.y, gz) end
+                skip = skip - 1
+            end
         end
     end
 end
@@ -423,10 +434,17 @@ function A.move(ped, it, x)
     local here = GetEntityCoords(ped)
     if inWater(here) then
         if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
-            local dry = dryLand(here, vec(it.to))
+            -- (each try that got nowhere: the next dry place round, and after four, with no player to see, put
+            -- there; found 2026-11-24, a bot in the Alamo Sea's edge walked at the same bank for fifteen minutes)
+            x.ashoreTries = x.issued == 'ashore' and (x.ashoreTries or 0) + 1 or 0
+            local dry = dryLand(here, vec(it.to), x.ashoreTries * 3)
             if dry then
                 unstick(x)
-                TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
+                if x.ashoreTries >= 4 and unseen(ped) then
+                    SetEntityCoords(ped, dry.x, dry.y, dry.z, false, false, false, false)
+                else
+                    TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
+                end
                 x.issued, x.leg = 'ashore', nil
             end
         end
@@ -652,6 +670,15 @@ function A.drive(ped, it, x)
     end
     if x.phase and x.phase ~= 'brake' and GetEntitySpeed(veh) < 1.0 and stuck(x, veh, 4000) then
         if x.phase == 'road' then x.roadStuck = (x.roadStuck or 0) + 1 end
+        if x.phase == 'near' or x.phase == 'far' then
+            local k = x.phase
+            x.wedgedIn = x.wedgedIn or {}
+            local w = x.wedgedIn[k]
+            if not w or flat(p, w.at) > 60.0 then w = { n = 0, at = p } x.wedgedIn[k] = w end
+            w.n = w.n + 1
+            -- (the long-range task over with the car standing: no use trying it again here)
+            if k == 'far' and GetScriptTaskStatus(ped, 0x93A5526E) == 7 then w.n = math.max(w.n, 3) end
+        end
         -- Wedged: six back-offs within 12 m of the first, counted for the car (each new intent starts x afresh:
         -- found 2026-11-23, the crew car stuck in the Vagos camp for 18 minutes, its driver told to drive and to wait
         -- by turns every half minute): given up, and the crew goes on foot or finds another.
@@ -662,6 +689,25 @@ function A.drive(ped, it, x)
         end
         wg.n = wg.n + 1
         if wg.n >= 6 and not it.keep then return abandon(ped, veh, x) end
+        -- One the rules still need, wedged eight times with no player aboard: set on the nearest road (found
+        -- 2026-11-24: the Kuruma came down the car park's ramps to a level GTA's road driving finds no way out of,
+        -- the task standing still whichever way the car faced, for nine minutes).
+        if wg.n >= 8 and NetworkHasControlOfEntity(veh) then
+            local aboard = false
+            for s = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
+                local o = GetPedInVehicleSeat(veh, s)
+                if o ~= 0 and IsPedAPlayer(o) then aboard = true end
+            end
+            local ok, node, hd = GetClosestVehicleNodeWithHeading(p.x, p.y, p.z, 0, 3.0, 0)
+            if not aboard and ok and #(node - p) < 150.0 then
+                SetEntityCoords(veh, node.x, node.y, node.z + 0.5, false, false, false, false)
+                SetEntityHeading(veh, hd)
+                SetVehicleOnGroundProperly(veh)
+                wedged[veh], x.phase, x.wedgedIn = nil, nil, nil
+                unstick(x)
+                return
+            end
+        end
         -- Back off and try again: their brake-and-reverse, with a push back (found 2026-11-22: with temp action 28
         -- the Kuruma stayed nosed into a parked car on the car park's roof for 25 minutes), steering one way and the
         -- other on alternate tries.
@@ -684,7 +730,16 @@ function A.drive(ped, it, x)
     if GetEntitySpeed(veh) < 1.0 then x.slowSince = x.slowSince or now() else x.slowSince = nil end
     if d > 80.0 then x.flatNear = nil end
     local phase
-    if x.offRoad and d <= 300.0 and rise < 6.0 then
+    -- (a way of driving wedged three times in one place is not used again until 60 m on. The straight line: GTA's own
+    -- driving instead; found 2026-11-24, from the car park's top deck the Kuruma drove straight at the off-road
+    -- drop-off 133 m off, into the deck's edge, and backed off and tried again for seven minutes, and the road
+    -- driving finds the ramp down. The long-range driving: the short-range one; the same day, from the same deck, the
+    -- long-range task ended at once every time, for ten minutes)
+    local function wedgedIn(k)
+        local w = x.wedgedIn and x.wedgedIn[k]
+        return w and w.n >= 3 and flat(p, w.at) < 60.0
+    end
+    if x.offRoad and d <= 300.0 and rise < 6.0 and not (wedgedIn('near') and d > 30.0) then
         phase = d > 30.0 and 'near' or 'close'
     elseif d <= 12.0 and rise < 2.5 then
         phase = 'close'
@@ -697,7 +752,7 @@ function A.drive(ped, it, x)
         -- and 20 m above it, the Kuruma sat on the road for 18 minutes): straight at it, up the slope.
         phase = 'near'
     else
-        phase = d > 90.0 and 'far' or 'road'
+        phase = d > 90.0 and not wedgedIn('far') and 'far' or 'road'
     end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
@@ -826,6 +881,10 @@ function A.fight(ped, it, x)
         if IsEntityAPed(e) then
             -- Holding its ground where it opened fire (and the cover about it), not closing on the target.
             local here = GetEntityCoords(ped)
+            -- (its combat over again with the target still far off: held 20 m nearer it; found 2026-11-24, the
+            -- Plane setup's ground team held 60 m from the Vagos with nobody to see, for twenty minutes)
+            local te = GetEntityCoords(e)
+            if idle and #(te - here) > 35.0 then here = here + (te - here) / #(te - here) * 20.0 end
             SetPedSphereDefensiveArea(ped, here.x, here.y, here.z, 12.0, false, false)
             -- Among enemies, GTA's own choice of whom to shoot (those it can see), the server's target only placing
             -- the bot (found 2026-11-22: all three bots on one Vago in a car 60 m off with no line to him, two
@@ -963,13 +1022,27 @@ local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0 }
 local AIR_HOP_HEIGHT = 150.0                -- an aircraft travelling off-screen keeps this far over the ground
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
+local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
 
 local function hop(e, to, speed, air)
     local p = GetEntityCoords(e)
     local step = speed * TICK_MS / 1000
     local left = #(vector2(p.x, p.y) - vector2(to.x, to.y))
-    if left <= step then
-        SetEntityCoords(e, to.x, to.y, to.z, false, false, false, false)
+    -- (on foot, the last few metres land on the goal itself, at its own height: found 2026-11-23, the ground probe
+    -- under the last steps found City Hall's higher roof, 18 m over Wet Work's vantage point)
+    local onFoot = IsEntityAPed(e)
+    -- (never into water: found 2026-11-23, with the goal in the pond east of McKenzie Field the landing put the ground
+    -- team in it every hop, and the rule waited 17 minutes)
+    local wetGoal = onFoot and inWater(to)
+    if left <= step and not wetGoal or onFoot and left <= HOP_LAND and not wetGoal then
+        -- (on the ground just under the goal's own height: a wide place's centre may float over a hillside, found
+        -- 2026-11-23, put at Wet Work's mansion area's centre a bot fell 15 m, twice, and died)
+        local z = to.z
+        if onFoot then
+            local ok, gz = GetGroundZFor_3dCoord(to.x, to.y, to.z + 1.0, false)
+            if ok then z = gz end
+        end
+        SetEntityCoords(e, to.x, to.y, z, false, false, false, false)
         return
     end
     if air then
@@ -1056,6 +1129,22 @@ end
 --- meanwhile it travels off-screen (above). One that fell anyway is put on the nearest road. False while held.
 function grounded(ped, x, it)
     local veh = GetVehiclePedIsIn(ped, false)
+    -- Told to go on foot while still in a vehicle, out of sight: out at once (off-screen the hops would move the car,
+    -- and A.move's getting out never runs while it is held: found 2026-11-23, Wet Work's City Hall team sat 15
+    -- minutes in the crew car 9 m from the deposition, which is picked up on foot).
+    if veh ~= 0 and it and it.act == 'move' and NetworkHasControlOfEntity(ped) and unseen(ped)
+       and #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)) > FAR_RANGE then
+        local p = GetEntityCoords(veh)
+        ClearPedTasksImmediately(ped)
+        local side = GetOffsetFromEntityInWorldCoords(veh, -2.2, 0.0, 0.0)
+        local ok, gz = GetGroundZFor_3dCoord(side.x, side.y, p.z + 2.0, false)
+        SetEntityCoords(ped, side.x, side.y, ok and gz or p.z, false, false, false, false)
+        if x.held == veh then
+            FreezeEntityPosition(veh, false)                    -- (a bot still aboard holds it again)
+            x.held = nil
+        end
+        veh = 0
+    end
     local e = veh ~= 0 and veh or ped
     if veh ~= 0 and NetworkHasControlOfEntity(veh) and x.collisionVeh ~= veh then
         SetEntityLoadCollisionFlag(veh, true)
@@ -1076,17 +1165,29 @@ function grounded(ped, x, it)
     local cam, me = GetFinalRenderedCamCoord(), GetEntityCoords(PlayerPedId())
     -- (only while on its way somewhere: arrived, or with nothing to go to, it acts as usual)
     local to, how, v = farGoal(ped, it or {})
+    -- On foot to a goal in water: to the dry ground by it instead (found 2026-11-24: with the goal in the pond east
+    -- of McKenzie Field each hop stepped into its shallows and was put back ashore, back and forth for 21 minutes).
+    if to and how == 'foot' and not v and inWater(to) then
+        if not (x.dryFor and #(x.dryFor - to) < 1.0) then
+            x.dryFor, x.dryAt = to, dryLand(to, p)
+        end
+        to = x.dryAt or to
+    end
     -- (and only until it is within its way's radius: found 2026-11-22, hopped on to the very middle of the Plane
     -- setup's first place, 125 m across, the ground team was let go among the Vagos)
     local stopAt = math.max(12.0, (it and (it.act == 'drive' or it.act == 'move') and tonumber(it.radius) or 0) + 0.0)
-    local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and #(vector2(p.x, p.y) - vector2(to.x, to.y)) > stopAt
+    -- (or level with it on the map but far off its height: on a higher roof over the place, server/bots.lua travel)
+    local off = to and (#(vector2(p.x, p.y) - vector2(to.x, to.y)) > stopAt
+                        or how == 'foot' and p.z - to.z > math.max(stopAt, 3.0))       -- (over it: a higher roof)
+    local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and off
     if far or not HasCollisionLoadedAroundEntity(e) then
         if not x.held and NetworkHasControlOfEntity(e) then
             FreezeEntityPosition(e, true)
             x.held = e
         end
         RequestCollisionAtCoord(p.x, p.y, p.z)
-        if to and NetworkHasControlOfEntity(e) and not IsEntityOnScreen(e) then
+        -- (hops only while it is off its goal: inside it, it only waits for the collision)
+        if to and (off or v) and NetworkHasControlOfEntity(e) and not IsEntityOnScreen(e) then
             if v and #(GetEntityCoords(v) - p) < 6.0 then
                 local seat = freeSeat(v)
                 if GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') then seat = -1 end
@@ -1097,15 +1198,21 @@ function grounded(ped, x, it)
                     noSeat(ped, v, x)
                 end
             else
-                local was = GetEntityCoords(e)
                 hop(e, to, HOP_SPEED[how], how == 'air')
-                -- (how long the hops have got nowhere: devBots' hopStill, for the traces)
-                if #(GetEntityCoords(e) - was) > 0.2 then x.hopStill = nil else x.hopStill = x.hopStill or now() end
+                -- (how long the hops have got no nearer their goal: devBots' hopStill, for the traces. Nearer, not
+                -- moved: found 2026-11-24, stepped into a pond and put back ashore, the bot moved every hop and got
+                -- nowhere for 21 minutes)
+                local left = #(GetEntityCoords(e) - to)
+                if not x.hopBest or left < x.hopBest - 1.0 or #(to - x.hopTo) > 10.0 then
+                    x.hopBest, x.hopTo, x.hopStill = left, to, nil
+                else
+                    x.hopStill = x.hopStill or now()
+                end
                 -- Hops that get nowhere for HOP_STUCK_MS (water every way ahead, on a river channel's bank) put it
                 -- there: into the vehicle it is boarding, else on dry ground by its goal (found 2026-11-23: Crew 1
                 -- stood three minutes by the LA River channel, 62 m from Crew 2's car across it).
                 if x.hopStill and now() - x.hopStill > HOP_STUCK_MS then
-                    x.hopStill = nil
+                    x.hopStill, x.hopBest = nil, nil
                     local seat = v and (GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') and -1 or freeSeat(v))
                     if v and seat then
                         SetPedIntoVehicle(ped, v, seat)
@@ -1122,7 +1229,7 @@ function grounded(ped, x, it)
         if DoesEntityExist(x.held) then FreezeEntityPosition(x.held, false) end
         x.held, x.issued, x.phase = nil, nil, nil
     end
-    x.hopStill = nil
+    x.hopStill, x.hopBest = nil, nil
     return true
 end
 

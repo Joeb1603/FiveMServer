@@ -11,6 +11,7 @@ end
 --- it: found 2026-11-22, the Plane setup's crews were put down in the middle of McKenzie Field's Vagos (its first
 --- rule, "Go to McKenzie Airfield") instead of 830 m out, and the first fight began at point-blank range.
 local START_TRIP = 200.0
+local START_WIDE = 10.0             -- a place wider than this isn't started at (below)
 
 local function startPointOf(s, team)
     local first = Rules.objectivesFor(s, team)[1]
@@ -26,7 +27,10 @@ local function startPointOf(s, team)
     for _, ob in ipairs(Rules.objectivesFor(s, team)) do
         local d = s.mission[ob.kind][ob.i + 1]
         local p = d and d.pos
-        if p and not Mission.isZero(p) then
+        -- (not a wide place's centre, which may float over the ground: found 2026-11-23, Wet Work's mansion team
+        -- was put at the middle of its 50 m area, 15 m over the hillside, and its bot fell to its death, twice)
+        local wide = ob.kind == 'locations' and (d and d.radius or 0) > START_WIDE
+        if p and not Mission.isZero(p) and not wide then
             local v = Mission.vec(p)
             return vec4(v.x + 3.0, v.y + 3.0, v.z, (d.heading or 0.0) + 0.0)
         end

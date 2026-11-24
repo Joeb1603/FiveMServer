@@ -147,11 +147,22 @@ local function scriptTaxi(ped, veh, to, x)
 end
 
 --- A plane on the ground that hasn't moved for 4 s (in a hangar, against a wall): straight ahead 40 m first.
-local function unstickGround(ped, veh, x)
+local function unstickGround(ped, veh, x, from)
+    if x.turnOutUntil then
+        if now() < x.turnOutUntil then scriptTaxi(ped, veh, from, x) return true end
+        x.turnOutUntil, x.flyPhase = nil, nil
+    end
     if GetEntitySpeed(veh) > 0.5 then x.stillSince = nil return false end
     x.stillSince = x.stillSince or now()
     if now() - x.stillSince < 4000 then return false end
     x.stillSince = nil
+    -- Nose to a wall: turned round by the script's taxi toward the runway's end for 8 s instead (found 2026-11-24:
+    -- straight ahead was into an LSIA hangar's corner, by turns with the navmesh taxi, until the engine burned).
+    if from and not clearAlong(veh, GetEntityHeading(veh)) then
+        x.turnOutUntil = now() + 8000
+        scriptTaxi(ped, veh, from, x)
+        return true
+    end
     local ahead = GetOffsetFromEntityInWorldCoords(veh, 0.0, 40.0, 0.0)
     taxi(ped, veh, ahead, true)
     x.flyPhase, x.flyAt = 'out ahead', now()
@@ -197,18 +208,21 @@ local function planeFly(ped, veh, to, radius, x)
             end
             return
         end
-        if x.flyPhase == 'to runway' and now() - (x.flyAt or 0) > 3000 and unstickGround(ped, veh, x) then
-            return
-        end
-        local rw, rwD = nearestRunway(to)
-        if flat(p, to) < 600.0 and rwD < 3000.0 and onRunway(rw, p) < 400.0 then
-            return scriptTaxi(ped, veh, to, x)                               -- landed: in to the spot
-        end
-        -- On the ground and far from the target: out to the nearest runway's end, then along it into the air.
         local here = nearestRunway(p)
         local off, along = onRunway(here, p)
         local from, toward = here.a, here.b
         if along > 0.5 then from, toward = here.b, here.a end
+        if (x.turnOutUntil or (x.flyPhase == 'to runway' and now() - (x.flyAt or 0) > 3000))
+           and unstickGround(ped, veh, x, from) then
+            return
+        end
+        local rw, rwD = nearestRunway(to)
+        -- (up to 1 km: found 2026-11-24, the Velum's landing on LSIA rolled out 840 m from the hangar, and it set off
+        -- back to a runway's end to take off again)
+        if flat(p, to) < 1000.0 and rwD < 3000.0 and onRunway(rw, p) < 400.0 then
+            return scriptTaxi(ped, veh, to, x)                               -- landed: in to the spot
+        end
+        -- On the ground and far from the target: out to the nearest runway's end, then along it into the air.
         if off > 25.0 then
             return task(x, 'to runway', function() taxi(ped, veh, from) end)
         end

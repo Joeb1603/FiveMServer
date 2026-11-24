@@ -19,6 +19,7 @@ anything: a rule the engine can't finish by itself shows in the "not built" colu
 """
 import json
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -145,6 +146,34 @@ JOURNAL = "return exports.pd_mission:devJournal(%d)"
 STILL_M = 20.0         # a bot that stays within this (going round in circles counts) ...
 STUCK_S = 60.0         # ... for this long, outside work it stands still for, counts as stuck
 STILL_ACTS = {"work", "hold", "idle", "hack", "photo", "mask", "crowd"}
+SNAP_S = 120.0         # a bot still this long: its state in the watcher's game is printed once
+SNAP = """
+local all = exports.pd_mission:devBots()
+local b = all[%s] or all[tostring(%s)]
+if not b then local ks = {} for k in pairs(all) do ks[#ks + 1] = tostring(k) end return { keys = ks } end
+local it = b.intent or {}
+local v = it.veh and NetworkDoesNetworkIdExist(it.veh) and NetworkGetEntityFromNetworkId(it.veh) or 0
+b.pos, b.intent = tostring(b.pos), json.encode(it)
+if v ~= 0 then
+    b.veh = { pos = tostring(GetEntityCoords(v)), driver = GetPedInVehicleSeat(v, -1), front = GetPedInVehicleSeat(v, 0),
+              lock = GetVehicleDoorLockStatus(v), owned = NetworkHasControlOfEntity(v), frozen = IsEntityPositionFrozen(v),
+              free = IsVehicleSeatFree(v, -1), heading = GetEntityHeading(v), speed = GetEntitySpeed(v) }
+    -- what is in front of it (4 m out) and the vehicles round it
+    local c, f = GetEntityCoords(v), GetEntityForwardVector(v)
+    local h = StartShapeTestCapsule(c.x, c.y, c.z, c.x + f.x * 5.0, c.y + f.y * 5.0, c.z, 1.2, 4294967295, v, 7)
+    local st, hit, at, _, ent = GetShapeTestResult(h)
+    while st == 1 do Wait(0) st, hit, at, _, ent = GetShapeTestResult(h) end
+    local real = ent ~= 0 and DoesEntityExist(ent) and GetEntityType(ent) ~= 0    -- (else a building: no model to ask)
+    b.veh.ahead = hit == 1 and ('%%s type %%d at %%.1f m'):format(real and GetEntityModel(ent) or 'world', real and GetEntityType(ent) or 0, #(at - c)) or 'clear'
+    local near = {}
+    for _, o in ipairs(GetGamePool('CVehicle')) do
+        local dd = #(GetEntityCoords(o) - c)
+        if o ~= v and dd < 12.0 then near[#near + 1] = ('%%d %%.1f m'):format(GetEntityModel(o), dd) end
+    end
+    b.veh.near = table.concat(near, ', ')
+end
+return b
+"""
 
 
 def botrun(args) -> None:
@@ -202,6 +231,17 @@ def botrun(args) -> None:
                     elif act not in STILL_ACTS and elapsed - at["since"] > stuck.get(bid, {}).get("s", 0):
                         stuck[bid] = {"s": round(elapsed - at["since"]), "act": act, "pos": pos, "rules": dict(last_rules),
                                       "name": b.get("name"), "held": run.get("held")}
+                        # (once a bot has been still SNAP_S: what the watcher's game has of it, for the trace)
+                        if elapsed - at["since"] > SNAP_S and not at.get("snapped"):
+                            at["snapped"] = True
+                            pid = (devexec("return GetPlayers()[1]", "server", 10.0).get("values") or ["1"])[0]
+                            key = bid if re.fullmatch(r"-?\d+", str(bid)) else json.dumps(str(bid))
+                            snap = devexec(SNAP % (key, key), str(pid), 20.0)
+                            print(f"  {b.get('name')} still {round(elapsed - at['since'])} s on {act}: "
+                                  f"{json.dumps((snap.get('values') or [None])[0], sort_keys=True)}", flush=True)
+                            shot = subprocess.run([sys.executable, str(ROOT / "tools/fivem/screenshot.py")],
+                                                  capture_output=True, text=True, timeout=60)
+                            print(f"  screenshot: {shot.stdout.strip().splitlines()[-1:] or shot.stderr.strip()[-200:]}", flush=True)
                 if elapsed > limit * 60:
                     devexec("exports.pd_mission:devEnd(tonumber(GetPlayers()[1])) return true", "server", 20.0)
                     result = "timeout"

@@ -63,6 +63,48 @@ local function setupVehicle(v, d)
     Entity(v).state:set('pdMissionSetup', true, true)
 end
 
+--- Ours: a new mission vehicle is held where it was placed until the ground under it has loaded, then set on its
+--- wheels. Their positions are the ground's own height and the server makes the car there: found 2026-11-24, the
+--- Kuruma, made on the car park's top deck before this game had loaded it, sank into the floor or through it to the
+--- deck below in three runs of four, and the bots stood over it trying to get in. Nil until seen, then the
+--- placing, then true once settled (or once anybody is aboard, or the mission holds it itself).
+local settling = {}
+local function settle(v, d)
+    local st = settling[v]
+    if st == true then return end
+    if not st then
+        local p = GetEntityCoords(v)
+        local at = d and d.pos and Mission.vec(d.pos)
+        if not at or #(at - p) > 5.0 then at = p end              -- (a retry's restart place: where it is)
+        st = { at = at, h = GetEntityHeading(v) }
+        settling[v] = st
+    end
+    local aboard = not IsVehicleSeatFree(v, -1) or GetVehicleNumberOfPassengers(v) > 0
+    if d and (d.inObject or d.type == 'boat') or aboard or HasCollisionLoadedAroundEntity(v) then
+        if st.frozen then
+            -- (on its wheels only where it was placed on the ground, not a helicopter placed in the air)
+            local ok, gz = GetGroundZFor_3dCoord(st.at.x, st.at.y, st.at.z + 1.0, false)
+            if not aboard and ok and math.abs(gz - st.at.z) < 2.0 then
+                SetEntityCoords(v, st.at.x, st.at.y, st.at.z + 0.5, false, false, false, false)
+                SetEntityHeading(v, st.h)
+                SetVehicleOnGroundProperly(v)
+            end
+            FreezeEntityPosition(v, false)
+        end
+        settling[v] = true
+        return
+    end
+    RequestCollisionAtCoord(st.at.x, st.at.y, st.at.z)
+    if #(GetEntityCoords(v) - st.at) > 0.5 then
+        SetEntityCoords(v, st.at.x, st.at.y, st.at.z, false, false, false, false)
+        SetEntityHeading(v, st.h)
+    end
+    if not st.frozen then
+        FreezeEntityPosition(v, true)
+        st.frozen = true
+    end
+end
+
 --- A ped that fights: its gun in its hands (the mission's `gun`; given here if the server's didn't reach it), its
 --- accuracy, and after every player in range. A ped the brain has on its way somewhere (client/brain.lua) keeps
 --- going, armed, and shoots from where it is (theirs: a spooked ped's goto shoots at threats on the way).
@@ -224,7 +266,9 @@ CreateThread(function()
         local s = M.state
         if s and s.phase == 'running' then
             local me = M.serverId()
-            if not s.aggro then
+            -- (a bots' run's watcher, client/watch.lua, is no crew: found 2026-11-23, the watcher's ped, carrying a
+            -- gun from a test, was "seen armed" by the Plane setup's Vagos and set the alarm off early)
+            if not s.aggro and not s.watch then
                 local myPed, shooting = PlayerPedId(), GetGameTimer() - shotAt < 700
                 for idx in pairs(s.net.peds) do
                     local ped = M.entity('peds', tonumber(idx))
@@ -265,13 +309,15 @@ CreateThread(function()
             for idx in pairs(s.net.vehicles) do
                 local v = M.entity('vehicles', tonumber(idx))
                 if v and NetworkHasControlOfEntity(v) then
-                    setupVehicle(v, M.mission and M.mission.vehicles[tonumber(idx) + 1])
+                    local d = M.mission and M.mission.vehicles[tonumber(idx) + 1]
+                    settle(v, d)
+                    setupVehicle(v, d)
                     hover(v, tonumber(idx))
                 end
             end
             Wait(500)
         else
-            applied, seated = {}, {}
+            applied, seated, settling = {}, {}, {}
             Wait(1000)
         end
     end
