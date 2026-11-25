@@ -580,9 +580,11 @@ local function travel(s, b, to, radius, onFoot)
     if d <= radius then return { act = 'hold', at = plain(radius > 3.0 and me or to), combat = true } end
     if d > LIFT_RANGE then
         local best, bestD
+        -- (a player of its own team, another team's only close by: found 2026-11-24, the Station's ship team set off
+        -- from the docks to board the police team's car 2.5 km away)
         for _, h in ipairs(humans(s)) do
-            if h.veh ~= 0 then
-                local hd = #(GetEntityCoords(h.ped) - me)
+            local hd = #(GetEntityCoords(h.ped) - me)
+            if h.veh ~= 0 and (h.team == b.team or hd < OTHER_TEAM_NEAR) then
                 if not bestD or hd < bestD then best, bestD = h, hd end
             end
         end
@@ -696,6 +698,7 @@ local HANDS_ON = { [L.MINIGAME] = 1, [L.KILL] = 2, [L.CROWD_CONTROL] = 3, [L.GET
 -- up to STAND_OFF away, and one with hands-on work (getting into a vehicle, a minigame) at a place with two or more
 -- armed enemies within HOT_RANGE waits on guard WAIT_OFF away until it is clearer.
 local HOT_RANGE, STAND_OFF, WAIT_OFF = 35.0, 60.0, 90.0
+local STAND_OFF_MS = 60000           -- waited on guard this long with nobody clearing the place: in, fighting
 local AIRCRAFT_CLEAR = 70.0
 local COMING_MS = 90000
 local KILL_WALK = 400.0                -- a kill rule's enemies nearer than this are gone to on foot
@@ -710,7 +713,7 @@ local function hostilesNear(s, team, pos, range, wary)
         local d = s.mission.peds[i + 1]
         if d and not s.released.peds[i] and DoesEntityExist(e) and GetEntityHealth(e) > 0 then
             local rel = d.relation and d.relation[team + 1]
-            if (rel == REL.HATE or (rel == REL.DISLIKE and (s.aggro or wary))) and (d.weapon or 0) ~= 0 and d.weapon ~= NO_GUN then
+            if (rel == REL.HATE or (rel == REL.DISLIKE and (s.aggroed(e) or wary))) and (d.weapon or 0) ~= 0 and d.weapon ~= NO_GUN then
                 local dist = #(GetEntityCoords(e) - pos)
                 if dist <= range then
                     n = n + 1
@@ -739,6 +742,13 @@ local function standOff(s, b, pos)
     -- self-defence, `combat`). Found 2026-11-22: fighting from 60 m off the Velum, among the camp's outer Vagos,
     -- the pilot was the first to die.
     local me = GetEntityCoords(b.ped)
+    -- Waited STAND_OFF_MS with nobody clearing the place (found 2026-11-24: the Station's ship team on guard 90 m
+    -- from the container's lock, twenty guards round it, for twelve minutes): in, fighting the nearest of them.
+    b.standOffSince = b.standOffSince or GetGameTimer()
+    if GetGameTimer() - b.standOffSince > STAND_OFF_MS then
+        local _, e = hostilesNear(s, b.team, pos, HOT_RANGE + 40.0)
+        if e then return { act = 'fight', target = netOf(e), at = plain(GetEntityCoords(e)), goingIn = true } end
+    end
     local away = vector3(me.x - pos.x, me.y - pos.y, 0.0)
     local len = #away
     local dir = len > 0.1 and away / len or vector3(1.0, 0.0, 0.0)
@@ -1176,11 +1186,13 @@ local function progress(s, b, intent)
     else
         b.hackAt = nil
     end
-    -- The wary peds notice a bot's gunfire as they notice a player's (client/peds.lua: shots near them).
-    if (act == 'shoot' or act == 'fight' or act == 'crowd') and not s.aggro then
-        s.aggro = true
-        s:log('the alarm is up (bot %d)', b.id)
-        s:broadcast()
+    -- The wary peds notice a bot's gunfire as they notice a player's (client/peds.lua: shots near them): the
+    -- alarm goes up around the bot and around what it shoots at (Session raiseAlarm).
+    if act == 'shoot' or act == 'fight' or act == 'crowd' then
+        s:raiseAlarm(GetEntityCoords(b.ped), ('bot %d'):format(b.id))
+        local t = b.intent and b.intent.target
+        local te = type(t) == 'number' and NetworkGetEntityFromNetworkId(t) or 0
+        if te ~= 0 and DoesEntityExist(te) then s:raiseAlarm(GetEntityCoords(te), ('bot %d'):format(b.id)) end
     end
 end
 
@@ -1266,6 +1278,8 @@ function Bots.tick(s)
             host(s, b)
             local ok, intent = pcall(decide, s, b, claims)
             if ok and intent then
+                -- (the stand-off's clock runs while it waits on guard or fights its way in, standOff below)
+                if not intent.standOff and not intent.goingIn then b.standOffSince = nil end
                 push(b, intent)
                 progress(s, b, intent)
             elseif not ok then
@@ -1388,6 +1402,16 @@ local function autoApply(s, t, r, bots, objectives, st)
                 s:broadcast()
             end
             moved[e], st.to = true, nil
+        elseif ob.logic == L.KILL and e and DoesEntityExist(e) then
+            -- Killed in the simulation is gone for real (found 2026-11-24: the finale's "Evade the pursuing jets"
+            -- simulated, the Lazer flew on and shot the Velum down, and the run failed): a vehicle with whoever is in it.
+            if ob.kind == 'vehicles' then
+                for seat = -1, 6 do
+                    local p = GetPedInVehicleSeat(e, seat)
+                    if p ~= 0 and DoesEntityExist(p) and not IsPedAPlayer(p) then DeleteEntity(p) end
+                end
+            end
+            DeleteEntity(e)
         elseif ob.logic == L.GET_AND_DELIVER and e then
             local drop = dropPoint(s, t, GetEntityCoords(e))
             if drop then

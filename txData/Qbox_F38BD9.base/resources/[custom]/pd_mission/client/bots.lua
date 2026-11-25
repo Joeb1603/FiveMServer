@@ -200,9 +200,14 @@ end
 
 local function leave(ped, x)
     local veh = GetVehiclePedIsIn(ped, false)
-    if veh ~= 0 and x.leaving ~= veh then
-        TaskLeaveVehicle(ped, veh, 0)
-        x.leaving = veh
+    if veh == 0 then return end
+    -- (still in after 5 s: again, and the third time straight out, TaskLeaveVehicle's flag 16; found 2026-11-24, the
+    -- Plane setup's ground team driver told to walk on sat at the wheel, its one try to get out gone nowhere, the
+    -- other two waiting in the back for it to drive, for 19 minutes)
+    if x.leaving ~= veh or GetGameTimer() - (x.leaveAt or 0) > 5000 then
+        x.leaveTries = x.leaving == veh and (x.leaveTries or 0) + 1 or 0
+        TaskLeaveVehicle(ped, veh, x.leaveTries >= 2 and 16 or 0)
+        x.leaving, x.leaveAt = veh, GetGameTimer()
     end
 end
 
@@ -321,8 +326,12 @@ end
 local function takeWheel(ped, veh, x)
     if x.shuffleAt and now() - x.shuffleAt < 4000 then return end
     if playerTakingWheel(veh) or (yielded[ped] and now() - yielded[ped] < 8000) then return end
+    -- (a shuffle that got it nowhere: out and round to the driver's door; found 2026-11-24, in the prison bus the
+    -- front passenger seat doesn't shuffle across, and the bot sat there waiting for a driver for minutes)
+    local shuffled = x.shuffledFrom == veh and GetPedInVehicleSeat(veh, 0) == ped
     x.shuffleAt = now()
-    if GetPedInVehicleSeat(veh, 0) == ped then
+    if GetPedInVehicleSeat(veh, 0) == ped and not shuffled then
+        x.shuffledFrom = veh
         TaskShuffleToNextVehicleSeat(ped, veh)
     else
         TaskLeaveVehicle(ped, veh, 0)
@@ -433,10 +442,16 @@ function A.move(ped, it, x)
     -- McKenzie Field, stood in its shallows for twenty minutes: no navmesh there, and each way they tried ended).
     local here = GetEntityCoords(ped)
     if inWater(here) then
+        -- (time in the water is time walking, for the 40 s check below: found 2026-11-24, at a pond's edge a bot
+        -- flipped between wet and dry every few seconds for twenty minutes, and neither count ever added up)
+        if walked[ped] then walked[ped].last = now() end
         if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
             -- (each try that got nowhere: the next dry place round, and after four, with no player to see, put
-            -- there; found 2026-11-24, a bot in the Alamo Sea's edge walked at the same bank for fifteen minutes)
-            x.ashoreTries = x.issued == 'ashore' and (x.ashoreTries or 0) + 1 or 0
+            -- there; found 2026-11-24, a bot in the Alamo Sea's edge walked at the same bank for fifteen minutes;
+            -- back in within 30 s of the last try, the tries go on counting)
+            local again = x.issued == 'ashore' or now() - (x.ashoreAt or -60000) < 30000
+            x.ashoreTries = again and (x.ashoreTries or 0) + 1 or 0
+            x.ashoreAt = now()
             local dry = dryLand(here, vec(it.to), x.ashoreTries * 3)
             if dry then
                 unstick(x)
@@ -454,7 +469,10 @@ function A.move(ped, it, x)
     x.leaving = nil
     local to = vec(it.to)
     local d = flat(GetEntityCoords(ped), to)
-    if d <= (it.radius or 2.0) then
+    -- (there on the map and level with it, as the server's arrival: found 2026-11-24, in the Prison Break finale a
+    -- bot stood 13 m under the walkway it was sent to, "there" on the map, and the rule waited)
+    local level = math.abs(GetEntityCoords(ped).z - to.z) < math.max(3.0, it.radius or 2.0)
+    if d <= (it.radius or 2.0) and level then
         if x.issued ~= 'there' then
             TaskStandGuard(ped, GetEntityCoords(ped), GetEntityHeading(ped), 'WORLD_HUMAN_GUARD_STAND')
             x.issued = 'there'
@@ -876,16 +894,27 @@ function A.fight(ped, it, x)
     -- it could see, its combat task over, not firing until the 20 s stuck check came round).
     local idle = IsEntityAPed(e) and not IsPedDeadOrDying(e, true) and not IsPedInCombat(ped, 0)
         and now() - (x.fightAt or 0) > 2000
+    -- Closing on a target it can't see: the walk runs its course (8 s, or until in combat) before fighting again.
+    if x.issued == 'closing' and not IsPedInCombat(ped, 0) and now() - x.fightAt < 8000
+        and GetScriptTaskStatus(ped, 0x7D8F4411) ~= 7 then
+        return
+    end
     if x.issued ~= 'fight' or idle or stuck(x, ped, 20000) then
         unstick(x)
         x.fightAt = now()
         if IsEntityAPed(e) then
             -- Holding its ground where it opened fire (and the cover about it), not closing on the target.
             local here = GetEntityCoords(ped)
-            -- (its combat over again with the target still far off: held 20 m nearer it; found 2026-11-24, the
-            -- Plane setup's ground team held 60 m from the Vagos with nobody to see, for twenty minutes)
+            -- (its combat over again with the target still far off: walked 20 m nearer it; found 2026-11-24, the
+            -- Plane setup's ground team held 60 m from the Vagos with nobody to see, for twenty minutes, and moving
+            -- the defensive area alone moved nobody: a combat task with no one in sight ends at once)
             local te = GetEntityCoords(e)
-            if idle and #(te - here) > 35.0 then here = here + (te - here) / #(te - here) * 20.0 end
+            if idle and #(te - here) > 35.0 then
+                local to = here + (te - here) / #(te - here) * 20.0
+                TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 2.0, 8000, 2.0, 0, 0.0)
+                x.issued = 'closing'
+                return
+            end
             SetPedSphereDefensiveArea(ped, here.x, here.y, here.z, 12.0, false, false)
             -- Among enemies, GTA's own choice of whom to shoot (those it can see), the server's target only placing
             -- the bot (found 2026-11-22: all three bots on one Vago in a car 60 m off with no line to him, two
@@ -1092,7 +1121,9 @@ local function hop(e, to, speed, air)
             local d2 = vector3(math.cos(a), math.sin(a), 0.0)
             local at = p + d2 * step
             local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, at.z + 5.0, false)
-            gz = ok and gz or at.z
+            -- (no collision there: GTA's heightmap, no higher than it stands; found 2026-11-24, a bot that crossed a
+            -- roof off-screen kept its height on the far side and walked on 400-800 m up, over the city)
+            if not ok then gz = math.min(at.z, GetHeightmapTopZForPosition(at.x, at.y)) end
             -- (looked at a few steps on, so it turns before the shore, not on it)
             local ahead = p + d2 * math.max(step * 4.0, 20.0)
             local okA, gzA = GetGroundZFor_3dCoord(ahead.x, ahead.y, ahead.z + 30.0, false)

@@ -35,14 +35,14 @@ local function vehicleOf(ped)
     return v, GetVehicleType(v)
 end
 
---- Their SHOULD_PED_START_COMBAT, judged on the server: the ped would be fighting (the run's alarm is up and it is
+--- Their SHOULD_PED_START_COMBAT, judged on the server: the ped would be fighting (the alarm has reached it and it is
 --- wary of or hostile to a team, or it hates a team and one of that team is close), and its combat style lets it.
 local function startsCombat(s, d, ped)
     local b = d.brain or {}
     local fighting = false
     for t = 0, s.mission.teamCount - 1 do
         local rel = d.relation and d.relation[t + 1]
-        if s.aggro and (rel == R.HATE or rel == R.DISLIKE) then fighting = true break end
+        if s.aggroed(ped) and (rel == R.HATE or rel == R.DISLIKE) then fighting = true break end
         if rel == R.HATE then
             for _, a in ipairs(s:actors(t)) do
                 if #(GetEntityCoords(a.ped) - GetEntityCoords(ped)) < SEEN_RANGE then fighting = true break end
@@ -309,7 +309,7 @@ end
 
 local function publish(s, i, b, ped)
     local msg = { st = b.st, n = b.n, k = b.k, target = b.target, wait = b.waitFrom ~= nil or nil, out = b.out or nil,
-                  leave = b.leave or nil, spooked = s.aggro or nil }
+                  leave = b.leave or nil, spooked = s.aggroed(ped) or nil }
     local key = json.encode(msg)
     if key == b.sent then return end
     b.sent = key

@@ -174,14 +174,17 @@ RegisterNetEvent('pd_mission:server:hack', function(what, arg)
     if what == 'begin' then Rules.hackBegin(s, source, arg) else Rules.hackEnd(s, source, what == 'pass') end
 end)
 
--- A member provoked the mission's wary peds (client/peds.lua): they are enemies for everyone from now on.
-RegisterNetEvent('pd_mission:server:aggro', function()
+-- A member provoked one of the mission's wary peds (client/peds.lua): the alarm goes up around it (Session
+-- raiseAlarm), and those it reaches are enemies for everyone from now on.
+RegisterNetEvent('pd_mission:server:aggro', function(idx)
     local s = sessionOf(source)
-    if s and s.phase == 'running' and not s.aggro then
-        s.aggro = true
-        s:log('the alarm is up (%s)', GetPlayerName(source) or source)
-        s:broadcast()
-    end
+    if not (s and s.phase == 'running') then return end
+    local e = s.ents.peds[tonumber(idx)]
+    if not e or not DoesEntityExist(e) then return end
+    -- (only near the member: a client can't set off peds across the map)
+    local me = GetPlayerPed(source)
+    if me == 0 or #(GetEntityCoords(me) - GetEntityCoords(e)) > 150.0 then return end
+    s:raiseAlarm(GetEntityCoords(e), GetPlayerName(source) or tostring(source))
 end)
 
 RegisterNetEvent('pd_mission:server:retry', function(again)

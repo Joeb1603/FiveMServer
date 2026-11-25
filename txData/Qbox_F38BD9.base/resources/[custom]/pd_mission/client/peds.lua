@@ -122,10 +122,10 @@ local function fight(ped, d, going)
 end
 
 --- The ped's relation to the local player's team as it stands: a "dislike" ped (theirs: leaves you alone until
---- provoked) is an enemy once the run's alarm is up (aggro).
-local function relationOf(info)
+--- provoked) is an enemy once the alarm has reached it (pdAggro, server/session.lua raiseAlarm).
+local function relationOf(info, ped)
     local rel = info.relation and info.relation[(M.state and M.state.team or 0) + 1]
-    if rel == R.DISLIKE and M.state and M.state.aggro then return R.HATE end
+    if rel == R.DISLIKE and Entity(ped).state.pdAggro then return R.HATE end
     return rel
 end
 
@@ -141,7 +141,7 @@ local function cowers(info, d)
 end
 
 local function behave(ped, info, collector)
-    local rel = relationOf(info)
+    local rel = relationOf(info, ped)
     local d = M.mission and M.mission.peds[(info.i or 0) + 1]
     local scared = rel == R.HATE and cowers(info, d)
     local going = M.brainGoing and M.brainGoing(ped) or false
@@ -253,9 +253,10 @@ end
 
 -- The local player's shots are noticed every frame (a shot lasts one), the rest twice a second below.
 local shotAt = 0
+local provokeSent = {}
 CreateThread(function()
     while true do
-        if M.state and M.state.phase == 'running' and not M.state.aggro then
+        if M.state and M.state.phase == 'running' then
             if IsPedShooting(PlayerPedId()) then shotAt = GetGameTimer() end
             Wait(0)
         else
@@ -271,14 +272,17 @@ CreateThread(function()
             local me = M.serverId()
             -- (a bots' run's watcher, client/watch.lua, is no crew: found 2026-11-23, the watcher's ped, carrying a
             -- gun from a test, was "seen armed" by the Plane setup's Vagos and set the alarm off early)
-            if not s.aggro and not s.watch then
+            if not s.watch then
                 local myPed, shooting = PlayerPedId(), GetGameTimer() - shotAt < 700
                 for idx in pairs(s.net.peds) do
                     local ped = M.entity('peds', tonumber(idx))
                     local info = ped and Entity(ped).state.pdMission
+                    -- (each ped the alarm hasn't reached yet: it goes up around that one, once a second at most)
                     if info and info.relation and info.relation[s.team + 1] == R.DISLIKE and not IsPedDeadOrDying(ped, true)
+                        and not Entity(ped).state.pdAggro and GetGameTimer() - (provokeSent[idx] or 0) > 1000
                         and provoked(ped, myPed, shooting, M.mission and M.mission.peds[tonumber(idx) + 1]) then
-                        TriggerServerEvent('pd_mission:server:aggro')
+                        provokeSent[idx] = GetGameTimer()
+                        TriggerServerEvent('pd_mission:server:aggro', tonumber(idx))
                         break
                     end
                 end

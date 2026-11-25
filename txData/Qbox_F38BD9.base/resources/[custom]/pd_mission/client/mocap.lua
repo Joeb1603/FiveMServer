@@ -137,7 +137,10 @@ local function perform(name, entities, cast, ready, go, stillOn)
     last.flagged = flagged
     local clones = {}
     if HasCutsceneLoaded() then
-        NetworkSetInMpCutscene(true, true)
+        -- (not NETWORK_SET_IN_MP_CUTSCENE, as their START_MP_CUTSCENE: found 2026-11-24, in FiveM the local player's
+        -- ped is never simulated again after it, no walking, no gravity, until the game restarts; tried with the
+        -- cutscene alone, with a clone, with both. Its invincibility is set here, the other players hidden below.)
+        SetPlayerInvincible(PlayerId(), true)
         for _, e in ipairs(entities or {}) do
             local kind = e.type == 1 and 'vehicles' or e.type == 0 and 'peds' or e.type == 2 and 'objects'
             local entity = kind and M.entity(kind, e.index)
@@ -189,7 +192,7 @@ local function perform(name, entities, cast, ready, go, stillOn)
         last.ran, last.fadingAt = GetGameTimer() - t0, fadingAt
         fade(true)
         if IsCutscenePlaying() then StopCutsceneImmediately() end
-        NetworkSetInMpCutscene(false, false)
+        SetPlayerInvincible(PlayerId(), false)
     else
         last.state = 'not loaded'
         ready()                                                 -- (so the others aren't held waiting for this one)

@@ -219,6 +219,19 @@ local function playersBeyond(s, pos, range)
     return true
 end
 
+--- Ours: does a team's chain still use this entity, at its current rule or a later one? (Found 2026-11-24: the
+--- Station's police cruiser says cleanup on team 0's rule 0, in their own file too, and rules 3 and 4 of that team
+--- are getting in it and destroying it: let go at once, it stood there as a plain car and the rule waited.)
+local function stillUsed(s, d)
+    for t, chain in pairs(d.chain or {}) do
+        local now = s.rule and s.rule[t - 1] or 0
+        for _, entry in ipairs(chain) do
+            if entry[1] >= now and (entry[2] or 0) ~= 0 then return true end
+        end
+    end
+    return false
+end
+
 function Rules.spawnsAndCleanups(s)
     for kind in pairs(s.ents) do
         for i, d in ipairs(s.mission[kind] or {}) do
@@ -227,7 +240,7 @@ function Rules.spawnsAndCleanups(s)
                 CreateThread(function() s:spawn(kind, idx) end)
             end
             if d.cleanupRule and d.cleanupRule >= 0 and d.cleanupTeam and d.cleanupTeam >= 0 and not s.released[kind][idx]
-                and s.spawned[kind][idx] and (s.rule[d.cleanupTeam] or -1) >= d.cleanupRule then
+                and s.spawned[kind][idx] and (s.rule[d.cleanupTeam] or -1) >= d.cleanupRule and not stillUsed(s, d) then
                 local e = s:entity(kind, idx)
                 if not e or (d.cleanupRange or -1) <= 0 or playersBeyond(s, GetEntityCoords(e), d.cleanupRange + 0.0) then
                     s:release(kind, idx)

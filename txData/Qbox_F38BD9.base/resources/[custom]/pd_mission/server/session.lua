@@ -264,6 +264,13 @@ function Session:spawn(kind, i)
     if kind == 'peds' and d.weapon and d.weapon ~= 0 then GiveWeaponToPed(e, d.weapon, 200, false, false) end
     Entity(e).state:set('pdMission', { sid = self.id, kind = kind, i = i, relation = d.relation }, true)
     self.ents[kind][i] = e
+    -- (made after an alarm went up within earshot of where it stands: aggroed from the start)
+    if kind == 'peds' then
+        local here = GetEntityCoords(e)
+        for _, at in ipairs(self.alarms or {}) do
+            if #(here - at) <= 100.0 then Entity(e).state:set('pdAggro', true, true) break end
+        end
+    end
     self:broadcast()
 end
 
@@ -430,6 +437,46 @@ function Session:snapshot(src)
              attempt = self.attempt or 1, bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
+--- The alarm, ped by ped as theirs (PROCESS_FMMC_PED_AGGROED: iPedAggroedBitset, each ped from what it perceives,
+--- not one alarm for the run): the mission peds within earshot of `pos` are aggroed, and from each of them those
+--- within earshot of it in turn (a camp goes up together, a police station across the city doesn't: found
+--- 2026-11-24, a bot's shot at the Station's docks set Mission Row's cops on the crew 3 km away). Each one aggroed
+--- carries the replicated state bag pdAggro (client/peds.lua, server/brain.lua and bots.lua read it); self.aggro
+--- stays as "an alarm is up somewhere" for what their code keeps per run (aggro-fail spawns). Returns how many
+--- were newly aggroed.
+local AGGRO_HEAR = 100.0
+function Session:raiseAlarm(pos, why)
+    local todo, n = { pos }, 0
+    local fresh = {}
+    while #todo > 0 do
+        local at = table.remove(todo)
+        for _, e in pairs(self.ents.peds) do
+            if DoesEntityExist(e) and GetEntityHealth(e) > 0 and not Entity(e).state.pdAggro then
+                local p = GetEntityCoords(e)
+                if #(p - at) <= AGGRO_HEAR then
+                    Entity(e).state:set('pdAggro', true, true)
+                    todo[#todo + 1], n = p, n + 1
+                    fresh[#fresh + 1] = p
+                end
+            end
+        end
+    end
+    if n > 0 then
+        self.alarms = self.alarms or {}
+        for _, p in ipairs(fresh) do self.alarms[#self.alarms + 1] = p end
+        if not self.aggro then self:log('the alarm is up (%s)', why) end
+        self.aggro = true
+        self:log('%d peds aggroed (%s)', n, why)
+        self:broadcast()
+    end
+    return n
+end
+
+--- Has the alarm reached this ped?
+function Session.aggroed(ped)
+    return ped and ped ~= 0 and DoesEntityExist(ped) and Entity(ped).state.pdAggro == true
+end
+
 --- Tell every member the run's state (coalesced to one send a tick).
 function Session:broadcast()
     if self.sendQueued then return end
@@ -537,7 +584,7 @@ function Session:retry(src, again)
     self.released = { peds = {}, vehicles = {}, objects = {} }
     self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
     self.deaths = { all = 0, team = {} }
-    self.broken, self.worked, self.workBy, self.aggro, self.alive = nil, nil, nil, nil, nil
+    self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
     self.brain, self.skipRules, self.opened = nil, nil, nil
     local cp = self.checkpoint or 0
