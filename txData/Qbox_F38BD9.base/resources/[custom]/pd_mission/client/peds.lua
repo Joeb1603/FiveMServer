@@ -33,7 +33,30 @@ local COMBAT_RANGE = 299.0
 local ACCURACY = { [0] = { 25, 1 }, [1] = { 40, 2 }, [2] = { 15, 0 }, [3] = { 5, 0 }, [4] = { 60, 2 }, [5] = { 100, 2 } }
 local DIFFICULTY = { easy = 0.8, normal = 1.0, hard = 1.5 }
 
+--- Their SET_UP_FMMC_PED_RC's per-ped protections (build.py: noCrits, playerDamageOnly, proofs), by whichever game
+--- owns the ped, once per owner (found 2026-11-26: without them the Prison Break finale's Rashkovsky, who has no
+--- critical hits and is explosion, collision and melee proof in their file, died in the yard in about one bots' run in
+--- three, shot in the first NOOSE wave).
+local guarded = {}
+local function guardPed(ped, d)
+    -- (by its network id too: a handle is reused once its ped is gone)
+    local net = NetworkGetNetworkIdFromEntity(ped)
+    if not d or guarded[ped] == net then return end
+    guarded[ped] = net
+    if d.noCrits then
+        SetPedSuffersCriticalHits(ped, false)
+        SetRagdollBlockingFlags(ped, 1)                 -- RBF_BULLET_IMPACT
+    end
+    if d.playerDamageOnly then SetEntityOnlyDamagedByPlayer(ped, true) end
+    local pr = d.proofs
+    if pr then
+        SetEntityProofs(ped, pr.bullet == true, pr.flame == true, pr.explosion == true, pr.collision == true,
+                        pr.melee == true, pr.steam == true, false, pr.smoke == true)
+    end
+end
+
 local function setupPed(ped, d)
+    guardPed(ped, d)
     if not d or Entity(ped).state.pdMissionSetup then return end
     local diff = DIFFICULTY[M.state and M.state.difficulty or 'normal'] or 1.0
     local health = math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))

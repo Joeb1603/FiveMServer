@@ -450,13 +450,30 @@ local function jumpMembers(s, mocap)
     return out
 end
 
+--- Is a ped aboard the plane still wanted by some team's current rule (one not yet looked at this tick)?
+local function wantedAboard(s, plane)
+    local wanted = {}
+    for tt = 0, s.mission.teamCount - 1 do
+        for _, ob in ipairs(Rules.objectivesFor(s, tt)) do
+            if ob.kind == 'peds' and not ob.done then wanted[ob.i] = true end
+        end
+    end
+    for seat = -1, 8 do
+        local p = GetPedInVehicleSeat(plane, seat)
+        local info = p ~= 0 and Entity(p).state.pdMission
+        if info and info.kind == 'peds' and wanted[info.i] then return true end
+    end
+    return false
+end
+
 --- The plane's going, once its jumpers are out: the released peds still in it go with it.
 local function jumpCleanup(s, mocap, since)
     local i, plane = jumpPlane(s, mocap)
     if not plane then return end
     local actors = {}
     for _, m in ipairs(s:actors()) do actors[m.ped] = true end
-    local waiting = false
+    -- (and while a team's rule still wants a ped aboard, as the jump's start does: mocapRule)
+    local waiting = wantedAboard(s, plane)
     for seat = -1, 8 do
         local p = GetPedInVehicleSeat(plane, seat)
         if p ~= 0 and (IsPedAPlayer(p) or actors[p]) then waiting = true end
@@ -483,6 +500,14 @@ local function mocapRule(s, t, r, mocap, members)
     if not run then
         if jump then
             local _, plane = jumpPlane(s, mocap)
+            -- Not before every team's rule that wants a ped aboard has passed, up to JUMP_WAIT_MS (found 2026-11-26,
+            -- a bots' run: team 2's "Collect Rashkovsky" to the jump zone passed and the jump began before team 0's
+            -- same rule was looked at; the jump took him out of the plane with no parachute and the run failed on him).
+            if plane and wantedAboard(s, plane) then
+                s.jumpHeldAt = s.jumpHeldAt or GetGameTimer()
+                if GetGameTimer() - s.jumpHeldAt < JUMP_WAIT_MS then return false end
+            end
+            s.jumpHeldAt = nil
             if plane then FreezeEntityPosition(plane, true) end
         end
         local order, players = mocapOrder(s, mocap, members)
@@ -1050,7 +1075,18 @@ local function failChecks(s)
                     if s:teamPlayed(t) then
                         local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
                         if pri and pri < Mission.MAX_RULES and logic ~= L.KILL then
-                            s:log('%s %d (needed for rule %d) was destroyed', kind, i, pri)
+                            -- (and by what, for a ped: as a bot's death is logged)
+                            local e = s:entity(kind, i)
+                            local by = ''
+                            if kind == 'peds' and e and DoesEntityExist(e) then
+                                local src, how = GetPedSourceOfDeath(e), GetPedCauseOfDeath(e)
+                                local info = src ~= 0 and DoesEntityExist(src) and Entity(src).state.pdMission
+                                by = (': killed by %s, weapon %d, at %s'):format(src == 0 and 'nothing known'
+                                    or IsPedAPlayer(src) and 'a player' or info and ('mission %s %s'):format(info.kind, tostring(info.i))
+                                    or ('model %d (type %d)'):format(GetEntityModel(src), GetEntityType(src)), how,
+                                    (function(c) return ('%.0f,%.0f,%.0f'):format(c.x, c.y, c.z) end)(GetEntityCoords(e)))
+                            end
+                            s:log('%s %d (needed for rule %d) was destroyed%s', kind, i, pri, by)
                             return LOST[kind]
                         end
                     end

@@ -43,9 +43,11 @@ local st = {}                           -- ped -> what this client has done with
 local walked = {}                       -- ped -> { to, best, at }: its walk's progress, kept across new intents
 local wedged = {}                       -- vehicle -> { from, n }: back-offs that got it nowhere, kept likewise
 local grounded                          -- (below)
+local kit, fallBack                     -- (below)
 
 --- Where no player sees the bot (a dev watcher of a bots-alone run is no player: client/watch.lua), so it may be
 --- put somewhere instead of walked or driven there.
+local WET_PUT_IN_MS = 45000         -- in the water this long on its way to a vehicle: put in it
 local ENTER_STUCK_MS = 20000        -- close to a vehicle and not in it this long, unseen: put in (A.enter)
 local function unseen(ped)
     return IsEntityOnScreen(ped) ~= 1 or (M.state and M.state.watch) and true or false
@@ -79,6 +81,7 @@ end
 -- ---- set up and dressed -----------------------------------------------------------------------------------------
 
 local ARMOUR_AFTER_MS = 8000
+local BOT_HEALTH = 400
 
 local function setup(ped, bag)
     SetPedRelationshipGroupHash(ped, CREW)
@@ -100,6 +103,21 @@ local function setup(ped, bag)
     SetPedCombatAttributes(ped, 34, true)          -- CA_CAN_USE_PEEKING_VARIATIONS
     SetPedCombatAttributes(ped, 44, true)          -- CA_SWITCH_TO_DEFENSIVE_IF_IN_COVER
     SetPedCombatAttributes(ped, 50, false)         -- CA_CAN_CHARGE (their names: commands_ped.sch COMBAT_ATTRIBUTE)
+    -- Ours, 2026-11-26 (Joe: bots that fight smart, from cover; the Prison Break finale's NOOSE yard killed all three
+    -- bots-alone runs): no leaving cover to advance, flank or chase, the gun kept up when hit, the best gun out.
+    SetPedCombatAttributes(ped, 21, false)         -- CA_CAN_CHASE_TARGET_ON_FOOT
+    SetPedCombatAttributes(ped, 26, true)          -- CA_DISABLE_ENTRY_REACTIONS
+    SetPedCombatAttributes(ped, 28, false)         -- CA_CAN_USE_FRUSTRATED_ADVANCE
+    SetPedCombatAttributes(ped, 29, true)          -- CA_MOVE_TO_LOCATION_BEFORE_COVER_SEARCH (falling back: below)
+    SetPedCombatAttributes(ped, 31, true)          -- CA_MAINTAIN_MIN_DISTANCE_TO_TARGET
+    SetPedCombatAttributes(ped, 38, true)          -- CA_DISABLE_BULLET_REACTIONS
+    SetPedCombatAttributes(ped, 42, false)         -- CA_CAN_FLANK
+    SetPedCombatAttributes(ped, 43, false)         -- CA_SWITCH_TO_ADVANCE_IF_CANT_FIND_COVER
+    SetPedCombatAttributes(ped, 54, true)          -- CA_ALWAYS_EQUIP_BEST_WEAPON
+    -- Not knocked down by bullets, blows or bumps (found 2026-11-26: bots ragdolled under fire for 10 s and more, shot
+    -- on the ground); a fall, a blast, fire or a car still does (RAGDOLL_BLOCKING_FLAGS: bullet 1, player impact 16,
+    -- melee 128, rubber bullet 256, water jet 1024, the bumps 8192 16384 32768).
+    SetRagdollBlockingFlags(ped, 58769)
     SetPedAccuracy(ped, ACCURACY[bag.difficulty] or ACCURACY.normal)
     SetPedSuffersCriticalHits(ped, false)          -- no one-shot head kills: a crew member, not a target
     SetPedDropsWeaponsWhenDead(ped, false)
@@ -115,11 +133,13 @@ local function setup(ped, bag)
     SetEntityLoadCollisionFlag(ped, true)          -- the map's collision streamed around it, wherever it is
     SetPedHearingRange(ped, 80.0)
     SetPedSeeingRange(ped, 80.0)
-    -- Health and armour once, by the first client to own this ped (a later owner leaves them as they are).
+    -- Health once, by the first client to own this ped (a later owner leaves it as it is): a little more than a
+    -- top-rank Online player's 328 (Joe, 2026-11-26: "slightly hardier"). No armour: it puts its own on from its
+    -- kit (kit(), below), as a player does.
     if not Entity(ped).state.pdBotArmed then
-        SetEntityMaxHealth(ped, 300)
-        SetEntityHealth(ped, 300)
-        SetPedArmour(ped, 100)
+        SetEntityMaxHealth(ped, BOT_HEALTH)
+        SetEntityHealth(ped, BOT_HEALTH)
+        SetPedArmour(ped, 0)
         Entity(ped).state:set('pdBotArmed', true, true)
     end
 end
@@ -228,7 +248,9 @@ end
 -- The server's seating (Auto's simulated boarding, server/bots.lua autoSeat): done by the ped's owner in a seat it
 -- sees free, tried for 5 s. (Found 2026-11-25: the server's own SET_PED_INTO_VEHICLE with "any seat" stood
 -- Rashkovsky beside the Velum instead, the rule took him as aboard, and the plane ran him over taking off.)
-RegisterNetEvent('pd_mission:client:seat', function(pedNet, vehNet)
+-- `driver`: the driver's seat when it is free (found 2026-11-26: Auto seated the finale's bot pilot in the Velum's
+-- first passenger seat; hopped off-screen the plane went on, and let go with nobody at the controls it fell).
+RegisterNetEvent('pd_mission:client:seat', function(pedNet, vehNet, driver)
     CreateThread(function()
         local til = GetGameTimer() + 5000
         while GetGameTimer() < til do
@@ -236,7 +258,7 @@ RegisterNetEvent('pd_mission:client:seat', function(pedNet, vehNet)
             if not ped or not veh then return end
             if GetVehiclePedIsIn(ped, false) == veh then return end
             if NetworkHasControlOfEntity(ped) then
-                local seat = freeSeat(veh)
+                local seat = driver and IsVehicleSeatFree(veh, -1) and -1 or freeSeat(veh)
                 if not seat then return end
                 ClearPedTasksImmediately(ped)
                 SetPedIntoVehicle(ped, veh, seat)
@@ -323,7 +345,9 @@ local function enter(ped, veh, driver, x)
         x.enterTries = x.issued == key and (x.enterTries or 0) + 1 or 0
         -- The warp tried as well and it is still out (found 2026-11-24: a bots' run, both crew on "enter" 7 m from
         -- the Kuruma on the car park's top deck, each try ending at once, warps too, for ten minutes): put in.
-        if x.enterTries >= 5 and #(GetEntityCoords(ped) - GetEntityCoords(veh)) < 30.0 then
+        -- (or out of sight, however far: found 2026-11-26, after the Prison Break finale's jump Crew 3 landed on the
+        -- cliffs 220 m above the Buzzard on the beach, every try to get in ending at once, for minutes)
+        if x.enterTries >= 5 and (#(GetEntityCoords(ped) - GetEntityCoords(veh)) < 30.0 or unseen(ped)) then
             SetPedIntoVehicle(ped, veh, seat)
             x.issued = nil
             return false
@@ -625,16 +649,27 @@ function A.enter(ped, it, x)
     -- from the crew car on "enter" for 100 s and drowned).
     local here = GetEntityCoords(ped)
     if not IsPedInAnyVehicle(ped, false) and inWater(here) then
-        if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
-            local dry = dryLand(here, GetEntityCoords(veh))
-            if dry then
-                unstick(x)
-                TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
-                x.issued, x.leg = 'ashore', nil
+        -- (out at sea with no dry land in reach: towards the vehicle, and after WET_PUT_IN_MS in the water put in it;
+        -- found 2026-11-26, after the Prison Break finale's jump Crew 1 came down in the sea off the beach and trod
+        -- water for minutes, drowning, its snacks keeping it alive till they ran out)
+        x.wetSince = x.wetSince or now()
+        if now() - x.wetSince > WET_PUT_IN_MS then
+            local seat = (it.driver and driver == 0) and -1 or freeSeat(veh)
+            if seat then
+                SetPedIntoVehicle(ped, veh, seat)
+                x.wetSince = nil
+                return
             end
+        end
+        if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
+            local dry = dryLand(here, GetEntityCoords(veh)) or GetEntityCoords(veh)
+            unstick(x)
+            TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
+            x.issued, x.leg = 'ashore', nil
         end
         return
     end
+    x.wetSince = nil
     if x.issued == 'ashore' then x.issued = nil end
     -- Close by and still not in after ENTER_STUCK_MS, with no player to see: put in (as the walk's watchdog).
     x.enterFor = x.enterFor == it.veh and x.enterFor or it.veh
@@ -937,12 +972,14 @@ function A.fight(ped, it, x)
                 x.issued = 'closing'
                 return
             end
-            SetPedSphereDefensiveArea(ped, here.x, here.y, here.z, 12.0, false, false)
+            local hold = x.backAt or here       -- (falling back: fallBack())
+            SetPedSphereDefensiveArea(ped, hold.x, hold.y, hold.z, x.backAt and 8.0 or 12.0, false, false)
             -- Among enemies, GTA's own choice of whom to shoot (those it can see), the server's target only placing
             -- the bot (found 2026-11-22: all three bots on one Vago in a car 60 m off with no line to him, two
             -- firing a shot every few seconds, the third not in combat at all). A target it doesn't hate (one to
             -- kill that isn't an enemy) is fought on its own.
-            if GetRelationshipBetweenPeds(ped, e) == 5 then
+            -- (one shot first, a threat to a friend the crew looks after: it.focus, server/bots.lua wardOf)
+            if GetRelationshipBetweenPeds(ped, e) == 5 and not it.focus then
                 TaskCombatHatedTargetsAroundPed(ped, FIGHT_RANGE, 0)
             else
                 TaskCombatPed(ped, e, 0, 16)
@@ -1238,8 +1275,18 @@ function grounded(ped, x, it)
                         -- roof, and the Velum was held 46 m over the drop-off inside it, no player near, for good)
                         or how == 'air' and p.z - to.z > math.max(stopAt, 3.0))
     local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and off
+    -- What is held changes with the bot getting in or out (found 2026-11-26: Auto seated the finale's pilot in the
+    -- Velum while the bot was held on foot; the hops then moved a plane nobody had frozen, it fell between them and
+    -- hit the ground 60 s after take-off): the old one let go, the new one held.
+    if x.held and x.held ~= e then
+        if DoesEntityExist(x.held) and NetworkHasControlOfEntity(x.held) then FreezeEntityPosition(x.held, false) end
+        x.held = nil
+    end
     if far or not HasCollisionLoadedAroundEntity(e) then
-        if not x.held and NetworkHasControlOfEntity(e) then
+        -- (frozen again every tick: found 2026-11-26, client/peds.lua's settling lets a new mission vehicle go once
+        -- somebody is aboard, and with Auto seating the pilot that came just after the hold had frozen the Velum; the
+        -- hops then moved a plane nobody held, it fell between them and hit the ground a minute after take-off)
+        if NetworkHasControlOfEntity(e) and (not x.held or IsEntityPositionFrozen(e) ~= 1) then
             FreezeEntityPosition(e, true)
             x.held = e
         end
@@ -1306,9 +1353,39 @@ function grounded(ped, x, it)
             -- run of the Prison Break finale: hopped off-screen towards Sandy Shores, the Velum was let go 60 m over
             -- the city as the watcher's camera came near, with no speed, and fell; the run failed on it).
             if IsEntityAVehicle(x.held) and M.aircraft(x.held) == 'plane' and GetEntityHeightAboveGround(x.held) > 10.0 then
-                SetVehicleEngineOn(x.held, true, true, false)
-                ControlLandingGear(x.held, 3)
-                SetVehicleForwardSpeed(x.held, PLANE_LET_GO_SPEED)
+                -- (its pilot at the controls first, if it sat elsewhere with the seat free: Auto's seating)
+                if it and it.act == 'drive' and GetPedInVehicleSeat(x.held, -1) == 0 and GetVehiclePedIsIn(ped, false) == x.held then
+                    SetPedIntoVehicle(ped, x.held, -1)
+                end
+                -- Near a goal on the ground (a runway to land on): set down there, still, not flown on (found
+                -- 2026-11-26: hopped to Sandy Shores' runway, the Velum was let go 25 m over it at 50 m/s, flew past,
+                -- was held and hopped back, over and over, until it hit the ground and killed its pilot).
+                local hp = GetEntityCoords(x.held)
+                local goal = it and it.to and vec(it.to)
+                local okG, gzG = false, 0.0
+                if goal and flat(hp, goal) < 300.0 then
+                    local okT, gzT = GetGroundZFor_3dCoord(goal.x, goal.y, goal.z + 5.0, false)
+                    if okT and math.abs(goal.z - gzT) < 15.0 then okG, gzG = GetGroundZFor_3dCoord(hp.x, hp.y, hp.z, false) end
+                    -- (only on dry ground: never on the sea bed off LSIA's runway)
+                    if okG then
+                        local wet, wz = GetWaterHeight(hp.x, hp.y, gzG + 2.0)
+                        if wet and wz > gzG then okG = false end
+                    end
+                end
+                if okG then
+                    -- (its pilot's last flight task gone and the engine off: found the same day, set down like this the
+                    -- Velum was pushed on to 27 m/s by the plane task still running, on its belly, and crashed)
+                    ClearPedTasks(ped)
+                    SetVehicleEngineOn(x.held, false, true, true)
+                    SetEntityCoords(x.held, hp.x, hp.y, gzG + 1.0, false, false, false, false)
+                    ControlLandingGear(x.held, 2)
+                    SetVehicleOnGroundProperly(x.held)
+                    SetEntityVelocity(x.held, 0.0, 0.0, 0.0)
+                else
+                    SetVehicleEngineOn(x.held, true, true, false)
+                    ControlLandingGear(x.held, 3)
+                    SetVehicleForwardSpeed(x.held, PLANE_LET_GO_SPEED)
+                end
             end
         end
         x.held, x.issued, x.phase = nil, nil, nil
@@ -1326,6 +1403,95 @@ local function reset(x)
     for k, v in pairs(keep) do x[k] = v end
 end
 
+-- ---- its kit, and falling back ------------------------------------------------------------------------------------
+
+local KIT_EVERY_MS = 1500           -- one item at a time, as quick as a player at the weapon wheel
+local KIT_CALM_MS = 3000            -- calm this long: armour topped up and health snacked back, ready for the next
+local ARMOUR_LOW = 25               -- in a fight: a new armour once it's down to this
+local HURT = 0.5                    -- in a fight: a snack below this share of its health
+local FALL_BACK_AT, FALL_BACK_TIL = 0.35, 0.7   -- (share of health: falls back below the one, back up past the other)
+local FALL_BACK_BY = 15.0
+
+--- Its body armour and snacks (server/bots.lua KIT): asked of the server, which keeps the count.
+kit = function(ped, x, bag)
+    if not NetworkHasControlOfEntity(ped) or now() < (x.kitAt or 0) then return end
+    local left = Entity(ped).state.pdBotKit
+    if not left or not bag.id then return end
+    local hp, maxHp, ar = GetEntityHealth(ped), GetEntityMaxHealth(ped), GetPedArmour(ped)
+    if hp <= 0 then return end
+    local life = (hp - 100) / math.max(maxHp - 100, 1)
+    local calm = x.calmSince and now() - x.calmSince > KIT_CALM_MS
+    local what, gap
+    if (left.armour or 0) > 0 and ar < (calm and 100 or ARMOUR_LOW) then
+        what, gap = 'armour', 100 - ar
+    -- (no snacks in the water: drowning outruns them; found 2026-11-26, a bot treading water ate all 70)
+    elseif (left.food or 0) > 0 and ((calm and maxHp - hp >= 10) or life < HURT) and GetEntitySubmergedLevel(ped) < 0.5 then
+        what, gap = 'food', maxHp - hp
+    end
+    if what then
+        TriggerServerEvent('pd_mission:server:botKit', bag.id, what, gap)
+        x.kitAt = now() + KIT_EVERY_MS
+    end
+end
+
+RegisterNetEvent('pd_mission:client:botKit', function(net, what, worth)
+    local ped = entityOf(net)
+    if not ped or not NetworkHasControlOfEntity(ped) or IsPedDeadOrDying(ped, true) then return end
+    if what == 'armour' then
+        SetPedArmour(ped, math.min(100, GetPedArmour(ped) + worth))
+    elseif what == 'food' then
+        SetEntityHealth(ped, math.min(GetEntityMaxHealth(ped), GetEntityHealth(ped) + worth))
+    end
+end)
+
+--- The nearest armed enemy to the ped: what threatens the crew, or its fight's target.
+local function nearestEnemy(ped)
+    local p = GetEntityCoords(ped)
+    local best, bestD
+    local it = Entity(ped).state.pdBotIntent
+    local list = { table.unpack(threats) }
+    local t = it and it.act == 'fight' and entityOf(it.target)
+    if t and IsEntityAPed(t) then list[#list + 1] = t end
+    for _, e in ipairs(list) do
+        local d = #(GetEntityCoords(e) - p)
+        if not IsPedDeadOrDying(e, true) and (not bestD or d < bestD) then best, bestD = e, d end
+    end
+    return best
+end
+
+--- Badly hurt in a fight, it falls back from the nearest enemy to cover behind it (its defensive area moved back:
+--- the combat task goes there before it looks for cover, CA_MOVE_TO_LOCATION_BEFORE_COVER_SEARCH) and comes forward
+--- again once healed, as a player backs off to eat (found 2026-11-26: bots stood their ground at the prison gate down
+--- to their last health).
+fallBack = function(ped, x)
+    if not NetworkHasControlOfEntity(ped) then return end
+    local inFight = x.fighting or x.issued == 'fight'
+    local hp, maxHp = GetEntityHealth(ped), GetEntityMaxHealth(ped)
+    local life = (hp - 100) / math.max(maxHp - 100, 1)
+    if x.fellBack and (not inFight or life > FALL_BACK_TIL) then
+        local here = GetEntityCoords(ped)
+        if inFight then
+            SetPedSphereDefensiveArea(ped, here.x, here.y, here.z, 12.0, false, false)
+        else
+            RemovePedDefensiveArea(ped, false)
+        end
+        x.fellBack, x.backAt = nil, nil
+    elseif inFight and not x.fellBack and life < FALL_BACK_AT and GetVehiclePedIsIn(ped, false) == 0 then
+        local e = nearestEnemy(ped)
+        if not e then return end
+        local here, there = GetEntityCoords(ped), GetEntityCoords(e)
+        local away = here - there
+        away = vector3(away.x, away.y, 0.0)
+        local len = #away
+        if len < 0.1 then return end
+        local back = here + away / len * FALL_BACK_BY
+        local ok, gz = GetGroundZFor_3dCoord(back.x, back.y, back.z + 5.0, false)
+        x.backAt = vector3(back.x, back.y, ok and gz or here.z)
+        SetPedSphereDefensiveArea(ped, x.backAt.x, x.backAt.y, x.backAt.z, 8.0, false, false)
+        x.fellBack = now()
+    end
+end
+
 local function body(ped, bag)
     local x = st[ped]
     if not x then
@@ -1338,22 +1504,21 @@ local function body(ped, bag)
         dressed[ped] = nil
     end
     dress(ped, bag.look)
-    -- Ours: armour back up between fights, 8 s after the last (a player in Online buys armour and eats snacks).
+    -- In a fight or calm: its kit used as a player uses theirs, and falling back to heal when badly hurt.
     if IsPedInCombat(ped, 0) or IsPedShooting(ped) or HasEntityBeenDamagedByAnyPed(ped) then
         x.calmSince = nil
         ClearEntityLastDamageEntity(ped)
     else
         x.calmSince = x.calmSince or now()
-        if now() - x.calmSince > ARMOUR_AFTER_MS and GetPedArmour(ped) < 100 then
-            SetPedArmour(ped, math.min(100, GetPedArmour(ped) + 5))
-        end
-        -- (and health, as a player's snacks between waves: found 2026-11-22, the Plane setup's ground team went into
-        -- the last reinforcements at a third of their health)
+        -- (health comes back by itself to half, as a player's does in Online; snacks for the rest)
         local hp, maxHp = GetEntityHealth(ped), GetEntityMaxHealth(ped)
-        if now() - x.calmSince > ARMOUR_AFTER_MS and hp > 0 and hp < maxHp and NetworkHasControlOfEntity(ped) then
-            SetEntityHealth(ped, math.min(maxHp, hp + 5))
+        local half = 100 + (maxHp - 100) // 2
+        if now() - x.calmSince > ARMOUR_AFTER_MS and hp > 0 and hp < half and NetworkHasControlOfEntity(ped) then
+            SetEntityHealth(ped, math.min(half, hp + 5))
         end
     end
+    kit(ped, x, bag)
+    fallBack(ped, x)
     local it = Entity(ped).state.pdBotIntent
     -- Out of a car that is going under, as a player gets out (found 2026-11-22: the crew car went into the Alamo Sea
     -- and the three bots in it drowned in their seats).
@@ -1363,6 +1528,20 @@ local function body(ped, bag)
             TaskLeaveVehicle(ped, inVeh, 4160)          -- (out at once, the door left open)
             x.bailed, x.issued = inVeh, nil
             -- (the server's brain takes it for wrecked: no bot is sent back into it)
+            if NetworkHasControlOfEntity(inVeh) then Entity(inVeh).state:set('pdSunk', true, true) end
+        end
+        return
+    end
+    -- Out of a car about to blow up, as a player bails out of one: on fire, its engine dead or its tank holed, on the
+    -- ground (found 2026-11-26: two bots of the finale's ground team died together in one blast at Sandy Shores
+    -- Airfield, the sheriffs having shot up the crew car they sat in).
+    if inVeh ~= 0 and not IsEntityInAir(inVeh) and GetVehicleClass(inVeh) ~= 14 and GetVehicleClass(inVeh) ~= 15
+       and GetVehicleClass(inVeh) ~= 16 and (IsEntityOnFire(inVeh) or GetVehicleEngineHealth(inVeh) < 0.0
+       or GetVehiclePetrolTankHealth(inVeh) < 650.0) then
+        if x.bailed ~= inVeh or now() - (x.bailedAt or 0) > 5000 then
+            TaskLeaveVehicle(ped, inVeh, 4160)
+            x.bailed, x.bailedAt, x.issued = inVeh, now(), nil
+            -- (the server's brain takes it for wrecked, as a sunk one: no bot is sent back into it)
             if NetworkHasControlOfEntity(inVeh) then Entity(inVeh).state:set('pdSunk', true, true) end
         end
         return
@@ -1405,7 +1584,7 @@ local function body(ped, bag)
     if not grounded(ped, x, it) then return end
     if not it then return end
     if x.seq ~= it.seq then
-        if x.issued == 'fight' then RemovePedDefensiveArea(ped, false) end
+        if x.issued == 'fight' or x.fighting or x.fellBack then RemovePedDefensiveArea(ped, false) end
         reset(x)
         x.seq = it.seq
         if it.act ~= 'work' and it.act ~= 'photo' and it.act ~= 'hack' and it.act ~= 'mask' then
@@ -1419,6 +1598,12 @@ local function body(ped, bag)
     if it.combat and COMBAT_OK[it.act] and not driving and threatNear(ped) then
         if not x.fighting then
             weaponFor(ped)
+            -- (held about where it was, in the cover there, not drawn out after them; on foot only: a passenger
+            -- shoots from its seat)
+            if veh == 0 then
+                local here = GetEntityCoords(ped)
+                SetPedSphereDefensiveArea(ped, here.x, here.y, here.z, 12.0, false, false)
+            end
             TaskCombatHatedTargetsAroundPed(ped, THREAT_RANGE, 0)
             x.fighting, x.calmAt = true, nil
         end
@@ -1427,7 +1612,8 @@ local function body(ped, bag)
     if x.fighting then
         x.calmAt = x.calmAt or now()
         if now() - x.calmAt < 3000 then return end
-        x.fighting, x.calmAt, x.issued = nil, nil, nil
+        x.fighting, x.calmAt, x.issued, x.fellBack, x.backAt = nil, nil, nil, nil, nil
+        RemovePedDefensiveArea(ped, false)
         ClearPedTasks(ped)
     end
     if it.act ~= 'shoot' and it.act ~= 'fight' and it.act ~= 'crowd' then holster(ped) end
@@ -1611,7 +1797,9 @@ exports('devBots', function()
                     held = x and x.held ~= nil, onScreen = ped and IsEntityOnScreen(ped) == 1,
                     camDist = ped and #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)),
                     hopStill = x and x.hopStill and now() - x.hopStill or nil,
-                    pos = ped and GetEntityCoords(ped), collision = ped and HasCollisionLoadedAroundEntity(ped) == 1 }
+                    pos = ped and GetEntityCoords(ped), collision = ped and HasCollisionLoadedAroundEntity(ped) == 1,
+                    hp = ped and GetEntityHealth(ped), armour = ped and GetPedArmour(ped),
+                    kit = ped and Entity(ped).state.pdBotKit, fellBack = x and x.fellBack ~= nil }
     end
     out.enter = enterLog
     return out

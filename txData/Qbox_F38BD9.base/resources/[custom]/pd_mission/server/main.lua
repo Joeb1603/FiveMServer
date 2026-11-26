@@ -141,6 +141,11 @@ RegisterNetEvent('pd_mission:server:lockShot', function(i, bot)
     if s and s.phase == 'running' then Rules.lockShot(s, source, i, tonumber(bot)) end
 end)
 
+RegisterNetEvent('pd_mission:server:botKit', function(id, what, gap)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' and tonumber(id) then Bots.useKit(s, source, tonumber(id), what, gap) end
+end)
+
 RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end

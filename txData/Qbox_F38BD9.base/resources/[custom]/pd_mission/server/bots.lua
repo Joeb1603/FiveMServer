@@ -135,6 +135,72 @@ local function waitFor(e)
     return DoesEntityExist(e)
 end
 
+-- ---- what they carry ---------------------------------------------------------------------------------------------
+
+-- A bot carries what a fully stocked Online player carries, and uses it as a player does from the weapon wheel, in a
+-- fight too (client/bots.lua kit()): body armour, ten of each of the five kinds, worth 20/40/60/80/100 % of full
+-- armour (net_common_functions.sch, the wheel's armour; ten a kind at most, Transition_Common.sch), and snacks for
+-- health (MP_globals_ambience_definitions.sch INV_*_MAX and INV_*_HEALTH: P's & Q's 30 of 10, EgoChaser 15 of 20,
+-- Meteorite 5 of 50, eCola and Sprunk 10 of 35). It lasts the run: a death or a retry gives none of it back, and a
+-- bot comes back from a death with no armour on, as a player does. Each kind: { worth, how many }.
+local KIT = {
+    armour = { { 20, 10 }, { 40, 10 }, { 60, 10 }, { 80, 10 }, { 100, 10 } },
+    food = { { 10, 30 }, { 20, 15 }, { 50, 5 }, { 35, 10 }, { 35, 10 } },
+}
+
+local function newKit()
+    local k = {}
+    for what, items in pairs(KIT) do
+        k[what] = {}
+        for i, it in ipairs(items) do k[what][i] = it[2] end
+    end
+    return k
+end
+
+--- How many items of each are left (the ped's state bag pdBotKit: its body asks only while there are some).
+local function kitLeft(b)
+    local out = {}
+    for what, counts in pairs(b.kit or {}) do
+        local n = 0
+        for _, c in ipairs(counts) do n = n + c end
+        out[what] = n
+    end
+    return out
+end
+
+--- The item a player takes for a gap of `gap`: the smallest that fills it, else the biggest there is.
+local function kitPick(b, what, gap)
+    local best
+    for i, it in ipairs(KIT[what]) do
+        if b.kit[what][i] > 0 then
+            local v, bv = it[1], best and KIT[what][best][1]
+            if not best or (v >= gap and (bv < gap or v < bv)) or (v < gap and bv < gap and v > bv) then best = i end
+        end
+    end
+    return best
+end
+
+local function useKit(b, what, gap)
+    local i = b.kit and KIT[what] and kitPick(b, what, gap)
+    if not i then return nil end
+    b.kit[what][i] = b.kit[what][i] - 1
+    if b.ped and DoesEntityExist(b.ped) then Entity(b.ped).state:set('pdBotKit', kitLeft(b), true) end
+    return KIT[what][i][1]
+end
+
+--- A bot's body asks to use an item (client/bots.lua kit()): only the client that owns its ped, for a bot alive.
+function Bots.useKit(s, src, id, what, gap)
+    local b = s.bots and s.bots[id]
+    gap = tonumber(gap) or 0
+    if not b or b.dead or not alive(b.ped) or not KIT[what] or gap <= 0 then return end
+    if NetworkGetEntityOwner(b.ped) ~= src then return end
+    local worth = useKit(b, what, gap)
+    if not worth then return end
+    local left = kitLeft(b)
+    s:log('bot %d used %s worth %d (%d armour, %d food left)', b.id, what, worth, left.armour or 0, left.food or 0)
+    TriggerClientEvent('pd_mission:client:botKit', src, NetworkGetNetworkIdFromEntity(b.ped), what, worth)
+end
+
 --- The bot's ped, made at `at` (vec4), in the run's bucket.
 function Bots.spawn(s, b, at)
     if b.ped and DoesEntityExist(b.ped) then DeleteEntity(b.ped) end
@@ -154,6 +220,7 @@ function Bots.spawn(s, b, at)
     Entity(ped).state:set('pdMission', { sid = s.id, kind = 'bots', i = b.id }, true)
     Entity(ped).state:set('pdBot', { sid = s.id, id = b.id, team = b.team, name = b.name, look = b.look,
                                      difficulty = s.difficulty }, true)
+    Entity(ped).state:set('pdBotKit', kitLeft(b), true)
     b.intentKey = nil
     s:broadcast()
 end
@@ -164,6 +231,7 @@ local function made(seed, n)
     local b = { n = n, name = NAMES[n] or ('Crew %d'):format(n), rng = (math.floor(seed) % 1000003 * 7919 + n * 104729) % 2147483648 }
     b.sex = rand(b, 0, 1) < 0.25 and 'f' or 'm'
     b.look = look(b)
+    b.kit = newKit()
     return b
 end
 
@@ -236,15 +304,15 @@ local function respawnPoint(s, b, near)
     return Session.startPoint(s, b.team, 0)
 end
 
-function Bots.died(s, b)
+function Bots.died(s, b, why)
     if b.dead then return end
     b.deadAt = GetGameTimer()
     local at = b.ped and DoesEntityExist(b.ped) and GetEntityCoords(b.ped)
     -- What killed it, for the log (as a player's death says: client/main.lua killer()).
     local by, how = 0, 0
     if b.ped and DoesEntityExist(b.ped) then by, how = GetPedSourceOfDeath(b.ped), GetPedCauseOfDeath(b.ped) end
-    local who = 'nothing known'
-    if by ~= 0 and DoesEntityExist(by) then
+    local who = why or 'nothing known'
+    if not why and by ~= 0 and DoesEntityExist(by) then
         local info = Entity(by).state.pdMission
         who = IsPedAPlayer(by) and 'a player' or info and ('mission %s %s'):format(info.kind, tostring(info.i))
               or ('model %d (type %d)'):format(GetEntityModel(by), GetEntityType(by))
@@ -709,6 +777,28 @@ local function withCrew(s, b)
     return { act = 'idle', combat = true }
 end
 
+local WARD_RANGE = 30.0              -- an armed enemy this near a friend the team must bring or protect is shot first
+
+--- A friendly ped (LIKE) the team's rules still have it bring or protect, alive.
+local function wardOf(s, team)
+    local r = s.rule and s.rule[team] or 0
+    for i, d in ipairs(s.mission.peds) do
+        local rel = d.relation and d.relation[team + 1]
+        if rel == Mission.RELATION.LIKE and not s.released.peds[i - 1] then
+            for _, entry in ipairs(d.chain and d.chain[team + 1] or {}) do
+                if entry[1] >= r and (entry[2] == L.GET_AND_DELIVER or entry[2] == L.PROTECT) then
+                    local e = s:entity('peds', i - 1)
+                    if e and alive(e) then return e end
+                    break
+                end
+            end
+        end
+    end
+end
+
+local LANDED_NEAR = 250.0           -- a plane down this near where it waits to take people aboard stays down
+local LAND_SPOT = 100.0             -- a drop-off this wide or less is a place to land a plane (not a whole region)
+local EVADE_BY = 1500.0              -- an enemy aircraft evaded: flown this far away from it, kept ahead
 local HANDS_ON = { [L.MINIGAME] = 1, [L.KILL] = 2, [L.CROWD_CONTROL] = 3, [L.GET_AND_DELIVER] = 4, [L.PHOTO] = 5 }
 
 -- ---- a fight's ground (ours) ---------------------------------------------------------------------------------------
@@ -979,6 +1069,8 @@ local function execute(s, b, ob)
         if logic == L.GO_TO then return withCrew(s, b) end
         local to, radius, flatOnly = dropPoint(s, team, me)
         local driver = GetPedInVehicleSeat(e, -1)
+        -- (a plane's drop-off on the ground: where it lands later to take people aboard, below)
+        if to and GetVehicleType(e) == 'plane' and not flatOnly and radius <= LAND_SPOT then b.landAt = { at = to, radius = radius, veh = e } end
         if to and (driver == ped or driver == 0) then return driveTo(s, e, to, radius, ped, flatOnly) end
         return { act = 'ride', veh = netOf(e), combat = true }
     end
@@ -1005,7 +1097,51 @@ local function execute(s, b, ob)
             if to then return travel(s, b, to, radius) end
             return withCrew(s, b)
         end
-        if holder then return withCrew(s, b) end
+        -- Into the plane this bot flies (the Prison Break finale's "Collect Rashkovsky and the ground team", the Velum):
+        -- not flown to the ped, which no plane can land by, but landed where it last took the plane on the ground
+        -- (Sandy Shores Airfield) to wait for them there, as a player pilot does (found 2026-11-26: the pilot flew to
+        -- Rashkovsky in the prison yard and circled the hills there low, hopped and let go in turn, until it flew
+        -- into one and the run failed on the Velum).
+        local d = Rules.drop(s, team, s.rule[team])
+        local into = d and d.type == Mission.DROP.VEHICLE and d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
+        if into and GetVehiclePedIsIn(ped, false) == into and GetPedInVehicleSeat(into, -1) == ped
+           and GetVehicleType(into) == 'plane' then
+            local land = b.landAt and b.landAt.veh == into and b.landAt
+            -- (or, with that rule simulated or flown by someone else, the team's latest drop-off on the ground)
+            if not land then
+                for r = (s.rule[team] or 0) - 1, 0, -1 do
+                    local dr = Rules.drop(s, team, r)
+                    if dr and dr.pos and dr.type ~= Mission.DROP.VEHICLE and not dr.garages and dr.radius <= LAND_SPOT then
+                        local at = dr.pos2 and intoArea(dr.pos, dr.pos2, dr.radius, me) or dr.pos
+                        land = { at = at, radius = dr.pos2 and 2.0 or math.max(dr.radius * 0.6, 2.0) }
+                        b.landAt = { at = land.at, radius = land.radius, veh = into }
+                        break
+                    end
+                end
+            end
+            if land then
+                -- (down already near it, it stays down: found 2026-11-26, landed and parked 27 m from the spot, the
+                -- Velum rolled past its 30 m, took off again for another approach and flew into the ground short of
+                -- the runway)
+                local vp = GetEntityCoords(into)
+                -- (whatever its speed: found the same day, landed by itself 50 m off and still rolling, it was sent the
+                -- last 50 m, which a plane flies, and took off again)
+                if flat(vp, land.at) <= LANDED_NEAR and math.abs(vp.z - land.at.z) < 10.0 then
+                    return { act = 'park', veh = netOf(into) }
+                end
+                return driveTo(s, into, land.at, land.radius, ped)
+            end
+            return withCrew(s, b)
+        end
+        if holder then
+            -- (brought by another team's member, it goes to the drop-off too, as a player does: found 2026-11-26, the
+            -- finale's team 2 bot stood at the prison gate while team 0's took Rashkovsky to the Velum, and the plane
+            -- would have left without it)
+            local info = s:actorInfo(holder)
+            local to, radius = dropPoint(s, team, me)
+            if info and info.team ~= team and to then return travel(s, b, to, math.max(radius, 8.0)) end
+            return withCrew(s, b)
+        end
         local mate, mateD = nearestHuman(s, pos, team)
         if mate and mateD < #(pos - me) and mateD < 60.0 then return withCrew(s, b) end
         return travel(s, b, pos, kind == 'objects' and 1.0 or 2.5)
@@ -1033,6 +1169,17 @@ local function execute(s, b, ob)
             -- Whoever is shooting at it first: the nearest armed enemy in range, rule target or not (found
             -- 2026-11-22: a bot sent to stand 60 m off its own target, on the far side of the Vagos camp, walked to
             -- the stand-off point through the middle of the camp and was shot down by the others there).
+            -- A friend the team has yet to bring or protect (the Prison Break finale's Rashkovsky, who walks his own
+            -- way through the NOOSE fight) is watched over as a player does: an armed enemy near him is shot first
+            -- (found 2026-11-26: with the bots fighting whom GTA chose, he was shot dead in the yard in one finale
+            -- in three, by a NOOSE 10 m from him).
+            local ward = wardOf(s, team)
+            if ward then
+                local _, threat = hostilesNear(s, team, GetEntityCoords(ward), WARD_RANGE)
+                if threat and #(GetEntityCoords(threat) - me) < STAND_OFF + 25.0 then
+                    return { act = 'fight', target = netOf(threat), at = plain(GetEntityCoords(threat)), focus = true }
+                end
+            end
             local nearest = stillFighting(b, STAND_OFF + 25.0)
             if not nearest then nearest = select(2, hostilesNear(s, team, me, STAND_OFF + 15.0)) end
             if nearest then
@@ -1053,6 +1200,18 @@ local function execute(s, b, ob)
                 if GetGameTimer() - b.comingFor.at < COMING_MS then return { act = 'hold', at = plain(me), combat = true } end
             end
             if #(pos - me) > STAND_OFF then return travel(s, b, pos, STAND_OFF, #(pos - me) < KILL_WALK) end
+        end
+        -- An enemy aircraft to be rid of while flying one of ours (the Prison Break finale's "Evade the pursuing jets",
+        -- the Lazer after the Velum): evaded as a player does, flown away from, never at (found 2026-11-26: off-screen
+        -- the Velum hopped toward the Lazer as its kill target while the Lazer hopped toward it, they met in the air
+        -- and both blew up; the run failed on the Velum).
+        local mine = GetVehiclePedIsIn(b.ped, false)
+        local air = function(v) local vt = GetVehicleType(v) return vt == 'plane' or vt == 'heli' end
+        if kind == 'vehicles' and mine ~= 0 and GetPedInVehicleSeat(mine, -1) == b.ped and air(mine) and air(e) then
+            local away = vector3(me.x - pos.x, me.y - pos.y, 0.0)
+            local len = #away
+            away = len > 1.0 and away / len or vector3(1.0, 0.0, 0.0)
+            return travel(s, b, me + away * EVADE_BY, 100.0)
         end
         if #(pos - me) > 200.0 then return travel(s, b, pos, 60.0) end
         return { act = kind == 'objects' and 'shoot' or 'fight', target = netOf(e), at = plain(pos) }
@@ -1301,7 +1460,7 @@ function Bots.tick(s)
     for _, b in pairs(s.bots) do
         if b.ped and not b.dead then
             if not DoesEntityExist(b.ped) then
-                Bots.died(s, b)
+                Bots.died(s, b, 'its ped being gone')
             elseif GetEntityHealth(b.ped) > 0 then
                 b.seenAlive = true
             elseif b.seenAlive or GetGameTimer() - (b.bornAt or 0) > 5000 then
@@ -1396,7 +1555,7 @@ local function autoEstimate(s, t, bots, objectives)
     end
     local from = sum / #bots
     local to = Bots.target(s, t, from) or from
-    local ms, fighting = 0, false
+    local ms, fighting, chased = 0, false, false
     for _, ob in ipairs(objectives) do
         local e = s:entity(ob.kind, ob.i)
         if ob.logic == L.GET_AND_DELIVER and e then
@@ -1407,8 +1566,13 @@ local function autoEstimate(s, t, bots, objectives)
             to = drop or to
         end
         if ob.logic == L.KILL then fighting = true end
+        -- (an aircraft to be rid of comes to them, no way to go: found 2026-11-26, the finale's "Evade the pursuing
+        -- jets" estimated as the 2.5 km to the Lazer at Zancudo took 2.5 minutes, and the two met first)
+        local vt = ob.logic == L.KILL and ob.kind == 'vehicles' and e and DoesEntityExist(e) and GetVehicleType(e)
+        if vt == 'plane' or vt == 'heli' then chased = true end
         ms = ms + (AUTO_WORK[ob.logic] or 0)
     end
+    if chased then to = from end
     local d = #(to - from)
     ms = ms + d / AUTO_SPEED[(riding or d > 300.0) and 'car' or 'foot'] * 1000.0
     return math.max(math.floor(ms * 1.3), AUTO_MIN_MS), to, fighting
@@ -1420,10 +1584,10 @@ end
 -- Boarding a moving vehicle isn't simulated: a ped delivered into it (found 2026-11-25: Rashkovsky put aboard the
 -- Velum 90 m up on its approach fell to his death) or bots getting in waits until it has stopped.
 --- Seat a ped in a vehicle: asked of the client that owns the ped (client/bots.lua 'pd_mission:client:seat').
-local function autoSeat(ped, veh)
+local function autoSeat(ped, veh, driver)
     local owner = NetworkGetEntityOwner(ped)
     if owner and owner > 0 then
-        TriggerClientEvent('pd_mission:client:seat', owner, NetworkGetNetworkIdFromEntity(ped), NetworkGetNetworkIdFromEntity(veh))
+        TriggerClientEvent('pd_mission:client:seat', owner, NetworkGetNetworkIdFromEntity(ped), NetworkGetNetworkIdFromEntity(veh), driver or nil)
     end
 end
 
@@ -1441,10 +1605,28 @@ end
 local function autoApply(s, t, r, bots, objectives, st)
     s:log('team %d rule %d simulated (Auto: no player near), %.0f s%s', t, r, st.ms / 1000, st.slipped and ', it went wrong' or '')
     if st.loseLife then
+        -- A fight that went wrong costs what a player would have used to live through it: a full armour and a
+        -- Meteorite's worth of health from one of them (the kit, above), or a life when that bot has none left (found
+        -- 2026-11-26: a Wet Work slip took Crew 4's last life, logged as killed by nothing known).
         local b = bots[math.floor(autoRoll(s) * #bots) + 1]
-        s:log('bot %d (%s) is lost in the simulation', b.id, b.name)
-        Bots.died(s, b)
-        if s.phase ~= 'running' then return end
+        local armour, food = 0, 0
+        while armour < 100 do
+            local w = useKit(b, 'armour', 100 - armour)
+            if not w then break end
+            armour = armour + w
+        end
+        while food < 50 do
+            local w = useKit(b, 'food', 50 - food)
+            if not w then break end
+            food = food + w
+        end
+        if armour >= 100 and food >= 50 then
+            s:log('bot %d (%s) took a beating in the simulation: used %d armour and %d health of its kit', b.id, b.name, armour, food)
+        else
+            s:log('bot %d (%s) is lost in the simulation', b.id, b.name)
+            Bots.died(s, b, 'the simulation (Auto: the fight went wrong, its kit used up)')
+            if s.phase ~= 'running' then return end
+        end
     end
     local moved = {}
     local d = Rules.drop(s, t, r)
@@ -1471,8 +1653,13 @@ local function autoApply(s, t, r, bots, objectives, st)
             -- Getting in a vehicle is seated in it (found 2026-11-25: the finale's ground team, simulated getting in
             -- the Velum at Sandy Shores, were stood beside it, the plane flew off without them and their next rule,
             -- Rashkovsky to the jump point, was simulated by moving him into the sky).
+            -- (the first of them at the wheel when nobody is: a bot team getting in is getting in to drive it)
+            local wheel = GetPedInVehicleSeat(e, -1) == 0
             for _, b in ipairs(bots) do
-                if not b.dead and GetVehiclePedIsIn(b.ped, false) ~= e then autoSeat(b.ped, e) end
+                if not b.dead and GetVehiclePedIsIn(b.ped, false) ~= e then
+                    autoSeat(b.ped, e, wheel)
+                    wheel = false
+                end
             end
             moved[e], st.to = true, nil
         elseif ob.logic == L.KILL and e and DoesEntityExist(e) then
@@ -1498,21 +1685,48 @@ local function autoApply(s, t, r, bots, objectives, st)
             end
             DeleteEntity(e)
         elseif ob.logic == L.GET_AND_DELIVER and e then
-            local drop = dropPoint(s, t, GetEntityCoords(e))
+            local drop, radius = dropPoint(s, t, GetEntityCoords(e))
             if drop then
-                SetEntityCoords(e, drop.x, drop.y, drop.z + 0.5, false, false, false, false)
+                -- (one there already stays; a ped riding with the crew goes there in its vehicle: found 2026-11-26,
+                -- teams 0 and 2's "Go and collect Rashkovsky" simulated one after the other each moved him, the second
+                -- time out of the crew car he sat in, and he died there)
+                local ride = ob.kind == 'peds' and GetVehiclePedIsIn(e, false) or 0
+                if flat(GetEntityCoords(e), drop) > (radius or 2.0) then
+                    if ride ~= 0 then
+                        SetEntityCoords(ride, drop.x, drop.y, drop.z + 0.5, false, false, false, false)
+                        moved[ride] = true
+                    else
+                        SetEntityCoords(e, drop.x, drop.y, drop.z + 0.5, false, false, false, false)
+                    end
+                end
                 moved[e] = true
                 if ob.kind == 'peds' and not s.collected[ob.i] then s:setCollected(ob.i, bots[1].id) end
             end
         end
     end
+    -- (a vehicle a car's length from the next and clear of what was delivered there: found 2026-11-26, the finale's
+    -- "Go and collect Rashkovsky" simulated put him on the drop-off and the crew car on top of him, and he died)
+    local cars = {}
     for n, b in ipairs(bots) do
         local v = GetVehiclePedIsIn(b.ped, false)
         if st.to and not (v ~= 0 and moved[v]) and not b.dead then
-            local at = st.to + vector3(1.5 * (n - 1), 0.0, 0.0)
             if v ~= 0 then
-                SetEntityCoords(v, at.x, at.y, at.z + 0.5, false, false, false, false)
+                if not cars[v] then
+                    cars[v] = true
+                    -- (the first slot with no other vehicle in it: another team's simulation may have used it)
+                    local at
+                    for k = 0, 8 do
+                        at = st.to + vector3(6.0 + 7.0 * k, 0.0, 0.0)
+                        local taken = false
+                        for _, o in ipairs(GetAllVehicles()) do
+                            if o ~= v and GetEntityRoutingBucket(o) == s.bucket and #(GetEntityCoords(o) - at) < 5.0 then taken = true break end
+                        end
+                        if not taken then break end
+                    end
+                    SetEntityCoords(v, at.x, at.y, at.z + 0.5, false, false, false, false)
+                end
             else
+                local at = st.to + vector3(0.0, 1.5 * n, 0.0)
                 SetEntityCoords(b.ped, at.x, at.y, at.z, false, false, false, false)
             end
         end
@@ -1529,10 +1743,23 @@ function Bots.simulate(s)
         local objectives = {}
         local doable = bots ~= nil and bots ~= false
         if doable then
+            -- (a ped to be brought into a vehicle the team's own bot drives is another team's to bring, the team only
+            -- waits for it: found 2026-11-26, the finale's pilots' "Collect Rashkovsky and the ground team" simulated
+            -- put him aboard the Velum from the prison yard while the ground team still fought the NOOSE there, and
+            -- the Velum flew to the jump without them)
+            local d = Rules.drop(s, t, r)
+            local into = d and d.type == Mission.DROP.VEHICLE and d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
+            local drives = false
+            if into then
+                for _, b in ipairs(bots) do
+                    if GetPedInVehicleSeat(into, -1) == b.ped then drives = true end
+                end
+            end
             for _, ob in ipairs(Rules.objectivesFor(s, t)) do
                 if not ob.done then
                     objectives[#objectives + 1] = ob
                     if not AUTO_DOABLE[ob.logic] then doable = false end
+                    if drives and ob.kind == 'peds' and ob.logic == L.GET_AND_DELIVER then doable = false end
                 end
             end
             doable = doable and #objectives > 0

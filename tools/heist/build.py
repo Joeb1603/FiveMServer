@@ -263,6 +263,19 @@ class Builder:
                                 "height": p["fSecondaryVectorGroundHeight"]}
         out["brain"] = self.brain(p)
         out.update(self.goto_range(p["iGotoRange"], p["iPedBitsetFour"], "ciPED_BSFour_IgnoreProximityPrimaryRule"))
+        # Their SET_UP_FMMC_PED_RC: no critical hits (and no ragdoll from bullets), only players' damage, and the
+        # entity proofs (the Prison Break finale's Rashkovsky: no crits, explosion, collision and melee proof).
+        c = self.script.enums
+        bit = lambda field, name: bool(p[field] >> c[name] & 1)
+        if bit("iPedBitset", "ciPED_BS_SufferCritsOverride"):
+            out["noCrits"] = True
+        if bit("iPedBitsetThree", "ciPED_BSThree_OnlyDamagedByPlayers"):
+            out["playerDamageOnly"] = True
+        proofs = {k: bit("iPedBitsetFour", "ciPED_BSFour_%sProofFlag" % n) for k, n in
+                  (("bullet", "Bullet"), ("flame", "Flame"), ("explosion", "Explosion"), ("collision", "Collision"),
+                   ("melee", "Melee"), ("steam", "Steam"), ("smoke", "Smoke"))}
+        if any(proofs.values()):
+            out["proofs"] = {k: True for k, v in proofs.items() if v}
         return out
 
     def brain(self, p) -> dict:

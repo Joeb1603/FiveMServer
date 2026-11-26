@@ -113,11 +113,26 @@ local function clearAlong(veh, heading)
     return true
 end
 
+local TAXI_BUMPS = 4
+
 local function scriptTaxi(ped, veh, to, x)
     if not NetworkHasControlOfEntity(veh) then return end
     if x.flyPhase ~= 'roll' then
         x.flyPhase, x.flyAt, x.detour, x.detourUntil, x.side = 'roll', now(), nil, 0, 1.0
         TaskVehicleTempAction(ped, veh, 1, 1000000)            -- (the pilot holds still; the script steers)
+    end
+    -- Bumping into what the probes miss (a wing on a hangar), out of every player's sight: after TAXI_BUMPS knocks that
+    -- cost it health, put at its spot (found 2026-11-26: the Plane setup's Velum backed and filled against something
+    -- 200 m from LSIA's hangar for 80 s, losing health at every knock, until it was lost).
+    local hp = GetEntityHealth(veh)
+    if x.taxiHp and hp < x.taxiHp - 3 then x.bumps = (x.bumps or 0) + 1 end
+    x.taxiHp = hp
+    if (x.bumps or 0) >= TAXI_BUMPS and (IsEntityOnScreen(veh) ~= 1 or (M.state and M.state.watch)) then
+        x.bumps = 0
+        SetEntityCoords(veh, to.x, to.y, to.z + 1.0, false, false, false, false)
+        SetVehicleOnGroundProperly(veh)
+        SetVehicleForwardSpeed(veh, 0.0)
+        return
     end
     local p = GetEntityCoords(veh)
     local toward = GetHeadingFromVector_2d(to.x - p.x, to.y - p.y)
@@ -191,7 +206,9 @@ local function planeFly(ped, veh, to, radius, x)
     local gz = groundAt(to)
     local landing = to.z - gz < LAND_HEIGHT and radius < LAND_RADIUS
     local air = IsEntityInAir(veh) and GetEntityHeightAboveGround(veh) > 3.0     -- (not a bounce on the ground)
-    if not landing then
+    -- (on the ground, a plane takes off along the runway whatever its goal: found 2026-11-26, the Velum parked at the
+    -- east end of Sandy Shores' runway was sent straight at the jump zone, rolled off the runway's end and crashed)
+    if not landing and air then
         return task(x, 'cruise', function()
             TaskPlaneMission(ped, veh, 0, 0, to.x, to.y, to.z, MISSION_GOTO, PLANE_SPEED, radius + 0.0, -1.0,
                              math.floor(to.z), 50, false)
@@ -219,7 +236,7 @@ local function planeFly(ped, veh, to, radius, x)
         local rw, rwD = nearestRunway(to)
         -- (up to 1 km: found 2026-11-24, the Velum's landing on LSIA rolled out 840 m from the hangar, and it set off
         -- back to a runway's end to take off again)
-        if flat(p, to) < 1000.0 and rwD < 3000.0 and onRunway(rw, p) < 400.0 then
+        if landing and flat(p, to) < 1000.0 and rwD < 3000.0 and onRunway(rw, p) < 400.0 then
             return scriptTaxi(ped, veh, to, x)                               -- landed: in to the spot
         end
         -- On the ground and far from the target: out to the nearest runway's end, then along it into the air.
@@ -295,10 +312,20 @@ end
 
 --- Fly the aircraft the bot is at the controls of to `it.to` (within it.radius).
 function M.fly(ped, veh, it, x)
-    SetVehicleEngineOn(veh, true, true, false)
     local to, radius = vec(it.to), (it.radius or 4.0) + 0.0
+    -- A plane already on the ground at its goal on the ground stays there (found 2026-11-26: set down on Sandy
+    -- Shores' runway at its landing point by the off-screen hops, the Velum was throttled up for a take-off with its
+    -- gear still in, and crashed 50 m on, killing its pilot).
+    local p = GetEntityCoords(veh)
+    if M.aircraft(veh) == 'plane' and not IsEntityInAir(veh) and flat(p, to) <= math.max(radius, 4.0)
+       and math.abs(p.z - to.z) < 10.0 then
+        return M.hold(ped, veh, x)
+    end
+    SetVehicleEngineOn(veh, true, true, false)
     if M.aircraft(veh) == 'plane' then
-        SetVehicleLandingGear(veh, IsEntityInAir(veh) and 1 or 0)
+        -- (up only well clear of the ground: found 2026-11-26, taxiing over bumps read as in the air, the gear went up
+        -- on the ground and the Velum scraped along LSIA on its belly, losing health until it was lost)
+        SetVehicleLandingGear(veh, (IsEntityInAir(veh) and GetEntityHeightAboveGround(veh) > 3.0) and 1 or 0)
         return planeFly(ped, veh, to, radius, x)
     end
     return heliFly(ped, veh, to, radius, x)
@@ -307,7 +334,13 @@ end
 --- Nowhere to go: a plane on the ground brakes, one in the air circles; a helicopter in the air holds where it is.
 function M.hold(ped, veh, x)
     local p = GetEntityCoords(veh)
-    if not IsEntityInAir(veh) then
+    -- (a plane on the ground that bounced, or was shot or hit, reads as in the air for a moment: found 2026-11-26, the
+    -- Velum parked at Sandy Shores took off to "circle" at the runway's height and flew into the hills by the prison;
+    -- only one well up circles)
+    if not IsEntityInAir(veh) or M.aircraft(veh) == 'plane' and GetEntityHeightAboveGround(veh) < 30.0 then
+        -- (a plane's engine off: the brake is a 10 s action after which GTA took up the pilot's last flight task again,
+        -- found 2026-11-26, and the parked Velum took off by itself; M.fly starts it again)
+        if M.aircraft(veh) == 'plane' and not IsEntityInAir(veh) then SetVehicleEngineOn(veh, false, true, true) end
         return task(x, 'hold ground', function() TaskVehicleTempAction(ped, veh, 27, 10000) end)
     end
     if M.aircraft(veh) == 'plane' then
