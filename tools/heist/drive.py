@@ -176,6 +176,33 @@ return b
 """
 
 
+def client_up() -> bool:
+    """Is the watcher's game on the server?"""
+    r = devexec("return #GetPlayers()", "server", 15.0)
+    return bool(r.get("ok")) and ((r.get("values") or [0])[0] or 0) > 0
+
+
+def relaunch_client() -> bool:
+    """The watcher's game is gone (FiveM's own crash, "productId != ProductID::INVALID", seen after 2-7 hours open):
+    whatever is left of it closed (tools/fivem/stopgame.py), the game launched again and waited for, 5 minutes at most.
+    False if it doesn't come back, or a game process is stuck (then nothing more is launched)."""
+    out = subprocess.run([sys.executable, str(ROOT / "tools/fivem/stopgame.py"), "--keep-server"],
+                         capture_output=True, text=True, timeout=240)
+    if '"stuck": 0' not in out.stdout:
+        print(f"  a game process is stuck, not relaunching: {out.stdout.strip()[-300:]}", flush=True)
+        return False
+    # (through the desktop's own explorer, so the game isn't a child of this script: found 2026-11-26, a game this
+    # script launched died with it when the background task running the batch was stopped)
+    subprocess.run(["explorer.exe", "fivem://connect/localhost:30120"], check=False)
+    t = time.monotonic()
+    while time.monotonic() - t < 300:
+        time.sleep(10)
+        if devexec("return GetEntityCoords(PlayerPedId()) ~= nil", "first", 15.0).get("ok"):
+            time.sleep(15)                              # (its character spawned and the world loaded)
+            return True
+    return False
+
+
 def botrun(args) -> None:
     """Bots alone on each mission, the first player watching (client/watch.lua), N times; writes botrun.md."""
     repeat, difficulty, limit, auto = 3, "normal", 30.0, False
@@ -199,14 +226,22 @@ def botrun(args) -> None:
     names = {r: json.loads((data / f"{r}.json").read_text(encoding="utf-8"))["name"] for r in roots}
     rows = []
     for root in roots:
-        for n in range(1, repeat + 1):
+        n, retried = 1, False
+        while n <= repeat:
             offset = log_size()
             started = devexec(WATCH % (root, difficulty, "true" if auto else "false"), "server", 30.0)
             v = (started.get("values") or [{}])[0] if started.get("ok") else {}
             sid = v.get("id")
             if not sid:
+                # (the watcher's game gone: launched again and the run tried again, once)
+                if not retried and not client_up():
+                    print(f"{names[root]} #{n}: no watcher, relaunching the game", flush=True)
+                    if relaunch_client():
+                        retried = True
+                        continue
                 print(f"{names[root]} #{n}: could not start: {v.get('why') or started.get('error')}")
                 rows.append({"name": names[root], "n": n, "result": "not started", "ms": 0, "detail": str(v.get("why"))})
+                n, retried = n + 1, False
                 continue
             t0 = time.monotonic()
             seen, stuck, last_rules, result = {}, {}, {}, None
@@ -251,6 +286,12 @@ def botrun(args) -> None:
             journal = (j.get("values") or [None])[0] if j.get("ok") else None
             done = (journal or {}).get("done") or {}
             result = result or done.get("phase") or "?"
+            # The watcher's game crashed mid-run (the run closes as dropped): launched again and this run again, once.
+            if result in ("dropped", "?") and not retried and not client_up():
+                print(f"{names[root]} #{n}: dropped, the watcher's game is gone: relaunching it", flush=True)
+                if relaunch_client():
+                    retried = True
+                    continue
             text = log_since(offset)
             errors = len(re.findall(r"SCRIPT ERROR|bots error|tick error", text))
             deaths = len(re.findall(r"bot -?\d+ .*(died|killed)|was killed by", text))
@@ -269,6 +310,7 @@ def botrun(args) -> None:
             print(f"{row['name']:24} #{n}: {result:8} {row['ms'] / 60000:5.1f} min  bot deaths {deaths}  longest still {row['stuck']} s  errors {errors}  {row['detail']}")
             (HERE / "botrun" ).mkdir(exist_ok=True)
             (HERE / "botrun" / f"{root}_{n}.json").write_bytes(json.dumps(journal, indent=1).encode("utf-8"))
+            n, retried = n + 1, False
             time.sleep(8)
     out = ["# Bots alone (python tools/heist/drive.py botrun)", "",
            f"Bots in every role, the first player only watching (`client/watch.lua`), difficulty {difficulty}, at most {limit:g} minutes a run"

@@ -31,6 +31,8 @@ local LAW_TYPES = { [6] = true, [27] = true, [29] = true }
 local THREAT_RANGE = 60.0
 local CATCH_UP = 150.0                  -- further than this from the player it goes with, out of sight: brought along
 local CHUTE_OPEN_AT = 150.0              -- a bot still falling this near the ground opens its parachute
+local CHUTE_TASK_ABOVE = 40.0            -- a bot with a parachute this far up, not under one, is put to it
+local PARACHUTE = joaat('GADGET_PARACHUTE')
 local STYLE_ROAD = 787004               -- tested on the Fleeca getaway: through the jam before the tunnel
 local STYLE_DIRECT = 16777276           -- the last stretch: straight at it (DF_ForceStraightLine and the steer-arounds)
 local SPEED_ROAD = 32.0
@@ -129,7 +131,10 @@ local function setup(ped, bag)
     SetPedConfigFlag(ped, 281, true)               -- NoWrithe
     SetPedPathCanUseClimbovers(ped, true)
     SetPedPathCanUseLadders(ped, true)
-    SetPedPathCanDropFromHeight(ped, true)
+    -- (no drops from height on its way: found 2026-11-26, fighting in the prison yard the bots climbed onto a
+    -- building 16 m up and their way down was a drop off its edge; fall damage takes no notice of armour, and three
+    -- that were hurt died of it, "killed by nothing known")
+    SetPedPathCanDropFromHeight(ped, false)
     SetEntityLoadCollisionFlag(ped, true)          -- the map's collision streamed around it, wherever it is
     SetPedHearingRange(ped, 80.0)
     SetPedSeeingRange(ped, 80.0)
@@ -173,7 +178,7 @@ local function anyoneWanted(s)
     for _, player in ipairs(GetActivePlayers()) do
         local src = GetPlayerServerId(player)
         local bag = Player(src).state
-        if bag.pdMission and bag.pdMission.sid == s.sid and (bag.pdWanted or 0) > 0 then return true end
+        if bag.pdMission and bag.pdMission.sid == s.sid and not bag.pdMission.watch and (bag.pdWanted or 0) > 0 then return true end
     end
     return false
 end
@@ -312,6 +317,15 @@ end
 local function enter(ped, veh, driver, x)
     local mine = GetVehiclePedIsIn(ped, false)
     if mine == veh then return true end
+    -- Not into one about to blow up (on fire, its tank holed, its engine dead), as a player wouldn't; marked wrecked
+    -- for the server's brain (found 2026-11-26: the prison bus, shot up through the yard fight, blew up three times
+    -- with the bot just in at its wheel).
+    -- (not an aircraft: the Velum must be boarded, whatever it has taken)
+    if mine == 0 and GetVehicleClass(veh) ~= 15 and GetVehicleClass(veh) ~= 16
+       and (IsEntityOnFire(veh) or GetVehiclePetrolTankHealth(veh) < 650.0 or GetVehicleEngineHealth(veh) < 0.0) then
+        if NetworkHasControlOfEntity(veh) and not Entity(veh).state.pdSunk then Entity(veh).state:set('pdSunk', true, true) end
+        return false
+    end
     if mine ~= 0 then leave(ped, x) return false end
     x.leaving = nil
     -- (an explicit seat: TaskEnterVehicle with -2, "any passenger seat", ended at once, found 2026-11-21)
@@ -933,10 +947,20 @@ function A.shoot(ped, it, x)
 end
 
 local FIGHT_RANGE = 90.0
+local BLIND_MS = 8000                   -- fighting with no sight of its target this long: closer
+local STALL_MS = 20000                  -- nothing coming of a fight this long: closer, for a line of fire
+-- (the walk's own task: found 2026-11-26, the wait read GO_STRAIGHT_TO_COORD's, never running, and the walk was
+-- replaced by the fight the next tick, so a bot told to close in never moved)
+local NAVMESH_TASK = joaat('SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD')
 
 function A.fight(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
+    -- At a helicopter's controls (the Buzzard guarding the Velum: server/bots.lua): with its guns (client/flight.lua).
+    local mine = GetVehiclePedIsIn(ped, false)
+    if it.air and mine ~= 0 and GetPedInVehicleSeat(mine, -1) == ped and M.aircraft(mine) == 'heli' then
+        return M.attack(ped, mine, e, x)
+    end
     weaponFor(ped)
     -- An enemy on foot is fought on foot: out of the car first (found 2026-11-22: told to fight from the car it came
     -- in, the bot at the wheel drove at the Vagos into the middle of their camp).
@@ -951,9 +975,33 @@ function A.fight(ped, it, x)
     -- it could see, its combat task over, not firing until the 20 s stuck check came round).
     local idle = IsEntityAPed(e) and not IsPedDeadOrDying(e, true) and not IsPedInCombat(ped, 0)
         and now() - (x.fightAt or 0) > 2000
+    -- (or in combat with no sight of it for BLIND_MS: found 2026-11-26, sent at a NOOSE behind the prison gate's wall
+    -- 40 m off, the bot held its 12 m of ground in combat with nobody it could see, for minutes, and the crew car with
+    -- Rashkovsky waited for it)
+    if IsEntityAPed(e) and not IsPedDeadOrDying(e, true) and HasEntityClearLosToEntity(ped, e, 17) ~= 1 then
+        x.blindSince = x.blindSince or now()
+        if now() - x.blindSince > BLIND_MS and now() - (x.fightAt or 0) > BLIND_MS then idle = true end
+    else
+        x.blindSince = nil
+    end
+    -- (and when nothing comes of the fight in STALL_MS, its target untouched and no shot of its own fired (one shot
+    -- first, it.focus: its target untouched): closer, for a line of fire, as a player moves for a better shot; found
+    -- 2026-11-26, a bot in cover at a corner of the prison yard's buildings with its NOOSE in sight past the corner never
+    -- fired in five minutes, and the crew with Rashkovsky waited for it)
+    local stalled = false
+    if IsEntityAPed(e) and not IsPedDeadOrDying(e, true) then
+        local hurt = GetEntityHealth(e) + GetPedArmour(e)
+        if x.targetHp ~= hurt or x.targetOf ~= e then x.targetHp, x.targetOf, x.unhurtSince = hurt, e, now() end
+        local ammo = GetAmmoInPedWeapon(ped, GetSelectedPedWeapon(ped))
+        if x.ammoSeen ~= ammo then x.ammoSeen, x.firedAt = ammo, now() end
+        if now() - x.unhurtSince > STALL_MS and now() - (x.fightAt or 0) > STALL_MS
+            and (it.focus or now() - x.firedAt > STALL_MS) then
+            idle, stalled, x.unhurtSince = true, true, now()
+        end
+    end
     -- Closing on a target it can't see: the walk runs its course (8 s, or until in combat) before fighting again.
     if x.issued == 'closing' and not IsPedInCombat(ped, 0) and now() - x.fightAt < 8000
-        and GetScriptTaskStatus(ped, 0x7D8F4411) ~= 7 then
+        and GetScriptTaskStatus(ped, NAVMESH_TASK) ~= 7 then
         return
     end
     if x.issued ~= 'fight' or idle or stuck(x, ped, 20000) then
@@ -966,9 +1014,13 @@ function A.fight(ped, it, x)
             -- Plane setup's ground team held 60 m from the Vagos with nobody to see, for twenty minutes, and moving
             -- the defensive area alone moved nobody: a combat task with no one in sight ends at once)
             local te = GetEntityCoords(e)
-            if idle and #(te - here) > 35.0 then
-                local to = here + (te - here) / #(te - here) * 20.0
-                TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 2.0, 8000, 2.0, 0, 0.0)
+            -- (only toward one on its own level: found 2026-11-26, walked toward NOOSE up on the prison yard's roofs,
+            -- bots climbed up after them and died falling off, as hurt as they were)
+            -- (never warped there: their Time is the time before a warp, and 8 s of it put bots 20 m on, through
+            -- whatever stood between; found 2026-11-26 in Rockstar's notes on the native)
+            if idle and #(te - here) > ((x.blindSince or stalled) and 12.0 or 35.0) and math.abs(te.z - here.z) < 4.0 then
+                local to = here + (te - here) / #(te - here) * math.min(20.0, #(te - here) - 8.0)
+                TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 2.0, -1, 2.0, 0, 0.0)
                 x.issued = 'closing'
                 return
             end
@@ -1111,6 +1163,8 @@ local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0 }
 local AIR_HOP_HEIGHT = 150.0                -- an aircraft travelling off-screen keeps this far over the ground
 local PLANE_LET_GO_SPEED = 50.0             -- a plane let go in the air from the hops flies on at this (m/s)
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
+local ESCORT_ABOVE = 35.0                   -- a helicopter guarding a vehicle off-screen is put this far over it
+local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has no collision while it is
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
 
@@ -1214,6 +1268,12 @@ local function farGoal(ped, it)
         local v = entityOf(it.veh)
         if v and veh ~= v then return GetEntityCoords(v), 'foot', v end
     end
+    -- A helicopter guarding a vehicle, or fighting for it, goes to it off-screen too, over it (found 2026-11-26: with
+    -- no way there the Buzzard waited on its pad 1 km from the Velum it was to protect, for six minutes)
+    if (it.act == 'escort' or it.act == 'fight' and it.air) and veh ~= 0 and M.aircraft(veh) == 'heli' then
+        local t = entityOf(it.target)
+        if t then return GetEntityCoords(t) + vector3(0.0, 0.0, ESCORT_ABOVE), 'air' end
+    end
 end
 
 --- A bot far from the player whose client owns it: collision is streamed around it and its vehicle (their
@@ -1280,7 +1340,8 @@ function grounded(ped, x, it)
     -- hit the ground 60 s after take-off): the old one let go, the new one held.
     if x.held and x.held ~= e then
         if DoesEntityExist(x.held) and NetworkHasControlOfEntity(x.held) then FreezeEntityPosition(x.held, false) end
-        x.held = nil
+        if x.ghost and DoesEntityExist(x.ghost) then SetEntityCollision(x.ghost, true, true) end
+        x.held, x.ghost = nil, nil
     end
     if far or not HasCollisionLoadedAroundEntity(e) then
         -- (frozen again every tick: found 2026-11-26, client/peds.lua's settling lets a new mission vehicle go once
@@ -1289,6 +1350,25 @@ function grounded(ped, x, it)
         if NetworkHasControlOfEntity(e) and (not x.held or IsEntityPositionFrozen(e) ~= 1) then
             FreezeEntityPosition(e, true)
             x.held = e
+        end
+        -- An aircraft held in the air has no collision while it is (found 2026-11-26: frozen, or hopped, off-screen
+        -- aircraft were met in the air by others flying, the Velum by the Lazer and, taking off, by the police
+        -- Maverick, and blew up): client/brain.lua does the same for the mission's own.
+        -- (only while well up: brought down near the ground it has its collision back while still held, ticks before
+        -- it touches anything; found the same day, given it back the very tick it was set down on Sandy Shores'
+        -- runway, the Velum was inside the ground the next frame and thrown off it into the hangars)
+        if x.held == e and IsEntityAVehicle(e) and M.aircraft(e) and NetworkHasControlOfEntity(e) then
+            -- (by GTA's heightmap, known everywhere: over ground not yet streamed in the ground probe reads 0)
+            local here = GetEntityCoords(e)
+            local high = here.z - GetHeightmapTopZForPosition(here.x, here.y) > GHOST_ABOVE
+            if high and x.ghost ~= e then
+                SetEntityCollision(e, false, false)
+                x.ghost = e
+            elseif not high and x.ghost == e then
+                SetEntityCollision(e, true, true)
+                x.ghost = nil
+                return false                            -- (a tick held with it before anything else)
+            end
         end
         RequestCollisionAtCoord(p.x, p.y, p.z)
         -- (hops only while it is off its goal: inside it, it only waits for the collision)
@@ -1347,6 +1427,12 @@ function grounded(ped, x, it)
     end
     x.airAt = nil
     if x.held then
+        -- (its collision back first, a tick before it is let go or set down)
+        if x.ghost then
+            if DoesEntityExist(x.ghost) then SetEntityCollision(x.ghost, true, true) end
+            x.ghost = nil
+            return false
+        end
         if DoesEntityExist(x.held) then
             FreezeEntityPosition(x.held, false)
             -- A plane let go in the air flies on: its engine on and at a cruising speed (found 2026-11-26, a bots'
@@ -1362,10 +1448,19 @@ function grounded(ped, x, it)
                 -- was held and hopped back, over and over, until it hit the ground and killed its pilot).
                 local hp = GetEntityCoords(x.held)
                 local goal = it and it.to and vec(it.to)
+                -- (parked, it has no goal: set down where it is held; found 2026-11-26, hopped to its spot at Sandy
+                -- Shores the Velum was held 17 m over the runway as its pilot's act turned to parking there, and letting
+                -- it go there meant flying on at 50 m/s with the gear up)
+                local parked = it and it.act == 'park'
                 local okG, gzG = false, 0.0
-                if goal and flat(hp, goal) < 300.0 then
-                    local okT, gzT = GetGroundZFor_3dCoord(goal.x, goal.y, goal.z + 5.0, false)
-                    if okT and math.abs(goal.z - gzT) < 15.0 then okG, gzG = GetGroundZFor_3dCoord(hp.x, hp.y, hp.z, false) end
+                if parked or goal and flat(hp, goal) < 300.0 then
+                    local okT = true
+                    if not parked then
+                        local gzT
+                        okT, gzT = GetGroundZFor_3dCoord(goal.x, goal.y, goal.z + 5.0, false)
+                        okT = okT and math.abs(goal.z - gzT) < 15.0
+                    end
+                    if okT then okG, gzG = GetGroundZFor_3dCoord(hp.x, hp.y, hp.z, false) end
                     -- (only on dry ground: never on the sea bed off LSIA's runway)
                     if okG then
                         local wet, wz = GetWaterHeight(hp.x, hp.y, gzG + 2.0)
@@ -1376,7 +1471,7 @@ function grounded(ped, x, it)
                     -- (its pilot's last flight task gone and the engine off: found the same day, set down like this the
                     -- Velum was pushed on to 27 m/s by the plane task still running, on its belly, and crashed)
                     ClearPedTasks(ped)
-                    SetVehicleEngineOn(x.held, false, true, true)
+                    M.ground(x.held)
                     SetEntityCoords(x.held, hp.x, hp.y, gzG + 1.0, false, false, false, false)
                     ControlLandingGear(x.held, 2)
                     SetVehicleOnGroundProperly(x.held)
@@ -1386,6 +1481,12 @@ function grounded(ped, x, it)
                     ControlLandingGear(x.held, 3)
                     SetVehicleForwardSpeed(x.held, PLANE_LET_GO_SPEED)
                 end
+            elseif IsEntityAVehicle(x.held) and M.aircraft(x.held) == 'plane' then
+                -- Let go on the ground: still, its flight from before the hold taken from it (found 2026-11-26, held
+                -- 12 s on the ground beside Sandy Shores' runway, the Velum took up its old approach the moment it was
+                -- let go, at full throttle into the hangars). What it does next is the act's (client/flight.lua).
+                M.ground(x.held)
+                SetEntityVelocity(x.held, 0.0, 0.0, 0.0)
             end
         end
         x.held, x.issued, x.phase = nil, nil, nil
@@ -1398,7 +1499,7 @@ local COMBAT_OK = { idle = true, hold = true, follow = true, ride = true, park =
 
 local function reset(x)
     dropProp(x)
-    local keep = { setup = x.setup, held = x.held, collisionVeh = x.collisionVeh, bailed = x.bailed }
+    local keep = { setup = x.setup, held = x.held, ghost = x.ghost, collisionVeh = x.collisionVeh, bailed = x.bailed }
     for k in pairs(x) do x[k] = nil end
     for k, v in pairs(keep) do x[k] = v end
 end
@@ -1484,9 +1585,9 @@ fallBack = function(ped, x)
         away = vector3(away.x, away.y, 0.0)
         local len = #away
         if len < 0.1 then return end
+        -- (at its own height: a probe from over it could find a roof to fall back onto)
         local back = here + away / len * FALL_BACK_BY
-        local ok, gz = GetGroundZFor_3dCoord(back.x, back.y, back.z + 5.0, false)
-        x.backAt = vector3(back.x, back.y, ok and gz or here.z)
+        x.backAt = vector3(back.x, back.y, here.z)
         SetPedSphereDefensiveArea(ped, x.backAt.x, x.backAt.y, x.backAt.z, 8.0, false, false)
         x.fellBack = now()
     end
@@ -1564,6 +1665,17 @@ local function body(ped, bag)
     -- Under a parachute (out of the Velum in the Prison Break finale's jump, client/mocap.lua): steered to where its
     -- intent goes, as a player would (falling, it opens the chute itself); nothing else till it is down.
     local chute = GetPedParachuteState(ped)
+    -- (in the air with a parachute and not under one yet: its parachute task again first; found 2026-11-26, the jump's
+    -- own TASK_PARACHUTE, client/mocap.lua, was overtaken by the acts the bots were given the same moment, 'move' and
+    -- 'enter', before the parachute had taken: all three jumpers fell 590 m straight down without one)
+    if chute == -1 and inVeh == 0 and HasPedGotWeapon(ped, PARACHUTE, false) and IsEntityPositionFrozen(ped) ~= 1
+       and GetEntityHeightAboveGround(ped) > CHUTE_TASK_ABOVE then
+        if (x.chuteAt or 0) < now() - 1000 then
+            TaskParachute(ped, true, true)
+            x.chuteAt, x.issued = now(), nil
+        end
+        return
+    end
     -- (opened 150 m up at the latest: found 2026-11-25, a bot steered by the parachute task fell the whole 580 m
     -- into the sea without opening it, and another was still falling at 153 m)
     if chute == 0 and GetEntityHeightAboveGround(ped) < CHUTE_OPEN_AT then ForcePedToOpenParachute(ped) end

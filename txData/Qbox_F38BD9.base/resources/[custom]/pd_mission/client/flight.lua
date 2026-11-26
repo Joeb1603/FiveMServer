@@ -27,6 +27,8 @@ local APPROACH = 2000.0             -- a landing plane lines up this far out on 
 local APPROACH_NEAR = 400.0         -- ... and starts the landing within this of that point
 local APPROACH_HEIGHT = 150.0
 local LAND_STOP = 0.7               -- the landing task's stop: this far down the runway from its touchdown end
+local GO_AROUND_OFF = 600.0         -- landing, this far off the runway's line (or past its far end): round again
+local HELP_DOWN = 4.0               -- from the second landing on, over the runway: down at least this (m/s)
 local ROLL_BRAKE_FROM = 300.0       -- still rolling fast this near the runway's far end: braked by hand
 local CRUISE_ALTITUDE = 450.0       -- a plane's height on the way (over the sea's level), until LOW_FROM out
 local LOW_FROM = 5000.0
@@ -47,6 +49,37 @@ function M.aircraft(veh)
     local model = GetEntityModel(veh)
     if IsThisModelAPlane(model) then return 'plane' end
     if IsThisModelAHeli(model) then return 'heli' end
+end
+
+local GROUND_H = 5.0                -- a plane this low over the ground stands on it (one just put down reads 2-3.5 m)
+local CLEAR_PRIMARY_VEHICLE_TASK = 0xE4A094DE05C0210C     -- (their native; no name in this runtime)
+
+--- A plane stopped on the ground: the flight task it was on taken from it (the vehicle's own task, which outlives
+--- the pilot's: a temporary action such as the brake hands the plane back to it when it ends, and "brake until
+--- stopped" ends at once on a plane standing still), and its engine off. Found 2026-11-26: put down by the off-screen
+--- hops beside Sandy Shores' runway, the Velum took up its last approach again at full throttle and was wrecked on
+--- the hangars, in two runs out of two.
+function M.ground(veh)
+    if not NetworkHasControlOfEntity(veh) then return end
+    Citizen.InvokeNative(CLEAR_PRIMARY_VEHICLE_TASK, veh)
+    SetVehicleEngineOn(veh, false, true, true)
+end
+
+--- A plane a bot parked is held where it stands (pdParked: frozen) until it is flown again, by the bot (M.fly) or
+--- by a player at its controls (client/peds.lua). Found 2026-11-26: parked at Sandy Shores with its engine off,
+--- something still started it now and then, and the Velum crept 37 m into a hangar's wall; its propeller ground at
+--- the wall from then on, and it caught fire and blew up as the crew boarded.
+function M.park(veh)
+    -- (by its frozen state, not the mark: client/bots.lua's off-screen hold lets it go again when it ends)
+    if not NetworkHasControlOfEntity(veh) or IsEntityPositionFrozen(veh) == 1 or GetEntitySpeed(veh) > 1.0 then return end
+    FreezeEntityPosition(veh, true)
+    if not Entity(veh).state.pdParked then Entity(veh).state:set('pdParked', true, true) end
+end
+
+function M.unpark(veh)
+    if not Entity(veh).state.pdParked or not NetworkHasControlOfEntity(veh) then return end
+    FreezeEntityPosition(veh, false)
+    Entity(veh).state:set('pdParked', nil, true)
 end
 
 --- The highest ground (GTA's heightmap, known everywhere, unlike the ground probe that needs the place streamed in)
@@ -114,6 +147,7 @@ local function clearAlong(veh, heading)
 end
 
 local TAXI_BUMPS = 4
+local LINE_UP_DEG, LINE_UP_AHEAD = 15.0, 80.0   -- a take-off roll starts with the nose this near the runway's line
 
 local function scriptTaxi(ped, veh, to, x)
     if not NetworkHasControlOfEntity(veh) then return end
@@ -215,6 +249,7 @@ local function planeFly(ped, veh, to, radius, x)
         end)
     end
     if not air then
+        x.goArounds = nil
         if x.flyPhase == 'out ahead' and now() - x.flyAt < 8000 then return end
         -- Just landed: the landing rolls out first (found 2026-11-22: taxiing at 17 m/s off the runway, into a hangar),
         -- braked by hand if it is still fast near the runway's end (found 2026-11-22: the Velum rolled the length of
@@ -241,7 +276,23 @@ local function planeFly(ped, veh, to, radius, x)
         end
         -- On the ground and far from the target: out to the nearest runway's end, then along it into the air.
         if off > 25.0 then
+            -- (near it, by the script's taxi, which turns the plane round deliberately: found 2026-11-26, parked 30 m off
+            -- the end of Sandy Shores' runway facing away from it, GTA's drive task took the Velum the wrong way into
+            -- the fence, and the unsticking's "straight ahead" pushed it further in)
+            if flat(p, from) < 150.0 then return scriptTaxi(ped, veh, from, x) end
             return task(x, 'to runway', function() taxi(ped, veh, from) end)
+        end
+        -- Lined up along the runway before the take-off roll: turned and rolled toward a point LINE_UP_AHEAD down it
+        -- by the script's taxi till the nose is within LINE_UP_DEG of it (found 2026-11-26: parked just past the end of
+        -- Sandy Shores' runway facing north-east, the Velum was given its take-off at once, set off the wrong way into
+        -- a fence, and later started its roll facing south, across the runway's end, and crashed).
+        do
+            local d = (toward - from) / #(toward - from)
+            local want = GetHeadingFromVector_2d(d.x, d.y)
+            local diff = math.abs(((want - GetEntityHeading(veh) + 180.0) % 360.0) - 180.0)
+            if diff > LINE_UP_DEG and x.flyPhase ~= 'take off' then
+                return scriptTaxi(ped, veh, from + d * LINE_UP_AHEAD, x)
+            end
         end
         -- A vehicle on the runway ahead: brakes and waits for it (found 2026-11-22: the Vagos' reinforcements drive
         -- in along McKenzie's runway, and the Velum on its take-off roll hit one and blew up).
@@ -250,6 +301,8 @@ local function planeFly(ped, veh, to, radius, x)
         if blocked then x.blockedSince = x.blockedSince or now() else x.blockedSince = nil end
         if blocked and now() - x.blockedSince < 25000 then
             if x.flyPhase ~= 'runway blocked' then
+                -- (its take-off taken from it for the wait: the brake alone hands it back as soon as the plane stops)
+                if NetworkHasControlOfEntity(veh) then Citizen.InvokeNative(CLEAR_PRIMARY_VEHICLE_TASK, veh) end
                 TaskVehicleTempAction(ped, veh, 27, 4000)
                 x.flyPhase, x.flyAt = 'runway blocked', now()
             end
@@ -265,7 +318,32 @@ local function planeFly(ped, veh, to, radius, x)
     -- In line with the runway first: a point on its centreline APPROACH out from the end it touches down at (the end
     -- whose approach point is nearer), then their landing task (found 2026-11-22: started 2.2 km out and across the
     -- runway, the Velum came down in Del Perro). Once the landing is under way it is left to it.
-    if x.flyPhase == 'land' then return task(x, 'land', function() end) end
+    if x.flyPhase == 'land' then
+        -- (past the runway's far end still in the air, or far off its line: round again from an approach, as a player
+        -- goes round; found 2026-11-26, the Plane setup's Velum, shot up to a quarter of its health at McKenzie, came in
+        -- high and slow, floated the length of LSIA's runway 20-30 m up at 21 m/s, and flew on out to sea the same way
+        -- until it went in 1.5 km off the coast. From the second try on it is helped down over the runway, nose down,
+        -- as a player who came in high would put it down.)
+        local lr = x.landRunway
+        local side, t = 0.0, 0.0
+        if lr then
+            -- (from the runway's line, not its ends: on the approach it is 2 km short of them)
+            local ab = lr.b - lr.a
+            local len = math.sqrt(ab.x * ab.x + ab.y * ab.y)
+            t = ((p.x - lr.a.x) * ab.x + (p.y - lr.a.y) * ab.y) / (len * len)
+            side = math.abs((p.x - lr.a.x) * ab.y - (p.y - lr.a.y) * ab.x) / len
+        end
+        if lr and (t > 1.0 or side > GO_AROUND_OFF) then
+            x.flyPhase, x.landRunway, x.goArounds = nil, nil, (x.goArounds or 0) + 1
+        else
+            if lr and (x.goArounds or 0) >= 1 and t > 0.0 and t < LAND_STOP and GetEntityHeightAboveGround(veh) > 6.0
+               and NetworkHasControlOfEntity(veh) then
+                local v = GetEntityVelocity(veh)
+                if v.z > -HELP_DOWN then SetEntityVelocity(veh, v.x, v.y, -HELP_DOWN) end
+            end
+            return task(x, 'land', function() end)
+        end
+    end
     local rw = nearestRunway(to)
     local a, b = rw.a, rw.b
     local function approachOf(touch, far)
@@ -288,7 +366,7 @@ local function planeFly(ped, veh, to, radius, x)
     end
     -- (stopping LAND_STOP of the way down, not at the far end, where the fence is)
     local stop = a + (b - a) * LAND_STOP
-    x.landEnd = b
+    x.landEnd, x.landRunway = b, { a = a, b = b }
     return task(x, 'land', function() TaskPlaneLand(ped, veh, a.x, a.y, a.z, stop.x, stop.y, stop.z) end)
 end
 
@@ -313,11 +391,15 @@ end
 --- Fly the aircraft the bot is at the controls of to `it.to` (within it.radius).
 function M.fly(ped, veh, it, x)
     local to, radius = vec(it.to), (it.radius or 4.0) + 0.0
+    M.unpark(veh)
     -- A plane already on the ground at its goal on the ground stays there (found 2026-11-26: set down on Sandy
     -- Shores' runway at its landing point by the off-screen hops, the Velum was throttled up for a take-off with its
     -- gear still in, and crashed 50 m on, killing its pilot).
     local p = GetEntityCoords(veh)
-    if M.aircraft(veh) == 'plane' and not IsEntityInAir(veh) and flat(p, to) <= math.max(radius, 4.0)
+    -- (on the ground by its height, not IsEntityInAir, which a plane just set down reads for a moment: found the same
+    -- day, set down at its landing point the Velum read as in the air, was throttled up for a take-off, and drove into
+    -- Sandy Shores' hangars at 36 m/s)
+    if M.aircraft(veh) == 'plane' and GetEntityHeightAboveGround(veh) < GROUND_H and flat(p, to) <= math.max(radius, 4.0)
        and math.abs(p.z - to.z) < 10.0 then
         return M.hold(ped, veh, x)
     end
@@ -340,8 +422,19 @@ function M.hold(ped, veh, x)
     if not IsEntityInAir(veh) or M.aircraft(veh) == 'plane' and GetEntityHeightAboveGround(veh) < 30.0 then
         -- (a plane's engine off: the brake is a 10 s action after which GTA took up the pilot's last flight task again,
         -- found 2026-11-26, and the parked Velum took off by itself; M.fly starts it again)
-        if M.aircraft(veh) == 'plane' and not IsEntityInAir(veh) then SetVehicleEngineOn(veh, false, true, true) end
-        return task(x, 'hold ground', function() TaskVehicleTempAction(ped, veh, 27, 10000) end)
+        -- (and its flight task taken from it, and kept still whatever still drives it: M.ground)
+        local still = M.aircraft(veh) == 'plane' and GetEntityHeightAboveGround(veh) < GROUND_H
+        if still then
+            SetVehicleEngineOn(veh, false, true, true)
+            if GetEntitySpeed(veh) > 2.0 and NetworkHasControlOfEntity(veh) then SetVehicleForwardSpeed(veh, 0.0) end
+            M.park(veh)
+        end
+        -- (and no brake for it: the temporary action is a driving task, which starts the engine, and the plane idled
+        -- on between brakes; found 2026-11-26, set down at Sandy Shores the Velum crept 37 m into a hangar's wall)
+        return task(x, 'hold ground', function()
+            if still then M.ground(veh) return end
+            TaskVehicleTempAction(ped, veh, 27, 10000)
+        end)
     end
     if M.aircraft(veh) == 'plane' then
         return task(x, 'circle', function()
@@ -354,12 +447,37 @@ function M.hold(ped, veh, x)
 end
 
 --- A helicopter keeping with a vehicle it protects (their MISSION_ESCORT_REAR), its guns on whatever threatens.
+--- One that stands still (the Velum parked at Sandy Shores waiting for the ground team) is guarded from over it
+--- (ours: found 2026-11-26, escorting from behind a plane that wasn't moving, the Buzzard never left its pad).
+local GUARD_ABOVE = 35.0
 function M.escort(ped, veh, target, x)
     SetVehicleEngineOn(veh, true, true, false)
     SetHeliBladesFullSpeed(veh)
+    if GetEntitySpeed(target) < 5.0 then
+        local t = GetEntityCoords(target)
+        return task(x, ('guard %d,%d'):format(math.floor(t.x / 25.0), math.floor(t.y / 25.0)), function()
+            TaskHeliMission(ped, veh, 0, 0, t.x, t.y, t.z + GUARD_ABOVE, MISSION_GOTO, HELI_SPEED, 15.0, -1.0,
+                            math.floor(t.z + GUARD_ABOVE), 20, -1.0, 0)
+        end)
+    end
     return task(x, 'escort', function()
         TaskHeliMission(ped, veh, target, 0, 0.0, 0.0, 0.0, MISSION_ESCORT_REAR, HELI_SPEED + 20.0, 40.0, -1.0, 40, 30, -1.0, 0)
     end)
+end
+
+--- A helicopter's pilot fighting what threatens the vehicle it protects, with the helicopter's own guns (GTA's
+--- combat from a vehicle with mounted guns: CA_USE_VEHICLE_ATTACK and ..._IF_VEHICLE_HAS_MOUNTED_GUNS), as a player
+--- in the Buzzard does (ours: found 2026-11-26, the police Maverick and the NOOSE came at the Velum parked at Sandy
+--- Shores with nobody to stop them).
+function M.attack(ped, veh, target, x)
+    SetVehicleEngineOn(veh, true, true, false)
+    SetHeliBladesFullSpeed(veh)
+    local tp = IsEntityAPed(target) and target or (IsEntityAVehicle(target) and GetPedInVehicleSeat(target, -1)) or 0
+    if tp == 0 or IsPedDeadOrDying(tp, true) then return end
+    SetPedCombatAttributes(ped, 1, true)                       -- CA_USE_VEHICLE
+    SetPedCombatAttributes(ped, 52, true)                      -- CA_USE_VEHICLE_ATTACK
+    SetPedCombatAttributes(ped, 53, true)                      -- CA_USE_VEHICLE_ATTACK_IF_VEHICLE_HAS_MOUNTED_GUNS
+    return task(x, 'attack ' .. tostring(tp), function() TaskCombatPed(ped, tp, 0, 16) end)
 end
 
 -- Dev: the flying on its own, without a run (a run's bots may never get to their aircraft). A local pilot in a

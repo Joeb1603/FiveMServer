@@ -118,6 +118,8 @@ local function entityGone(s, kind, i)
     if not e then return false end                -- not made yet (or its model failed: logged)
     if not DoesEntityExist(e) then return true end
     if kind == 'objects' then return s.broken ~= nil and s.broken[i] == true end
+    -- (or gone under water, as their IS_VEHICLE_DRIVEABLE has it: client/peds.lua drowned)
+    if kind == 'vehicles' and Entity(e).state.pdDrowned then return true end
     s.alive = s.alive or { peds = {}, vehicles = {} }
     -- A vehicle is lost when it can't be driven (their IS_ENTITY_DEAD / IS_VEHICLE_DRIVEABLE): its engine's health
     -- at 0 or below (an exploded one reads -4000). Not its entity health: found 2026-11-21, the armoured Kuruma's
@@ -176,11 +178,18 @@ local function passRule(s, team, r)
             end
         end
     end
-    -- A ped delivered for the last time stops following.
+    -- A ped delivered for the last time stops following, once no team's rule delivers it any more (found
+    -- 2026-11-26: the Prison Break finale's teams 0 and 2 both deliver Rashkovsky to the jump zone; team 2's rule
+    -- passed first and let him go, team 0's then needed one of its own within 4 m of him to collect him again, there
+    -- was none in the Velum's cabin, and the rule never passed).
     for i, collector in pairs(s.collected) do
         local o = s.obj.peds[i]
-        local pri, logic = Mission.current(o and o.data.chain[team + 1], o and o.cursor[team])
-        if not pri or logic ~= L.GET_AND_DELIVER then
+        local wanted = false
+        for tt = 0, s.mission.teamCount - 1 do
+            local pri, logic = Mission.current(o and o.data.chain[tt + 1], o and o.cursor[tt])
+            if pri and logic == L.GET_AND_DELIVER and (tt ~= team or pri > r) then wanted = true end
+        end
+        if not wanted then
             local who = s:actorInfo(collector)
             if who and who.team == team then s:setCollected(i, nil) end
         end
@@ -707,8 +716,11 @@ local function complete(s, t, r, kind, i, logic)
             if kind == 'peds' then
                 local collector = s.collected[i]
                 if not collector or not s:actorInfo(collector) then
+                    -- (near, or in the same vehicle: a plane's cabin is longer than COLLECT_RANGE)
+                    local ride = GetVehiclePedIsIn(e, false)
                     for _, m in ipairs(members) do
-                        if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= COLLECT_RANGE then
+                        if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= COLLECT_RANGE
+                           or ride ~= 0 and GetVehiclePedIsIn(m.ped, false) == ride then
                             s:setCollected(i, m.src)
                             Rules.midpoint(s, t, r)
                             s:log('ped %d collected by %d', i, m.src)
@@ -880,7 +892,7 @@ function Rules.loseCops(s, team, r)
     if not w or not w.lose then return false end
     local wanted = false
     for src, info in pairs(s.members) do
-        if (w.coop or info.team == team) and (Player(src).state.pdWanted or 0) > 0 then wanted = true end
+        if not info.watch and (w.coop or info.team == team) and (Player(src).state.pdWanted or 0) > 0 then wanted = true end
     end
     s.wantedSeen[team] = s.wantedSeen[team] or {}
     if wanted then

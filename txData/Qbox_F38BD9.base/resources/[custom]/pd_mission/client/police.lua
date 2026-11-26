@@ -27,10 +27,22 @@ local function setWanted(level)
 end
 
 CreateThread(function()
-    local key, done, suppressed
+    local key, done, suppressed, watching
     while true do
         local s = M.state
-        local team = s and s.phase == 'running' and M.mission and M.mission.teams[s.team + 1]
+        -- A watcher (dev: bots alone, client/watch.lua) is no team's player: no stars, and none can come (found
+        -- 2026-11-26: the Prison Break finale's team 0 rule 14 gives 5 stars, the watcher counted as team 0's took
+        -- them, its "Lose the Cops" held the rule up for good, and the police it drew went for the bot it rode with)
+        local watch = s and s.phase == 'running' and s.watch
+        if watch and not watching then
+            watching = true
+            override(0)
+            setWanted(0)
+        elseif watching and not watch then
+            watching = false
+            override(nil)
+        end
+        local team = s and s.phase == 'running' and not watch and M.mission and M.mission.teams[s.team + 1]
         local w = team and team.wanted and s.rule >= 0 and s.rule < team.rules and team.wanted[s.rule + 1]
         if w then
             local now = ('%s:%s:%s'):format(s.sid, s.team, s.rule)

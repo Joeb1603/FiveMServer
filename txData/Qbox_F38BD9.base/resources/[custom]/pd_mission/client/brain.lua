@@ -321,6 +321,7 @@ local AIR_FAR_FLYING = 500.0
 local AIR_NEAR = 180.0
 local AIR_HOP_SPEED, AIR_HOP_HEIGHT = 60.0, 150.0
 local held = {}                     -- vehicle -> when it was last moved
+local ghosted = {}                  -- vehicle -> true while it has no collision (held well up)
 
 local function farFlight(ped, t)
     if t.st ~= 'defend' and t.st ~= 'attack' then return false end
@@ -339,6 +340,13 @@ local function farFlight(ped, t)
             FreezeEntityPosition(veh, true)
             held[veh] = now
         end
+        -- (and no collision while held well up, as the bots' own: client/bots.lua grounded; found 2026-11-26, the
+        -- police Maverick held 180 m off the Velum parked at Sandy Shores, in the way of its take-off)
+        local high = GetEntityHeightAboveGround(veh) > 30.0
+        if high ~= (ghosted[veh] == true) then
+            SetEntityCollision(veh, not high, true)
+            ghosted[veh] = high or nil
+        end
         local flat = vector2(to.x - p.x, to.y - p.y)
         local left = #flat
         -- (in to AIR_NEAR of its target, inside the player's AIR_FAR when the target is theirs: found 2026-11-23, held
@@ -356,6 +364,10 @@ local function farFlight(ped, t)
     end
     if held[veh] then
         held[veh] = nil
+        if ghosted[veh] then
+            SetEntityCollision(veh, true, true)
+            ghosted[veh] = nil
+        end
         FreezeEntityPosition(veh, false)
         initPlane(veh)
         if IsThisModelAPlane(GetEntityModel(veh)) and IsEntityInAir(veh) then

@@ -557,12 +557,17 @@ local function seatless(s)
     return s.noSeat
 end
 
+local LIFT_ENGINE_MIN, LIFT_TANK_MIN = 300.0, 700.0     -- a run vehicle worse than this isn't taken for a lift
+
 local function runVehicleNear(s, pos, range, team)
     local best, bestD
     local now = team and s.rule and s.rule[team] or 0
     seatless(s)
     for i, e in pairs(s.ents.vehicles) do
-        if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > 0 and not Entity(e).state.pdSunk then
+        -- (and not one about to blow up: found 2026-11-26, the prison bus, shot up through the yard fight, was taken
+        -- for the lift out three times and blew up with the bot at its wheel each time)
+        if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > LIFT_ENGINE_MIN
+           and GetVehiclePetrolTankHealth(e) > LIFT_TANK_MIN and not Entity(e).state.pdSunk then
             local d = #(GetEntityCoords(e) - pos)
             local d0 = s.mission.vehicles[i + 1]
             if d <= math.max(range, WANTED_RANGE) and d0 and d0.type ~= 'heli' and d0.type ~= 'plane' then
@@ -593,8 +598,13 @@ end
 local CREW_CAR = joaat('granger')
 local CREW_CAR_FAR = 300.0
 
+local CREW_CAR_LOST_MS, CREW_CAR_LOST_RANGE = 180000, 60.0
+
 local function crewCar(s, b, me)
     if #s:teamMembers(b.team) > 0 then return nil end
+    -- (not for a bot in the air: it is made beside the bot, at its height; found 2026-11-26, two were made 590 m up
+    -- beside the finale's jumpers)
+    if GetEntityVelocity(b.ped).z < -2.0 then return nil end
     s.crewCars = s.crewCars or {}
     local e = s.crewCars[b.team]
     -- (a new car's engine health reads 0 here until a client has synced it: found 2026-11-22, a new crew car every
@@ -608,8 +618,17 @@ local function crewCar(s, b, me)
         for seat = -1, 6 do
             if GetPedInVehicleSeat(e, seat) ~= 0 then return nil end
         end
+        -- (one given up as wedged: no new one where it was, for a while; the bot walks out of there. Found 2026-11-26:
+        -- respawned in the prison yard, Crew 1 had a crew car made there three times over, each wedged against the
+        -- yard's walls and given up in turn, while Rashkovsky waited outside)
+        if Entity(e).state.pdSunk then
+            s.crewCarLost = s.crewCarLost or {}
+            s.crewCarLost[b.team] = { at = GetEntityCoords(e), t = GetGameTimer() }
+        end
         DeleteEntity(e)
     end
+    local lost = s.crewCarLost and s.crewCarLost[b.team]
+    if lost and GetGameTimer() - lost.t < CREW_CAR_LOST_MS and #(lost.at - me) < CREW_CAR_LOST_RANGE then return nil end
     if s.crewCarAt and GetGameTimer() - s.crewCarAt < 10000 then return nil end
     s.crewCarAt = GetGameTimer()
     local h = GetEntityHeading(b.ped)
@@ -777,6 +796,10 @@ local function withCrew(s, b)
     return { act = 'idle', combat = true }
 end
 
+local DELIVER_FIGHT = 50.0           -- fetching or bringing a ped: armed enemies this near are fought first
+local DELIVER_FIGHT_MS = 45000       -- ... each for this long at most
+local DELIVER_FIGHT_TOTAL_MS = 120000 -- ... and all of them this long at most on one rule
+local SIM_DANGER = 60.0              -- Auto: a ped isn't brought by simulation with armed enemies this near it or its drop-off
 local WARD_RANGE = 30.0              -- an armed enemy this near a friend the team must bring or protect is shot first
 
 --- A friendly ped (LIKE) the team's rules still have it bring or protect, alive.
@@ -816,13 +839,17 @@ local NO_GUN = joaat('WEAPON_UNARMED')
 
 --- The armed mission peds hostile to `team` (hate, or wary once the alarm is up, or with `wary` before it) within
 --- `range` of pos: how many, and the nearest.
-local function hostilesNear(s, team, pos, range, wary)
+local function hostilesNear(s, team, pos, range, wary, released, filter)
     local n, nearest, nd = 0, nil, nil
     for i, e in pairs(s.ents.peds) do
         local d = s.mission.peds[i + 1]
-        if d and not s.released.peds[i] and DoesEntityExist(e) and GetEntityHealth(e) > 0 then
+        -- (`released`: the cleaned-up ones too, which GTA has let go armed: found 2026-11-26, NOOSE cleaned up in the
+        -- yard fight still shot at the crew. Only the mission's enemies, though: a wary one let go isn't one, found the
+        -- same day, a bot sent at a prison guard on a roof who no longer minded the crew stood there for minutes)
+        local gone = s.released.peds[i]
+        if d and (released or not gone) and DoesEntityExist(e) and GetEntityHealth(e) > 0 and (not filter or filter(e)) then
             local rel = d.relation and d.relation[team + 1]
-            if (rel == REL.HATE or (rel == REL.DISLIKE and (s.aggroed(e) or wary))) and (d.weapon or 0) ~= 0 and d.weapon ~= NO_GUN then
+            if (rel == REL.HATE or (rel == REL.DISLIKE and not gone and (s.aggroed(e) or wary))) and (d.weapon or 0) ~= 0 and d.weapon ~= NO_GUN then
                 local dist = #(GetEntityCoords(e) - pos)
                 if dist <= range then
                     n = n + 1
@@ -923,6 +950,8 @@ end
 -- (driven after, ESCORT_RADIUS off); anything else is guarded from GUARD_RADIUS. An aircraft is the helicopter
 -- escort's (or the crew's), and the mission's stand-in objects ("wait for your team to...") are not guarded.
 local PROTECT_RANGE, ESCORT_RADIUS, GUARD_RADIUS = 85.0, 25.0, 12.0
+local HELI_GUARD_RANGE = 200.0         -- a helicopter guarding a vehicle takes on armed enemies this near it
+local HELI_HOLD_FIRE = 40.0            -- ... but none this near it (its guns would hit it)
 
 local function protect(s, b, e, pos, kind)
     local ped = b.ped
@@ -1075,6 +1104,40 @@ local function execute(s, b, ob)
         return { act = 'ride', veh = netOf(e), combat = true }
     end
     if logic == L.GET_AND_DELIVER then
+        -- A ped to fetch or bring along: the armed enemies about the bot, or about where it's going, are dealt with
+        -- first, as a player clears a gate before walking someone through it (found 2026-11-26: the Prison Break
+        -- finale's "Go and collect Rashkovsky" ends at the prison gate, which the NOOSE hold; taken there among them,
+        -- he was shot dead).
+        -- (on foot: one driving with them goes on)
+        if kind == 'peds' and GetVehiclePedIsIn(ped, false) == 0 then
+            -- (on its level, and each for DELIVER_FIGHT_MS at most: found 2026-11-26, one on a roof 10 m up, out of
+            -- sight and out of reach, held the bot for minutes)
+            local now = GetGameTimer()
+            b.skipThreat = b.skipThreat or {}
+            local function fair(h)
+                return math.abs(GetEntityCoords(h).z - me.z) < 8.0 and (b.skipThreat[h] or 0) < now
+            end
+            local _, near = hostilesNear(s, team, me, DELIVER_FIGHT, false, true, fair)
+            local drop = dropPoint(s, team, me)
+            if not near and drop and flat(me, drop) < 150.0 then
+                _, near = hostilesNear(s, team, drop, DELIVER_FIGHT, false, true, fair)
+            end
+            -- (and DELIVER_FIGHT_TOTAL_MS at most on the rule, then on with the ped: found the same day, three NOOSE
+            -- behind the gate's posts were taken on in turn, each skip running out before the next, for good)
+            local r = s.rule[team]
+            if not b.deliverRule or b.deliverRule.r ~= r then b.deliverRule = { r = r, ms = 0, at = now } end
+            local spent = b.deliverRule
+            if near then spent.ms = spent.ms + math.min(now - spent.at, 2000) end
+            spent.at = now
+            if near and spent.ms <= DELIVER_FIGHT_TOTAL_MS then
+                if not b.deliverFight or b.deliverFight.e ~= near then b.deliverFight = { e = near, at = now } end
+                if now - b.deliverFight.at > DELIVER_FIGHT_MS then
+                    b.skipThreat[near], b.deliverFight = now + 60000, nil
+                else
+                    return { act = 'fight', target = netOf(near), at = plain(GetEntityCoords(near)), focus = true }
+                end
+            end
+        end
         local holder = kind == 'peds' and s.collected[i] or kind == 'objects' and s.carried[i] or nil
         if holder == b.id then
             -- Delivered into a vehicle (Scope Out: Lester into his car): get in it, and what follows the bot gets
@@ -1249,6 +1312,19 @@ local function execute(s, b, ob)
     if logic == L.PROTECT and kind == 'vehicles' then
         local veh = GetVehiclePedIsIn(ped, false)
         if veh ~= 0 and veh ~= e and GetPedInVehicleSeat(veh, -1) == ped and GetVehicleType(veh) == 'heli' then
+            -- What comes at it is shot at first, with the helicopter's guns (client/flight.lua M.attack), as a player
+            -- in the Buzzard does (found 2026-11-26: the police Maverick and the NOOSE came at the Velum parked at
+            -- Sandy Shores, the Buzzard escorting from its pad 1 km off, and the crew in it were killed).
+            -- (none within HELI_HOLD_FIRE of the vehicle itself: the guns spray, and those are the crew's on the
+            -- ground; found 2026-11-26, a run in which the parked Velum burned while the Buzzard over it took on the
+            -- police the crew brought; one of two causes it may have had, the other the plane's creep, client/flight.lua)
+            local function clear(h) return #(GetEntityCoords(h) - pos) > HELI_HOLD_FIRE end
+            local threat = stillFighting(b, HELI_GUARD_RANGE + 60.0)
+            if threat and not clear(threat) then threat = nil end
+            threat = threat or select(2, hostilesNear(s, team, pos, HELI_GUARD_RANGE, false, false, clear))
+            if threat then
+                return { act = 'fight', target = netOf(threat), at = plain(GetEntityCoords(threat)), air = true }
+            end
             return { act = 'escort', veh = netOf(veh), target = netOf(e) }
         end
         -- Not at a helicopter's controls (back from a death on foot, or in a car): to the run's free helicopter,
@@ -1575,7 +1651,12 @@ local function autoEstimate(s, t, bots, objectives)
     if chased then to = from end
     local d = #(to - from)
     ms = ms + d / AUTO_SPEED[(riding or d > 300.0) and 'car' or 'foot'] * 1000.0
-    return math.max(math.floor(ms * 1.3), AUTO_MIN_MS), to, fighting
+    -- (a rule that is only a fight takes them nowhere: see autoApply)
+    local going = false
+    for _, ob in ipairs(objectives) do
+        if ob.logic ~= L.KILL then going = true end
+    end
+    return math.max(math.floor(ms * 1.3), AUTO_MIN_MS), to, fighting, going
 end
 
 --- The rule done as simulated: what it delivers at the drop-off, the bots where they'd be, then the rule passed.
@@ -1709,8 +1790,19 @@ local function autoApply(s, t, r, bots, objectives, st)
     local cars = {}
     for n, b in ipairs(bots) do
         local v = GetVehiclePedIsIn(b.ped, false)
-        if st.to and not (v ~= 0 and moved[v]) and not b.dead then
-            if v ~= 0 then
+        -- (only when the rule goes somewhere: a fight's place is its nearest enemy's, and found 2026-11-26, the finale's
+        -- "Clear the area of NOOSE" simulated put Crew 1 and Crew 3 by a NOOSE up on the yard's walkways, 1.5 m apart
+        -- in the air beside him, and both died of the fall; they fought from where they were)
+        if st.to and not st.stay and not (v ~= 0 and moved[v]) and not b.dead then
+            -- (an aircraft isn't set down on the place: a helicopter goes over it, a plane stays where it is; found
+            -- 2026-11-26, the Buzzard put on the beach for a simulated "Regroup on the beach" came down on its pilot)
+            local vt = v ~= 0 and GetVehicleType(v)
+            if vt == 'heli' and not cars[v] then
+                cars[v] = true
+                SetEntityCoords(v, st.to.x, st.to.y, st.to.z + 25.0, false, false, false, false)
+            elseif vt == 'plane' then
+                cars[v] = true
+            elseif v ~= 0 then
                 if not cars[v] then
                     cars[v] = true
                     -- (the first slot with no other vehicle in it: another team's simulation may have used it)
@@ -1760,6 +1852,17 @@ function Bots.simulate(s)
                     objectives[#objectives + 1] = ob
                     if not AUTO_DOABLE[ob.logic] then doable = false end
                     if drives and ob.kind == 'peds' and ob.logic == L.GET_AND_DELIVER then doable = false end
+                    -- (nor a ped brought through a fight: played for real, the bots clearing the way first; found
+                    -- 2026-11-26, simulated "Go and collect Rashkovsky" put him at the prison gate among its NOOSE)
+                    local pe = ob.kind == 'peds' and ob.logic == L.GET_AND_DELIVER and s:entity('peds', ob.i)
+                    if pe and DoesEntityExist(pe) then
+                        local at = GetEntityCoords(pe)
+                        local dp = dropPoint(s, t, at)
+                        if hostilesNear(s, t, at, SIM_DANGER, false, true) > 0
+                           or dp and hostilesNear(s, t, dp, SIM_DANGER, false, true) > 0 then
+                            doable = false
+                        end
+                    end
                 end
             end
             doable = doable and #objectives > 0
@@ -1771,8 +1874,8 @@ function Bots.simulate(s)
             if st then st.at = nil end                     -- a player came near: played for real, the clock stops
         else
             if not st or st.rule ~= r then
-                local ms, to, fighting = autoEstimate(s, t, bots, objectives)
-                st = { rule = r, ms = ms, to = to }
+                local ms, to, fighting, going = autoEstimate(s, t, bots, objectives)
+                st = { rule = r, ms = ms, to = to, stay = not going }
                 if autoRoll(s) < (AUTO_SLIP[s.difficulty] or AUTO_SLIP.normal) then
                     st.slipped, st.ms = true, math.floor(st.ms * 1.8)
                     st.loseLife = fighting and autoRoll(s) < 0.5

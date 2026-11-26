@@ -91,6 +91,21 @@ end
 --- Kuruma, made on the car park's top deck before this game had loaded it, sank into the floor or through it to the
 --- deck below in three runs of four, and the bots stood over it trying to get in. Nil until seen, then the
 --- placing, then true once settled (or once anybody is aboard, or the mission holds it itself).
+--- A mission vehicle gone under water (not a boat: their submarine is one too) is lost, as their IS_VEHICLE_DRIVEABLE
+--- has a sunk one: pdDrowned for server/rules.lua's entityGone, and pdSunk for the bots' brain, which takes it for
+--- wrecked (found 2026-11-26: the Plane setup's Velum went into the sea off LSIA and sank, and the run went on with
+--- its pilot put back into it on the sea bed over and over, eating its snacks against drowning).
+local DROWN_MS = 5000
+local under = {}
+local function drowned(v)
+    if GetVehicleClass(v) == 14 or Entity(v).state.pdDrowned then return end
+    if GetEntitySubmergedLevel(v) < 0.95 then under[v] = nil return end
+    under[v] = under[v] or GetGameTimer()
+    if GetGameTimer() - under[v] < DROWN_MS then return end
+    Entity(v).state:set('pdSunk', true, true)
+    Entity(v).state:set('pdDrowned', true, true)
+end
+
 local settling = {}
 local function settle(v, d)
     local st = settling[v]
@@ -209,10 +224,44 @@ end
 --- A ped following a bot keeps up with it: the game's group follow doesn't bring a group member out of a car after
 --- a leader that isn't a player (found 2026-11-22: a bots' run, Lester stayed in the car at the bank while his
 --- collector stood on the drop-off for 22 minutes), and can leave it standing out of reach.
+--- A ped a bot is bringing, with no player within WARD_FAR of it: only players can hurt it. There the bots looking
+--- after it stand frozen (client/bots.lua's off-screen hold) and can't fight for it, while the mission's enemies about
+--- it still fight; their fights there are Auto's to simulate. Found 2026-11-26: a NOOSE of the yard's first wave, never
+--- killed and never cleaned up, followed the fight to the prison gate and shot the finale's Rashkovsky dead there,
+--- the watcher's camera 650 m off at Sandy Shores. Back as their file has it (guardPed) once a player is near.
+local WARD_FAR = 250.0
+local warded = {}
+local function ward(ped, leader, d)
+    local p = GetEntityCoords(ped)
+    local far = leader ~= nil and leader ~= PlayerPedId() and #(GetFinalRenderedCamCoord() - p) > WARD_FAR
+    if far then
+        for _, player in ipairs(GetActivePlayers()) do
+            local pp = GetPlayerPed(player)
+            if pp ~= 0 and #(GetEntityCoords(pp) - p) < WARD_FAR then far = false break end
+        end
+    end
+    if far == (warded[ped] == true) then return end
+    SetEntityOnlyDamagedByPlayer(ped, far or (d ~= nil and d.playerDamageOnly == true))
+    warded[ped] = far or nil
+end
+
 local catching = {}
+local boarding = {}                 -- ped -> { veh, tries }: its tries to get into its leader's vehicle
+local stillSince = {}               -- ped -> since when it has stood still away from its leader
+local putFrozen = {}                -- ped -> true while held where it was put, its ground not loaded yet
+local FAR_CAM = 200.0               -- this far from the camera, out of sight, no path is loaded for a ped to walk
+local STILL_PUT_MS = 8000
+
 local function keepUp(ped, leader)
+    -- (put at its leader's side out of sight: held there until the ground around it has loaded, or it is near)
+    if putFrozen[ped] and (HasCollisionLoadedAroundEntity(ped) or #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)) < FAR_CAM) then
+        FreezeEntityPosition(ped, false)
+        putFrozen[ped] = nil
+    end
+    if GetEntitySpeed(ped) >= 0.5 then stillSince[ped] = nil end
     if not leader or leader == PlayerPedId() or (catching[ped] or 0) > GetGameTimer() then return end
     local lv, pv = GetVehiclePedIsIn(leader, false), GetVehiclePedIsIn(ped, false)
+    if pv ~= 0 and pv == lv then boarding[ped] = nil end
     -- (not out of a vehicle a player rides in: found 2026-11-25, the Prison Break finale's Rashkovsky, put aboard
     -- the player's Velum at Sandy Shores, got out after his collector, a bot still at the prison, and the plane
     -- ran him over taking off)
@@ -231,18 +280,52 @@ local function keepUp(ped, leader)
         -- foot and the bot drove off)
         -- (the free seat whose door is nearest: found 2026-11-26, Scope Out's Lester on the pavement went for the
         -- rear seat on the road side of the car parked at the kerb, stood 2.7 m from it and never got in)
-        local best, bestD
-        local p = GetEntityCoords(ped)
+        -- (each try that got it nowhere goes for the next door; the third warps it in as it gets there, the fifth puts
+        -- it in: found 2026-11-26, the Prison Break finale's Rashkovsky stood 3 m from the crew car's nearest door,
+        -- which was against the prison's wall, for four minutes, and the car waited for him)
+        local b = boarding[ped]
+        if not b or b.veh ~= lv then
+            b = { veh = lv, tries = 0 }
+            boarding[ped] = b
+        end
+        b.tries = b.tries + 1
+        local p, free = GetEntityCoords(ped), {}
         for seat = 0, GetVehicleMaxNumberOfPassengers(lv) - 1 do
             if IsVehicleSeatFree(lv, seat) then
-                local d = #(GetEntryPositionOfDoor(lv, seat + 1) - p)
-                if not bestD or d < bestD then best, bestD = seat, d end
+                free[#free + 1] = { seat = seat, d = #(GetEntryPositionOfDoor(lv, seat + 1) - p) }
             end
         end
-        if best then TaskEnterVehicle(ped, lv, 10000, best, 2.0, 1, 0) end
+        table.sort(free, function(x, y) return x.d < y.d end)
+        if #free > 0 then
+            if b.tries >= 5 then
+                SetPedIntoVehicle(ped, lv, free[1].seat)
+            else
+                local pick = free[(b.tries - 1) % #free + 1].seat
+                TaskEnterVehicle(ped, lv, 10000, pick, 2.0, b.tries >= 3 and 16 or 1, 0)
+            end
+        end
         catching[ped] = GetGameTimer() + 8000
     elseif lv == 0 and pv == 0 and #(GetEntityCoords(ped) - GetEntityCoords(leader)) > 4.0 and GetEntitySpeed(ped) < 0.5 then
-        TaskGoToEntity(ped, leader, -1, 1.5, 2.0, 1073741824.0, 0)
+        -- Out of sight and far from the camera, where no path is loaded for it to walk, it is put at its leader's side
+        -- after STILL_PUT_MS still, as the bots themselves travel off-screen (client/bots.lua). Found 2026-11-26: the
+        -- finale's Rashkovsky stood at the prison's inner gate, his walk to his collector running with no way to walk
+        -- it, 66 m behind the two bots waiting for him at the gate, the watcher's camera at Sandy Shores; and Auto
+        -- wouldn't bring him with a NOOSE still alive 52 m off.
+        stillSince[ped] = stillSince[ped] or GetGameTimer()
+        local cam = GetFinalRenderedCamCoord()
+        local far = #(cam - GetEntityCoords(ped)) > FAR_CAM and #(cam - GetEntityCoords(leader)) > FAR_CAM
+            and IsEntityOnScreen(ped) ~= 1
+        if far and GetGameTimer() - stillSince[ped] > STILL_PUT_MS then
+            local at = GetOffsetFromEntityInWorldCoords(leader, 1.0, -1.5, 0.0)
+            SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
+            if not HasCollisionLoadedAroundEntity(ped) then
+                FreezeEntityPosition(ped, true)
+                putFrozen[ped] = true
+            end
+            stillSince[ped] = nil
+        else
+            TaskGoToEntity(ped, leader, -1, 1.5, 2.0, 1073741824.0, 0)
+        end
         catching[ped] = GetGameTimer() + 3000
     end
 end
@@ -345,6 +428,7 @@ CreateThread(function()
                         behave(ped, info, collector)
                         follow(ped, leader)
                         keepUp(ped, leader)
+                        ward(ped, leader, M.mission and M.mission.peds[i + 1])
                         seat(ped, i)
                     else
                         applied[ped] = nil
@@ -358,11 +442,18 @@ CreateThread(function()
                     settle(v, d)
                     setupVehicle(v, d)
                     hover(v, tonumber(idx))
+                    drowned(v)
+                    -- (a plane a bot parked, flown by a player now: theirs to move; client/flight.lua M.park)
+                    local driver = GetPedInVehicleSeat(v, -1)
+                    if driver ~= 0 and IsPedAPlayer(driver) then M.unpark(v) end
                 end
             end
             Wait(500)
         else
-            applied, seated, settling = {}, {}, {}
+            for ped in pairs(putFrozen) do
+                if DoesEntityExist(ped) then FreezeEntityPosition(ped, false) end
+            end
+            applied, seated, settling, under, stillSince, putFrozen, warded = {}, {}, {}, {}, {}, {}, {}
             Wait(1000)
         end
     end
