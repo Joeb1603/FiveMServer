@@ -222,11 +222,14 @@ end
 --- Ours: does a team's chain still use this entity, at its current rule or a later one? (Found 2026-11-24: the
 --- Station's police cruiser says cleanup on team 0's rule 0, in their own file too, and rules 3 and 4 of that team
 --- are getting in it and destroying it: let go at once, it stood there as a plain car and the rule waited.)
+--- (Not a protect objective: their protect rule ends when what it protects is cleaned up. Found 2026-11-26, a bots'
+--- run of the Station: the Casco is cleaned up when team 1 reaches rule 7, team 0's rule 8 is to protect it with
+--- nothing else to end it, and kept for that rule it held both teams there for good.)
 local function stillUsed(s, d)
     for t, chain in pairs(d.chain or {}) do
         local now = s.rule and s.rule[t - 1] or 0
         for _, entry in ipairs(chain) do
-            if entry[1] >= now and (entry[2] or 0) ~= 0 then return true end
+            if entry[1] >= now and (entry[2] or 0) ~= 0 and entry[2] ~= L.PROTECT then return true end
         end
     end
     return false
@@ -244,6 +247,21 @@ function Rules.spawnsAndCleanups(s)
                 local e = s:entity(kind, idx)
                 if not e or (d.cleanupRange or -1) <= 0 or playersBeyond(s, GetEntityCoords(e), d.cleanupRange + 0.0) then
                     s:release(kind, idx)
+                    -- Cleaned up, it is no team's objective any more: what is left of its chain (by `stillUsed`
+                    -- only protect rules) is passed over, and a rule with nothing else on it ends (the Station's
+                    -- "protect the Casco", team 0's rule 8, found 2026-11-26 holding both teams for good).
+                    local o = s.obj[kind] and s.obj[kind][idx]
+                    if o then
+                        local moved = false
+                        for t = 0, s.mission.teamCount - 1 do
+                            local chain = o.data.chain[t + 1]
+                            if chain and (o.cursor[t] or 1) <= #chain then
+                                o.cursor[t] = #chain + 1
+                                moved = true
+                            end
+                        end
+                        if moved then Rules.recalculate(s) end
+                    end
                 end
             end
         end

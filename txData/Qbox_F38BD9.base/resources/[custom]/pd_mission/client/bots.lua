@@ -1072,6 +1072,7 @@ end
 --- that far from every player, so its own driving can't run there (found 2026-11-21: the Kuruma froze 4 km out).
 local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0 }
 local AIR_HOP_HEIGHT = 150.0                -- an aircraft travelling off-screen keeps this far over the ground
+local PLANE_LET_GO_SPEED = 50.0             -- a plane let go in the air from the hops flies on at this (m/s)
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
@@ -1282,8 +1283,34 @@ function grounded(ped, x, it)
         end
         return false
     end
+    -- On foot, let go only over something solid (found 2026-11-26, the Station's ship team: hopped to its place on a
+    -- dock crane 49 m up, the bot was let go before the crane had streamed in under it and fell to its death on the
+    -- dock, twice, and the run failed): held while the ground under it is more than 3 m down, for up to 20 s, then
+    -- set on whatever ground is under it.
+    if x.held and e == ped then
+        local ok, gz = GetGroundZFor_3dCoord(p.x, p.y, p.z + 1.0, false)
+        if not ok or p.z - gz > 3.0 then
+            x.airAt = x.airAt or now()
+            if now() - x.airAt < 20000 then
+                RequestCollisionAtCoord(p.x, p.y, p.z)
+                return false
+            end
+            if ok then SetEntityCoords(e, p.x, p.y, gz, false, false, false, false) end
+        end
+    end
+    x.airAt = nil
     if x.held then
-        if DoesEntityExist(x.held) then FreezeEntityPosition(x.held, false) end
+        if DoesEntityExist(x.held) then
+            FreezeEntityPosition(x.held, false)
+            -- A plane let go in the air flies on: its engine on and at a cruising speed (found 2026-11-26, a bots'
+            -- run of the Prison Break finale: hopped off-screen towards Sandy Shores, the Velum was let go 60 m over
+            -- the city as the watcher's camera came near, with no speed, and fell; the run failed on it).
+            if IsEntityAVehicle(x.held) and M.aircraft(x.held) == 'plane' and GetEntityHeightAboveGround(x.held) > 10.0 then
+                SetVehicleEngineOn(x.held, true, true, false)
+                ControlLandingGear(x.held, 3)
+                SetVehicleForwardSpeed(x.held, PLANE_LET_GO_SPEED)
+            end
+        end
         x.held, x.issued, x.phase = nil, nil, nil
     end
     x.hopStill, x.hopBest = nil, nil

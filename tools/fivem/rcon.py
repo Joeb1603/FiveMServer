@@ -77,12 +77,18 @@ def rcon(command: str) -> str:
     """Run a console command; returns RCON's reply or the server log lines it produced."""
     pw = password()
     if pw:
-        try:
-            reply = via_rcon(command, pw)
-            if RCON_REFUSED not in reply:
-                return reply
-        except ServerDown:
-            raise
+        # A reply that doesn't come is retried: the server, busy (a heist run with bots), sometimes answers no UDP
+        # packet within 3 s (seen many times on 2026-11-25, each ending a long test script). Under txAdmin the
+        # command is refused there anyway and runs through the inbox below, so a retry never runs it twice.
+        for attempt in range(3):
+            try:
+                reply = via_rcon(command, pw, 3.0 + 3.0 * attempt)
+                break
+            except ServerDown as e:
+                if "nothing listening" in str(e) or attempt == 2:
+                    raise
+        if RCON_REFUSED not in reply:
+            return reply
     return via_inbox(command)
 
 

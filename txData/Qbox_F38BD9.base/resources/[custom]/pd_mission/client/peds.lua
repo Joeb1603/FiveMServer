@@ -206,12 +206,17 @@ local function keepUp(ped, leader)
     elseif lv ~= 0 and pv ~= lv and #(GetEntityCoords(ped) - GetEntityCoords(lv)) < 60.0 then
         -- the bot is in a car and the ped isn't: into the free seat nearest (found 2026-11-22: Lester stayed on
         -- foot and the bot drove off)
+        -- (the free seat whose door is nearest: found 2026-11-26, Scope Out's Lester on the pavement went for the
+        -- rear seat on the road side of the car parked at the kerb, stood 2.7 m from it and never got in)
+        local best, bestD
+        local p = GetEntityCoords(ped)
         for seat = 0, GetVehicleMaxNumberOfPassengers(lv) - 1 do
             if IsVehicleSeatFree(lv, seat) then
-                TaskEnterVehicle(ped, lv, 10000, seat, 2.0, 1, 0)
-                break
+                local d = #(GetEntryPositionOfDoor(lv, seat + 1) - p)
+                if not bestD or d < bestD then best, bestD = seat, d end
             end
         end
+        if best then TaskEnterVehicle(ped, lv, 10000, best, 2.0, 1, 0) end
         catching[ped] = GetGameTimer() + 8000
     elseif lv == 0 and pv == 0 and #(GetEntityCoords(ped) - GetEntityCoords(leader)) > 4.0 and GetEntitySpeed(ped) < 0.5 then
         TaskGoToEntity(ped, leader, -1, 1.5, 2.0, 1073741824.0, 0)
