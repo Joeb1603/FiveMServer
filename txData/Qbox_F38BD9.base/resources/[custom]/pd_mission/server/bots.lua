@@ -83,6 +83,14 @@ end
 
 local OTHER_TEAM_NEAR = 300.0          -- a bot with nothing to do goes with another team's player only this near
 
+--- Is this player flying (in a plane or helicopter)? Another team's aircraft is theirs: a bot isn't put in it, as a
+--- respawn beside them or a follower caught up (found 2026-11-25: the Prison Break finale's Crew 3, the Buzzard's
+--- pilot, died, came back seated in the pilot's Velum and filled its last seat, and Rashkovsky was put off it).
+local function aloft(h)
+    local vt = h.veh ~= 0 and GetVehicleType(h.veh)
+    return vt == 'plane' or vt == 'heli'
+end
+
 local function nearestHuman(s, pos, team)
     local best, bestD
     for _, h in ipairs(humans(s)) do
@@ -219,6 +227,7 @@ end
 --- or stands it on the ground), or at its team's start.
 local function respawnPoint(s, b, near)
     local h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0))
+    if h and h.team ~= b.team and aloft(h) then h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0), b.team) end
     if h then
         local p, heading = GetEntityCoords(h.ped), GetEntityHeading(h.ped)
         local r = math.rad(heading)
@@ -365,7 +374,7 @@ end
 --- Is anybody of the run still to get into this vehicle? A player whose team's rule has it as an objective (get
 --- in it, deliver it), or a bot on its way in. The crew rides together: a bot at the wheel waits for them (found
 --- 2026-11-21: the bot drove the Kuruma off to the bank with the player still at the factory).
-local function waitingFor(s, veh, team)
+local function waitingFor(s, veh, team, to)
     local info = Entity(veh).state.pdMission
     local vp = GetEntityCoords(veh)
     for _, h in ipairs(humans(s)) do
@@ -374,7 +383,12 @@ local function waitingFor(s, veh, team)
             -- the player standing). One in a vehicle of their own, or further off, is going their own way. (Of the
             -- driver's own team: found 2026-11-23, Wet Work's City Hall team sat parked by the mansion team's player.)
             if h.veh == 0 and (not team or h.team == team) and #(GetEntityCoords(h.ped) - vp) < 40.0 then return true end
-            if info and info.kind == 'vehicles' then
+            -- (not when where it is going is nearer them: it is taking itself to them. Found 2026-11-25: the Prison
+            -- Break finale's Buzzard hovered 1.4 km from the beach, waiting there for the players on the beach whose
+            -- rule is to get in it, its own rule being to fly to that beach)
+            local hp = GetEntityCoords(h.ped)
+            local coming = to and #(hp - to) + 30.0 < #(hp - vp)
+            if info and info.kind == 'vehicles' and not coming then
                 for _, ob in ipairs(Rules.objectivesFor(s, h.team)) do
                     if ob.kind == 'vehicles' and ob.i == info.i and not ob.done
                        and (ob.logic == L.GO_TO or ob.logic == L.GET_AND_DELIVER) then return true end
@@ -384,7 +398,12 @@ local function waitingFor(s, veh, team)
     end
     local net = netOf(veh)
     for _, b in pairs(s.bots or {}) do
-        if not b.dead and b.intent and b.intent.act == 'enter' and b.intent.veh == net then return true end
+        if not b.dead and b.intent and b.intent.act == 'enter' and b.intent.veh == net then
+            -- (the same for a bot on its way in: found 2026-11-25, the Buzzard waited 1.4 km off for the ground
+            -- team, who waited for it on the beach it was to fly to)
+            local bp = GetEntityCoords(b.ped)
+            if not (to and #(bp - to) + 30.0 < #(bp - vp)) then return true end
+        end
     end
     -- A ped collected by somebody aboard comes too (found 2026-11-22: a bots' run, Crew 2 drove off from the bank
     -- with Lester still on foot behind it).
@@ -436,7 +455,7 @@ local function driveTo(s, veh, to, radius, ped, flatOnly)
     for _, o in pairs(s.bots or {}) do
         if o.ped == ped then team = o.team break end
     end
-    if waitingFor(s, veh, team) then return { act = 'park', veh = netOf(veh), waiting = true } end
+    if waitingFor(s, veh, team, to) then return { act = 'park', veh = netOf(veh), waiting = true } end
     -- (keep: one the rules still use is never given up as wedged or wrecked, client/bots.lua A.drive)
     return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil,
              keep = needed(s, veh) or nil }
@@ -663,7 +682,7 @@ local function withCrew(s, b)
     local h = nearestHuman(s, GetEntityCoords(ped), b.team)
     if not h then
         local o, od = nearestHuman(s, GetEntityCoords(ped))
-        if o and od < OTHER_TEAM_NEAR then h = o end
+        if o and od < OTHER_TEAM_NEAR and not aloft(o) then h = o end
     end
     if h then return { act = 'follow', target = netOf(h.ped), slot = b.n, combat = true } end
     -- No player to go with (a run the bots play alone, drive.py botrun): go with a teammate bot that has something
@@ -1073,6 +1092,22 @@ local function execute(s, b, ob)
         if veh ~= 0 and veh ~= e and GetPedInVehicleSeat(veh, -1) == ped and GetVehicleType(veh) == 'heli' then
             return { act = 'escort', veh = netOf(veh), target = netOf(e) }
         end
+        -- Not at a helicopter's controls (back from a death on foot, or in a car): to the run's free helicopter,
+        -- at the wheel. Riding in an aircraft already, it rides on.
+        local vt = GetVehicleType(e)
+        local riding = veh ~= 0 and (GetVehicleType(veh) == 'plane' or GetVehicleType(veh) == 'heli')
+        if (vt == 'plane' or vt == 'heli') and not riding then
+            local best, bestD
+            for hi, h in pairs(s.ents.vehicles) do
+                local d0 = s.mission.vehicles[hi + 1]
+                if h ~= e and d0 and d0.type == 'heli' and DoesEntityExist(h) and not s.released.vehicles[hi]
+                   and not wrecked(s, h) and GetPedInVehicleSeat(h, -1) == 0 then
+                    local d = #(GetEntityCoords(h) - GetEntityCoords(ped))
+                    if not bestD or d < bestD then best, bestD = h, d end
+                end
+            end
+            if best then return board(s, best, true) end
+        end
     end
     if logic == L.PROTECT and (kind == 'vehicles' or kind == 'peds') then
         local guard = protect(s, b, e, pos, kind)
@@ -1380,6 +1415,29 @@ local function autoEstimate(s, t, bots, objectives)
 end
 
 --- The rule done as simulated: what it delivers at the drop-off, the bots where they'd be, then the rule passed.
+--- A ped to be brought aboard a vehicle waits till the vehicle has stopped (found 2026-11-25: "Collect Rashkovsky"
+--- simulated while the Velum was on its landing approach put him aboard 90 m up, and he fell out to his death).
+-- Boarding a moving vehicle isn't simulated: a ped delivered into it (found 2026-11-25: Rashkovsky put aboard the
+-- Velum 90 m up on its approach fell to his death) or bots getting in waits until it has stopped.
+--- Seat a ped in a vehicle: asked of the client that owns the ped (client/bots.lua 'pd_mission:client:seat').
+local function autoSeat(ped, veh)
+    local owner = NetworkGetEntityOwner(ped)
+    if owner and owner > 0 then
+        TriggerClientEvent('pd_mission:client:seat', owner, NetworkGetNetworkIdFromEntity(ped), NetworkGetNetworkIdFromEntity(veh))
+    end
+end
+
+local function autoBoardable(s, t, r, objectives)
+    local d = Rules.drop(s, t, r)
+    local into = d and d.type == Mission.DROP.VEHICLE and d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
+    for _, ob in ipairs(objectives) do
+        local e = ob.kind == 'vehicles' and ob.logic == L.GO_TO and s:entity('vehicles', ob.i)
+        if e and DoesEntityExist(e) and #GetEntityVelocity(e) > 2.0 then return false end
+        if into and ob.kind == 'peds' and ob.logic == L.GET_AND_DELIVER and #GetEntityVelocity(into) > 2.0 then return false end
+    end
+    return true
+end
+
 local function autoApply(s, t, r, bots, objectives, st)
     s:log('team %d rule %d simulated (Auto: no player near), %.0f s%s', t, r, st.ms / 1000, st.slipped and ', it went wrong' or '')
     if st.loseLife then
@@ -1401,14 +1459,41 @@ local function autoApply(s, t, r, bots, objectives, st)
                 s.lifted[ob.i] = d.vehicle
                 s:broadcast()
             end
+            -- A ped to bring aboard is put in a free seat (found 2026-11-25: the Prison Break finale's "Collect
+            -- Rashkovsky" into the Velum simulated, he stood on at the prison gate, the crew flew off without him
+            -- and the other team's rule for him never finished).
+            if ob.kind == 'peds' and GetVehiclePedIsIn(e, false) ~= into then
+                autoSeat(e, into)
+                if not s.collected[ob.i] then s:setCollected(ob.i, bots[1].id) end
+            end
+            moved[e], st.to = true, nil
+        elseif ob.kind == 'vehicles' and ob.logic == L.GO_TO and e and DoesEntityExist(e) then
+            -- Getting in a vehicle is seated in it (found 2026-11-25: the finale's ground team, simulated getting in
+            -- the Velum at Sandy Shores, were stood beside it, the plane flew off without them and their next rule,
+            -- Rashkovsky to the jump point, was simulated by moving him into the sky).
+            for _, b in ipairs(bots) do
+                if not b.dead and GetVehiclePedIsIn(b.ped, false) ~= e then autoSeat(b.ped, e) end
+            end
             moved[e], st.to = true, nil
         elseif ob.logic == L.KILL and e and DoesEntityExist(e) then
             -- Killed in the simulation is gone for real (found 2026-11-24: the finale's "Evade the pursuing jets"
             -- simulated, the Lazer flew on and shot the Velum down, and the run failed): a vehicle with whoever is in it.
             if ob.kind == 'vehicles' then
+                -- (a bot of the run aboard is put out beside it, not deleted with it: found 2026-11-25, the Prison
+                -- Break finale's Crew 3 drove the prison bus in for team 3, sat on in it, "Destroy the prison bus"
+                -- was simulated and took it and a team life with the bus)
+                local crew = {}
+                for _, o in pairs(s.bots or {}) do if o.ped then crew[o.ped] = true end end
+                local at = GetEntityCoords(e)
                 for seat = -1, 6 do
                     local p = GetPedInVehicleSeat(e, seat)
-                    if p ~= 0 and DoesEntityExist(p) and not IsPedAPlayer(p) then DeleteEntity(p) end
+                    if p ~= 0 and DoesEntityExist(p) and not IsPedAPlayer(p) then
+                        if crew[p] then
+                            SetEntityCoords(p, at.x + 4.0 + seat, at.y + 4.0, at.z + 1.0, false, false, false, false)
+                        else
+                            DeleteEntity(p)
+                        end
+                    end
                 end
             end
             DeleteEntity(e)
@@ -1468,7 +1553,7 @@ function Bots.simulate(s)
                 s.sim[t] = st
             end
             st.at = st.at or GetGameTimer()
-            if GetGameTimer() - st.at >= st.ms then
+            if GetGameTimer() - st.at >= st.ms and autoBoardable(s, t, r, objectives) then
                 s.sim[t] = nil
                 autoApply(s, t, r, bots, objectives, st)
             end

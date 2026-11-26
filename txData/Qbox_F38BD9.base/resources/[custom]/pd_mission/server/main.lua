@@ -30,7 +30,10 @@ local function startPointOf(s, team)
         -- (not a wide place's centre, which may float over the ground: found 2026-11-23, Wet Work's mansion team
         -- was put at the middle of its 50 m area, 15 m over the hillside, and its bot fell to its death, twice)
         local wide = ob.kind == 'locations' and (d and d.radius or 0) > START_WIDE
-        if p and not Mission.isZero(p) and not wide then
+        -- (nor an object to destroy: found 2026-11-25, the Prison Break finale's pilot team opens on two hidden
+        -- one-second rules to kill props on the Vinewood hills, and the player was started there, 2 km from the Velum)
+        local prop = ob.kind == 'objects' and ob.logic == Mission.LOGIC.KILL
+        if p and not Mission.isZero(p) and not wide and not prop then
             local v = Mission.vec(p)
             return vec4(v.x + 3.0, v.y + 3.0, v.z, (d.heading or 0.0) + 0.0)
         end

@@ -375,6 +375,37 @@ end
 
 local SPECIAL = { MPH_PRI_STA_MCS1 = cascoOut }
 
+-- Their exit states for MPH_PRI_FIN_MCS2, the jump from the Velum (FM_Mission_Controller_Cutscene_2.sch): out of
+-- the plane, at the end warp's place in the air (MP_1 20 m under it, MP_2 10 m, MP_3 at it), a parachute on and
+-- falling (TASK_PARACHUTE). Ours: a bot past the three places takes one of theirs, 6 m aside per extra jumper.
+local JUMP = 'MPH_PRI_FIN_MCS2'
+local JUMP_DROP = { 20.0, 10.0, 0.0 }
+local PARACHUTE = joaat('GADGET_PARACHUTE')
+
+local function jumpOut(ped, scene, n)
+    if not DoesEntityExist(ped) or IsEntityDead(ped) then return end
+    local w = scene.players[n]
+    local k = n
+    if not w or not w.pos or (w.pos[1] == 0.0 and w.pos[2] == 0.0) then
+        k = (n - 1) % #JUMP_DROP + 1
+        w = scene.players[k]
+    end
+    if not w or not w.pos then return end
+    local side = n > #JUMP_DROP and (n - #JUMP_DROP) * 6.0 or 0.0
+    local h = math.rad((w.heading or 0.0) + 90.0)
+    local at = vector3(w.pos[1] - math.sin(h) * side, w.pos[2] + math.cos(h) * side, w.pos[3] - (JUMP_DROP[k] or 0.0))
+    if IsPedInAnyVehicle(ped, false) then ClearPedTasksImmediately(ped) end
+    SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
+    SetEntityHeading(ped, (w.heading or 0.0) + 0.0)
+    GiveWeaponToPed(ped, PARACHUTE, 1, false, false)
+    TaskParachute(ped, true, true)
+    ForcePedAiAndAnimationUpdate(ped, true, true)
+    if ped == PlayerPedId() then
+        SetGameplayCamRelativeHeading(0.0)
+        SetGameplayCamRelativePitch(0.0, 1.0)
+    end
+end
+
 local function playMid(s, key, index, order)
     local scene = mocapData(index)
     if not scene then return end
@@ -396,7 +427,9 @@ local function playMid(s, key, index, order)
             function() return goKey == key end,
             function() return M.state and M.state.sid == s.sid and M.state.phase == 'running' end)
     me = PlayerPedId()
-    local veh = slot and endWarp(me, scene.players[slot], scene.bits)
+    local jump = scene.name:upper() == JUMP
+    if jump and slot then jumpOut(me, scene, slot) end
+    local veh = slot and not jump and endWarp(me, scene.players[slot], scene.bits)
     SetEntityVisible(me, true, false)
     SetEntityInvincible(me, false)
     last.slot, last.seat = slot, veh and true or false
@@ -420,7 +453,14 @@ RegisterNetEvent('pd_mission:client:mocapWarp', function(sid, index, order)
     local scene = mocapData(index)
     if not s or s.sid ~= sid or not scene then return end
     for n, id in ipairs(order) do
-        if id < 0 and n <= MAX_PLAYERS then
+        if id < 0 and scene.name:upper() == JUMP then
+            local ped = botPed(s, id)
+            if ped ~= 0 and NetworkHasControlOfEntity(ped) then
+                jumpOut(ped, scene, n)
+                last.botWarps = last.botWarps or {}
+                last.botWarps[tostring(id)] = 'jumped'
+            end
+        elseif id < 0 and n <= MAX_PLAYERS then
             local ped = botPed(s, id)
             if ped ~= 0 and NetworkHasControlOfEntity(ped) then
                 -- (their RemoveFromVehStart takes the players out as it starts; a bot isn't in the cutscene's

@@ -190,7 +190,17 @@ local catching = {}
 local function keepUp(ped, leader)
     if not leader or leader == PlayerPedId() or (catching[ped] or 0) > GetGameTimer() then return end
     local lv, pv = GetVehiclePedIsIn(leader, false), GetVehiclePedIsIn(ped, false)
-    if lv == 0 and pv ~= 0 then
+    -- (not out of a vehicle a player rides in: found 2026-11-25, the Prison Break finale's Rashkovsky, put aboard
+    -- the player's Velum at Sandy Shores, got out after his collector, a bot still at the prison, and the plane
+    -- ran him over taking off)
+    local withPlayer = false
+    if pv ~= 0 then
+        for seat = -1, GetVehicleMaxNumberOfPassengers(pv) - 1 do
+            local o = GetPedInVehicleSeat(pv, seat)
+            if o ~= 0 and IsPedAPlayer(o) then withPlayer = true break end
+        end
+    end
+    if lv == 0 and pv ~= 0 and not withPlayer then
         TaskLeaveVehicle(ped, pv, 0)
         catching[ped] = GetGameTimer() + 3000
     elseif lv ~= 0 and pv ~= lv and #(GetEntityCoords(ped) - GetEntityCoords(lv)) < 60.0 then

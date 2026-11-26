@@ -404,11 +404,69 @@ local function mocapOrder(s, mocap, members)
     return order, list
 end
 
+-- Their special case for MPH_PRI_FIN_MCS2, the jump from the Velum (FM_Mission_Controller_Cutscene*.sch:
+-- GET_CUTSCENE_PLAYER_INCLUSION_RANGE, FORCE_CLOSEST_PLAYER_FOR_CUTSCENE_TEAM, CLEANUP_PRI_FIN_MCS2_PLANE and the
+-- exit states): every player of the teams but the Buzzard's (team 3) is in it wherever they are, the plane is taken
+-- away (no longer critical to anyone), and they come out in the air with parachutes (client/mocap.lua). Ours: the
+-- plane is held still while it plays (nobody is flying it), the bots on those teams jump too, and the plane goes
+-- once nobody is left in it but the released (Rashkovsky, whom their CLEAR_AREA takes with it).
+local JUMP = 'MPH_PRI_FIN_MCS2'
+local JUMP_SKIP_TEAM = 3
+local JUMP_WAIT_MS = 10000          -- how long the plane waits for a bot still aboard before it goes anyway
+
+local function jumpPlane(s, mocap)
+    for _, ent in ipairs(mocap.entities or {}) do
+        if KIND_OF[ent.type] == 'vehicles' then return ent.index, s:entity('vehicles', ent.index) end
+    end
+end
+
+--- The jumpers: the teams but the Buzzard's, and anyone of that team who is aboard the plane all the same.
+local function jumpMembers(s, mocap)
+    local _, plane = jumpPlane(s, mocap)
+    local out = {}
+    for tt = 0, s.mission.teamCount - 1 do
+        for _, m in ipairs(memberPeds(s, tt)) do
+            if tt ~= JUMP_SKIP_TEAM or (plane and GetVehiclePedIsIn(m.ped, false) == plane) then out[#out + 1] = m end
+        end
+    end
+    return out
+end
+
+--- The plane's going, once its jumpers are out: the released peds still in it go with it.
+local function jumpCleanup(s, mocap, since)
+    local i, plane = jumpPlane(s, mocap)
+    if not plane then return end
+    local actors = {}
+    for _, m in ipairs(s:actors()) do actors[m.ped] = true end
+    local waiting = false
+    for seat = -1, 8 do
+        local p = GetPedInVehicleSeat(plane, seat)
+        if p ~= 0 and (IsPedAPlayer(p) or actors[p]) then waiting = true end
+    end
+    if waiting and GetGameTimer() - since < JUMP_WAIT_MS then
+        SetTimeout(500, function() if s.phase == 'running' then jumpCleanup(s, mocap, since) end end)
+        return
+    end
+    for seat = -1, 8 do
+        local p = GetPedInVehicleSeat(plane, seat)
+        if p ~= 0 and not IsPedAPlayer(p) and not actors[p] then DeleteEntity(p) end
+    end
+    s:release('vehicles', i)
+    DeleteEntity(plane)
+    s:log('the jump: the plane (vehicle %d) taken away%s', i, waiting and ', a jumper still aboard' or '')
+end
+
 local function mocapRule(s, t, r, mocap, members)
     s.mocapRuns = s.mocapRuns or {}
     local key = ('%d:%d:%d:%d'):format(s.attempt or 1, t, r, mocap.index)
     local run = s.mocapRuns[key]
+    local jump = mocap.name:upper() == JUMP
+    if jump then members = jumpMembers(s, mocap) end
     if not run then
+        if jump then
+            local _, plane = jumpPlane(s, mocap)
+            if plane then FreezeEntityPosition(plane, true) end
+        end
         local order, players = mocapOrder(s, mocap, members)
         run = { key = key, at = GetGameTimer(), order = order, players = players, ready = {}, seen = {}, mocap = mocap.index }
         s.mocapRuns[key] = run
@@ -430,6 +488,10 @@ local function mocapRule(s, t, r, mocap, members)
         run.warped = true                -- the bots' end warp, by whichever game owns each
         for src in pairs(s.members) do
             TriggerClientEvent('pd_mission:client:mocapWarp', src, s.id, mocap.index, run.order)
+        end
+        if jump then
+            local since = GetGameTimer()
+            SetTimeout(1000, function() if s.phase == 'running' then jumpCleanup(s, mocap, since) end end)
         end
     end
     return done

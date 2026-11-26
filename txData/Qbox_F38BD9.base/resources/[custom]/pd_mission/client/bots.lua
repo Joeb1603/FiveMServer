@@ -30,6 +30,7 @@ local RIFLE, SMG = joaat('WEAPON_CARBINERIFLE'), joaat('WEAPON_SMG')
 local LAW_TYPES = { [6] = true, [27] = true, [29] = true }
 local THREAT_RANGE = 60.0
 local CATCH_UP = 150.0                  -- further than this from the player it goes with, out of sight: brought along
+local CHUTE_OPEN_AT = 150.0              -- a bot still falling this near the ground opens its parachute
 local STYLE_ROAD = 787004               -- tested on the Fleeca getaway: through the jam before the tunnel
 local STYLE_DIRECT = 16777276           -- the last stretch: straight at it (DF_ForceStraightLine and the steer-arounds)
 local SPEED_ROAD = 32.0
@@ -223,6 +224,27 @@ local function freeSeat(veh)
         if IsVehicleSeatFree(veh, seat) then return seat end
     end
 end
+
+-- The server's seating (Auto's simulated boarding, server/bots.lua autoSeat): done by the ped's owner in a seat it
+-- sees free, tried for 5 s. (Found 2026-11-25: the server's own SET_PED_INTO_VEHICLE with "any seat" stood
+-- Rashkovsky beside the Velum instead, the rule took him as aboard, and the plane ran him over taking off.)
+RegisterNetEvent('pd_mission:client:seat', function(pedNet, vehNet)
+    CreateThread(function()
+        local til = GetGameTimer() + 5000
+        while GetGameTimer() < til do
+            local ped, veh = entityOf(pedNet), entityOf(vehNet)
+            if not ped or not veh then return end
+            if GetVehiclePedIsIn(ped, false) == veh then return end
+            if NetworkHasControlOfEntity(ped) then
+                local seat = freeSeat(veh)
+                if not seat then return end
+                ClearPedTasksImmediately(ped)
+                SetPedIntoVehicle(ped, veh, seat)
+            end
+            Wait(250)
+        end
+    end)
+end)
 
 local yielded = {}                     -- ped -> when it last gave the wheel up to a player
 
@@ -1333,6 +1355,26 @@ local function body(ped, bag)
     elseif (x.fleeUntil or 0) >= now() then
         return
     end
+    -- Under a parachute (out of the Velum in the Prison Break finale's jump, client/mocap.lua): steered to where its
+    -- intent goes, as a player would (falling, it opens the chute itself); nothing else till it is down.
+    local chute = GetPedParachuteState(ped)
+    -- (opened 150 m up at the latest: found 2026-11-25, a bot steered by the parachute task fell the whole 580 m
+    -- into the sea without opening it, and another was still falling at 153 m)
+    if chute == 0 and GetEntityHeightAboveGround(ped) < CHUTE_OPEN_AT then ForcePedToOpenParachute(ped) end
+    if chute >= 0 and chute <= 2 then
+        local to = it and (it.to or it.at)
+        local key = to and ('%.0f,%.0f'):format(to[1], to[2]) or 'none'
+        if x.chuteTo ~= key then
+            if to then
+                TaskParachuteToTarget(ped, to[1] + 0.0, to[2] + 0.0, to[3] + 0.0)
+            else
+                TaskParachute(ped, false, false)
+            end
+            x.chuteTo, x.issued = key, nil
+        end
+        return
+    end
+    x.chuteTo = nil
     if not grounded(ped, x, it) then return end
     if not it then return end
     if x.seq ~= it.seq then
