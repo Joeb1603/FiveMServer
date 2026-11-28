@@ -98,6 +98,8 @@ def main():
                              *map(num, box["a"]), *map(num, box["b"]), num(box["width"])])
         for hide in store["hides"]:
             rows.append(["hide", str(post), *map(num, hide["pos"]), num(hide["radius"]), hide["model"].lower()])
+        # Their map blip for the store (vStoreBlipLocation, CONTROL_HOLD_UP_BLIPS).
+        rows.append(["blip", str(post), *map(num, store["blip"])])
         report.append(f"| {post} | `{store['key']}` | {rules.KIND_LABELS[store['kind']]} | {scene['zone']} | "
                       f"{store['attackChance']} | "
                       f"{store['day']['voice'].split('_')[4].title()} | {store['night']['voice'].split('_')[4].title()} |")

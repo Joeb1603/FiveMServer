@@ -398,12 +398,14 @@ CreateThread(function()
                 end
             end
             local sh = cur.entry.shower
-            if sleep ~= 0 and sh and sh.vareaavec then
-                -- IS_TRIGGER_AREA_OK at the bathroom's middle, alone in the bathroom
-                local mid = (v3(sh.vareaavec) + v3(sh.vareabvec)) * 0.5
+            if sleep ~= 0 and sh and sh.vtriggervec and sh.vareaavec then
+                -- Their IS_TRIGGER_AREA_OK(vTriggerVec, vTriggerSizeVec): ARE_VECTORS_ALMOST_EQUAL with the size's x,
+                -- alone in the bathroom. (Until 2026-11-28 this tested the bathroom's middle, so the prompt came up
+                -- away from the floor circle on their trigger: Joe's "circle on floor for taking shower in wrong place".)
+                local t = v3(sh.vtriggervec)
                 local size = (sh.vtriggersizevec and sh.vtriggersizevec.x or 1.0) + 0.0
                 local p = GetEntityCoords(ped)
-                if math.abs(p.x - mid.x) <= size and math.abs(p.y - mid.y) <= size and math.abs(p.z - mid.z) <= size
+                if math.abs(p.x - t.x) <= size and math.abs(p.y - t.y) <= size and math.abs(p.z - t.z) <= size
                     and aloneIn(sh.vareaavec, sh.vareabvec, sh.fbathareawidth) then
                     sleep = 0
                     if S.day ~= dayKey() then S.day, S.showered = dayKey(), 0 end
@@ -439,8 +441,8 @@ exports('devRest', function(what, arg)
         return true
     elseif what == 'shower' then
         local sh = cur.entry.shower
-        local m = (v3(sh.vareaavec) + v3(sh.vareabvec)) * 0.5
-        SetEntityCoords(PlayerPedId(), m.x, m.y, m.z - 0.5, false, false, false, false)
+        local t = v3(sh.vtriggervec)
+        SetEntityCoords(PlayerPedId(), t.x, t.y, t.z - 1.0, false, false, false, false)
         return true
     end
     return { stage = S.stage, sides = #((cur.entry.bed or {}).sides or {}), shower = cur.entry.shower and true or false,

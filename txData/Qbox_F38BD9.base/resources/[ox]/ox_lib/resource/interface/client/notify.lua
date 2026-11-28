@@ -31,6 +31,8 @@ local settings = require 'resource.settings'
 ---@param data NotifyProps
 ---@diagnostic disable-next-line: duplicate-set-field
 function lib.notify(data)
+    -- pd_core: notifications are off unless the server sets pd:notifications true (ox.cfg; Joe, 2026-11-28).
+    if GetConvar('pd:notifications', 'true') == 'false' then return end
     local sound = settings.notification_audio and data.sound
     local payload = table.clone(data)
     payload.sound = nil

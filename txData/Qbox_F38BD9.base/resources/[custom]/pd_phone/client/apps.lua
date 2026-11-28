@@ -1,5 +1,5 @@
 -- The phone's apps. Each opens on the screen its own script draws in Online for a character with nothing in
--- it (recorded from their app's start-up: contacts, texts, email, the job list, Quick Job, SecuroServ).
+-- it (recorded from their app's start-up: contacts, texts, email; the job list, Quick Job and SecuroServ are off).
 -- Nothing in them is hooked up yet: their rows can be scrolled, choosing one does nothing.
 -- Settings works: their lists, their tick, and each choice applied and kept per character.
 
@@ -37,7 +37,8 @@ local function listApp(key)
     }
 end
 
-for _, key in ipairs({ 'contacts', 'texts', 'joblist', 'quickjob', 'boss' }) do
+-- The job list, Quick Job and SecuroServ are off the phone (Joe, 2026-11-28; tools/phone/phonerules.py REMOVED_APPS).
+for _, key in ipairs({ 'contacts', 'texts' }) do
     P.apps[key] = listApp(key)
 end
 

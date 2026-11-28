@@ -38,8 +38,20 @@ local function spotsFor(state)
         for _, s in ipairs(e.bed and e.bed.sides or {}) do
             if s.a and s.b then raw_[#raw_ + 1] = { mid(s.a, s.b), low(s.a, s.b) } end
         end
+        -- A seat's box runs from the seat (its scenario point, near one end) out over the floor in front: the
+        -- circle goes near the far end, where the player stands, not the middle, which on some sofas is on the
+        -- cushions or under the seat's edge (Joe: "some of the circles for the couch are on top, some underneath").
         for _, s in ipairs(e.tv and e.tv.seats or {}) do
-            if s.a and s.b then raw_[#raw_ + 1] = { mid(s.a, s.b), low(s.a, s.b) } end
+            if s.a and s.b then
+                local a, b = v3(s.a), v3(s.b)
+                local sc = s.scenario and v3(s.scenario) or mid(s.a, s.b)
+                local far, near = a, b
+                if #(b.xy - sc.xy) > #(a.xy - sc.xy) then far, near = b, a end
+                local dir = (near.xy - far.xy)
+                local len = #dir
+                local spot = len > 0.01 and (far.xy + dir / len * math.min(0.35, len / 2)) or far.xy
+                raw_[#raw_ + 1] = { vector3(spot.x, spot.y, 0.0), low(s.a, s.b) }
+            end
         end
         for _, u in ipairs(e.radio and e.radio.apartment and e.radio.apartment.units or {}) do
             if u.box then raw_[#raw_ + 1] = { mid(u.box.a, u.box.b), low(u.box.a, u.box.b) } end

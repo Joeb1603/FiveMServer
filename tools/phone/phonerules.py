@@ -7,6 +7,10 @@ APP_KEYS = {
     "appMPBossAgency": "boss", "appTrackify": "trackify",
 }
 
+# Apps taken off Online's home screen (Joe, 2026-11-28: "get rid of quick join and job list and securo serve from
+# phone"). The ones left keep their order and move up into the freed slots, as their sheet fills slots in order.
+REMOVED_APPS = {"quickjob", "joblist", "boss"}
+
 # Settings row (their SETTING_ index) -> the field kept per character in qbx metadata `pd_phone`. In
 # Online these are the MP_STAT_FM_CELLPHONE_* stats; Profile is the Snapmatic quick-launch row there.
 SETTING_KEYS = {"0": "quicklaunch", "1": "ringtone", "2": "theme", "3": "vibrate", "4": "wallpaper", "5": "invite"}

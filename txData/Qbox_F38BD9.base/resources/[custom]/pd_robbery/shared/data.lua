@@ -69,6 +69,9 @@ local function load()
         elseif kind == 'hide' then
             local hides = Rob.posts[n(f[2])].hides
             hides[#hides + 1] = { pos = vec3(n(f[3]), n(f[4]), n(f[5])), radius = n(f[6]) + 0.0, model = f[7] }
+        elseif kind == 'blip' then
+            -- Their store blip (vStoreBlipLocation): the 20 hold-up stores.
+            Rob.posts[n(f[2])].blip = vec3(n(f[3]), n(f[4]), n(f[5]))
         end
     end
 end

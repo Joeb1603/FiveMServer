@@ -28,6 +28,7 @@ client_scripts {
     'client/holdup.lua',
     'client/player.lua',
     'client/extras.lua',
+    'client/blips.lua',
 }
 
 files {

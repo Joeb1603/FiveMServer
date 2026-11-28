@@ -264,6 +264,15 @@ function P.showHome()
     softKeys(true, 2, true, 4, false, 1)
 end
 
+--- Is there an app in this home screen slot? (Quick Job, Job List and SecuroServ are off the phone, so the
+--- last row is empty: tools/phone/phonerules.py REMOVED_APPS.)
+local function homeSlotFilled(slot)
+    for _, a in ipairs(P.data.apps) do
+        if a.slot == slot then return true end
+    end
+    return false
+end
+
 -- Their homescreen navigation (Check_For_New_MP_Single_Homescreen_Navigation), every slot filled.
 local NAV = {
     [C_RIGHT] = { event = EV_RIGHT, cell = CELL_RIGHT, step = function(c) return (c % 3 == 2) and c - 2 or c + 1 end },
@@ -450,8 +459,21 @@ local function homeInput()
     if s.navPause and GetGameTimer() - s.navPause < 50 then return end
     for control, nav in pairs(NAV) do
         if pressed(control) then
-            s.cursor = nav.step(s.cursor)
-            P.navigate(nav.event, nav.cell)
+            -- Ours: the slots left empty by the removed apps are stepped over. The movie won't move its
+            -- highlight into an empty slot (measured 2026-11-28: it stays where it was), so a press that skips
+            -- one puts the highlight on the app directly (DISPLAY_VIEW, as their return to the home screen does).
+            local c, steps = s.cursor, 0
+            repeat
+                c, steps = nav.step(c), steps + 1
+            until homeSlotFilled(c) or steps >= 9
+            s.cursor = c
+            if steps == 1 then
+                P.navigate(nav.event, nav.cell)
+            else
+                P.call(s.movie, 'DISPLAY_VIEW', 1, c)
+                P.sound('Menu_Navigate')
+                if P.firstPerson() then cellSetInput(nav.cell) end
+            end
             s.navPause = GetGameTimer()
             return
         end

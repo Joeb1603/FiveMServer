@@ -56,6 +56,18 @@ def build_phone(rs: dict, report: list) -> dict:
         app = by_label.get(label, {})
         key = phonerules.APP_KEYS.get(app.get("script", ""), "blank")
         home_apps[slot] = {"slot": slot, "icon": icon, "label": label, "app": key, "script": app.get("script", "")}
+    # Ours: the removed apps' slots go, the rest move up in order (their slot numbers rewritten in the calls).
+    home_calls, kept = [], {}
+    for name, params in rs["home"]:
+        if name == "SET_DATA_SLOT" and params[0] == ["i", 1]:
+            a = home_apps[params[1][1]]
+            if a["app"] in phonerules.REMOVED_APPS:
+                continue
+            new_slot = len(kept)
+            kept[new_slot] = dict(a, slot=new_slot)
+            params = [params[0], ["i", new_slot], *params[2:]]
+        home_calls.append([name, params])
+    home_apps = kept
     report.append("## Phone\n")
     report.append("| Slot | App | Label | Icon | Their script |\n|---|---|---|---|---|")
     for slot in sorted(home_apps):
@@ -87,7 +99,7 @@ def build_phone(rs: dict, report: list) -> dict:
         opts = ", ".join(f"{o['index']}: `{o['label']}`" for o in s["options"] if o["available"])
         report.append(f"| {s['setting']} | `{s['label']}` | {opts} |")
     return {
-        "home": rs["home"], "apps": [home_apps[s] for s in sorted(home_apps)], "screens": rs["screens"],
+        "home": home_calls, "apps": [home_apps[s] for s in sorted(home_apps)], "screens": rs["screens"],
         "settings": {"rows": {str(i): s for i, s in rows.items()}, "root": screens["root"], "sub": screens["sub"],
                      "slotToSetting": slot_to_setting, "slotToOption": slot_to_option,
                      "defaults": phonerules.SETTING_DEFAULTS, "stats": phonerules.SETTING_KEYS},

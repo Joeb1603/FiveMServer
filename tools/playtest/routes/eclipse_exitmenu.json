@@ -1,0 +1,6 @@
+{
+  "start": {"x": -781.0, "y": 340.0, "z": 206.65, "h": 270.0},
+  "points": [
+    {"name": "exit-locate", "x": -777.0, "y": 340.4, "radius": 0.5, "pace": "walk", "then": ["wait:1500"]}
+  ]
+}

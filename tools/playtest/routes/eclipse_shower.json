@@ -1,0 +1,8 @@
+{
+  "start": {"x": -794.9, "y": 336.0, "z": 200.45, "h": 250.0},
+  "points": [
+    {"name": "bedroom", "x": -790.5, "y": 334.5, "radius": 0.5, "pace": "walk"},
+    {"name": "bathroom", "x": -787.0, "y": 333.0, "radius": 0.5, "pace": "walk"},
+    {"name": "shower-circle", "x": -787.84, "y": 329.85, "radius": 0.3, "pace": "walk", "then": ["wait:2500"]}
+  ]
+}

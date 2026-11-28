@@ -48,7 +48,11 @@ namespace PropertyMenu
             menu = new UIMenu(title, "", new System.Drawing.PointF(0, 0));
             // Their long titles ("SELECT VEHICLE POSITION") fit their banner: shrink ours to fit too.
             if (title.Length > 15) menu.Title.Scale = Math.Max(0.6f, 1.15f * 15f / title.Length);
-            menu.MouseControlsEnabled = false;
+            // Their menus take the mouse on PC (AM_MP_PROPERTY_INT.sc: SET_MOUSE_CURSOR_THIS_FRAME and
+            // HANDLE_CURSOR_HIGHLIGHTED_MENU_ITEMS: a click moves the highlight, a click on the highlighted row
+            // chooses it), which NativeUI's mouse controls do too. Off until 2026-11-28 (Joe: "can't move mouse when
+            // on menu to leave apartment").
+            menu.MouseControlsEnabled = true;
             // Their menu shows no help keys while the phone is up (CAN_MENU_BUTTONS_DISPLAY): a call's menus.
             if (noKeysArg is bool && (bool)noKeysArg) menu.DisableInstructionalButtons(true);
             menu.MouseEdgeEnabled = false;

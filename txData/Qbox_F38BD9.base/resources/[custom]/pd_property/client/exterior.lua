@@ -68,7 +68,7 @@ function Prop.refreshBlips()
     end
 end
 
---- For pd_interaction's GPS row (ours): every entrance of every property you own, { { name, kind = 'house' |
+--- For pd_interaction's GPS row (ours): one place per property you own, { { name, kind = 'house' |
 --- 'garage', x, y, z }, ... }, in owned-slot order.
 exports('ownedPlaces', function()
     local out = {}
@@ -76,11 +76,20 @@ exports('ownedPlaces', function()
         local property = e.p
         local name = GetLabelText(Prop.nameLabel(property))
         local p = Prop.prop(property)
-        for i, ent in ipairs(Prop.entrances(property)) do
-            local raw = p.vbliplocation and p.vbliplocation[tostring(i - 1)]
+        -- One place per property (Joe: an apartment's garage door was a second row): the front door of an
+        -- apartment, the garage door of a garage.
+        local garage = Prop.isGarageOnly(property)
+        local want = garage and Prop.ENTRANCE_TYPE_GARAGE or Prop.ENTRANCE_TYPE_HOUSE
+        local entrances = Prop.entrances(property)
+        local pick = 1
+        for i, ent in ipairs(entrances) do
+            if ent.itype == want then pick = i break end
+        end
+        local ent = entrances[pick]
+        if ent then
+            local raw = p.vbliplocation and p.vbliplocation[tostring(pick - 1)]
             local pos = Prop.isZero(raw) and Prop.vec(ent.ventrancemarkerloc) or Prop.vec(raw)
-            out[#out + 1] = { name = name, kind = ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'garage' or 'house',
-                              x = pos.x, y = pos.y, z = pos.z }
+            out[#out + 1] = { name = name, kind = garage and 'garage' or 'house', x = pos.x, y = pos.y, z = pos.z }
         end
     end
     return out
