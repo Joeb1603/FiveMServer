@@ -1,17 +1,16 @@
--- The heists as a character plays them, Online's way: Lester offers the next one once you own an apartment with a
--- planning room, you pay its entry fee and play its setups from the board there with whoever is in the apartment,
--- then the finale; each mission pays as their payout functions say (payout.lua). Progress is per character
--- (table pd_heist_progress): which heist is on, whether its fee is paid, the setups done, completions.
---
--- Lester's offer is his phone call (their LCAU lines, through pd_phone), and so is his word after a finale.
--- Stand-ins for now: the board is a menu (client/main.lua); the
--- delays before each offer are not applied; cuts are their defaults (the leader can't change them yet).
+-- The heists as a character plays them, Online's way, as a sealed game played from the games console on any
+-- apartment's TV (tools/heist/PLAN.md M3): the five heists in Lester's order, each open once the one before has
+-- been done as leader (the one on, and any done before, can be picked: their replays). Picking one the first time
+-- has Lester's offer play at the console (their LCAU lines). You pay its entry fee and play its setups from the
+-- board (drawn full screen as the console's lobby) with whoever is in the apartment, then the finale; each mission
+-- pays as their payout functions say (payout.lua). Fees and pay are the heist-only balance (`cash` in the
+-- character's progress), never the real world's money. Progress is per character (table pd_heist_progress):
+-- which heist is on, whether its fee is paid, the setups done, completions, the balance.
+-- Not applied: Rockstar's delays before each offer. Cuts are their defaults (the leader can't change them yet).
 
 local order = Heist.data.strands           -- in Lester's order
-local NEXT_OFFER_MS = 90000                -- ours: after a finale, before Lester offers the next heist (theirs: 30 minutes and more)
 local progress = {}                        -- citizenid -> { heist, paid, offered, done = { root = true }, setups = { root... }, leader = { finale root = n }, crew = { root = n } }
 local runs = {}                            -- pd_mission session id -> { leader = citizenid, root, crew = { [src] = citizenid } }
-local planning                             -- property id (number) -> true, for the apartments with a planning room
 
 local function cidOf(src)
     local player = exports.qbx_core:GetPlayer(src)
@@ -29,6 +28,7 @@ local function load(cid)
     local p = raw and json.decode(raw) or {}
     p.heist = p.heist or 1
     p.done, p.leader, p.crew = p.done or {}, p.leader or {}, p.crew or {}
+    p.cash = tonumber(p.cash) or 0                 -- the heist-only balance (sealed off from the real world's money)
     progress[cid] = p
     return p
 end
@@ -63,41 +63,31 @@ local function finaleReady(p)
     return true
 end
 
-local function ownsPlanningRoom(src)
-    if not planning then
-        planning = {}
-        local data = json.decode(LoadResourceFile('pd_property', 'data/property.json'))
-        for id, prop in pairs(data.properties) do
-            local at = prop.house and prop.house.vheistplanninglocate
-            if at and (at.x ~= 0 or at.y ~= 0) then planning[tonumber(id)] = true end
-        end
-    end
-    for _, owned in ipairs(Player(src).state.pdOwned or {}) do
-        if planning[owned.p] then return true end
-    end
-    return false
+--- Is heist `n` open to this character? The first always; another once the one before it has been done as
+--- leader (Online's order, Lester offering each in turn); the one on now always.
+local function unlocked(p, n)
+    if not order[n] then return false end
+    return n == 1 or n == p.heist or (p.leader[order[n - 1].root] or 0) > 0
 end
 
---- Lester's offer: once per heist, to a character who owns an apartment with a planning room.
-local function offer(src)
-    local cid = cidOf(src)
-    if not cid then return end
-    local p = load(cid)
-    if p.offered == p.heist or not ownsPlanningRoom(src) then return end
-    p.offered = p.heist
-    save(cid)
-    local strand = order[p.heist]
-    TriggerClientEvent('pd_heist:client:lester', src, { name = strand.name, call = strand.callOffer, help = strand.helpAfterCall })
-end
-
---- The leader at their own board: the instance they are in, or nil and why.
-local function atOwnBoard(src)
+--- The apartment the player is in and its owner (the crew is whoever is in it): inst, ownerSrc, ownerCid, isOwner;
+--- or nil and why.
+local function apartmentOf(src)
     local cid = cidOf(src)
     local inst = cid and exports.pd_property:instanceMembers(src)
-    if not inst then return nil, 'You need to be in your apartment.' end
-    if inst.owner ~= cid then return nil, 'Only the owner of the apartment can plan a heist here.' end
-    if not ownsPlanningRoom(src) then return nil, 'This apartment has no planning room.' end
-    return inst, cid
+    if not inst then return nil, 'You need to be in an apartment.' end
+    local owner = exports.qbx_core:GetPlayerByCitizenId(inst.owner)
+    local ownerSrc = owner and owner.PlayerData.source
+    if not ownerSrc then return nil, 'The owner of this apartment is not here.' end
+    return inst, ownerSrc, inst.owner, inst.owner == cid
+end
+
+--- The leader at their own console: the instance they are in, or nil and why.
+local function atOwnBoard(src)
+    local inst, why, ownerCid, isOwner = apartmentOf(src)
+    if not inst then return nil, why end
+    if not isOwner then return nil, 'Only the owner of the apartment can plan a heist here.' end
+    return inst, ownerCid
 end
 
 --- Their default cuts: two players 60 / 40, otherwise 15 each for the crew and the rest to the leader (at most 70).
@@ -177,8 +167,9 @@ local function lineUp(root, crew, leader, bots)
 end
 
 lib.callback.register('pd_heist:board', function(src, bots)
-    local inst, cid = atOwnBoard(src)
-    if not inst then return nil, cid end
+    local inst, ownerSrc, cid, isOwner = apartmentOf(src)        -- (a guest sees the owner's board, read-only)
+    if not inst then return nil, ownerSrc end
+    if not isOwner then src = ownerSrc end
     bots = botMode(bots)
     local p = load(cid)
     local strand = order[p.heist]
@@ -216,7 +207,7 @@ lib.callback.register('pd_heist:board', function(src, bots)
         finale = { root = strand.root, name = Heist.missions[strand.root].name, ready = finaleReady(p),
                    lineUp = lineUp(strand.root, crew, src, bots ~= 'none') },
         bots = bots,
-        setups = setups, paid = p.paid == true,
+        setups = setups, paid = p.paid == true, cash = p.cash, guest = not isOwner or nil,
         fee = firstTime and strand.feeFirstTime or strand.entryFee,
         take = Heist.missions[strand.root].cashValue,
         -- their difficulty multipliers on the take (Easy, Normal, Hard), and its bounds
@@ -244,16 +235,10 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     for _, member in ipairs(inst.members) do
         if exports.pd_mission:inMission(member) then return false, 'Someone is already on a mission.' end
     end
-    if not p.paid then
+    if not p.paid then                              -- (from the heist-only balance, never the real world's money)
         local fee = (p.leader[strand.root] or 0) == 0 and strand.feeFirstTime or strand.entryFee
-        if fee > 0 then
-            local player = exports.qbx_core:GetPlayer(src)
-            local bank, cash = player.PlayerData.money.bank or 0, player.PlayerData.money.cash or 0
-            if bank + cash < fee then return false, ('You need $%d to set up this heist.'):format(fee) end
-            local fromBank = math.min(bank, fee)
-            if fromBank > 0 then exports.qbx_core:RemoveMoney(src, 'bank', fromBank, 'heist setup cost') end
-            if fee - fromBank > 0 then exports.qbx_core:RemoveMoney(src, 'cash', fee - fromBank, 'heist setup cost') end
-        end
+        if fee > p.cash then return false, ('You need $%d of heist money to set up this heist.'):format(fee) end
+        p.cash = p.cash - fee
         p.paid = true
         save(cid)
     end
@@ -297,13 +282,11 @@ AddEventHandler('pd_mission:server:finished', function(result)
                 amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
                                         elapsedMs = result.elapsedMs })
             end
-            if amount > 0 then exports.qbx_core:AddMoney(member.src, 'bank', amount, 'heist: ' .. Heist.missions[run.root].name) end
-            if pass and not isLeader then
-                p.crew[run.root] = (p.crew[run.root] or 0) + 1
-                save(cid)
-            end
+            if amount > 0 then p.cash = p.cash + amount end         -- (the heist-only balance)
+            if pass and not isLeader then p.crew[run.root] = (p.crew[run.root] or 0) + 1 end
+            if amount > 0 or (pass and not isLeader) then save(cid) end
             TriggerClientEvent('pd_heist:client:result', member.src, { name = Heist.missions[run.root].name, pass = pass, amount = amount,
-                                                                      finale = run.finale })
+                                                                      finale = run.finale, cash = p.cash })
         end
     end
     local finished = order[leaderP.heist]
@@ -317,27 +300,16 @@ AddEventHandler('pd_mission:server:finished', function(result)
         end
         save(run.leader)
         if run.finale and GetPlayerName(run.leaderSrc) and cidOf(run.leaderSrc) == run.leader then
-            -- Lester's word on the heist just done (their completion call), then, a while later, the next offer.
+            -- Lester's word on the heist just done (their completion call), back in the apartment. The next heist's
+            -- offer comes when it is first picked at the console.
             local src = run.leaderSrc
             SetTimeout(10000, function()
                 if GetPlayerName(src) and finished and finished.callDone then
                     TriggerClientEvent('pd_heist:client:lester', src, { call = finished.callDone, done = true })
                 end
             end)
-            SetTimeout(NEXT_OFFER_MS, function() offer(src) end)
         end
     end
-end)
-
--- Lester's offer once the character is in and owns the room (checked again whenever they buy a property).
-RegisterNetEvent('QBCore:Server:OnPlayerLoaded', function()
-    local src = source
-    SetTimeout(20000, function() if GetPlayerName(src) then offer(src) end end)
-end)
-
-AddStateBagChangeHandler('pdOwned', nil, function(bagName)
-    local src = GetPlayerFromStateBagName(bagName)
-    if src and src ~= 0 then SetTimeout(5000, function() if GetPlayerName(src) then offer(src) end end) end
 end)
 
 AddEventHandler('playerDropped', function()
@@ -351,9 +323,47 @@ MySQL.ready(function()
         state LONGTEXT NOT NULL,
         CONSTRAINT fk_pd_heist_progress FOREIGN KEY (citizenid) REFERENCES players (citizenid) ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci]])    -- the players table's collation, or the key is refused
-    for _, id in ipairs(GetPlayers()) do
-        SetTimeout(3000, function() offer(tonumber(id)) end)
+end)
+
+-- ---- the games console (client/console.lua) --------------------------------------------------------------------
+
+--- What the console lists: the five heists with whether each is open, on, or done as leader, and the balance.
+--- A guest gets the owner's name only (the owner picks and launches; a guest sees the board read-only).
+lib.callback.register('pd_heist:console', function(src)
+    local inst, ownerSrc, cid, isOwner = apartmentOf(src)
+    if not inst then return nil, ownerSrc end
+    if not isOwner then return { guest = true, owner = GetPlayerName(ownerSrc) } end
+    local p = load(cid)
+    local heists = {}
+    for n, strand in ipairs(order) do
+        heists[n] = { name = strand.name, open = unlocked(p, n), on = n == p.heist, led = p.leader[strand.root] or 0 }
     end
+    local on = order[p.heist]
+    local setups = {}
+    for _, root in ipairs(setupsOf(p)) do setups[#setups + 1] = { root = root, name = Heist.missions[root].name, done = p.done[root] == true } end
+    return { cash = p.cash, heist = p.heist, heists = heists, paid = p.paid == true,
+             fee = (p.leader[on.root] or 0) == 0 and on.feeFirstTime or on.entryFee,
+             setups = setups, finale = { root = on.root, name = Heist.missions[on.root].name, ready = finaleReady(p) } }
+end)
+
+--- The owner picks heist `n`: the one on stays as it is; another open one becomes the one on, from the start (their
+--- replay: its fee to pay again, its setups to play again). The first time a heist is picked, Lester's offer plays.
+lib.callback.register('pd_heist:pick', function(src, n)
+    local inst, cid = atOwnBoard(src)
+    if not inst then return false, cid end
+    n = tonumber(n)
+    local p = load(cid)
+    if not n or not unlocked(p, n) then return false, 'That heist is not open yet.' end
+    if n ~= p.heist then
+        p.heist, p.paid, p.done, p.setups, p.setupsOf = n, false, {}, nil, nil
+    end
+    local call
+    if p.offered ~= n then
+        p.offered = n
+        call = order[n].callOffer
+    end
+    save(cid)
+    return true, call
 end)
 
 -- ---- dev hooks --------------------------------------------------------------------------------------------------
@@ -371,9 +381,20 @@ exports('devOffer', function(src, done)
         TriggerClientEvent('pd_heist:client:lester', src, { call = order[done].callDone, done = true })
         return true
     end
-    load(cid).offered = nil
-    offer(src)
-    return true
+    local p = load(cid)
+    p.offered = nil
+    save(cid)
+    return true                                     -- (the offer plays when the heist is next picked at the console)
+end)
+
+--- Dev: set the character's heist-only balance.
+exports('devCash', function(src, amount)
+    local cid = cidOf(src)
+    if not cid then return false end
+    local p = load(cid)
+    p.cash = tonumber(amount) or 0
+    save(cid)
+    return p.cash
 end)
 
 exports('devSet', function(src, n, done, unpaid)

@@ -14,7 +14,9 @@
 local C = {
     CONTEXT = 51, CANCEL_KM = 177, CANCEL = 202, SELECT = 236, AXIS_X = 218, AXIS_Y = 219,
     LEFT = 189, RIGHT = 190, UP = 188, DOWN = 187,
+    CONSOLE = 47,                               -- ours: G (INPUT_DETONATE), the heists' games console (pd_heist)
 }
+
 local PLAYLISTS = { MP_TV_CHANNEL_CNT = { 0, 'PL_CINEMA_ACTION' }, MP_TV_CHANNEL_WEAZEL = { 1, 'PL_CINEMA_CARTOON' } }
 local CHANNEL_NONE = -1
 local GFX_ORDER_AFTER_HUD = 4
@@ -34,6 +36,16 @@ end
 local IsPlayingBaseClip = IsPedPlayingBaseClipInScenario or function(ped) return Citizen.InvokeNative(0x2dc1bc483b6a3316, ped) end
 
 local T = { stage = 'walking' }             -- walking | approaching | sitting | watching
+-- The heists' games console (tools/heist/PLAN.md M3): G while sitting at the TV or watching it opens pd_heist's
+-- console (pd_heist:client:console); while it is up (its pd_property:client:consoleOpen / consoleClosed) the TV
+-- leaves its keys alone and the player stays seated.
+local function consoleHere() return GetResourceState('pd_heist') == 'started' end
+AddEventHandler('pd_property:client:consoleOpen', function() T.console = true end)
+AddEventHandler('pd_property:client:consoleClosed', function() T.console = false end)
+CreateThread(function()
+    AddTextEntry('PD_TV_CONSOLE', 'Games Console')
+    AddTextEntry('PD_TV_SEAT', GetLabelText('MPTV_SEAT_KM') .. '~n~Press ~INPUT_DETONATE~ to play on the games console.')
+end)
 local cur                                   -- { key, tv = data, state = server state, overlay, renderId, rt }
 
 local function v3(v) return vector3((v and v.x) or 0.0, (v and v.y) or 0.0, (v and v.z) or 0.0) end
@@ -206,6 +218,7 @@ local function drawButtons()
             rows[#rows + 1] = { C.AXIS_Y, 'HUD_INPUT77' }
         end
         rows[#rows + 1] = { C.SELECT, 'HUD_INPUT87' }
+        if consoleHere() then rows[#rows + 1] = { C.CONSOLE, 'PD_TV_CONSOLE' } end
         BeginScaleformMovieMethod(buttons, 'CLEAR_ALL') EndScaleformMovieMethod()
         for i, r in ipairs(rows) do
             BeginScaleformMovieMethod(buttons, 'SET_DATA_SLOT')
@@ -291,6 +304,10 @@ local function watchingFrame()
     if IsDisabledControlJustPressed(2, C.SELECT) then
         setCamera(((T.camId or 0) + 1) % math.max(1, #(cur.tv.cameras or {})))
     end
+    if consoleHere() and IsControlJustPressed(0, C.CONSOLE) then
+        stopWatching()
+        TriggerEvent('pd_heist:client:console')
+    end
 end
 
 -- ---- the loop ----------------------------------------------------------------------------------------
@@ -356,15 +373,19 @@ CreateThread(function()
             elseif T.stage == 'sitting' then
                 if not IsPedUsingAnyScenario(ped) then
                     standUp()
+                elseif T.console then                   -- luacheck: ignore 542
+                    -- (the console has the keys)
                 elseif not IsPauseMenuActive() then
-                    helpFrame('MPTV_SEAT_KM')
-                    if IsControlJustPressed(0, C.CONTEXT) then
+                    helpFrame(consoleHere() and 'PD_TV_SEAT' or 'MPTV_SEAT_KM')
+                    if consoleHere() and IsControlJustPressed(0, C.CONSOLE) then
+                        TriggerEvent('pd_heist:client:console')
+                    elseif IsControlJustPressed(0, C.CONTEXT) then
                         startWatching()
                     elseif IsDisabledControlJustPressed(2, C.CANCEL_KM) and not IsControlPressed(0, 19) then
                         standUp()                           -- their GET_SPECTATOR_ACCEPT_CANCEL_INPUT(FALSE)
                     end
                 end
-            elseif T.stage == 'watching' then
+            elseif T.stage == 'watching' and not T.console then
                 watchingFrame()
             end
         end

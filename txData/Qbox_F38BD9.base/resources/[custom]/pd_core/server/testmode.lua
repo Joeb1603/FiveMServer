@@ -54,8 +54,8 @@ specials.mission = function(src, opt, feature)
     return true
 end
 
--- A heist from the planning room (pd_heist): an apartment with a planning room if you have none (property 1,
--- Eclipse Towers), the chosen heist with its fee paid and its setups done or not, and you at the front door.
+-- A heist from the games console (pd_heist): an apartment if you have none (property 1, Eclipse Towers), the
+-- chosen heist with its fee paid and its setups done or not, $100,000 of heist money, and you at the front door.
 specials.heist = function(src, opt, feature)
     local allowed = false
     for _, o in ipairs(feature.setup.choose and feature.setup.choose.options or {}) do
@@ -66,6 +66,7 @@ specials.heist = function(src, opt, feature)
     local n, finale = opt:match('^(%d):(%a+)$')
     exports.pd_property:devGrant(src, 1)                -- refused when already owned or every slot is full: fine
     if not exports.pd_heist:devSet(src, tonumber(n), finale == 'finale' and 'all' or nil) then return false, 'No such heist' end
+    exports.pd_heist:devCash(src, 100000)
     local at = exports.pd_property:devDoor(1)
     return true, nil, at and { teleport = at } or nil
 end

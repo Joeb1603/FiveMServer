@@ -14,6 +14,10 @@
 --   - heistmap_mp, their blueprint map, beside it.
 -- Ours on top: left / right choose the difficulty and Space whether bots fill the empty places (their corona's
 -- choices, which follow the board in Online); both are shown in the instructional buttons.
+-- Since 2026-11-28 (tools/heist/PLAN.md M3) the board is the games console's lobby: drawn full screen over the
+-- apartment's TV room (Board.openConsole, from client/console.lua), board and map side by side, in any apartment. A
+-- guest of the apartment sees the owner's board read-only (no launch, no settings). The wall in the high-end heist
+-- room is no longer drawn for players (dev: convar pd_heist_wallboard true draws it as before).
 -- The setups' photos are theirs (each mission's picture on Rockstar's cloud, the one their board downloads with
 -- DOWNLOAD_PHOTO_FOR_FMMC_LITE), shipped in photos/ by tools/heist/build.py and made runtime textures here. The
 -- crew's portraits are headshots (a bot's from a local stand-in dressed as that bot will be), given to the board
@@ -45,6 +49,10 @@ local BOT_TEXT = { fill = 'fill empty roles', auto = 'auto (simulated when no on
 local cam, buttons
 local where                         -- { board, map, cam, look } for this apartment
 local gaps, lastFrame = 0, nil      -- frames the board missed while drawn (their boards are drawn every frame)
+local WALL = GetConvar('pd_heist_wallboard', 'false') == 'true'    -- dev: the old wall board in the heist room
+-- The console's layout (screen fractions): the board and their map side by side at their own aspects
+-- (BOARD_SIZE 4.025 x 2.3, MAP_SIZE 3.815 x 2.27), over a dark backdrop, the buttons below.
+local SCREEN = { board = { x = 0.335, y = 0.44, w = 0.64 }, map = { x = 0.83, y = 0.44, w = 0.32 }, shade = 215 }
 
 -- ---- the movies --------------------------------------------------------------------------------------------------
 
@@ -671,9 +679,10 @@ local function move(step)
 end
 
 local function close()
-    view.open = false
+    local console = view.console
+    view.open, view.console, view.wantRoot = false, nil, nil
     rowWarning = nil
-    LocalPlayer.state:set('invBusy', false, true)
+    if not console then LocalPlayer.state:set('invBusy', false, true) end      -- (the console keeps it while up)
     ClearHelp(true)
     if cam then
         RenderScriptCams(false, true, CAM_MS, true, false)
@@ -682,6 +691,7 @@ local function close()
     end
     if buttons then SetScaleformMovieAsNoLongerNeeded(buttons) buttons = nil end
     FreezeEntityPosition(PlayerPedId(), false)
+    if console then TriggerEvent('pd_heist:client:consoleBoardClosed') end
 end
 
 local function launch()
@@ -729,21 +739,46 @@ end
 
 function Board.isOpen() return view.open end
 
+--- The board as the games console's lobby (client/console.lua): full screen, wherever the apartment's TV is; the
+--- highlight on `root` (a setup) if given. A guest's board is the owner's, read-only (data.guest).
+function Board.openConsole(root)
+    if view.open then return end
+    view.open, view.console, view.row, view.buttonsFor, view.helpFor, view.wantRoot = true, true, nil, nil, nil, root
+    data, kind, filledFor = nil, nil, nil
+    LocalPlayer.state:set('invBusy', true, true)
+    fetch()
+    sound('Paper_Shuffle')
+end
+
+local function drawConsole(m)
+    local ratio = GetAspectRatio(false)
+    DrawRect(0.5, 0.5, 1.0, 1.0, 0, 0, 0, SCREEN.shade)
+    local bw = SCREEN.board.w
+    DrawScaleformMovie(m, SCREEN.board.x, SCREEN.board.y, bw, bw * ratio * BOARD_SIZE.y / BOARD_SIZE.x, 255, 255, 255, 255, 0)
+    local mw = SCREEN.map.w
+    DrawScaleformMovie(movies.map, SCREEN.map.x, SCREEN.map.y, mw, mw * ratio * MAP_SIZE.y / MAP_SIZE.x, 255, 255, 255, 255, 0)
+end
+
 -- Drawn every frame near it (their MAINTAIN_HEIST_BACKGROUND_BOARD), the controls while at it.
 CreateThread(function()
     local refreshAt = 0
     while true do
-        local s = spot()
-        local near = s and #(GetEntityCoords(PlayerPedId()) - s.board) < DRAW_RANGE
+        local s = WALL and spot() or nil
+        local near = view.console or (s and #(GetEntityCoords(PlayerPedId()) - s.board) < DRAW_RANGE)
         if near then
-            where = s
+            where = s or where
             if GetGameTimer() > refreshAt then
                 refreshAt = GetGameTimer() + (view.open and 2000 or 6000)
                 fetch()
             end
             fill()
             local m = kind and movies.board or movies.bg
-            if m and movies.map then
+            if m and movies.map and view.console then
+                drawConsole(m)
+                local f = GetFrameCount()
+                if lastFrame and f - lastFrame > 1 then gaps = gaps + (f - lastFrame - 1) end
+                lastFrame = f
+            elseif m and movies.map and s then
                 DrawScaleformMovie_3d(m, s.board.x, s.board.y, s.board.z, ROT.x, ROT.y, ROT.z, 1.0, 1.0, 1.0,
                                       BOARD_SIZE.x, BOARD_SIZE.y, BOARD_SIZE.z, 2)
                 DrawScaleformMovie_3d(movies.map, s.map.x, s.map.y, s.map.z, ROT.x, ROT.y, ROT.z, 1.0, 1.0, 1.0,
@@ -753,14 +788,18 @@ CreateThread(function()
                 lastFrame = f
             end
             if view.open then
-                SetEntityLocallyInvisible(PlayerPedId())           -- (the camera is behind where the player stands)
+                if not view.console then SetEntityLocallyInvisible(PlayerPedId()) end   -- (the wall's camera is behind the player)
                 DisableAllControlActions(0)
                 DisableAllControlActions(2)
                 HideHudAndRadarThisFrame()
                 if data and view.row == nil then
                     view.row = firstRow()
+                    for i, setup in ipairs(data.setups or {}) do
+                        if view.wantRoot and setup.root == view.wantRoot and not data.finale.ready then view.row = i - 1 end
+                    end
                     highlight()
                 end
+                local readOnly = data and data.guest
                 drawButtons()
                 showPendingHelp()
                 if IsDisabledControlJustPressed(2, C.cancel) then
@@ -770,6 +809,7 @@ CreateThread(function()
                     move(-1)
                 elseif IsDisabledControlJustPressed(2, C.down) then
                     move(1)
+                elseif readOnly then                            -- luacheck: ignore 542 (a guest: looking only)
                 elseif IsDisabledControlJustPressed(2, C.left) then
                     view.difficulty = math.max(1, view.difficulty - 1)
                     sound('Highlight_Move')

@@ -1,5 +1,8 @@
--- The way to the planning board in the apartment's heist room (the board itself: client/board.lua), Lester's calls,
--- and what a mission paid. The server decides everything (server/main.lua); this shows it.
+-- Lester's lines and what a mission paid, for the games console (client/console.lua) and its board (client/
+-- board.lua). The server decides everything (server/main.lua); this shows it. Lester no longer calls the real
+-- phone (tools/heist/PLAN.md M3: the heists are a sealed game): his offer plays when a heist is first picked at the
+-- console, and his word after a finale back in the apartment, as a phone conversation's audio (their LCAU lines).
+-- Dev only (convar pd_heist_wallboard true): the old way in, the heist room's marker and E to its wall board.
 
 local INPUT_CONTEXT = 51
 local RANGE = 1.6
@@ -12,59 +15,93 @@ local function feed(title, subtitle, body)
     EndTextCommandThefeedPostTicker(false, true)
 end
 
--- Lester's calls (their heist flow's forced calls from CHAR_LESTER, lines from the DLC block LCAU): the server
--- says which, pd_phone rings the phone and answers it, his lines play, and what to do next is put in the feed.
--- One at a time: the next is asked for when the phone has put the last one down.
-local LESTER = { label = 'CELL_111', picture = 'CELL_311', alpha = 1240 }          -- their character sheet's (name and picture labels)
-local lesterCalls, lesterNow = {}, nil
+-- Lester's lines (their heist flow's calls from CHAR_LESTER, lines from the DLC block LCAU), as pd_phone's calls
+-- play them (client/calls.lua speak): line n of a root has its audio in the label root_nA and its subtitle in
+-- root_n; <root>SL holds speaker, listener and volume (three characters a line); only Lester's own lines (the
+-- player has no voice). One conversation at a time: the next waits for the last.
+local DIALOGUE_SLOT, LESTER_SPEAKER = 14, 3
+Lester = {}
+local queue, talking = {}, false
 
-local function lesterSays(c)
-    if c.done then return end
-    feed('Lester', '', ('I have a job for you: %s. Come to the planning room in your apartment when you are ready.'):format(c.name))
+local function loadBlock(block)
+    if HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT) then return true end
+    RequestAdditionalTextForDlc(block, DIALOGUE_SLOT)
+    local deadline = GetGameTimer() + 3000
+    while not HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT) and GetGameTimer() < deadline do Wait(0) end
+    return HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT)
 end
 
-local function ringLester()
-    if GetResourceState('pd_phone') ~= 'started' then                          -- no phone: his message alone
-        for _, c in ipairs(lesterCalls) do lesterSays(c) end
-        lesterCalls = {}
-        return
+local function speakerOf(sl, n)
+    local i = (n - 1) * 3 + 1
+    local function digit(at)
+        local c = sl:sub(at, at)
+        return c:match('%d') and tonumber(c) or (c ~= '' and (c:byte() - 55)) or nil
     end
-    TriggerEvent('pd_phone:client:incomingCall', 'lester', { forced = true, sheet = LESTER })
+    return digit(i), digit(i + 1), digit(i + 2)
 end
+
+local function speak(root)
+    if not loadBlock('LCAU') then return false end
+    CreateNewScriptedConversation()
+    AddPedToConversation(LESTER_SPEAKER, 0, 'LESTER')
+    local sl = DoesTextLabelExist(root .. 'SL') and GetFilenameForAudioConversation(root .. 'SL') or ''
+    local added = 0
+    for n = 1, math.max(1, #sl // 3) do
+        local label = ('%s_%d'):format(root, n)
+        if DoesTextLabelExist(label .. 'A') then
+            local speaker, listener, volume = speakerOf(sl, n)
+            local subtitled = DoesTextLabelExist(label)
+            if speaker == nil or speaker == LESTER_SPEAKER or not subtitled then
+                local audio = GetFilenameForAudioConversation(label .. 'A')
+                AddLineToConversation(LESTER_SPEAKER, audio, subtitled and label or audio, listener or 9, volume or 0,
+                    false, true, true, false, 0, false, false, false)
+                if subtitled then added = added + 1 end
+            end
+        end
+    end
+    if added == 0 then return false end
+    StartScriptPhoneConversation(true, true)
+    return true
+end
+
+--- Lester says `root` (a call of theirs), after anything he is saying already.
+function Lester.say(root)
+    if not root then return end
+    queue[#queue + 1] = root
+    if talking then return end
+    talking = true
+    CreateThread(function()
+        while #queue > 0 do
+            local r = table.remove(queue, 1)
+            if speak(r) then
+                local t = GetGameTimer()
+                while not IsScriptedConversationOngoing() and GetGameTimer() - t < 3000 do Wait(0) end
+                while IsScriptedConversationOngoing() do Wait(100) end
+            end
+        end
+        talking = false
+    end)
+end
+
+function Lester.talking() return talking end
 
 RegisterNetEvent('pd_heist:client:lester', function(c)
-    if type(c) ~= 'table' then return end
-    lesterCalls[#lesterCalls + 1] = c
-    if not lesterNow and #lesterCalls == 1 then ringLester() end
-end)
-
-AddEventHandler('pd_phone:client:callConnected', function(contactId, callId)
-    if contactId ~= 'lester' then return end
-    lesterNow = table.remove(lesterCalls, 1) or {}
-    lesterNow.id = callId
-    if lesterNow.call then
-        TriggerEvent('pd_phone:client:callSay', callId, { block = 'LCAU', dlc = true, root = lesterNow.call, speaker = 3, voice = 'LESTER' })
-    end
-    TriggerEvent('pd_phone:client:callEnd', callId)
-end)
-
-AddEventHandler('pd_phone:client:callEnded', function(callId)
-    if not lesterNow or lesterNow.id ~= callId then return end
-    local c = lesterNow
-    lesterNow = nil
-    if c.name then lesterSays(c) end
-    if #lesterCalls > 0 then SetTimeout(4000, ringLester) end
+    if type(c) == 'table' and c.call then Lester.say(c.call) end
 end)
 
 RegisterNetEvent('pd_heist:client:result', function(r)
     if r.amount > 0 then
-        feed('Lester', r.name, ('%s. Your cut: $%d, in your bank.'):format(r.pass and 'Job done' or 'It went wrong', r.amount))
+        feed('Lester', r.name, ('%s. Your cut: $%d of heist money (you have $%d).'):format(r.pass and 'Job done' or 'It went wrong',
+                                                                                    r.amount, r.cash or 0))
     elseif r.pass then
         feed('Lester', r.name, 'Job done. The leader pays for the setups: your cut comes with the finale.')
     end
 end)
 
+local WALL = GetConvar('pd_heist_wallboard', 'false') == 'true'
+
 local function locate()
+    if not WALL then return nil end
     local state = LocalPlayer.state.pdProperty
     if not state or state.part ~= 'house' or state.guest then return nil end
     if not locates then

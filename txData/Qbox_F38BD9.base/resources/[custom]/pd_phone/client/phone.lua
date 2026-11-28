@@ -102,6 +102,11 @@ local function menuOpen()
         local okI, pim = pcall(function() return exports.pd_interaction:menuState() end)
         if okI and pim and pim ~= 'closed' then return true end
     end
+    -- the heists' games console (pd_heist's menu, the same DLL)
+    if GetResourceState('pd_heist') == 'started' then
+        local okH, heist = pcall(function() return exports.pd_heist:menuState() end)
+        if okH and heist and heist ~= 'closed' then return true end
+    end
     return IsNuiFocused()
 end
 

@@ -106,8 +106,8 @@ PD.testFeatures = {
         },
     },
     {
-        id = 'heist_board', cat = 'Heists', label = 'Heist from the planning room',
-        setup = { special = 'heist', money = { bank = 50000 }, choose = { label = 'Heist', options = {
+        id = 'heist_console', cat = 'Heists', label = 'Heists from the games console (apartment TV)',
+        setup = { special = 'heist', choose = { label = 'Heist', options = {
             { value = '1:setups', label = 'The Fleeca Job - setups to do' },
             { value = '1:finale', label = 'The Fleeca Job - finale ready' },
             { value = '2:setups', label = 'The Prison Break - setups to do' },
@@ -116,12 +116,12 @@ PD.testFeatures = {
             { value = '5:setups', label = 'The Pacific Standard Job - setups to do' },
         } } },
         steps = {
-            'Set me up gives you a high-end apartment (Eclipse Towers) if you have none, puts you on that heist and at the front door.',
-            'Go in, walk to the planning room (the yellow circle by the board wall) and press E: Rockstar\'s planning board, with each setup\'s photo, the map and (on the finale board) the crew\'s portraits, bots included.',
-            'Pick a setup or the finale (left / right changes the difficulty) and press Enter: everyone in the apartment goes on the mission.',
-            'Space goes round the Bots setting: Fill (bots play the empty roles), Auto (a team of bots far from you is simulated) and None. A bot\'s place in a role bots can\'t play yet (flying, guarding) shows a warning top left: try The Prison Break finale board.',
-            'Passing a setup ticks it on the board; the finale pays each player their cut into the bank and moves you to the next heist.',
-            'A second player joins by being invited into the apartment (Interaction Menu > Invite to Apartment).',
+            'Set me up gives you an apartment (Eclipse Towers) if you have none, puts you on that heist with $100,000 of heist money (only for the heists) and at the front door.',
+            'Go in, sit on the sofa at the TV (E) and press G for the games console (or G while watching the TV).',
+            'The console lists the five heists in Lester\'s order, greyed until the one before is done as leader; the first time you pick one, Lester\'s offer plays.',
+            'A heist lists its setups and finale: pick one and Rockstar\'s planning board comes up full screen as the lobby (left / right difficulty, Space the Bots setting, Enter launches everyone in the apartment).',
+            'Invite to Apartment is on the heist\'s list too: an invited player who comes in and opens the console sees your board, read-only.',
+            'A heist run is sealed off: you get Online\'s kit (armour and snacks in the M menu\'s Inventory), and when it ends you are back in the apartment as you were. Pay goes to the heist money, never your bank.',
         },
     },
     ---------------------------------------------------------------- Property
