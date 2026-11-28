@@ -442,9 +442,21 @@ openRunInventory = function(index)
     }, index)
 end
 
-local function openRunMain(index)
-    Menu.open('main', GetPlayerName(PlayerId()), { { text = label('PIM_TINVE', 'Inventory') } }, {
-        select = function() openRunInventory(1) end,
+-- Quit Job (ours in this menu: Online's is in the pause menu, which a script can't add to here): select, then
+-- select again to confirm; pd_mission takes the player off the run and back to the apartment it was launched from.
+local function openRunMain(index, confirming)
+    local rows = {
+        { text = label('PIM_TINVE', 'Inventory') },
+        { text = confirming and 'Quit Job: select again to confirm' or 'Quit Job',
+          desc = 'Leave the heist. You go back to the apartment, as you were before it started.' },
+    }
+    Menu.open('main', GetPlayerName(PlayerId()), rows, {
+        select = function(i)
+            if i == 1 then openRunInventory(1) return end
+            if not confirming then openRunMain(2, true) return end
+            Menu.close()
+            TriggerServerEvent('pd_mission:server:leave')
+        end,
         back = function() Menu.close() end,
     }, index)
 end

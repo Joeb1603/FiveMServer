@@ -266,8 +266,10 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
         crewCids[member] = cidOf(member)
         exports.pd_property:handOff(member)
     end
+    -- (home: everyone comes back into this apartment when they leave the run, tools/heist/PLAN.md M3 H2)
     local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
-                                                                 botAuto = bots == 'auto', botSeed = botSeed(cid) })
+                                                                 botAuto = bots == 'auto', botSeed = botSeed(cid),
+                                                                 home = { owner = inst.owner, slot = inst.slot, property = inst.property } })
     if not sid then return false, 'The mission could not start: ' .. tostring(why) end
     local botCount = bots ~= 'none' and exports.pd_mission:botCount(sid) or 0
     runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale,

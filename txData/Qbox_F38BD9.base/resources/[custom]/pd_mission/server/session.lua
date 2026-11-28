@@ -93,7 +93,9 @@ function Session:addMember(src, team, watch)
     exports.qbx_core:SetPlayerBucket(src, self.bucket)
 end
 
---- Take a player out: back to the shared world (bucket 0) where they stand.
+--- Take a player out: back to the apartment the run was launched from (self.home: pd_property puts them in its
+--- instance, or at its building's front door when that can't be), else to the shared world (bucket 0). Their game
+--- puts them back as they were (client/wall.lua), at the door it is told of if there is one.
 function Session:removeMember(src, why)
     local was = self.members[src]
     if not was then return end
@@ -109,7 +111,11 @@ function Session:removeMember(src, why)
     if GetPlayerName(src) then
         Player(src).state:set('pdMission', nil, true)
         exports.qbx_core:SetPlayerBucket(src, 0)
-        TriggerClientEvent('pd_mission:client:ended', src, self.id, why)
+        local back
+        if self.home and not was.watch and GetResourceState('pd_property') == 'started' then
+            back = exports.pd_property:returnFromRun(src, self.home)
+        end
+        TriggerClientEvent('pd_mission:client:ended', src, self.id, why, back and back.at or nil)
     end
     for i, collector in pairs(self.collected) do
         if collector == src then self:setCollected(i, nil) end

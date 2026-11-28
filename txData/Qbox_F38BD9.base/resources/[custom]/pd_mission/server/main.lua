@@ -63,6 +63,9 @@ local function start(root, sources, opts)
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
     s.leader = sources[1]
+    -- opts.home: the apartment the crew launched from ({ owner = citizenid, slot, property }, pd_heist), where
+    -- each member goes back to when they leave the run (Session:removeMember, pd_property's returnFromRun).
+    s.home = opts and type(opts.home) == 'table' and opts.home or nil
     local onTeam = {}
     for _, src in ipairs(sources) do
         local team = s.members[src].team

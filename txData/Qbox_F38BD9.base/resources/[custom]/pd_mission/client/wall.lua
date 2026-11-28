@@ -63,7 +63,9 @@ AddEventHandler('pd_core:client:respawned', function()
     if M.state and wall and wall.sid == M.state.sid and not (M.state.watch) then giveKit(PlayerPedId()) end
 end)
 
-RegisterNetEvent('pd_mission:client:ended', function(sid)
+-- `door`: where the server sent the player instead of the apartment the run was launched from (its building's
+-- front door, when the apartment couldn't be had: server/session.lua removeMember, pd_property's returnFromRun).
+RegisterNetEvent('pd_mission:client:ended', function(sid, _, door)
     print(('[pd_mission] wall: run %s ended (noted %s)'):format(tostring(sid), tostring(wall and wall.sid)))
     if not wall or wall.sid ~= sid then return end
     local w = wall
@@ -75,7 +77,7 @@ RegisterNetEvent('pd_mission:client:ended', function(sid)
             while not IsScreenFadedOut() do Wait(0) end
         end
         local ped = PlayerPedId()
-        local at = w.at
+        local at = type(door) == 'table' and door.x and vec4(door.x + 0.0, door.y + 0.0, door.z + 0.0, (door.w or 0.0) + 0.0) or w.at
         RequestCollisionAtCoord(at.x, at.y, at.z)
         if IsEntityDead(ped) then
             NetworkResurrectLocalPlayer(at.x, at.y, at.z, at.w + 0.0, true, false)

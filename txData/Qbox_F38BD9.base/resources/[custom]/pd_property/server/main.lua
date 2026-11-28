@@ -182,6 +182,32 @@ exports('handOff', function(src)
     return true
 end)
 
+-- For pd_mission, the reverse of handOff (tools/heist/PLAN.md M3, H2): a member of a heist run launched from
+-- this apartment ({ owner = citizenid, slot, property }) goes back into it as the run ends, the owner as owner,
+-- the rest as guests. The instance is opened again if it closed (it does once all have left for the run). The
+-- player's game is told (pd_property:client:returned); pd_mission's wall then puts them back where they stood.
+-- When the apartment can't be had (its owner offline, the property sold meanwhile), the answer is its building's
+-- front door to put them at instead, in the shared world: { at = { x, y, z, w } }. Else { inside = true }.
+local function frontDoor(property)
+    local ent = Prop.entrances(property)[1]
+    if not ent then return nil end
+    local p = Prop.isZero(ent.vbuzzerloc) and Prop.vec(ent.ventrancemarkerloc) or Prop.vec(ent.vbuzzerloc)
+    return { x = p.x, y = p.y, z = p.z, w = (ent.fbuzzerheading or 0.0) + 0.0 }
+end
+
+exports('returnFromRun', function(src, home)
+    local property, slot = tonumber(home and home.property), tonumber(home and home.slot)
+    if not property or not slot or type(home.owner) ~= 'string' or not Prop.SOLD[property] then return nil end
+    local owner = exports.qbx_core:GetPlayerByCitizenId(home.owner)
+    local entry = owner and Owned.get(home.owner)[slot]
+    local inst = entry and entry.property == property and Instances.open(home.owner, slot, property, entry.variation)
+    if not inst then return { at = frontDoor(property) } end
+    local guest = Owned.citizenidOf(src) ~= home.owner
+    Instances.join(src, inst, 'house', guest)
+    TriggerClientEvent('pd_property:client:returned', src, property)
+    return { inside = true }
+end)
+
 -- Dev: put a player into another player's apartment instance on the server only (no walk in on their client):
 -- enough for pd_heist to count them as crew in a test.
 exports('devJoin', function(src, ownerSrc)

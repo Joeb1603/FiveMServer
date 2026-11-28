@@ -373,6 +373,19 @@ RegisterNetEvent('pd_property:client:handOff', function()
 end)
 AddEventHandler('pd_property:client:passingOut', leaveOnDeath)
 
+-- The reverse: a heist run launched from here has ended and the server put the player back in the instance
+-- (server/main.lua returnFromRun). pd_mission's wall puts them where they stood, under its own fade: this only
+-- takes up being inside again (the interior's extra IPLs, the stage the exits and activities go by).
+RegisterNetEvent('pd_property:client:returned', function(property)
+    local p = Prop.prop(property)
+    local e0 = p and p.entrance and p.entrance['0']
+    if not e0 then return end
+    Prop.extraIpls(property, Prop.vec(e0.vinplayerloc))
+    Prop.me.stage = 'inside'
+    Prop.me.property, Prop.me.part, Prop.me.entrance = property, 'house', 0
+    Prop.me.exitCooldown = GetGameTimer() + 4000
+end)
+
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     Scenes.cleanup()
