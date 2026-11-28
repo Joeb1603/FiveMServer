@@ -90,8 +90,8 @@ Keep every item until it is done and checked in the game. When one is done, move
 - **Losing the police:** once no unit has seen the suspect for long enough, the search ends, but the case and the description stay for a while (the vehicle stays "wanted" for ANPR, cooling down). Changing the car, its colour (LSC) or the plate, or the clothes, breaks the match.
 - **Patrol simulation:** the server keeps a patrol list per area, moving on the map in the abstract (no entities). Near a player, a traffic car out of view is turned into the patrol car (Joe's idea) on the client that owns it, so the cops are real only where someone can see them.
 - **Multiplayer:** the server owns cases, search areas and the patrol simulation. Each client only does what its own eyes and entities do (witness checks for peds it owns, officers it owns judging what they see), and reports to the server, which decides. Cop behaviour (accuracy, no drive-by, tasks) is applied on whichever client owns each cop, re-applied after control moves (the CLAUDE.md ownership rule).
-- **Accuracy and cinematic misses:** per-unit accuracy and shoot rate (street cops low, NOOSE high); firing patterns that hit the car and the ground round the player before the player; `SetPedAccuracy`, `SetPedShootRate`, combat ability and firing pattern per unit type.
-- **Sound and feel:** police scanner lines on dispatch (GTA's own `PlayPoliceReport`, which `pd_core/client/wanted.lua` currently turns off) could come back for the dispatch of a reported crime, so the player hears it was reported without seeing stars.
+- **Accuracy:** per-unit accuracy and shoot rate: street cops fairly inaccurate (they can and do hit you, just not too often), so a chase has bullets flying round you; NOOSE accurate. `SetPedAccuracy`, `SetPedShootRate`, combat ability and firing pattern per unit type. (Joe, 2026-11-28: normal cops are capable of hitting, not always missing.)
+- **No police scanner lines** (Joe, 2026-11-28: don't bring them back; `pd_core/client/wanted.lua` keeps them off).
 - **The heists stay as they are:** a run keeps Online's police (sealed off). The new system only runs outside runs.
 
 ---
