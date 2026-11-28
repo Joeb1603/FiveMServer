@@ -621,8 +621,17 @@ end
 local function drawButtons()
     buttons = buttons or RequestScaleformMovie('instructional_buttons')
     if not HasScaleformMovieLoaded(buttons) then return end
-    if view.buttonsFor ~= (kind or '') .. view.difficulty .. tostring(view.bots) then
-        view.buttonsFor = (kind or '') .. view.difficulty .. tostring(view.bots)
+    local guest = data and data.guest
+    local key = (kind or '') .. view.difficulty .. tostring(view.bots) .. tostring(guest)
+    if view.buttonsFor ~= key and guest then         -- (a guest only looks: Back alone)
+        view.buttonsFor = key
+        method(buttons, 'CLEAR_ALL')
+        method(buttons, 'SET_CLEAR_SPACE', 200)
+        addButton(buttons, 0, C.cancel, 'HUD_INPUT3', true)
+        method(buttons, 'DRAW_INSTRUCTIONAL_BUTTONS')
+        method(buttons, 'SET_BACKGROUND_COLOUR', 0, 0, 0, 80)
+    elseif view.buttonsFor ~= key then
+        view.buttonsFor = key
         method(buttons, 'CLEAR_ALL')
         method(buttons, 'SET_CLEAR_SPACE', 200)
         addButton(buttons, 0, C.accept, 'HEIST_IB_LAUNCH', true)
@@ -678,8 +687,8 @@ local function move(step)
     highlight()
 end
 
-local function close()
-    local console = view.console
+local function close(quiet)
+    local console = view.console and not quiet
     view.open, view.console, view.wantRoot = false, nil, nil
     rowWarning = nil
     if not console then LocalPlayer.state:set('invBusy', false, true) end      -- (the console keeps it while up)
@@ -710,7 +719,7 @@ local function launch()
         root = s.root
     end
     sound('Highlight_Accept')
-    close()
+    close(true)                                     -- (launching: the console doesn't come back up)
     DoScreenFadeOut(500)
     while not IsScreenFadedOut() do Wait(0) end
     local ok, why = lib.callback.await('pd_heist:launch', false, root, DIFFICULTIES[view.difficulty], view.bots)
@@ -738,6 +747,9 @@ function Board.open()
 end
 
 function Board.isOpen() return view.open end
+
+--- Close it from outside (the console, when a run starts or the player leaves the apartment), not back to the console.
+function Board.close() if view.open then close(true) end end
 
 --- The board as the games console's lobby (client/console.lua): full screen, wherever the apartment's TV is; the
 --- highlight on `root` (a setup) if given. A guest's board is the owner's, read-only (data.guest).

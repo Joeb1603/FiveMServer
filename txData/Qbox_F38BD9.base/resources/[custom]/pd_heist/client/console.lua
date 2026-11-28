@@ -126,7 +126,11 @@ CreateThread(function()
     while true do
         Wait(500)
         if open and (not LocalPlayer.state.pdProperty or LocalPlayer.state.pdMission or IsEntityDead(PlayerPedId())) then
-            if not Board.isOpen() then closeAll() else open = false TriggerEvent('pd_property:client:consoleClosed') end
+            -- (found 2026-11-28 with two players: a guest's board stayed up on screen into the run, and their
+            -- invBusy held, which keeps the Interaction Menu's Inventory away)
+            open = false
+            Board.close()
+            closeAll()
         end
     end
 end)
