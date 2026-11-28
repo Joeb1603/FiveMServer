@@ -6,6 +6,10 @@ Ideas Joe has parked for later. None of them is a next step: don't start one unl
 
 **Why.** Joe's direction for the game outside the heists. With the heists sealed behind the apartment TV console (`tools/heist/PLAN.md`, M3), the real world can become more realistic without breaking them. The theme is that actions have consequences. Nothing is designed yet: what "realistic" changes (police, money, death, injuries, an inventory...) is Joe's to decide when he picks it up.
 
+## An inventory overhaul (noted 2026-11-28)
+
+**Why.** Joe: "at somepoint I'm going to overhaul the inventory system, make it nice." Today ox_inventory runs underneath (guns are plain ped weapons on the wheel; cash is an item). Nothing is designed; it may tie in with the gritty-world inventory above.
+
 ## Unscripted open-world heists (noted 2026-11-28)
 
 **Why.** Heists in the real world that aren't Rockstar's scripted missions, fitting the gritty theme above. They come after the console heists. Whatever the console's wall (M3) puts in place must not block them: they would use the real world's money, weapons and police, not the sealed heist balance.

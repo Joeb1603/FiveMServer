@@ -102,6 +102,7 @@ Joe played and sent this list. **None of it has been fixed.** Fix each one, chec
 
 ### Interaction Menu (M)
 - "m menu is a bit slow when using arrow keys."
+- "why serperate gps enteries to my eclipse towers apartment and garage" (the GPS row is ours: `pd_interaction` lists every entrance from `exports.pd_property:ownedPlaces`, so a building with a garage door gets two rows; one row per property is probably what he expects)
 
 ### Phone, contacts and services (pd_property `client/contacts.lua`, `services.lua`; pd_phone)
 - "show mechanic menu as soon as he starts talking, same with mors mutual."
@@ -136,6 +137,11 @@ Joe played and sent this list. **None of it has been fixed.** Fix each one, chec
 
 ### Los Santos Customs (pd_carmod)
 - "car entered los santos customs empty. door didin't open when I got close. LSC still seems like a buggy mess despite you fixing it. it should be a simple garage doors open when you are close, when you drive close enough it plays the animation of you driving in then happy days. check the source code"
+- "stuff glitching out when changing bonnt, its going invisiable for a milisecond. and when changing an exhaust to a side exit one the camera isn't moving" (a frame missed on a mod swap; the exhaust camera should follow the part to the side)
+- "Horns still aren't playing when you hover over them"
+- "add option in lsc to remove reg plate"
+- "glitch in lsc where you apply metalic black paint then preview gold then back out and the black paint has a metalic gold shine. Really this bugginess is not acceptable" (backing out of a preview doesn't restore the pearlescent colour)
+- "leave lsc garage door opens instantly, no animation or sound"
 
 ### World, HUD and realism (pd_core)
 - "having an instinct mode, so when you hold down alt police units are highlihghted visuall in blue, vehicles and foot units, with black outlines maybe, and maybe different colours for cars and people to make them distinct. red for any enemies agro'd on you, orange for any that aren't, and maybe green for any civilians." (Left Alt is pma-voice's key now: check for a clash)
@@ -143,6 +149,7 @@ Joe played and sent this list. **None of it has been fixed.** Fix each one, chec
 - "Minimap shouldn't show how regardless of how far you are from it. only maybe vehicle should do that. shouldn't z make the minimap bigger or is my key binding just wrong" (Z: pd_core `client/money.lua` shows cash and bank on `INPUT_MULTIPLAYER_INFO`; in Online Z also expands the minimap)
 - "taking car at gunpoint is wrong, should use the singleplayer animation" (pd_core `client/carjack.lua`)
 - "The notificaitons at the top middle of the screen aren't neccasary and should have been removed in the big clean up we did. maybe they will be useful later but not now"
+- "The money removed inventory notification isn't neccasary. at somepoint I'm going to overhaul the inventory system, make it nice" (remove the notification now; the overhaul is parked in `FUTURE.md`)
 
 ### Joe's questions, to answer when work resumes
 - "How is stuff this buggy when you literally have the source code"
