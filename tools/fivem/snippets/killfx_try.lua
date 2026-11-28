@@ -3,7 +3,7 @@
 -- `TRY = function() ... end`. Record it and compare the frames' brightness (killfx_log.lua for the plain case).
 CreateThread(function()
     local me = PlayerPedId()
-    local model = `a_m_y_business_01`
+    local model = joaat('a_m_y_business_01')
     RequestModel(model)
     while not HasModelLoaded(model) do Wait(0) end
     local p = GetOffsetFromEntityInWorldCoords(me, 0.0, 6.0, 0.0)
@@ -19,7 +19,7 @@ CreateThread(function()
             shot = true
             local h = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
             local f = GetPedBoneCoords(me, 57005, 0.0, 0.0, 0.0)
-            ShootSingleBulletBetweenCoords(f.x, f.y, f.z + 0.3, h.x, h.y, h.z, 200, true, `WEAPON_PISTOL`, me, true, false, 1000.0)
+            ShootSingleBulletBetweenCoords(f.x, f.y, f.z + 0.3, h.x, h.y, h.z, 200, true, joaat('WEAPON_PISTOL'), me, true, false, 1000.0)
             KILLTRY.shotAt = GetGameTimer() - t0
         end
         if not KILLTRY.deadAt and IsEntityDead(ped) then KILLTRY.deadAt = GetGameTimer() - t0 end

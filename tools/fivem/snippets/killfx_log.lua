@@ -12,8 +12,8 @@ local NAMES = { 'MP_Celeb_Win', 'MP_Celeb_Lose', 'SuccessNeutral', 'SuccessMicha
 KILLFX = { done = false, frames = {} }
 CreateThread(function()
     local me = PlayerPedId()
-    GiveWeaponToPed(me, `WEAPON_PISTOL`, 200, false, true)
-    local model = `a_m_y_business_01`
+    GiveWeaponToPed(me, joaat('WEAPON_PISTOL'), 200, false, true)
+    local model = joaat('a_m_y_business_01')
     RequestModel(model)
     while not HasModelLoaded(model) do Wait(0) end
     local p = GetOffsetFromEntityInWorldCoords(me, 0.0, 6.0, 0.0)
