@@ -86,6 +86,7 @@ namespace ClothingShop
             EventHandlers["pd_clothing:cs:pause"] += new Action<dynamic>(arg => { paused = arg == true; });
             EventHandlers["pd_clothing:cs:buyResult"] += new Action<dynamic, dynamic, dynamic, dynamic>(OnBuyResult);
             EventHandlers["pd_clothing:cs:close"] += new Action<dynamic>(reason => Close(false));
+            EventHandlers["pd_clothing:cs:notice"] += new Action<dynamic>(t => PdShared.MenuNotice.Show(pool, t as string));
             EventHandlers["pd_clothing:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
             EventHandlers["pd_clothing:cs:fix"] += new Action<dynamic, dynamic>(OnFix);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
@@ -197,6 +198,7 @@ namespace ClothingShop
         /// <summary>Closes the menu. `byPlayer` = the player backed out (tell Lua); otherwise Lua asked.</summary>
         private void Close(bool byPlayer)
         {
+            PdShared.MenuNotice.Restore();
             if (!open) return;
             open = false;
             Tick -= OnTick;
@@ -663,6 +665,7 @@ namespace ClothingShop
             camera.Update(Ped);
             if (paused) return;                         // the game's keyboard is up (naming an outfit)
             pool.ProcessMenus();
+            PdShared.MenuNotice.Tick();
             if (!wardrobeMode) DrawMoney();
             else OutfitKeys();
             Poll();

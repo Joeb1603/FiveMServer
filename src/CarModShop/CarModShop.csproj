@@ -50,6 +50,9 @@
     <Compile Include="ShopCamera.cs" />
     <Compile Include="Pose.cs" />
     <Compile Include="ShopMenu.cs" />
+    <Compile Include="..\Shared\MenuNotice.cs">
+      <Link>MenuNotice.cs</Link>
+    </Compile>
     <Compile Include="CarState.cs" />
     <Compile Include="Repair.cs" />
     <Compile Include="Services.cs" />

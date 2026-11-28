@@ -30,6 +30,7 @@ server_scripts {
 }
 
 client_scripts {
+    '@pd_core/shared/notice.lua', -- PDNotice: the shop's messages in its menu's description, or help text
     'client/headshrink.lua', -- Rockstar's small head under SHRINK_HEAD masks (first: the others save through it)
     'client/session.lua',
     'client/bridge.lua',

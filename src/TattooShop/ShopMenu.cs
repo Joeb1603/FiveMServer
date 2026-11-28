@@ -67,6 +67,7 @@ namespace TattooShop
             EventHandlers["pd_tattoo:cs:safe"] += new Action<dynamic>(on => Catalog.Safe = on == true);
             EventHandlers["pd_tattoo:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_tattoo:cs:close"] += new Action<dynamic>(how => Close(false));
+            EventHandlers["pd_tattoo:cs:notice"] += new Action<dynamic>(t => PdShared.MenuNotice.Show(pool, t as string));
             EventHandlers["pd_tattoo:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
             {
@@ -124,6 +125,7 @@ namespace TattooShop
 
         private void Close(bool byPlayer)
         {
+            PdShared.MenuNotice.Restore();
             if (!open) { camera.Stop(); return; }
             open = false;
             Tick -= OnTick;
@@ -346,6 +348,7 @@ namespace TattooShop
             if (!DoesEntityExist(clone)) { Close(true); return; }
             float dt = GetFrameTime();
             pool.ProcessMenus();
+            PdShared.MenuNotice.Tick();
             var zone = VisibleZone();
             UIMenu current = zone != null ? zone.Menu : (root.Visible ? root : null);
             if (current == null)

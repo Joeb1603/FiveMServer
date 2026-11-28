@@ -59,6 +59,7 @@ namespace CarModShop
             EventHandlers["pd_carmod:cs:switch"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnSwitch);
             EventHandlers["pd_carmod:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_carmod:cs:close"] += new Action<dynamic>(reason => Close(false));
+            EventHandlers["pd_carmod:cs:notice"] += new Action<dynamic>(t => PdShared.MenuNotice.Show(pool, t as string));
             EventHandlers["pd_carmod:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
             EventHandlers["pd_carmod:cs:services"] += new Action<dynamic>(OnServices);
             EventHandlers["pd_carmod:cs:repair"] += new Action<dynamic, dynamic>(OnRepair);
@@ -124,6 +125,7 @@ namespace CarModShop
 
         private void Close(bool byPlayer)
         {
+            PdShared.MenuNotice.Restore();
             if (!open) { camera.Stop(); return; }
             open = false;
             Tick -= OnTick;
@@ -397,6 +399,7 @@ namespace CarModShop
             if (!NetworkHasControlOfEntity(veh)) NetworkRequestControlOfEntity(veh);
             float dt = GetFrameTime();
             pool.ProcessMenus();
+            PdShared.MenuNotice.Tick();
             var current = Visible();
             if (current == null)
             {

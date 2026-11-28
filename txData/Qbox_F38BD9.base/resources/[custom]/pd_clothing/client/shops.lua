@@ -24,6 +24,7 @@ local function drawCircle(shop, near)
 end
 
 local function showPrompt(shop)
+    if PDNoticeShowing() then return end -- a refusal's help text is up (pd_core/shared/notice.lua)
     BeginTextCommandDisplayHelp('STRING')
     AddTextComponentSubstringPlayerName(shop.masks and 'Press ~INPUT_CONTEXT~ to browse masks.' or 'Press ~INPUT_CONTEXT~ to browse clothes.')
     EndTextCommandDisplayHelp(0, false, true, -1)
@@ -65,7 +66,8 @@ for _, shop in ipairs(Clothing.shops) do
         if open and circles() then drawCircle(self.shop, near) end
         if near and open and not IsPedInAnyVehicle(cache.ped, false) then
             showPrompt(self.shop)
-            if IsControlJustReleased(0, 38) then Clothing.enter(self.shop) end
+            -- INPUT_CONTEXT, the prompt's key (was 38, INPUT_PICKUP: LB on a pad)
+            if IsControlJustReleased(0, 51) then Clothing.enter(self.shop) end
         end
     end
 end

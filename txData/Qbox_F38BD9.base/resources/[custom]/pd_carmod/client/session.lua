@@ -25,9 +25,9 @@ function Carmod.shopTitle(shop)
 end
 
 local lastNotice
-function Carmod.notify(text, kind, shop)
+function Carmod.notify(text, kind, _shop)
     lastNotice = ('%s: %s'):format(kind or 'inform', tostring(text))
-    lib.notify({ title = Carmod.shopTitle(shop or (session and session.shop)), description = text, type = kind or 'inform' })
+    PDNotice(session ~= nil, text)
 end
 
 -- ---- the shop's look and sound for a visit -----------------------------------------------------------

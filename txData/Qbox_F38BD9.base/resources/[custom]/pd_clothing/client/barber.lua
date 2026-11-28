@@ -39,7 +39,7 @@ local function check_hat()
     if not hats or not hats[('%d:%d'):format(hat, GetPedPropTextureIndex(ped, 0))] then return end
     ClearPedProp(ped, 0)
     TriggerServerEvent('illenium-appearance:server:saveAppearance', HeadShrink.appearance(ped))
-    lib.notify({ title = 'Barber', description = 'Your hat does not go over this hairstyle, so you left it off.' })
+    PDNotice(Clothing.inSession(), 'Your hat does not go over this hairstyle, so you left it off.')
 end
 
 -- illenium opens its barber from target zones, polygon zones and the radial menu, mostly by calling

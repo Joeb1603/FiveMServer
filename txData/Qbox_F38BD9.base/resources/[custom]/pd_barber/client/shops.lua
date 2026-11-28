@@ -32,6 +32,7 @@ local function inBox(p, box)
 end
 
 local function showPrompt()
+    if PDNoticeShowing() then return end -- a refusal's help text is up (pd_core/shared/notice.lua)
     if DoesTextLabelExist('HAIR_BROWSE_NG') then
         BeginTextCommandDisplayHelp('HAIR_BROWSE_NG') -- "Press ~a~ to get a makeover."
         AddTextComponentSubstringPlayerName('~INPUT_CONTEXT~')
@@ -110,7 +111,7 @@ for _, shop in ipairs(Barber.shops) do
         end
         if not inside then return end
         showPrompt()
-        if IsControlJustReleased(0, 38) then
+        if IsControlJustReleased(0, 51) then -- INPUT_CONTEXT, the prompt's key (was 38, INPUT_PICKUP: LB on a pad)
             local s = self.shop
             CreateThread(function() Barber.enter(s) end)
         end

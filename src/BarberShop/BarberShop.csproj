@@ -50,6 +50,9 @@
     <Compile Include="ShopCamera.cs" />
     <Compile Include="TintBar.cs" />
     <Compile Include="ShopMenu.cs" />
+    <Compile Include="..\Shared\MenuNotice.cs">
+      <Link>MenuNotice.cs</Link>
+    </Compile>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -9,8 +9,8 @@ local HIDE_SCAN_MS = 500
 
 function Clothing.inSession() return session ~= nil end
 
-local function notify(text, kind)
-    lib.notify({ title = 'Clothes shop', description = text, type = kind or 'inform' })
+local function notify(text, _kind)
+    PDNotice(Clothing.inSession(), text)
 end
 
 local function fadeOut()

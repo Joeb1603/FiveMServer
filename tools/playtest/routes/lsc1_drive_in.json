@@ -1,0 +1,5 @@
+{
+  "points": [
+    {"name": "lsc1-entry", "x": -1143.0, "y": -1988.2, "radius": 1.5, "speed": 4, "then": ["wait:12000"]}
+  ]
+}

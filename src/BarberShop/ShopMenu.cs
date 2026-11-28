@@ -79,6 +79,7 @@ namespace BarberShop
             EventHandlers["pd_barber:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
             EventHandlers["pd_barber:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_barber:cs:close"] += new Action<dynamic>(how => Close(false));
+            EventHandlers["pd_barber:cs:notice"] += new Action<dynamic>(t => PdShared.MenuNotice.Show(pool, t as string));
             EventHandlers["pd_barber:cs:cam"] += new Action<dynamic>(OnCam);
             EventHandlers["pd_barber:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
@@ -135,6 +136,7 @@ namespace BarberShop
 
         private void Close(bool byPlayer)
         {
+            PdShared.MenuNotice.Restore();
             if (!open) { camera.Stop(); return; }
             open = false;
             Tick -= OnTick;
@@ -510,6 +512,7 @@ namespace BarberShop
             foreach (int c in new[] { 1, 2, 24, 25, 68, 69, 70, 91, 92, 114, 257, 331, LT, RT, LB, RB, X }) DisableControlAction(0, c, true);
             foreach (int c in new[] { LT, RT, LB, RB, X }) DisableControlAction(2, c, true);
             pool.ProcessMenus();
+            PdShared.MenuNotice.Tick();
             var page = VisiblePage();
             var group = VisibleGroup();
             UIMenu current = page != null ? page.Menu : group != null ? group.Menu : (root.Menu.Visible ? root.Menu : null);

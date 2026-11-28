@@ -23,7 +23,7 @@ local lastNotice -- the last thing the player was told (dev tooling reads it: sc
 
 function Barber.notify(text, kind)
     lastNotice = ('%s: %s'):format(kind or 'inform', tostring(text))
-    lib.notify({ title = 'Barber', description = text, type = kind or 'inform' })
+    PDNotice(session ~= nil, text)
 end
 
 local function fadeOut()

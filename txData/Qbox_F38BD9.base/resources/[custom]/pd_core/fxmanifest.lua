@@ -40,3 +40,9 @@ client_scripts {
     'client/carjack.lua',
     'client/testmenu.lua',
 }
+
+-- Client files other resources include ('@pd_core/shared/notice.lua' in the shops' client_scripts): a client only
+-- downloads another resource's file when that resource lists it.
+files {
+    'shared/notice.lua',
+}

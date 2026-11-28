@@ -32,6 +32,7 @@ local function inBox(p, box)
 end
 
 local function showPrompt()
+    if PDNoticeShowing() then return end -- a refusal's help text is up (pd_core/shared/notice.lua)
     if DoesTextLabelExist('TAT_TRY_TAT') then
         BeginTextCommandDisplayHelp('TAT_TRY_TAT') -- "Press ~a~ to browse tattoos."
         AddTextComponentSubstringPlayerName('~INPUT_CONTEXT~')
@@ -106,7 +107,7 @@ for _, shop in ipairs(Tattoo.shops) do
         end
         if not inside then return end
         showPrompt()
-        if IsControlJustReleased(0, 38) then
+        if IsControlJustReleased(0, 51) then -- INPUT_CONTEXT, the prompt's key (was 38, INPUT_PICKUP: LB on a pad)
             local s = self.shop
             CreateThread(function() Tattoo.enter(s) end)
         end

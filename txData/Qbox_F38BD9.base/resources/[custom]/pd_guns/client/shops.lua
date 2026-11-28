@@ -45,6 +45,7 @@ local function locateAt(shop, p)
 end
 
 local function showPrompt(locate)
+    if PDNoticeShowing() then return end -- a refusal's help text is up (pd_core/shared/notice.lua)
     if locate.label and DoesTextLabelExist(locate.label) then
         BeginTextCommandDisplayHelp(locate.label) -- "Press ~a~ to browse weapons."
         AddTextComponentSubstringPlayerName('~INPUT_CONTEXT~')
@@ -126,7 +127,7 @@ for _, shop in ipairs(Guns.shops) do
         if circles() then drawCircles(self.shop, locate) end
         if not locate then return end
         showPrompt(locate)
-        if IsControlJustReleased(0, 38) then
+        if IsControlJustReleased(0, 51) then -- INPUT_CONTEXT, the prompt's key (was 38, INPUT_PICKUP: LB on a pad)
             local s = self.shop
             CreateThread(function() Guns.enter(s, locate) end)
         end

@@ -1,0 +1,6 @@
+{
+  "start": {"x": 425.3, "y": -803.0, "z": 29.49, "h": 180.0},
+  "points": [
+    {"name": "till-circle", "x": 425.3, "y": -807.06, "radius": 0.35, "pace": "walk", "then": ["wait:800", "right", "wait:5000"]}
+  ]
+}

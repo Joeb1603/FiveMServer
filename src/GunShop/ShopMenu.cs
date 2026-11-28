@@ -82,6 +82,7 @@ namespace GunShop
             EventHandlers["pd_guns:cs:open"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnOpen);
             EventHandlers["pd_guns:cs:result"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnResult);
             EventHandlers["pd_guns:cs:close"] += new Action<dynamic>(reason => Close(false));
+            EventHandlers["pd_guns:cs:notice"] += new Action<dynamic>(t => PdShared.MenuNotice.Show(pool, t as string));
             EventHandlers["pd_guns:cs:dev"] += new Action<dynamic, dynamic>(OnDev);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
             {
@@ -154,6 +155,7 @@ namespace GunShop
 
         private void Close(bool byPlayer)
         {
+            PdShared.MenuNotice.Restore();
             openToken++;
             if (!open)
             {
@@ -357,6 +359,7 @@ namespace GunShop
             ToggleNades(menu);
 
             pool.ProcessMenus();
+            PdShared.MenuNotice.Tick();
             wall.Update(dt, current, turn);
             // On the wall the camera only leans toward the picked gun; zooming, or working on a gun
             // in its list, looks straight at it.

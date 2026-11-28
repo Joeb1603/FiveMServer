@@ -6,8 +6,8 @@
 local OPEN_TIMEOUT_MS = 5000
 local waiting -- promise while the menu is opening
 
-local function notify(text, kind)
-    lib.notify({ title = 'Clothes shop', description = text, type = kind or 'inform' })
+local function notify(text, _kind)
+    PDNotice(Clothing.inSession(), text)
 end
 
 AddEventHandler('pd_clothing:lua:opened', function(ok, reason)

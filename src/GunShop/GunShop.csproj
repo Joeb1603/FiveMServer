@@ -49,6 +49,9 @@
     <Compile Include="Catalog.cs" />
     <Compile Include="ShopCamera.cs" />
     <Compile Include="ShopMenu.cs" />
+    <Compile Include="..\Shared\MenuNotice.cs">
+      <Link>MenuNotice.cs</Link>
+    </Compile>
     <Compile Include="Wall.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

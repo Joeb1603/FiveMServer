@@ -54,7 +54,7 @@ CreateThread(function()
                     CreateThread(function() Carmod.wantText() loadingText = false end)
                 end
                 local label = onFoot.kind == 'bennys' and 'CMOD_FTRIG_WEB' or 'CMOD_FTRIG_VEH'
-                if DoesTextLabelExist(label) then
+                if DoesTextLabelExist(label) and not PDNoticeShowing() then -- a notice's help text waits for nothing
                     BeginTextCommandDisplayHelp(label)
                     AddTextComponentSubstringTextLabel(onFoot.name)
                     EndTextCommandDisplayHelp(0, false, false, -1)
@@ -86,13 +86,15 @@ CreateThread(function()
                                 loadingText = true
                                 CreateThread(function() Carmod.wantText() loadingText = false end)
                             end
-                            if refusal.label and DoesTextLabelExist(refusal.label) then
-                                BeginTextCommandDisplayHelp(refusal.label)
-                            else
-                                BeginTextCommandDisplayHelp('STRING')
-                                AddTextComponentSubstringPlayerName(refusal.text)
+                            if not PDNoticeShowing() then -- a notice's help text waits for nothing (pd_core/shared/notice.lua)
+                                if refusal.label and DoesTextLabelExist(refusal.label) then
+                                    BeginTextCommandDisplayHelp(refusal.label)
+                                else
+                                    BeginTextCommandDisplayHelp('STRING')
+                                    AddTextComponentSubstringPlayerName(refusal.text)
+                                end
+                                EndTextCommandDisplayHelp(0, false, false, -1)
                             end
-                            EndTextCommandDisplayHelp(0, false, false, -1)
                         end
                     end
                 end

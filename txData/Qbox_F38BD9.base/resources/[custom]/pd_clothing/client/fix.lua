@@ -46,7 +46,7 @@ AddEventHandler('pd_clothing:lua:fixed', function(lost)
     local appearance = HeadShrink.appearance(cache.ped)
     TriggerServerEvent('illenium-appearance:server:saveAppearance', appearance)
     if type(lost) == 'string' and lost ~= '' then
-        lib.notify({ title = 'Clothes', description = ('Your %s came off: it does not go with the rest of your outfit.'):format(lost) })
+        PDNotice(Clothing.inSession(), ('Your %s came off: it does not go with the rest of your outfit.'):format(lost))
     end
 end)
 

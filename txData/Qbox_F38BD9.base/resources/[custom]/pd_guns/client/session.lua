@@ -16,7 +16,7 @@ local lastNotice -- the last thing the player was told (dev tooling reads it: sc
 
 function Guns.notify(text, kind)
     lastNotice = ('%s: %s'):format(kind or 'inform', tostring(text))
-    lib.notify({ title = 'Ammu-Nation', description = text, type = kind or 'inform' })
+    PDNotice(session ~= nil, text)
 end
 
 local function fadeOut()

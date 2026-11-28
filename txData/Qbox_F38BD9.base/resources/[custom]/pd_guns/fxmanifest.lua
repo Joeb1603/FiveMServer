@@ -23,6 +23,7 @@ server_scripts {
 }
 
 client_scripts {
+    '@pd_core/shared/notice.lua', -- PDNotice: the shop's messages in its menu's description, or help text
     'client/text.lua',
     'client/loadout.lua',
     'client/session.lua',

@@ -7,8 +7,8 @@ local COMPONENTS = { 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 }
 local PROPS = { 0, 1, 2, 6, 7 }
 local NAME_MAX = 15                       -- their outfit name length on the keyboard
 
-local function notify(text, kind)
-    lib.notify({ title = 'Wardrobe', description = text, type = kind or 'inform' })
+local function notify(text, _kind)
+    PDNotice(Clothing.inSession(), text)
 end
 
 --- The game's keyboard, as their outfit naming does. Returns the text or nil (cancelled).
