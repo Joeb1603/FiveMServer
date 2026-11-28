@@ -1,7 +1,8 @@
 -- Cash and bank as GTA Online shows them: the game's own figures in the top right corner, while the
--- multiplayer info key is held (INPUT_MULTIPLAYER_INFO, Z on a keyboard). Nothing pops up when the money
--- changes (Joe's ask). The game draws them from the MP0 wallet and bank stats, which are set to the
--- character's money in qbx_core as Z is pressed.
+-- multiplayer info key is held (INPUT_MULTIPLAYER_INFO, Z on a keyboard). The game draws them from the MP0
+-- wallet and bank stats, which are kept equal to the character's money in qbx_core; a change to them makes the
+-- game pop its cash up with the change ("-$1"), as Online does, which Joe is happy with (2026-11-28; the
+-- pop-up he didn't want was ox_inventory's item box, off in ox.cfg).
 
 local MULTIPLAYER_INFO = 20
 local WALLET, BANK = joaat('MP0_WALLET_BALANCE'), joaat('BANK_BALANCE')
@@ -13,10 +14,12 @@ local function sync(money)
     StatSetInt(BANK, math.floor(money.bank or 0), true)
 end
 
--- Only when Z is pressed (below): the game pops its cash up with the change ("-$1") whenever the wallet stat
--- changes, which was the money pop-up Joe didn't want (2026-11-28).
+RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function() sync() end)
+RegisterNetEvent('QBCore:Player:SetPlayerData', function(data) sync(data and data.money) end)
+RegisterNetEvent('QBCore:Client:OnMoneyChange', function() sync() end)
 
 CreateThread(function()
+    sync()
     local shown = false
     while true do
         local held = IsControlPressed(0, MULTIPLAYER_INFO) and LocalPlayer.state.isLoggedIn and not IsPauseMenuActive()
