@@ -44,6 +44,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `deprecated/` | Stock resources we removed, under `resources/` with their old bracket folders (gitignored; their history is in git). **Don't look in here** unless you need to see how a removed feature worked to help build a new one |
 | `backups/vmenu/` | vMenu as it ran here, config included (`resource/`), and everything it had saved in Joe's game client (`saves.json`). Committed. See "vMenu removed" in `STOCK.md` |
 | `stuff-for-claude/` | Inspiration only (old CFX test server, original creator, vMenu copies, FOV mods). **Do not edit.** |
+| `ROADMAP.md` | **The work in hand, in order:** the next item (vehicle damage that persists), every play-test issue Joe has reported (fix and check each, then move it to Done), and how to play-test so they get caught. Read it at the start of a session; add every new report from Joe to it before starting work |
 | `FUTURE.md` | Long-term goals Joe has parked (a gritty realistic world where actions have consequences, unscripted open-world heists, selling the clothes newer than build 3258, reading Rockstar's newer game files, the Eclipse Blvd Garage). **Not next steps:** don't start one unless he asks |
 
 ## Feature docs
