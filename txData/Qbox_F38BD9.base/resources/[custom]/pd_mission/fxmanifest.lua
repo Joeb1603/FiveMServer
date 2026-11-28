@@ -40,6 +40,7 @@ client_scripts {
     'client/circuit.lua',
     'client/hack.lua',
     'client/watch.lua',
+    'client/wall.lua',
 }
 
 files {

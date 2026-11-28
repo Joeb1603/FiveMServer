@@ -23,6 +23,7 @@ lib.callback.register('pd_interaction:killYourself', function(src)
     local ped = GetPlayerPed(src)
     if GetEntityHealth(ped) <= 0 then return false end
     if Player(src).state.pdProperty then return false end           -- IS_PLAYER_IN_PROPERTY
+    if Player(src).state.pdMission then return false end            -- (not on a heist run: their missions have none)
     nextKill[citizenid] = now + COOLDOWN
     local cash = exports.qbx_core:GetMoney(src, 'cash') or 0
     local cost = math.min(COST, cash)                                -- NETWORK_CAN_SPEND_MONEY2: what there is

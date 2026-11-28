@@ -18,6 +18,7 @@ shared_scripts {
     '@ox_lib/init.lua',
     'config.lua',
     'shared/testfeatures.lua',
+    'shared/run.lua',
 }
 
 server_scripts {

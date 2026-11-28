@@ -341,6 +341,7 @@ lib.callback.register('pd_guns:enter', function(src, shopId, locateIndex)
     if GetVehiclePedIsIn(ped, false) ~= 0 then return false, 'Get out of the vehicle first.' end
     if GetEntityHealth(ped) <= 0 then return false, 'You are dead.' end
     if GetPlayerWantedLevel(src) > 0 then return false, "The clerk won't serve you while the police are after you.", 'cops' end
+    if Player(src).state.pdMission then return false, 'You cannot shop right now.' end   -- (a heist run is sealed off: pd_core/shared/run.lua)
     -- The clerk is pd_robbery's: no browsing while he is being robbed, is fighting, has run off or is dead.
     if GetResourceState('pd_robbery') == 'started' and not exports.pd_robbery:canServeAt(shop.clerk.pos.xyz + vec3(0.0, 0.0, 1.0), 4.0) then
         return false, 'There is nobody to serve you.'
@@ -459,6 +460,7 @@ end)
 RegisterNetEvent('pd_guns:server:ammo', function(counts)
     local src = source
     if type(counts) ~= 'table' then return end
+    if Player(src).state.pdMission then return end          -- (rounds fired in a heist run are the run's kit, not saved)
     local now = GetGameTimer()
     if lastSync[src] and now - lastSync[src] < AMMO_SYNC_COOLDOWN_MS then return end
     lastSync[src] = now

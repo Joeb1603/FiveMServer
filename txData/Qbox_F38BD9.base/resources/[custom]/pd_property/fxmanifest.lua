@@ -19,6 +19,8 @@ shared_scripts {
 }
 
 server_scripts {
+    '@pd_core/shared/seal.lua',
+    'server/seal.lua',
     '@oxmysql/lib/MySQL.lua',
     'server/db.lua',
     'server/owned.lua',

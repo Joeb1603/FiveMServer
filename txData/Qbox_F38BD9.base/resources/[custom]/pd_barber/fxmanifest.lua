@@ -18,6 +18,8 @@ shared_scripts {
 }
 
 server_scripts {
+    '@pd_core/shared/seal.lua',
+    'server/seal.lua',
     'server/main.lua',
 }
 

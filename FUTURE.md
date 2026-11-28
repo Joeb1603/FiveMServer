@@ -2,6 +2,14 @@
 
 Ideas Joe has parked for later. None of them is a next step: don't start one unless he asks.
 
+## A gritty, realistic real world: actions have consequences (noted 2026-11-28)
+
+**Why.** Joe's direction for the game outside the heists. With the heists sealed behind the apartment TV console (`tools/heist/PLAN.md`, M3), the real world can become more realistic without breaking them. The theme is that actions have consequences. Nothing is designed yet: what "realistic" changes (police, money, death, injuries, an inventory...) is Joe's to decide when he picks it up.
+
+## Unscripted open-world heists (noted 2026-11-28)
+
+**Why.** Heists in the real world that aren't Rockstar's scripted missions, fitting the gritty theme above. They come after the console heists. Whatever the console's wall (M3) puts in place must not block them: they would use the real world's money, weapons and police, not the sealed heist balance.
+
 ## Sell the clothes newer than build 3258 (noted 2026-11-17)
 
 **Why.** The server runs build 3889 since 2026-11-17, but the clothes shops still sell only the garments build 3258 had (`SELL_ONLY_BUILD = 3258` in `tools/clothing/rules.py`). The four later updates added about 85 tops, 33 trousers, 13 shoes, 26 hats, 98 decals and more per sex; none of them has been measured, and Rockstar's rule tables (`mix_`, `swaps_`, `neck_`...) don't know them.

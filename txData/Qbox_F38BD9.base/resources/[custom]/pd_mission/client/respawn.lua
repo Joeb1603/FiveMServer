@@ -50,10 +50,11 @@ RegisterNetEvent('pd_mission:client:respawn', function(sid)
     end)
 end)
 
--- The run has the player's respawn from its first state to its end.
+-- The run has the player's respawn from its first state to its end, and while the wall puts them back as they were
+-- (client/wall.lua: a player dead at the end is brought back there, not at the PD).
 CreateThread(function()
     while true do
-        hold(M.state ~= nil)
+        hold(M.state ~= nil or M.restoring == true)
         Wait(200)
     end
 end)

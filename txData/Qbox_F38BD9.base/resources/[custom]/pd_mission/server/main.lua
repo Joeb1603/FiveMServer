@@ -146,6 +146,39 @@ RegisterNetEvent('pd_mission:server:botKit', function(id, what, gap)
     if s and s.phase == 'running' and tonumber(id) then Bots.useKit(s, source, tonumber(id), what, gap) end
 end)
 
+-- A player's kit on a run (the wall, PLAN.md M3): what a fully stocked Online player carries, as the bots (server/
+-- bots.lua KIT), used from the Interaction Menu's Inventory as in Online (pd_interaction). Kept per run, so a death
+-- or a retry gives none back; nothing of it is the real world's.
+local KIT_EVERY_MS = 1000
+local function kitOf(s, src)
+    s.kits = s.kits or {}
+    s.kits[src] = s.kits[src] or Bots.newKit()
+    return s.kits[src]
+end
+
+lib.callback.register('pd_mission:kit', function(src)
+    local s = sessionOf(src)
+    if not s or not s.members[src] or s.members[src].watch then return nil end
+    return kitOf(s, src)
+end)
+
+RegisterNetEvent('pd_mission:server:useKit', function(what, i)
+    local src = source
+    local s = sessionOf(src)
+    i = tonumber(i)
+    if not s or s.phase ~= 'running' or not s.members[src] or s.members[src].watch or not Bots.KIT[what] or not i then return end
+    local kit = kitOf(s, src)
+    if not kit[what][i] or kit[what][i] <= 0 then return end
+    local now = GetGameTimer()
+    s.kitAt = s.kitAt or {}
+    if (s.kitAt[src] or 0) > now then return end
+    local ped = GetPlayerPed(src)
+    if ped == 0 or GetEntityHealth(ped) <= 0 then return end
+    s.kitAt[src] = now + KIT_EVERY_MS
+    kit[what][i] = kit[what][i] - 1
+    TriggerClientEvent('pd_mission:client:kitUsed', src, what, Bots.KIT[what][i][1], kit)
+end)
+
 RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end

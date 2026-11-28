@@ -397,8 +397,67 @@ end
 
 local openGps
 
+-- ---- On a heist run: Inventory (their PIM_TINVE) > Body Armor (PIM_TARMOR) and Snacks (PIM_TSNAC) ------------
+-- The kit is pd_mission's (the server counts it, as the bots'); each row is an item with how many are left, and
+-- selecting one uses it. Their rows: am_pi_menu_header.sch, WT_BA_0..4 and PIM_TSNK1..4, 7.
+local KIT_ROWS = {
+    armour = { title = { 'PIM_TARMOR', 'Body Armor' }, items = { { 'WT_BA_0', 'Super Light Armor' }, { 'WT_BA_1', 'Light Armor' },
+               { 'WT_BA_2', 'Standard Armor' }, { 'WT_BA_3', 'Heavy Armor' }, { 'WT_BA_4', 'Super Heavy Armor' } } },
+    food = { title = { 'PIM_TSNAC', 'Snacks' }, items = { { 'PIM_TSNK1', "P's & Q's" }, { 'PIM_TSNK2', 'EgoChaser' },
+             { 'PIM_TSNK3', 'Meteorite' }, { 'PIM_TSNK4', 'eCola' }, { 'PIM_TSNK7', 'Sprunk' } } },  -- (5 Pisswasser, 6 champagne: not in the kit)
+}
+
+local function runKit()
+    return GetResourceState('pd_mission') == 'started' and exports.pd_mission:kit() or nil
+end
+
+local openRunInventory
+
+local function openRunKit(what, index, kit)
+    kit = kit or runKit() or {}
+    local def, rows = KIT_ROWS[what], {}
+    for i, it in ipairs(def.items) do
+        local n = kit[what] and kit[what][i] or 0
+        rows[i] = { text = label(it[1], it[2]), right = tostring(n), enabled = n > 0 }
+    end
+    Menu.open('kit_' .. what, label(def.title[1], def.title[2]), rows, {
+        select = function(i)
+            if (kit[what] and kit[what][i] or 0) <= 0 then return end
+            exports.pd_mission:useKit(what, i)
+            kit[what][i] = kit[what][i] - 1              -- (shown at once; the server's count comes back with the use)
+            openRunKit(what, i, kit)
+        end,
+        back = function() openRunInventory(what == 'armour' and 1 or 2) end,
+    }, index)
+end
+
+openRunInventory = function(index)
+    local rows = {
+        { text = label('PIM_TARMOR', 'Body Armor'), desc = label('PIM_HARMOR', 'Use your body armor.') },
+        { text = label('PIM_TSNAC', 'Snacks'), desc = label('PIM_HSNAC', 'Eat a snack to restore health.') },
+    }
+    Menu.open('inventory', label('PIM_TINVE', 'Inventory'), rows, {
+        select = function(i) openRunKit(i == 1 and 'armour' or 'food', 1) end,
+        back = function() openMain(1) end,
+    }, index)
+end
+
+local function openRunMain(index)
+    Menu.open('main', GetPlayerName(PlayerId()), { { text = label('PIM_TINVE', 'Inventory') } }, {
+        select = function() openRunInventory(1) end,
+        back = function() Menu.close() end,
+    }, index)
+end
+
 function openMain(index)
     local rows, actions = {}, {}
+    -- On a heist run (pd_core/shared/run.lua): the real world's rows are sealed off (nothing may be bought, sold,
+    -- saved or moved), and Kill Yourself is off as on any of their missions (CAN_PLAYER_USE_KILL_YOURSELF:
+    -- FMMC_TYPE_MISSION). What's left is Online's Inventory with the run's kit.
+    if LocalPlayer.state.pdMission then
+        openRunMain(index or 1)
+        return
+    end
     local p = property()
     local state = LocalPlayer.state.pdProperty
     -- IS_PLAYER_IN_CUSTOM_APT, not a guest, not in the garage: PM_APT_TVARIANT

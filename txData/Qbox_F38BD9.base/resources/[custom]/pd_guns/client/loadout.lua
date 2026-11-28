@@ -137,11 +137,20 @@ local function load(how)
     end)
 end
 
+-- A heist run is sealed off from the real world (pd_core's inRun, tools/heist/PLAN.md M3): the run gives its own kit,
+-- so nothing is re-given on its respawns, and what is fired there isn't saved. pd_mission puts the real loadout back
+-- when the run ends (snapshot / restore below), and the first report after that saves the true counts.
+local function inRun()
+    return LocalPlayer.state.pdMission ~= nil      -- (pd_core/shared/run.lua)
+end
+
 RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
     applied = false
     load('join')
 end)
-AddEventHandler('pd_core:client:respawned', function() load('respawn') end)
+AddEventHandler('pd_core:client:respawned', function()
+    if not inRun() then load('respawn') end
+end)
 RegisterNetEvent('qbx_core:client:playerLoggedOut', function()
     state, applied, reported = nil, false, {}
 end)
@@ -150,8 +159,43 @@ CreateThread(function()
     if LocalPlayer.state.isLoggedIn then load('respawn') end -- resource (re)started with a player already in
     while true do
         Wait(AMMO_REPORT_MS)
-        if LocalPlayer.state.isLoggedIn and not Guns.inSession() then Guns.reportAmmo() end
+        if LocalPlayer.state.isLoggedIn and not Guns.inSession() and not inRun() then Guns.reportAmmo() end
     end
+end)
+
+--- Everything the ped carries of the game's weapons we know (bought or not: pickups too), with attachments, tint
+--- and the rounds of each ammo type, for pd_mission to put back after a heist run.
+exports('snapshot', function()
+    local ped = cache.ped
+    local snap = { weapons = {}, ammo = {} }
+    for key, weapon in pairs(Guns.weapons) do
+        if weapon.hash and weapon.kind ~= 'armour' and HasPedGotWeapon(ped, weapon.hash, false) then
+            local comps = {}
+            for _, comp in ipairs(Guns.components[key] and Guns.components[key].list or {}) do
+                if HasPedGotWeaponComponent(ped, weapon.hash, comp.hash) then comps[#comps + 1] = comp.hash end
+            end
+            snap.weapons[#snap.weapons + 1] = { hash = weapon.hash, comps = comps, tint = GetPedWeaponTintIndex(ped, weapon.hash) }
+            if weapon.ammoType and weapon.ammoType ~= 0 then
+                snap.ammo[tostring(weapon.ammoType)] = GetPedAmmoByType(ped, weapon.ammoType)
+            end
+        end
+    end
+    return snap
+end)
+
+--- Puts a snapshot back: every weapon the ped holds now goes (the run's kit, a parachute it gave), then the snapshot's.
+exports('restore', function(snap)
+    if type(snap) ~= 'table' then return false end
+    local ped = cache.ped
+    RemoveAllPedWeapons(ped, true)
+    for _, w in ipairs(snap.weapons or {}) do
+        GiveWeaponToPed(ped, w.hash, 0, false, false)
+        for _, c in ipairs(w.comps or {}) do GiveWeaponComponentToPed(ped, w.hash, c) end
+        if w.tint and w.tint >= 0 then SetPedWeaponTintIndex(ped, w.hash, w.tint) end
+    end
+    for ammoKey, n in pairs(snap.ammo or {}) do SetPedAmmoByType(ped, tonumber(ammoKey), n) end
+    SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
+    return true
 end)
 
 exports('devOwned', function() return state end)

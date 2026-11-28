@@ -156,6 +156,7 @@ local function newKit()
     end
     return k
 end
+Bots.KIT, Bots.newKit = KIT, newKit         -- (a player on a run carries the same: server/main.lua useKit)
 
 --- How many items of each are left (the ped's state bag pdBotKit: its body asks only while there are some).
 local function kitLeft(b)
