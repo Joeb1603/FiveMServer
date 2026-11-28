@@ -96,26 +96,22 @@ Keep every item until it is done and checked in the game. When one is done, move
 
 ---
 
-## 3. Joe's play-test list (2026-11-28): nothing done yet
+## 3. Joe's play-test list (2026-11-28): batch 1 done
 
-Joe played and sent this list. **None of it has been fixed.** Fix each one, check it in the game the way a player would (see section 4), then move it to "Done". His words are kept as he wrote them, grouped by area.
+Joe played and sent this list. Batch 1 (quick removals and placement) is fixed and in "Done"; the rest is open. Fix each one, check it in the game the way a player would (see section 4), then move it to "Done". His words are kept as he wrote them, grouped by area.
 
 ### Interaction Menu (M)
 - "m menu is a bit slow when using arrow keys."
-- "why serperate gps enteries to my eclipse towers apartment and garage" (the GPS row is ours: `pd_interaction` lists every entrance from `exports.pd_property:ownedPlaces`, so a building with a garage door gets two rows; one row per property is probably what he expects)
 
 ### Phone, contacts and services (pd_property `client/contacts.lua`, `services.lua`; pd_phone)
 - "show mechanic menu as soon as he starts talking, same with mors mutual."
 - "would be cool if you see the mechanic get out the vehicle and call a taxi. actually, are taxis implemented? They should be, as an exact clone of singleplayer or multplayer" (taxis: check Rockstar's source for Online's and story mode's taxi; not built here).
-- "Can get rid of quick join and job list and securo serve from phone. add a gps app. minimap only shows up on foot if that app is currently open. have a toggle in f6 menu"
+- "Can get rid of quick join and job list and securo serve from phone. add a gps app. minimap only shows up on foot if that app is currently open. have a toggle in f6 menu" (the removal is done, see "Done"; the GPS app, the minimap rule and the F6 toggle are left)
 
 ### Apartments (pd_property)
 - "whiskey doesn't seem to appear in the glass"
 - "telescope should work. and a test to make sure you can see stuff going on in the world outside the apartment from inside the apartment" (bucket population: is the world outside the window alive?)
-- "some of the circles for the couch are on top, some underneath" (pd_property `client/circles.lua`, the TV seat circles' heights)
-- "circle on floor for taking shower in wrong place"
 - "no water in shower. camera leaving is a bit buggy and janky"
-- "can't move mouse when on menu to leave apartment" (the exit menu: PropertyMenu has NativeUI's mouse controls off)
 
 ### Heists (pd_mission, pd_heist)
 - "ui for heist screen is weirf and stretched" (the board drawn full screen on the TV console, `pd_heist/client/board.lua` `drawConsole`; it has no cork board behind it, and its aspect is off)
@@ -129,7 +125,6 @@ Joe played and sent this list. **None of it has been fixed.** Fix each one, chec
 
 ### Shops (pd_clothing, pd_guns, pd_tattoo, pd_barber, pd_robbery)
 - "When you turn your head in a shop and go out of the head mode the head is still turned"
-- "blips for corner shops gone"
 - "animation in non corner shops of the person emptying the till isn't always in the right spot, and they just do the pulling money out animation, no opening the till, and the till doesn't actually open. and they are often in the wrong spot. somehow lock them to the correct spot."
 - "robbed a tattoo shop and he sprinted to the till, a walk would be better."
 - "Also most the registers still can't be manually robbed. the second register in the corener shop can. not the other ones. make a smart way of knowing. could even use regions or something, and in general these might come in handy. knowing if a player is in a region, detecting till models in a region etc" (a shared regions helper: is a player in a region, which till models are in a region)
@@ -145,11 +140,8 @@ Joe played and sent this list. **None of it has been fixed.** Fix each one, chec
 
 ### World, HUD and realism (pd_core)
 - "having an instinct mode, so when you hold down alt police units are highlihghted visuall in blue, vehicles and foot units, with black outlines maybe, and maybe different colours for cars and people to make them distinct. red for any enemies agro'd on you, orange for any that aren't, and maybe green for any civilians." (Left Alt is pma-voice's key now: check for a clash)
-- "When you kill someone there is a screen effect, there shouldn't be. going for realism"
 - "Minimap shouldn't show how regardless of how far you are from it. only maybe vehicle should do that. shouldn't z make the minimap bigger or is my key binding just wrong" (Z: pd_core `client/money.lua` shows cash and bank on `INPUT_MULTIPLAYER_INFO`; in Online Z also expands the minimap)
 - "taking car at gunpoint is wrong, should use the singleplayer animation" (pd_core `client/carjack.lua`)
-- "The notificaitons at the top middle of the screen aren't neccasary and should have been removed in the big clean up we did. maybe they will be useful later but not now"
-- "The money removed inventory notification isn't neccasary. at somepoint I'm going to overhaul the inventory system, make it nice" (remove the notification now; the overhaul is parked in `FUTURE.md`)
 
 ### Joe's questions, to answer when work resumes
 - "How is stuff this buggy when you literally have the source code"
@@ -182,4 +174,13 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 ---
 
 ## Done
-- (nothing yet)
+Batch 1 of section 3 (2026-11-28, commit 3f6c490). Each was checked in the game with real input (pad walker routes in `tools/playtest/routes/`, real keys and clicks), recorded, and the frames read across the change:
+- **Phone apps** ("get rid of quick join and job list and securo serve"): off the home screen, the rest move up (Email, Texts, Contacts / Settings, Snapmatic, Internet). The movie won't move its highlight into an empty slot, so a press across the empty row sets it directly; checked with Up and the arrows every 0.25 s of the recording (the highlight followed every press, no missed frames).
+- **Top-middle notifications:** ox_lib's notify draws nothing while `pd:notifications` is false (`ox.cfg`); a qbx and an ox_lib notification fired, none on screen.
+- **Money pop-up:** two things: ox_inventory's item notification off, and the game's own "cash / -$1" pop-up, which came from pd_core setting the wallet stat on every change; the stats are now set only as Z is pressed. $1 removed: nothing on screen; Z still shows cash and bank.
+- **Kill screen effect:** the game's own 0.6 s washed-out flash (a post effect no script of theirs names), stopped from the game's kill report (`pd_core/client/killfx.lua`). Measured frame by frame (1/60 s): brightness flat through the kill, where it had jumped from 129 to 165.
+- **Corner-shop blips:** the 20 stores' blips back, as Online makes them ("Store", sprite 52, short range); seen on the minimap walking up to the Strawberry 24/7.
+- **One GPS row per property:** Eclipse Towers and 3655 Wild Oats Drive are one row each (were two each); the waypoint lands on the front door.
+- **Couch circles:** were at the middle of each seat's box, on or under the sofa; now on the floor in front of each seat (all six on the rug in the towers, top-down view), and sitting from one with the real button works.
+- **Shower circle:** the circle was on their trigger, but our prompt tested the bathroom's middle; the prompt now uses their trigger. Walked onto the circle, the prompt came up, showered and got out with the real buttons.
+- **Mouse in the exit menu:** their PC menus take the cursor; ours had NativeUI's mouse off. Now the cursor shows on keyboard and mouse, a click moves the highlight and a click on the highlighted row chooses it: "Enter Garage" and back up "Enter Apartment" were clicked with the real left button (`tools/fivem/clickat.py`). Same in the Interaction Menu (same DLL).
