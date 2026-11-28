@@ -167,6 +167,10 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 - **Play the whole thing through** (a heist from the console to the pay), not one rule at a time with the dev skip.
 - **Feel:** menu speed with held arrow keys, mouse in menus, how the camera moves. Time them.
 - **Keep this file current:** everything Joe reports goes in section 3 before any work starts.
+- **Play with the pad, and record every test** (Joe, 2026-11-28): "you can control the game with a controller, why are you not testing the game like this? can still use teleporting, but can't you do stuff like walking in a straight line and all that with a controller. or make mini checkpoints purely for testing, so you walk forward witha  controller till you get to one point and so on." "i think you need to be recording your testing sessions to look at animations and stuff, make sure the camera is not being buggy or other things like that, make sure the transitions are smooth as butter."
+  - Teleporting is fine for getting near the start. From there the player moves with the pad (`tools/fivem/pad.py`): walking, driving, sitting, menus, cameras on the right stick.
+  - A checkpoint walker (to build): a list of test-only points per test; the pad's left stick steers the ped to each in turn, its position and heading read back each step, until it is within a small radius. Then the real button for the action there (E / A to sit, the menu keys).
+  - Every test is recorded (`tools/fivem/record.py`) and its frames read across each animation, camera move and transition: jumps, pops, flashes, a camera snapping or going through walls, the HUD or minimap when it shouldn't be there, a ped sliding or sprinting where it should walk.
 
 ---
 
