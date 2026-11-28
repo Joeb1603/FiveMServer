@@ -42,9 +42,63 @@ Keep every item until it is done and checked in the game. When one is done, move
 
 ---
 
-## 2. Joe's play-test list (2026-11-28): nothing done yet
+## 2. A reworked police system (Joe, 2026-11-28; he will elaborate more later): not started
 
-Joe played and sent this list. **None of it has been fixed.** Fix each one, check it in the game the way a player would (see section 3), then move it to "Done". His words are kept as he wrote them, grouped by area.
+**Goal:** more realistic police, in the "actions have consequences" spirit, but still a bit cinematic in a chase. It must work smoothly with several players on the server. Joe's words are kept below; my suggestions are marked as such and are Joe's to accept or not.
+
+### What the game does now (the starting point)
+- GTA's own wanted levels, dispatch, the five-star cap, random cops, sirens: `pd_core/client/gta.lua` keeps max wanted 5 on.
+- The stars and police radar blips are hidden (`pd_core/client/wanted.lua`); each client shares its level as the player state `pdWanted` (`pd_core/client/police.lua`).
+- Cops in a vehicle can't drive-by below `copDrivebyMinWanted` (5, `pd_core/config.lua`), re-applied by whichever client owns each cop.
+- pd_mission holds the max wanted level lower on heist rules with no police (`exports.pd_core:policeOverride`). Heists are sealed off from the real world (`tools/heist/PLAN.md` M3), so the heists keep Online's police whatever the real world does.
+
+### Joe's spec (his words, grouped)
+- **Crimes need a witness:** "i want crimes to have to be reported by some witness, and the severity of the reported crime will dictate the response."
+- **The response by level** ("This is roughly similar to the current system right, so makes it easier and less room for bugs"):
+  - 1 star: "an assault or fight might be a single car (1 star right) with no lethal force allowed unless escalated."
+  - 2 stars: "a couple of police cars, not sure what that would be for. maybe a mugging or robbery or something."
+  - 3 stars: "a helicopter response".
+  - 4 stars: "the same but more units, maybe 2 choppers".
+  - 5 stars: "noose".
+- **Arrest:** "the police should be able to arrent the player. keep it simple for now, play animation then fade the camera to the police station."
+- **Shooting from vehicles:** "they already can't shoot from cars which is good. maybe i set it to be able to at a certain level, but they should never do this. only exception is noose hanging from the car." Helicopters: "at 3 stars no shooting from helicopter, maybe at 4, but probablky not, but definitely at 5."
+- **Accuracy:** "make police accuracy more realistic. so normal police officers less accurate ... it should also be a bit cinematic during police chases, bullets flying around you while you flee and stuff, not just instant headshot. but noose are highly trained and should be accurate."
+- **Responding to the scene and searching:** "when you get a wanted level the police will need to respond to the scene of the crime, and search that area. if you have driven far away they should not just magically teleport to you though, they will search a realistic area size for you." "The search in the area they are looking could last quite a while."
+- **Memory of the suspect:**
+  - "Can you make them have memoery of known vehicle and apearance. They will notice vehicele from a distance, especially if it is quite badly damaged."
+  - "close up if you are wearing a mask still they will think this is suspicous."
+  - Outfit: "realistically they dont have time to analyse the outfits of everyone driving past. so maybe just have outfit mostly for people outside a vehicle, and focus on the vehicle condition and if it is recognised."
+  - "any highly damaged vehicle may be suspicous (potentially even if you didn't commit the crime)."
+  - "if the officer is already suspicous then the outfit would compound. idk, just be smart and realistic with it."
+  - "With espcially bad crimes/wanted levels, even officers patroling outside that area might notice a beat up car that matches the description, but probably that's it."
+- **Suspicion vs confirmed:** "if they are in shooty mode, obviously they shouldn't shoot if they only have a suspicion. they should only shoot if it is confirmed in one way or another. they can order you to stop the vehicle and get out though."
+- **Patrols:** "have patroling officers. maybe just have it simulated most the time, until a player is close enough to actually spawn the unit, if the player is close. maybe best way to do this is replace an existing vehicle in traffic that isn't being looked at by anyone, to avoid sketchy spawning logic creating buggy stuff."
+- **Speeding:** "if you speed past a officer you will get 1 stars and they will pursue. but probably fairly easy to lose them, shouldn't be a big deal. just a but of a thrill hearing the sirens go on."
+- **Unsafe cars:** "they should probably pull over very damamged vehicles which look unsafe to drive, and give the driver a fine and impound the car." (Ties to section 1: damage that persists.)
+- **Always able to comply:** "Its imoirtatnt that the player is always able to surrender/comply with police. make it so often its better to comply and maybe get a speeding ticket than to risk it. although for speed like i said, probably pretty easy to get away."
+- **ANPR:** "if you are close enough to a police car, if your car is stolen it will ping anpr. if its stolen this could trigger a 2 star response, maybe 3 if you think its really neccasasry, dont know where the balance is there."
+- **Multiplayer:** "this also needs to work smoothly in a multiplayer context, somehow."
+- "Aside from this, anything else you could think of would be good."
+
+### Suggestions (mine, for Joe to pick from; not agreed)
+- **The model:** a server-side "case" per crime: what happened, where, when, its severity, the suspect description the witness gave (vehicle model, colour, plate if seen, damage, mask, clothes), and who it belongs to (the citizenid). Wanted level, search area and police memory all hang off the case, so several players each have their own cases, and two players in one car share one.
+- **Witnesses:** a crime only counts once a ped that saw it (line of sight, distance, not dead) gets away and "phones it in" after a delay. Killing or scaring the witness before they call stops it. A phone animation on the ped makes it visible and gives the player a chance. Cameras in shops could be witnesses too (pd_robbery already knows the shops).
+- **The search area:** a circle round the last known position that grows with time since the report, the last seen direction biasing it. Units are sent to search points in it (GTA's own search behaviour, or our tasks), not to the player. The area shrinks to the player when a unit actually sees them.
+- **Being seen:** "suspicion" builds per officer from what they can see (vehicle match, damage, mask, clothes when on foot, driving style) against the case's description. Suspicion leads to a stop (lights, "pull over", the order to get out); a confirmed match (plate read, face seen, caught in the act) turns it into a pursuit. Confirmation is the only thing that unlocks shooting.
+- **Escalation within a case:** fleeing a stop, ramming or aiming at officers, shooting: the case's level goes up by those acts. Complying lowers it: a stop ends in a ticket (money), an impound (section 1's damage, the existing impound in pd_property), or an arrest.
+- **Arrest:** hands up (`X` or similar) to surrender at any level below "lethal confirmed"; handcuff animation, fade, the PD with a fine or time. What happens to carried guns and cash on arrest is Joe's call (realism says confiscated).
+- **Losing the police:** once no unit has seen the suspect for long enough, the search ends, but the case and the description stay for a while (the vehicle stays "wanted" for ANPR, cooling down). Changing the car, its colour (LSC) or the plate, or the clothes, breaks the match.
+- **Patrol simulation:** the server keeps a patrol list per area, moving on the map in the abstract (no entities). Near a player, a traffic car out of view is turned into the patrol car (Joe's idea) on the client that owns it, so the cops are real only where someone can see them.
+- **Multiplayer:** the server owns cases, search areas and the patrol simulation. Each client only does what its own eyes and entities do (witness checks for peds it owns, officers it owns judging what they see), and reports to the server, which decides. Cop behaviour (accuracy, no drive-by, tasks) is applied on whichever client owns each cop, re-applied after control moves (the CLAUDE.md ownership rule).
+- **Accuracy and cinematic misses:** per-unit accuracy and shoot rate (street cops low, NOOSE high); firing patterns that hit the car and the ground round the player before the player; `SetPedAccuracy`, `SetPedShootRate`, combat ability and firing pattern per unit type.
+- **Sound and feel:** police scanner lines on dispatch (GTA's own `PlayPoliceReport`, which `pd_core/client/wanted.lua` currently turns off) could come back for the dispatch of a reported crime, so the player hears it was reported without seeing stars.
+- **The heists stay as they are:** a run keeps Online's police (sealed off). The new system only runs outside runs.
+
+---
+
+## 3. Joe's play-test list (2026-11-28): nothing done yet
+
+Joe played and sent this list. **None of it has been fixed.** Fix each one, check it in the game the way a player would (see section 4), then move it to "Done". His words are kept as he wrote them, grouped by area.
 
 ### Interaction Menu (M)
 - "m menu is a bit slow when using arrow keys."
@@ -97,7 +151,7 @@ Joe played and sent this list. **None of it has been fixed.** Fix each one, chec
 
 ---
 
-## 3. How to play-test so these get caught (what went wrong)
+## 4. How to play-test so these get caught (what went wrong)
 
 Most of Joe's list comes from tests that checked state instead of play. Fix that before (and while) fixing the list:
 - **The test that passed but was wrong:** the heist console's board was seen in a screenshot on 2026-11-28 with no cork board behind it, and it was judged "acceptable". Joe found it "weird and stretched". Anything that looks off in a frame is a bug to fix or ask about, not to accept.
@@ -105,14 +159,14 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 - **Look at every transition and every screen in between,** recorded (`tools/fivem/record.py`) with frames pulled and read, not only the end state. Check each frame for: the camera, the HUD and minimap (should they be there?), prompts and floor circles (in the right place, above the floor), props and effects (a glass with whiskey in it, water in the shower), the UI's layout and proportions, and where the player ends up standing.
 - **Play the whole thing through** (a heist from the console to the pay), not one rule at a time with the dev skip.
 - **Feel:** menu speed with held arrow keys, mouse in menus, how the camera moves. Time them.
-- **Keep this file current:** everything Joe reports goes in section 2 before any work starts.
+- **Keep this file current:** everything Joe reports goes in section 3 before any work starts.
 
 ---
 
-## 4. The heists: what's left of M3 (`tools/heist/PLAN.md`)
+## 5. The heists: what's left of M3 (`tools/heist/PLAN.md`)
 - H1 (the wall), H2 (back to the apartment) and H3 (the TV console) are done; the two-player test passed (commit c49765f).
-- H4: the docs are mostly done. Still to do: a finale's pay into the heist money; the owner disconnecting mid-run (the guest should go to the building's front door); the board's look (section 2).
-- Then M2's leftovers, then the later heists. Joe wants a recorded full play-through first (section 2).
+- H4: the docs are mostly done. Still to do: a finale's pay into the heist money; the owner disconnecting mid-run (the guest should go to the building's front door); the board's look (section 3).
+- Then M2's leftovers, then the later heists. Joe wants a recorded full play-through first (section 3).
 
 ---
 
