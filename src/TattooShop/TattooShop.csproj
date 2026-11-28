@@ -49,6 +49,9 @@
     <Compile Include="Catalog.cs" />
     <Compile Include="ShopCamera.cs" />
     <Compile Include="ShopMenu.cs" />
+    <Compile Include="..\Shared\ShopCash.cs">
+      <Link>ShopCash.cs</Link>
+    </Compile>
     <Compile Include="..\Shared\MenuNotice.cs">
       <Link>MenuNotice.cs</Link>
     </Compile>

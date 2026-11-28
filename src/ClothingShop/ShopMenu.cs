@@ -199,6 +199,7 @@ namespace ClothingShop
         private void Close(bool byPlayer)
         {
             PdShared.MenuNotice.Restore();
+            PdShared.ShopCash.Stop();
             if (!open) return;
             open = false;
             Tick -= OnTick;
@@ -675,21 +676,7 @@ namespace ClothingShop
         // Cash and bank at the top right, where GTA shows your money (the bottom right has the key hints).
         private void DrawMoney()
         {
-            DrawRight(Money(cash), 0.015f, 7, 0.62f);
-            DrawRight("BANK  " + Money(bank), 0.062f, 4, 0.42f);
-        }
-
-        private static void DrawRight(string text, float y, int font, float scale)
-        {
-            SetTextFont(font);
-            SetTextScale(0f, scale);
-            SetTextColour(255, 255, 255, 255);
-            SetTextOutline();
-            SetTextRightJustify(true);
-            SetTextWrap(0f, 0.985f);
-            BeginTextCommandDisplayText("STRING");
-            AddTextComponentSubstringPlayerName(text);
-            EndTextCommandDisplayText(0f, y);
+            PdShared.ShopCash.Frame(cash, bank);   // the game's own display, as their shops (was our own text)
         }
 
         private UIMenu VisibleMenu()
