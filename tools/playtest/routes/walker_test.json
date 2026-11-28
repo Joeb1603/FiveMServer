@@ -1,0 +1,9 @@
+{
+  "start": {"x": 195.0, "y": -934.0, "z": 30.69, "h": 0.0},
+  "points": [
+    {"name": "walk-north", "x": 197.0, "y": -922.0, "pace": "walk"},
+    {"name": "run-east", "x": 210.0, "y": -925.0, "pace": "run"},
+    {"name": "sprint-south", "x": 207.0, "y": -945.0, "pace": "sprint"},
+    {"name": "walk-back", "x": 195.0, "y": -936.0, "pace": "walk", "then": ["wait:1000"]}
+  ]
+}

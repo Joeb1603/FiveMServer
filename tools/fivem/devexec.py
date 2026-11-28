@@ -15,14 +15,17 @@ import time
 import uuid
 from pathlib import Path
 
-from rcon import ROOT, ServerDown, rcon
+from rcon import ROOT, ServerDown, rcon, via_inbox
 
 RESULTS = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_devbridge" / "results"
 
 
-def devexec(code: str, target: str = "first", timeout: float = 10.0) -> dict:
+def devexec(code: str, target: str = "first", timeout: float = 10.0, quick: bool = False) -> dict:
+    """quick: straight into the bridge's inbox, not echoed in the server log and without waiting for log lines
+    (about 0.1-0.2 s a call instead of about 2 s; tools/fivem/walk.py polls with it)."""
     req_id = uuid.uuid4().hex[:12]
-    reply = rcon(f"devexec {target} {req_id} {code.encode('utf-8').hex()}")
+    command = f"devexec {target} {req_id} {code.encode('utf-8').hex()}"
+    reply = via_inbox("-q " + command, wait=0) if quick else rcon(command)
     if "No such command" in reply or "Unknown command" in reply:
         return {"ok": False, "error": "devexec not registered: is pd_devbridge running with `set pd_devbridge true`?"}
     result_file = RESULTS / f"{req_id}.json"
@@ -36,7 +39,7 @@ def devexec(code: str, target: str = "first", timeout: float = 10.0) -> dict:
                 continue
             result_file.unlink(missing_ok=True)
             return result
-        time.sleep(0.1)
+        time.sleep(0.02 if quick else 0.1)
     return {"ok": False, "error": f"no result after {timeout}s (rcon reply: {reply.strip()!r})"}
 
 

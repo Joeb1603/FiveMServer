@@ -64,7 +64,7 @@ def via_inbox(command: str, wait: float = 1.5) -> str:
         f.write(command.replace("\n", " ") + "\n")
     deadline = time.time() + 3
     while INBOX.stat().st_size and time.time() < deadline:  # the resource empties it when it picks it up
-        time.sleep(0.1)
+        time.sleep(0.02)
     if INBOX.stat().st_size:
         raise ServerDown("pd_devbridge didn't pick the command up within 3s (resource stopped or server hung?)")
     time.sleep(wait)

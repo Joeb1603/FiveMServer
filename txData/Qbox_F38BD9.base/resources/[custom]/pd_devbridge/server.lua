@@ -25,11 +25,16 @@ CreateThread(function()
         if inbox and inbox ~= '' then
             SaveResourceFile(RESOURCE, 'inbox.txt', '', -1)
             for line in inbox:gmatch('[^\r\n]+') do
-                print(('[pd_devbridge] > %s'):format(#line > 120 and line:sub(1, 120) .. '...' or line))
+                -- A line starting `-q ` runs without being echoed: tools/fivem/walk.py polls several times a second.
+                if line:sub(1, 3) == '-q ' then
+                    line = line:sub(4)
+                else
+                    print(('[pd_devbridge] > %s'):format(#line > 120 and line:sub(1, 120) .. '...' or line))
+                end
                 ExecuteCommand(line)
             end
         end
-        Wait(250)
+        Wait(50) -- was 250: the walker (tools/fivem/walk.py) steers from what it reads back
     end
 end)
 
