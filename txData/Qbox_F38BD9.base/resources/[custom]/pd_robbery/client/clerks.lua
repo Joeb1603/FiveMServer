@@ -99,12 +99,25 @@ end
 
 --- Keeps an entity of the post (the clerk, the bag, a scene till) in the shop's interior, as their hold-up does
 --- (RETAIN_ENTITY_IN_INTERIOR with GET_INTERIOR_AT_COORDS(vRegStaff)). Without it a clerk let go by the till scene
---- could lose the interior and drop through its floor (three of the barbers, 2026-11-29).
+--- could lose the interior and drop through its floor (three of the barbers, 2026-11-29). Once per entity, as theirs:
+--- every call takes the entity out of the interior's list and puts it back, and it isn't drawn that frame. Called
+--- every 250 ms, the clerk blinked out four times a second (Joe, 2026-11-29: "the shop keeper ... is flickering";
+--- measured on a recording of the Hawick Suburban, `tools/fivem/flicker.py`).
+local retained = {}     -- entity -> true once retained here (dropped when control goes, to be done again on its return)
+
 function Rob.retain(entity, post)
+    if not entity or retained[entity] or not DoesEntityExist(entity) then return end
     local c = post.clerk
     local interior = GetInteriorAtCoords(c.x, c.y, c.z)
+    if interior == 0 then return end
     -- RETAIN_ENTITY_IN_INTERIOR: FiveM's Lua only has it under its hash
-    if interior ~= 0 and entity and DoesEntityExist(entity) then Citizen.InvokeNative(0xEE4B783969C74BA1, entity, interior) end
+    Citizen.InvokeNative(0xEE4B783969C74BA1, entity, interior)
+    retained[entity] = true
+end
+
+--- Control of an entity went to another client: retain it again if it comes back.
+function Rob.unretain(entity)
+    if entity then retained[entity] = nil end
 end
 
 --- Is a ped in the store's main room (where the counter is)?
@@ -155,6 +168,7 @@ CreateThread(function()
                     if behave and (not dead or state.state == 'dead') then behave(clerk, near, state) end
                 else
                     dressed[clerk] = nil        -- set him up again if control comes (back) to us
+                    Rob.unretain(clerk)
                 end
 
                 -- His greeting, once per visit, for this player alone.

@@ -5,7 +5,7 @@ Python 3.9+, stdlib only. Run from the repo root.
 | Script | What it does |
 |---|---|
 | `rcon.py "<cmd>"` | Runs a server console command (`restart pd_core`, `ensure x`, ...) and prints the server log lines it produced. Under txAdmin, RCON refuses everything (`txAdminServerMode`), so it writes the command to `pd_devbridge/inbox.txt` and the resource runs it with `ExecuteCommand`. Real RCON is tried first if `rcon_password` is set. |
-| `devexec.py "<lua>"` / `--file x.lua` | Runs Lua in a connected client (`--target first`, the default, or a player id) or on the server (`--target server`) through the `pd_devbridge` resource, and prints the JSON result. Exit 1 if it errored. |
+| `devexec.py "<lua>"` / `--file x.lua` | Runs Lua in a connected client (`--target first`, the default, or a player id) or on the server (`--target server`) through the `pd_devbridge` resource, and prints the JSON result. Exit 1 if it errored. Code given with `--file` runs first (a snippet's settings: `devexec.py "POST=57 SECS=60" --file snippets/clerk_track.lua`); globals stay set between calls, so set a snippet's switches every time (`READ=nil`). |
 | `logs.py client\|server [--lines N] [--grep re] [--errors]` | Tails the newest client log (= F8 console, `%LOCALAPPDATA%\FiveM\FiveM.app\logs\CitizenFX_log_*.log`) or `txData/default/logs/fxserver.log`. |
 | `lint.py [paths]` | luacheck over `[custom]` + snippets (or the given files). Handles CfxLua `+=`. Needs `tools/bin/luacheck.exe` (lunarmodules/luacheck v1.2.0 release, gitignored). |
 | `gamewindow.ps1 [-Width w -Height h]` | PowerShell (`-ExecutionPolicy Bypass -File ...`): prints the game window's position and client size; with a size, resizes the client area to exactly that, even beyond the desktop's size (the clothing photo measurements need 1920x1080). |
@@ -17,6 +17,7 @@ Python 3.9+, stdlib only. Run from the repo root.
 | `db.py "<sql>"` / `dbdump.py [name]` | Run a statement against the server's database and print the result / dump the database to `backups/db/<name>-<time>.sql`. Both read the connection from `server.cfg` and print nothing of it. |
 | `clickat.py X Y [X Y ...]` | A real left click at a point of the game window (0-1 of its client area): the OS cursor is put there with `SetCursorPos`, which the game's menu cursor follows (relative SendInput moves don't move it), then the button. For clicking menu rows; the cursor only shows in keyboard-and-mouse mode (any key or mouse input after the pad). |
 | `killfx.py "TRY = ..."` | The kill-flash bisect: a ped 6 m in front killed by a player-owned shot (`snippets/killfx_try.lua`) with `TRY` run every frame, recorded, the frames' brightness printed per 0.1 s (`snippets/killfx_log.lua` logs the plain case). |
+| `flicker.py VIDEO FROM TO [--box x0,y0,x1,y1] [--sheet OUT.jpg]` | (from `.venv`) Every frame of a stretch of a recording, the change inside a box of the picture from the frame before, and the frames where something drops out for a frame and comes back (a flicker). `--sheet` tiles each one's frame before, itself and after. Found the shop clerks blinking four times a second (2026-11-29). |
 | `snippets/*.lua` | Ready-made checks: `whereami`, `wanted`, `kill` (death → PD respawn), `copattrs`, `resources`. |
 
 ## Enabling (local dev only)

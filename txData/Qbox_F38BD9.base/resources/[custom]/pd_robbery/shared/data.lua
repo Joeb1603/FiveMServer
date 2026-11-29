@@ -54,6 +54,9 @@ local function load()
                 front = f[39] and n(f[39]) or nil,                        -- ours: a robber empties it from the front, this far out
                 reach = f[40] and n(f[40]) or nil,                        -- ours: a robber stands this far behind it (default 0.5)
                 addTill = f[41] and f[41] ~= '-' and f[41] or nil,        -- ours: a till we put there (the Ponsonbys have none)
+                -- ours: the till moved along its counter so their scene fits (m to its right, m out towards the customer;
+                -- tools/robbery/scene_fit.py)
+                side = f[42] and n(f[42]) or nil, out = f[43] and n(f[43]) or nil,
                 looks = {}, boxes = {}, hides = {},
             }
         elseif kind == 'look' then
@@ -124,12 +127,13 @@ end
 --- stands that far in front of it instead (ours: the mask stall's till is on a table that can't be walked round,
 --- so it is emptied across the table).
 function Rob.tillSpot(post, robber)
-    local h = math.rad(post.till.w)
+    local till = post.workTill or post.till     -- a till we moved (client/tills.lua) is worked from where it is
+    local h = math.rad(till.w)
     if robber and post.front then
-        return vec3(post.till.x - post.front * math.sin(h), post.till.y + post.front * math.cos(h), post.till.z)
+        return vec3(till.x - post.front * math.sin(h), till.y + post.front * math.cos(h), till.z)
     end
     local back = robber and post.reach or 0.5
-    return vec3(post.till.x + back * math.sin(h), post.till.y - back * math.cos(h), post.till.z)
+    return vec3(till.x + back * math.sin(h), till.y - back * math.cos(h), till.z)
 end
 
 -- ---- the tills: every till of the map in a post's region (pd_core's Regions) --------------------------------

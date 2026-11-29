@@ -4,6 +4,13 @@ Real keyboard input (`tools/fivem/input.py`) for walking, driving and menus; sta
 
 ## Shop robberies (`pd_robbery`): all 59 posts
 
+### 2026-11-29, evening: what the shops batch's checks missed (Joe played it)
+
+Joe found three things every check of the batch had passed; all three were plain to see on a recording read for polish rather than for "does it work":
+- **The barbers' clerk in the wall:** the sweep checked that the scene ran, never where it stood the clerk. The clerk tracker (`tools/fivem/snippets/clerk_track.lua`: position, room key and visibility every frame) showed the barber snapped 1.3 m into room 0, inside the wall, as the scene started, in all six one-room barbers. `tools/robbery/scene_fit.py` now measures that the clerk, a robber and the till fit at every post before the build places the scene. The bag's landing was the next thing nobody had looked at: at the barbers it landed behind the case or past the wall (`snippets/bag_track.lua`), and the sweep's "take" teleported to it; the sweep now records whether the bag lies on the floor within the robber's reach (`bagReach`).
+- **The flickering clerk:** at 2-4 frames a second the eye sees it, a sampled frame doesn't. `tools/fivem/flicker.py` reads every frame of a recording and counts single-frame drop-outs: 15 in 10 s at the Hawick Suburban, 0 after the fix.
+- **The vest preview:** the menu checks had walked every vest with everything owned; with only the T-shirt owned (a new character) the combo check took the vest back off. `tools/clothing/lookcheck` + `equip.py try` (theirs) showed it; previewing all 11 Binco vests over a T-shirt then found the Fleece Gilet missing its upper arms.
+
 ### 2026-11-29: the shops batch (ROADMAP.md section 3, "Shops")
 
 `rob_sweep.py` over all 59 posts after the changes, and recorded visits as a player (`rob_visit.py`: the pad, LT, the d-pad's E, OBS from before the walk in to after the walk out; frames read across every animation) at the Strawberry 24/7, the Strawberry Discount Store, the Rockford Hills Ponsonbys, the mask stall, the Sandy Shores Ammu-Nation, the Vinewood tattoo parlour, Davis' Herr Kutz and Bob Mulét's salon; the head views recorded with real Q/E, the pad's right stick and Backspace.

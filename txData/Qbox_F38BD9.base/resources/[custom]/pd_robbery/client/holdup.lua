@@ -201,6 +201,93 @@ local function atSceneStart(ped, post, at)
     return false
 end
 
+-- Ours: the bag's throw, where theirs would land it out of reach. Their anim throws the bag over the counter, 0.7 m
+-- out on the customer's side and 1.1 m along: right for their stores, but at the barbers' glass case it landed in
+-- the gap behind the case, where no robber can get to it (2026-11-29). In every shop but the stores, once it is out
+-- of his hands (the scene at 0.86; he lets go at 0.85, it lands at 0.89) the client that controls it checks their
+-- landing: floor under it, a clear arc to it, and the robber can walk to it (nothing between him and it at knee
+-- height). If not, the bag gets a scene of its own, turned about where it is in the air: the rest of their throw,
+-- the same arc, towards the robber (the turn, in steps of 15 degrees, whose landing passes and is nearest him, not
+-- under his feet; the bag spins as it flies, so the turn doesn't show). Their bag clip is shorter than the scene
+-- (21.6 s of 24.1): a scene with the bag alone counts its phase on the bag's clip, so it starts at the scene's
+-- phase over that share.
+local THROW_FROM = 0.86
+local thrown = {}       -- post id -> true once this client has watched for the throw
+
+local function bagShare()
+    return GetAnimDuration(DICT, SCENE_ANIM .. '_bag') / GetAnimDuration(DICT, SCENE_ANIM)
+end
+
+--- The turn for the rest of the throw, and the bag's spot on their clip it turns about.
+local function throwTurn(post, at, clipPhase, robber)
+    local bagAnim = SCENE_ANIM .. '_bag'
+    local rel = GetAnimInitialOffsetPosition(DICT, bagAnim, at.x, at.y, at.z, 0.0, 0.0, at.w, clipPhase, 2)
+    local land = GetAnimInitialOffsetPosition(DICT, bagAnim, at.x, at.y, at.z, 0.0, 0.0, at.w, 1.0, 2)
+    local target = robber and GetEntityCoords(robber) or post.bag.xyz
+    local me = PlayerPedId()
+    local best, bestAway
+    for step = -12, 12 do
+        local r = math.rad(step * 15)
+        local dx, dy = land.x - rel.x, land.y - rel.y
+        local x, y = rel.x + dx * math.cos(r) - dy * math.sin(r), rel.y + dx * math.sin(r) + dy * math.cos(r)
+        local floorRay = StartExpensiveSynchronousShapeTestLosProbe(x, y, land.z + 0.5, x, y, land.z - 0.5, 1 | 16, me, 7)
+        local _, onFloor, floorAt = GetShapeTestResult(floorRay)
+        -- their arc stays at about the height he lets go at (0.3 m over a counter) and drops at the end: level to
+        -- over the landing, then down to it
+        local arcRay = StartExpensiveSynchronousShapeTestLosProbe(rel.x, rel.y, rel.z, x, y, rel.z, 1 | 16, me, 7)
+        local _, overHit = GetShapeTestResult(arcRay)
+        local dropRay = StartExpensiveSynchronousShapeTestLosProbe(x, y, rel.z, x, y, land.z + 0.2, 1 | 16, me, 7)
+        local _, dropHit = GetShapeTestResult(dropRay)
+        local blocked = (overHit == 1 or dropHit == 1) and 1 or 0
+        local reachRay = StartExpensiveSynchronousShapeTestLosProbe(target.x, target.y, land.z + 0.4, x, y, land.z + 0.4, 1 | 16, me, 7)
+        local _, walledOff = GetShapeTestResult(reachRay)
+        local away = math.sqrt((x - target.x) ^ 2 + (y - target.y) ^ 2)
+        if onFloor == 1 and math.abs(floorAt.z - land.z) < 0.2 and blocked ~= 1 and walledOff ~= 1 and (not robber or away >= 0.6) then
+            if step == 0 then return 0, rel end     -- theirs lands fine: left as it is
+            if not bestAway or away < bestAway then best, bestAway = step * 15, away end
+        end
+    end
+    return best, rel
+end
+
+--- Starts the rest of the throw turned (the bag's own scene, from where it is now on their clip).
+local function throw(at, turn, scene, bag)
+    local share = bagShare()
+    local clipPhase = math.min(GetSynchronizedScenePhase(scene) / share, 1.0)
+    local rel = GetAnimInitialOffsetPosition(DICT, SCENE_ANIM .. '_bag', at.x, at.y, at.z, 0.0, 0.0, at.w, clipPhase, 2)
+    -- the scene's origin turned about the bag: the bag is where it was, the rest of its flight turned
+    local r = math.rad(turn)
+    local ox, oy = at.x - rel.x, at.y - rel.y
+    local x, y = rel.x + ox * math.cos(r) - oy * math.sin(r), rel.y + ox * math.sin(r) + oy * math.cos(r)
+    local own = NetworkCreateSynchronisedScene(x, y, at.z, 0.0, 0.0, at.w + turn, 2, true, false, 1.0, clipPhase,
+        GetSynchronizedSceneRate(scene))
+    NetworkAddEntityToSynchronisedScene(bag, own, DICT, SCENE_ANIM .. '_bag', 1000.0, -4.0, PROP_SCENE_FLAGS)
+    NetworkStartSynchronisedScene(own)
+end
+
+--- Called with the scene running (a few times a second): 0.1 before the throw, works out the turn (a hundred shape
+--- tests: not in the frame of the throw, where they would show as a hitch), then watches every frame (he lets go a
+--- few frames before it lands) and turns it once.
+local function throwBag(post, scene)
+    if Rob.hasScene(post) or thrown[post.id] or GetSynchronizedScenePhase(scene) < THROW_FROM - 0.1 then return end
+    thrown[post.id] = true
+    local bag = Rob.prop(post, 'bag')
+    if not bag or not NetworkHasControlOfEntity(bag) then return end
+    local at = placement(post)
+    local turn = throwTurn(post, at, THROW_FROM / bagShare(), robberPed(Rob.state(post)))
+    if not turn or turn == 0 then return end
+    CreateThread(function()
+        local deadline = GetGameTimer() + 10000
+        while GetGameTimer() < deadline and IsSynchronizedSceneRunning(scene) do
+            if GetSynchronizedScenePhase(scene) >= THROW_FROM then
+                if DoesEntityExist(bag) and NetworkHasControlOfEntity(bag) then throw(at, turn, scene, bag) end
+                return
+            end
+            Wait(0)
+        end
+    end)
+end
+
 local function startScene(ped, post, state)
     if not loadDict(DICT) then return end
     local at, tillAt = placement(post)
@@ -325,7 +412,7 @@ local asideAt = {}          -- post id -> when he last stepped aside
 local function robberBehind(ped, post)
     local c = GetEntityCoords(ped)
     local main = Rob.mainTill(post)
-    local t, h = main and main.pos or post.till.xyz, math.rad(main and main.heading or post.till.w)
+    local t, h = main and main.at or post.till.xyz, math.rad(main and main.heading or post.till.w)
     local fx, fy = -math.sin(h), math.cos(h)        -- the till's front: the customer's side
     for _, player in ipairs(GetActivePlayers()) do
         local other = GetPlayerPed(player)
@@ -442,6 +529,7 @@ function behaviours.emptying(ped, post, state)
     local scene = runningScene(state)
     if scene then
         setRate(state, state.rate or R.rateMin)
+        throwBag(post, scene)
         local bag = Rob.prop(post, 'bag')
         if bag and not IsEntityVisible(bag) and GetSynchronizedScenePhase(scene) > R.bagShown and NetworkHasControlOfEntity(bag) then
             SetEntityVisible(bag, true, false)
@@ -461,6 +549,7 @@ function behaviours.handsup(ped, post, state)
     local scene = runningScene(state)
     if scene and GetSynchronizedScenePhase(scene) < 0.95 then
         setRate(state, R.rateMax)    -- the server's clock is ahead of the scene here: catch up
+        throwBag(post, scene)
         local bag = Rob.prop(post, 'bag')
         if bag and not IsEntityVisible(bag) and NetworkHasControlOfEntity(bag) then
             SetEntityVisible(bag, true, false)
@@ -571,6 +660,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         end
         if lastState[id] ~= 'idle' then
             said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
+            thrown[id] = nil
             RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end
     end

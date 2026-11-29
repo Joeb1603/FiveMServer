@@ -53,6 +53,8 @@ def main() -> None:
 
     if args.file:
         code = Path(args.file).read_text(encoding="utf-8")
+        if args.code:       # a prefix: the snippet's settings (POST=57 SECS=60) run first
+            code = args.code + "\n" + code
     elif args.code:
         code = args.code
     else:

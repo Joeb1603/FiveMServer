@@ -2,7 +2,7 @@
 
     python tools/robbery/build.py
 
-Reads rs_holdups.json (rockstar.py), raw/dump.json (dump.py) and robrules.py. Writes
+Reads rs_holdups.json (rockstar.py), raw/dump.json (dump.py), raw/scene_fit.json (scene_fit.py) and robrules.py. Writes
 pd_robbery/data/stores.tsv and tools/robbery/report.md. Needs neither the client nor the source.
 """
 import hashlib
@@ -49,6 +49,37 @@ def in_frame(pos, heading, offset):
     right, forward, up = offset
     h = math.radians(heading)
     return [pos[0] + right * math.cos(h) - forward * math.sin(h), pos[1] + right * math.sin(h) + forward * math.cos(h), pos[2] + up]
+
+
+def fit_till(rows, report):
+    """Ours: a till their scene doesn't fit at where the map stands it (the clerk would start inside a wall, or a
+    robber couldn't reach it) is moved along its counter, the least that fits (scene_fit.py measured every move in
+    the game: raw/scene_fit.json; never turned). Columns 42 and 43 of the post's row: metres to its right, metres
+    out towards the customer."""
+    path = HERE / "raw" / "scene_fit.json"
+    if not path.exists():
+        return
+    import scene_fit
+    fit = json.loads(path.read_text(encoding="utf-8"))
+    report += ["", "## Tills moved for the till scene", "",
+               "Ours: where their scene would stand the clerk in a wall, or a robber out of reach of the till "
+               "(`scene_fit.py`; posts not listed fit as the map has them).", "",
+               "| id | key | to its right (m) | out (m) |", "|---|---|---|---|"]
+    for row in rows:
+        if row[0] != "post" or row[1] not in fit:
+            continue
+        pick = scene_fit.choose(fit[row[1]])
+        if row[3] in getattr(rules, "NO_TILL_MOVE", ()):
+            report.append(f"| {row[1]} | `{row[3]}` | kept as the map has it (`NO_TILL_MOVE`) | |")
+            continue
+        if pick is None:
+            report.append(f"| {row[1]} | `{row[3]}` | nothing fits: as the map has it | |")
+            continue
+        if pick == (0, 0):
+            continue
+        row.extend(["-"] * (41 - len(row)))
+        row.extend([num(pick[0]), num(pick[1])])
+        report.append(f"| {row[1]} | `{row[3]}` | {pick[0]} | {pick[1]} |")
 
 
 def main():
@@ -241,6 +272,7 @@ def main():
     for kind, label in rules.KIND_LABELS.items():
         rows.append(["label", kind, label])
     # Every other till of a shop is found in the game by the clients (pd_robbery/client/tills.lua), not listed here.
+    fit_till(rows, report)
 
     body = "\n".join("\t".join(row) for row in rows)
     version = hashlib.sha1(body.encode("utf-8")).hexdigest()[:10]

@@ -350,6 +350,11 @@ namespace ClothingShop
         /// </summary>
         private void Combo(bool isProp, int slot, Catalog c, bool accessoriesOnly = false)
         {
+            // Ours: a top put on stays on. A later pass (the under-layer it changed, checked in turn) swapped the
+            // chosen top itself for the first top you own (the Gray Vest over a Charcoal T-shirt came out as the
+            // T-shirt over the crew T-shirt's cut, the vest's points through it: Joe, 2026-11-29). Their code run
+            // on the same try-on keeps the vest (equip.py try). Shoes and the rest it does swap, as theirs does.
+            bool keepTop = !isProp && slot == 11;
             int start = 0;
             for (int pass = 0; pass < 16; pass++)
             {
@@ -360,6 +365,7 @@ namespace ClothingShop
                     bool wp = CheckOrder[i][0] == 1;
                     int ws = CheckOrder[i][1];
                     if (wp == isProp && ws == slot) continue;
+                    if (keepTop && pass > 0 && !wp && ws == 11) continue;
                     if (accessoriesOnly && !wp && ws != 1 && ws != 7) continue;
                     if (!c.Refuses(wp, ws, D(wp, ws), T(wp, ws), isProp, slot, nd, nt)) continue;
                     int[] put = null;
@@ -541,6 +547,39 @@ namespace ClothingShop
             Set(3, arms, 0);
         }
 
+        /// <summary>
+        /// Ours, on top of their combo check: a closed top keeps the under-layer its data forces, and a jacket
+        /// over an under-layer our photos didn't measure as fitting
+        /// it gets its own under-layer back (the one its data pairs it with), with the arms measured for that
+        /// pair. Their check swaps in the first under-layer you own that their equip check takes, and the photos
+        /// don't always agree: the Gray Vest over a Charcoal T-shirt came out over the crew T-shirt's cut, which
+        /// pokes through the vest's points (Joe, 2026-11-29). True if it changed anything.
+        /// </summary>
+        private bool UnderFits(Catalog c)
+        {
+            var top = Top(c);
+            if (top == null || top.Under == null) return false;
+            if (!top.IsJacket)
+            {
+                // A closed top whose under-layer their check emptied gets the one its data forces back: the Fleece
+                // Gilets' long-sleeved top went, and their arms (the data's, made for those sleeves) left the
+                // shoulders and upper arms out. Rockstar's equip code works out bare arms for it (113) that our
+                // photos never measured; the gilet over its own top was (holes.py tops).
+                if (!c.IsBlankUnder(comp[8, 0]) || c.IsBlankUnder(top.Under[0])) return false;
+                Set(8, top.Under);
+                if (top.Torso != null) Set(3, top.Torso);
+                return true;
+            }
+            var form = c.FormAt(comp[8, 0], comp[8, 1]);
+            if (form != null && c.FormAllowed(form, top)) return false;
+            int arms;
+            if (form == null && c.IsBlankUnder(comp[8, 0]) && c.TakesBare(top, out arms)) return false;
+            var own = c.FormAt(top.Under[0], top.Under[1]);
+            if (own == null || (comp[8, 0] == own.Drawable && comp[8, 1] == own.Texture)) return false;
+            PutUnder(own, top, c);
+            return true;
+        }
+
         private void PutTopAlone(Item top)
         {
             Set(11, top.Drawable, top.Texture);
@@ -657,6 +696,7 @@ namespace ClothingShop
             // A shirt that went under the jacket: their check runs on the shirt's cut.
             bool under = item.IsUnderOnly || (!item.IsJacket && item.Slot == 11 && look.comp[11, 0] != item.Drawable);
             look.Combo(false, item.IsGloves ? 3 : under ? 8 : 11, c);
+            if (!item.IsGloves && look.UnderFits(c)) look.KeepGloves(gloves, c);
             return look;
         }
 

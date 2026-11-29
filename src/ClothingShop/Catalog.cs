@@ -385,6 +385,11 @@ namespace ClothingShop
                 int[] fit;
                 if (!fits.TryGetValue(form.Class, out fit)) continue;
                 if (checkCut && !cuts.Contains(form.Drawable)) continue;
+                // A cut their equip check refuses with the jacket (CAN_PED_COMPONENT_ITEM_MIX_WITH_ITEM_MP) would be
+                // swapped off by their combo check the moment it went on: the Charcoal T-shirt's cut under the Gray
+                // Vest was, and with nothing else owned to put there the swap took the vest back off (Joe,
+                // 2026-11-29: the T-shirt over the vest's points). Not a fit.
+                if (Refuses(false, 8, form.Drawable, form.Texture, false, 11, jacket.Drawable, jacket.Texture)) continue;
                 // Their pick first: the cut their rules name for a shirt, or for an under-layer sold on its
                 // own the very cut chosen (their menu lists the one that suits the jacket and wears it as is).
                 bool own = garment.IsUnderOnly && form.Drawable == garment.Drawable && form.Texture == garment.Texture;

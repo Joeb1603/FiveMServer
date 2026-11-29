@@ -115,3 +115,8 @@ MASK_LAYOUT = {"till": (0.3, 0.88, 0.96), "tillTurn": 0.0, "bag": (1.0, 0.9, 0.8
 
 # Stores Rockstar calls by number, by the name on the sign.
 KIND_LABELS = {"247": "24/7", "liquor": "Rob's Liquor", "gas": "LTD Gasoline"}
+
+# Ours: posts whose till scene_fit.py would move, kept where the map has it. The salon's reception desk has a lower
+# shelf behind a front panel: its till moved 0.2 m out came through the panel (recorded 2026-11-29), which the
+# probes of scene_fit.py can't see; where it stands, their scene was checked on a recording (the shops batch).
+NO_TILL_MOVE = {"HAIRDO_SHOP_01_BH"}

@@ -54,6 +54,31 @@ local function register(t)
     }
 end
 
+-- ---- a till moved so their scene fits (ours) -------------------------------------------------------------------
+-- Their scene stands the clerk about 1.1 m behind the till. Where the map stands a till closer than that to a wall
+-- (the six barbers': at the back of a glass case, 0.8 m from the wall, 2026-11-29: "she disappeared then came back
+-- inside the wall"), the post has a `side` and an `out` (metres to the till's right and out towards the customer,
+-- along its counter; never turned: Joe, "rotating the till 90 degrees looks ridiculous"), measured by
+-- tools/robbery/scene_fit.py. Every client near the shop hides the map's till and stands a copy of it there (below:
+-- the shop looks that way from the start, so nothing jumps when the hold-up starts), and the scene, its scene till
+-- and a robber's spot go by the copy.
+
+local copies = {}       -- our moved tills (entity -> post id), left out of the tills of the map
+
+local function move(post, till)
+    if till.moved or not (post.side or post.out) then return end
+    local h = math.rad(till.heading)
+    local side, out = post.side or 0, post.out or 0
+    local pos = vec3(till.pos.x + math.cos(h) * side - math.sin(h) * out, till.pos.y + math.sin(h) * side + math.cos(h) * out, till.pos.z)
+    local moved = register({ pos = pos, heading = till.heading, model = till.model })
+    till.moved = { pos = pos, heading = till.heading, model = till.model }
+    till.mapOrigin = till.origin    -- where it would be (tools/robbery/scene_fit.py measures from there)
+    till.at, till.origin = moved.at, moved.origin
+    for _, part in ipairs(till.parts) do part.keepHidden = not part.copy end
+    -- where a robber empties it by hand (Rob.tillSpot)
+    post.workTill = vec4(moved.at.x, moved.at.y, post.till.z, till.heading)
+end
+
 --- Every till of the post's region, the clerk's first: { key, pos, heading, model, entity, main, origin, yaw,
 --- parts }. `origin` / `yaw`: where Rockstar's scene goes for this till (its bottom; facing the clerk's way
 --- round). `parts`: every map object of the register (itself included), hidden together.
@@ -65,7 +90,10 @@ function Rob.tills(post)
     if list and now - (scannedAt[post.id] or 0) < 3000 then return list end
     scannedAt[post.id] = now
     list = list or {}
-    local objects = Regions.tillsIn(Rob.region(post))
+    local objects = {}
+    for _, t in ipairs(Regions.tillsIn(Rob.region(post))) do
+        if not copies[t.entity] then objects[#objects + 1] = t end     -- our moved till (below) isn't one of the map's
+    end
     table.sort(objects, function(a, b) return (PREFER[a.model] or 9) < (PREFER[b.model] or 9) end)
     local added = false
     for _, t in ipairs(objects) do
@@ -89,6 +117,7 @@ function Rob.tills(post)
                     local better = register(t)
                     home.key, home.pos, home.heading, home.model, home.entity = better.key, better.pos, better.heading, better.model, better.entity
                     home.at, home.origin, home.yaw = better.at, better.origin, better.yaw
+                    home.moved = nil
                 end
                 added = true
             end
@@ -105,6 +134,7 @@ function Rob.tills(post)
         end)
         for i = 2, #list do list[i].main = false end
     end
+    if list[1] and list[1].main then move(post, list[1]) end
     found[post.id] = list
     return list
 end
@@ -197,18 +227,79 @@ CreateThread(function()
     end
 end)
 
--- ---- every client near a post: the map's till hidden where a scene till stands in for it -----------------------
-
+-- Our moved tills (`side` / `out`, above): a local copy of the map's till on every client within 40 m, and the map's
+-- hidden while it is there.
+local movedCopy = {}    -- post id -> the copy
 local hidden = {}   -- till key -> the till, while hidden here
+
+local function mapHide(till, on)
+    for _, part in ipairs(till.parts) do
+        if part.keepHidden then
+            local p = part.pos
+            if on then CreateModelHide(p.x, p.y, p.z, 0.2, part.model, true)
+            else RemoveModelHide(p.x, p.y, p.z, 0.2, part.model, false) end
+            if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, not on, false) end
+        end
+    end
+end
+
+CreateThread(function()
+    while true do
+        local pos = GetEntityCoords(PlayerPedId())
+        for id, post in pairs(Rob.posts) do
+            if post.side or post.out then
+                local near = #(pos - post.till.xyz) < 40.0
+                local copy = movedCopy[id]
+                if near and not (copy and DoesEntityExist(copy)) then
+                    local main = Rob.mainTill(post)
+                    local t = main and main.moved
+                    if t then
+                        RequestModel(t.model)
+                        local deadline = GetGameTimer() + 5000
+                        while not HasModelLoaded(t.model) and GetGameTimer() < deadline do Wait(0) end
+                        if HasModelLoaded(t.model) then
+                            copy = CreateObject(t.model, t.pos.x, t.pos.y, t.pos.z, false, false, false)
+                            SetEntityCoordsNoOffset(copy, t.pos.x, t.pos.y, t.pos.z, false, false, false)
+                            SetEntityHeading(copy, t.heading + 0.0)
+                            FreezeEntityPosition(copy, true)
+                            SetModelAsNoLongerNeeded(t.model)
+                            copies[copy], movedCopy[id] = id, copy
+                            local part
+                            for _, p in ipairs(main.parts) do if p.copy then part = p end end
+                            if not part then
+                                part = { pos = t.pos, model = t.model, copy = true }
+                                main.parts[#main.parts + 1] = part
+                            end
+                            part.entity = copy
+                            mapHide(main, true)
+                            -- a scene till standing in for it already (a hold-up on when this client came near)
+                            if hidden[main.key] then SetEntityVisible(copy, false, false) end
+                        end
+                    end
+                elseif not near and copy then
+                    if DoesEntityExist(copy) then DeleteObject(copy) end
+                    copies[copy], movedCopy[id] = nil, nil
+                    local main = Rob.mainTill(post)
+                    if main and main.moved then mapHide(main, false) end
+                end
+            end
+        end
+        Wait(1000)
+    end
+end)
+
+-- ---- every client near a post: the map's till hidden where a scene till stands in for it -----------------------
 
 local function hide(till, on)
     for _, part in ipairs(till.parts) do
         local p = part.pos
-        if on then
+        if part.copy then       -- our moved till: a script's object, shown and hidden as itself
+            if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, not on, false) end
+        elseif on then
             CreateModelHide(p.x, p.y, p.z, 0.2, part.model, true)
             -- a till a script made (the mask stall's) isn't hidden by a model hide
             if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, false, false) end
-        else
+        elseif not part.keepHidden then       -- the map's till where we moved it from stays hidden
             RemoveModelHide(p.x, p.y, p.z, 0.2, part.model, false)
             if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, true, false) end
         end
@@ -234,6 +325,11 @@ end
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
     for _, till in pairs(hidden) do hide(till, false) end
+    for id, copy in pairs(movedCopy) do
+        if DoesEntityExist(copy) then DeleteObject(copy) end
+        local main = Rob.mainTill(Rob.posts[id])
+        if main and main.moved then mapHide(main, false) end
+    end
     for _, till in pairs(added) do if DoesEntityExist(till) then DeleteObject(till) end end
 end)
 
@@ -243,7 +339,7 @@ exports('devTills', function()
     local out = {}
     for _, t in ipairs(Rob.tills(post)) do
         out[#out + 1] = { key = t.key, main = t.main, heading = t.heading, model = t.model, standIn = Rob.standIn(t) ~= nil,
-            hidden = hidden[t.key] ~= nil, origin = t.origin, parts = #t.parts }
+            hidden = hidden[t.key] ~= nil, origin = t.origin, mapOrigin = t.mapOrigin, parts = #t.parts }
     end
     return { post = post.id, tills = out }
 end)

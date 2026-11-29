@@ -126,6 +126,12 @@ def main():
         "DestroyMobilePhone() SetFollowPedCamViewMode(1) SetGameplayCamRelativeHeading(0.0) Wait(3000) "
         f"ClearPlayerWantedLevel(PlayerId()) ClearAreaOfCops({sx}, {sy}, {sz}, 150.0, 0) return true", timeout=30)
     subprocess.run([sys.executable, str(ROOT / "tools/robbery/drive.py"), "safe", "+", "wanted", "0", "+", "arm"], capture_output=True)
+    # The pistol can be taken away again right after a teleport (a weapon restore landing late): check, arm again.
+    for _ in range(5):
+        if lua("return GetSelectedPedWeapon(PlayerPedId()) ~= `WEAPON_UNARMED`"):
+            break
+        time.sleep(1.0)
+        subprocess.run([sys.executable, str(ROOT / "tools/robbery/drive.py"), "arm"], capture_output=True)
     for extra in sys.argv[2:]:
         if extra.startswith("--roll="):
             subprocess.run([sys.executable, str(ROOT / "tools/fivem/rcon.py"), f"pd_robbery_roll {post} {extra[7:]}"], capture_output=True)
@@ -140,6 +146,10 @@ def main():
     lua(f"local p = PlayerPedId() local g = GlobalState['pdRob:{post}'] local c = NetworkGetEntityFromNetworkId(g.net) "
         "local a, b = GetEntityCoords(p), GetEntityCoords(c) SetEntityHeading(p, GetHeadingFromVector_2d(b.x - a.x, b.y - a.y)) "
         "SetGameplayCamRelativeHeading(0.0) SetGameplayCamRelativePitch(0.0, 1.0) return true")
+    # The pistol can be put away on the walk in (seen twice on 2026-11-29): out again, as a player draws it.
+    if not lua("return GetSelectedPedWeapon(PlayerPedId()) ~= `WEAPON_UNARMED`"):
+        mark("pistol put away on the walk: drawn again")
+        lua("SetCurrentPedWeapon(PlayerPedId(), `WEAPON_PISTOL`, true) Wait(800) return true")
     mark("at the counter: LT (aim)")
     kill, fired = "--kill" in sys.argv, False
     aim = pad("wait:1" if kill else "lt:40000", background=True)   # --kill: the gun out, not aimed

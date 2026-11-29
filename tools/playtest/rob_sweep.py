@@ -92,6 +92,7 @@ def one(pid):
         drive.run(["unview"])
     except Exception as e:  # noqa: BLE001
         rec["shotErr2"] = str(e)
+    rec["bagReach"] = live.lua(BAG_REACH, timeout=15.0)
     rec["take"] = drive.run(["take"])
     rec["cash"] = [cash0, drive.run(["cash"])]
     rec["wantedAfter"] = drive.run(["wanted"])
@@ -103,6 +104,21 @@ def one(pid):
     rec["afterReopen"] = live.lua(AFTER, timeout=15.0)
     return rec
 
+
+# Where the bag ended up: on the floor (not fallen through it, not on a counter), and in reach of the robber where
+# he stands (nothing between him and it at knee height). The throw is turned towards him where theirs lands out of
+# reach (client/holdup.lua, 2026-11-29).
+BAG_REACH = """
+local me = PlayerPedId()
+local p = GetEntityCoords(me)
+local b = GetClosestObjectOfType(p.x, p.y, p.z, 10.0, joaat('p_poly_bag_01_s'), false, false, false)
+if b == 0 then return { bag = false } end
+local c = GetEntityCoords(b)
+local ray = StartExpensiveSynchronousShapeTestLosProbe(p.x, p.y, p.z - 0.6, c.x, c.y, c.z + 0.3, 1 | 16, me, 7)
+local _, hit = GetShapeTestResult(ray)
+local fz = p.z - 1.0
+return { bag = true, x = c.x, y = c.y, z = c.z, aboveFloor = c.z - fz, fromMe = #(vec3(c.x, c.y, 0.0) - vec3(p.x, p.y, 0.0)), blocked = hit == 1 }
+"""
 
 TILLS = "local t = exports.pd_robbery:devTills() return t and t.tills or {}"
 

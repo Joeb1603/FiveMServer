@@ -158,7 +158,12 @@ end
 local function pedsNear(s)
     local list = {}
     for _, ped in ipairs(GetGamePool('CPed')) do
-        if ped ~= s.ped and #(GetEntityCoords(ped) - s.spot.xyz) < HIDE_OTHERS_RANGE then list[#list + 1] = ped end
+        -- the shop's own assistant (pd_robbery's clerk) stays, as in GTA Online: hidden, she vanished from behind
+        -- the counter as the menu opened in the shops where she stands within range (about 4 m in the Suburbans
+        -- and Ponsonbys)
+        if ped ~= s.ped and #(GetEntityCoords(ped) - s.spot.xyz) < HIDE_OTHERS_RANGE and not Entity(ped).state.pdClerk then
+            list[#list + 1] = ped
+        end
     end
     return list
 end
