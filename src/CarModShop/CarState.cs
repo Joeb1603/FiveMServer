@@ -12,16 +12,78 @@ namespace CarModShop
     /// </summary>
     public static class CarState
     {
-        // Keys are applied in this order: wheel type before rims, paint type before colour indexes.
+        // Keys are applied in this order: wheel type before rims, paint type before colour indexes, the
+        // colour indexes before the custom colours (a set index would show over them), the extra colours
+        // (pearlescent, wheel colour) last, since setting the paint type puts its own pearlescent on.
         private static int Order(string key)
         {
             if (key == "wt") return 0;
             if (key == "p1" || key == "p2") return 1;
-            if (key == "cp" || key == "cs") return 2;
-            if (key == "c0" || key == "c1") return 3;
+            if (key == "c0" || key == "c1") return 2;
+            if (key == "cp" || key == "cs") return 3;
             if (key == "x0" || key == "x1") return 4;
             if (key.StartsWith("m")) return 5;
+            if (key == "nd") return 7;           // after the neon colour it may keep
             return 6;
+        }
+
+        private static readonly string[] Paint = { "p1", "p2", "c0", "c1", "cp", "cs", "x0", "x1" };
+        private static readonly string[] Neon = { "nc", "n0", "n1", "n2", "n3" };
+
+        /// <summary>
+        /// Every key a row's effect can change on the car, as well as its own ones: what a preview must
+        /// note to put back. A paint row sets the paint type, which brings that paint's own pearlescent
+        /// (their SET_VEHICLE_MOD_COLOR_1 takes a pearlescent): backing out of a gold metallic left the gold
+        /// shine on a black car (Joe, 2026-11-28), because only the row's own keys were noted.
+        /// </summary>
+        public static HashSet<string> Related(IEnumerable<string> keys)
+        {
+            var all = new HashSet<string>();
+            foreach (var key in keys)
+            {
+                if (Paint.Contains(key)) { all.UnionWith(Paint); continue; }
+                if (key == "nc" || key == "nd" || (key.Length == 2 && key[0] == 'n' && char.IsDigit(key[1]))) { all.UnionWith(Neon); continue; }
+                if (key == "wt" || key == "m23" || key == "m24" || key == "v23" || key == "v24")
+                {
+                    all.UnionWith(new[] { "wt", "m23", "m24", "v23", "v24", "x1" });
+                    continue;
+                }
+                if (key == "xe" || key == "t22") { all.Add("xe"); all.Add("t22"); continue; }
+                if (key == "sm" || key == "t20") { all.Add("sm"); all.Add("t20"); continue; }
+                all.Add(key);
+                int n;
+                if ((key[0] == 'm' || key[0] == 'v') && int.TryParse(key.Substring(1), out n)) { all.Add("m" + n); all.Add("v" + n); }
+            }
+            return all;
+        }
+
+        // Their IS_VEHICLE_MOD_SAFE_TO_PRELOAD: the slots that are a model to stream (bumpers, skirts, exhaust,
+        // chassis, grille, bonnet, wings, roof, spoiler, front wheels, the Benny's interior and body slots).
+        private static readonly HashSet<int> Streamed = new HashSet<int> {
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 23,
+            25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47 };
+
+        /// <summary>
+        /// Asks the game to stream the parts this state would put on that aren't on the car now, as their
+        /// preview does before it fits them (PRELOAD_VEHICLE_MOD, then HAS_PRELOAD_MODS_FINISHED). Fitting a
+        /// part that isn't loaded leaves that part of the car missing until it is: the bonnet vanished for a
+        /// frame on every change (Joe, 2026-11-28). True when something was asked for.
+        /// </summary>
+        public static bool Preload(int veh, Dictionary<string, int[]> state)
+        {
+            bool any = false;
+            bool bike = IsThisModelABike((uint)GetEntityModel(veh));
+            foreach (var pair in state)
+            {
+                int n;
+                if (pair.Key.Length < 2 || pair.Key[0] != 'm' || !int.TryParse(pair.Key.Substring(1), out n)) continue;
+                if (pair.Value.Length == 0 || pair.Value[0] < 0) continue;
+                if (!Streamed.Contains(n) && !(n == 24 && bike)) continue;
+                if (GetVehicleMod(veh, n) == pair.Value[0]) continue;
+                PreloadVehicleMod(veh, n, pair.Value[0]);
+                any = true;
+            }
+            return any;
         }
 
         /// <summary>The car's current value for a key (in the same shape as an effect's).</summary>
@@ -101,8 +163,23 @@ namespace CarModShop
         public static void Apply(int veh, Dictionary<string, int[]> effect)
         {
             SetVehicleModKit(veh, 0);
+            int[] wt;
+            // A new wheel type needs the rims fitted again, even at the same index (their MOD_WHEELS case).
+            wheelTypeChanged = effect.TryGetValue("wt", out wt) && wt.Length > 0 && wt[0] != GetVehicleWheelType(veh);
             foreach (var pair in effect.OrderBy(p => Order(p.Key)))
                 Set(veh, pair.Key, pair.Value, effect);
+            wheelTypeChanged = false;
+        }
+
+        private static bool wheelTypeChanged;
+
+        /// <summary>The keys of `state` whose value differs from the car now.</summary>
+        public static Dictionary<string, int[]> Changes(int veh, Dictionary<string, int[]> state)
+        {
+            var changed = new Dictionary<string, int[]>();
+            foreach (var pair in state)
+                if (pair.Key == "nd" || !Read(veh, pair.Key).SequenceEqual(pair.Value)) changed[pair.Key] = pair.Value;
+            return changed;
         }
 
         private static void Set(int veh, string key, int[] v, Dictionary<string, int[]> effect)
@@ -146,11 +223,18 @@ namespace CarModShop
             {
                 case 'm':
                     int[] custom;
-                    bool variation = effect.TryGetValue("v" + n, out custom) && custom.Length > 0 && custom[0] == 1;
+                    bool hasVariation = effect.TryGetValue("v" + n, out custom) && custom.Length > 0;
+                    bool variation = hasVariation ? custom[0] == 1 : GetVehicleModVariation(veh, n);
+                    // A part already on the car is left alone: fitting it again reloads it, and the car is
+                    // drawn without it until it has (a preview puts back everything it noted, most of it
+                    // unchanged). Their SET_CURRENT_VEHICLE_MOD only sets a mod that differs too.
+                    bool rims = (n == 23 || n == 24) && wheelTypeChanged;
+                    if (!rims && GetVehicleMod(veh, n) == v[0] && (v[0] < 0 || GetVehicleModVariation(veh, n) == variation)) return;
                     if (v[0] < 0) RemoveVehicleMod(veh, n); else SetVehicleMod(veh, n, v[0], variation);
                     return;
                 case 'v':
-                    if (!effect.ContainsKey("m" + n)) SetVehicleMod(veh, n, GetVehicleMod(veh, n), v[0] == 1);
+                    if (!effect.ContainsKey("m" + n) && GetVehicleModVariation(veh, n) != (v[0] == 1))
+                        SetVehicleMod(veh, n, GetVehicleMod(veh, n), v[0] == 1);
                     return;
                 case 't': ToggleVehicleMod(veh, n, v[0] == 1); return;
                 case 'n': SetVehicleNeonLightEnabled(veh, n, v[0] == 1); return;

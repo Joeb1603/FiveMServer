@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using CitizenFX.Core;
+using CitizenFX.Core.Native;
 using NativeUI;
 using static CitizenFX.Core.Native.API;
 
@@ -64,6 +65,7 @@ namespace CarModShop
             EventHandlers["pd_carmod:cs:services"] += new Action<dynamic>(OnServices);
             EventHandlers["pd_carmod:cs:repair"] += new Action<dynamic, dynamic>(OnRepair);
             EventHandlers["pd_carmod:cs:repairResult"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnRepairResult);
+            EventHandlers["pd_carmod:cs:plateResult"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnPlateResult);
             EventHandlers["pd_carmod:cs:serviceResult"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic, dynamic>(OnServiceResult);
             EventHandlers["onResourceStop"] += new Action<string>(name =>
             {
@@ -101,6 +103,7 @@ namespace CarModShop
                 SetVehicleModKit(veh, 0);
                 pool = new MenuPool();
                 shown.Clear(); repairRow = null; repairHidden.Clear(); repairHiddenAt.Clear();
+                plateRow = null; platePreviewText = null;
                 backup = null;
                 previewing = null;
                 pending = 0;
@@ -151,6 +154,7 @@ namespace CarModShop
             // Their help keys: zoom (Left Shift on a keyboard, LT on a pad); turning is a drag or the right stick.
             menu.AddInstructionalButton(new InstructionalButton(IsInputDisabled(2) ? Control.FrontendLs : Control.FrontendLt, "Zoom"));
             var entry = new Shown { Page = page, Menu = menu, Rows = page.Rows.ToList() };
+            AddPlateRow(entry);
             foreach (var row in entry.Rows) menu.AddItem(new UIMenuItem(RowText(row), ""));
             Refresh(entry);
             menu.OnItemSelect += (sender, item, index) => Select(entry, index);
@@ -184,6 +188,7 @@ namespace CarModShop
                 item.SetRightLabel("");
                 if (RefreshRepair(row, item)) continue;
                 if (RefreshService(row, item)) continue;
+                if (RefreshPlate(row, item)) continue;
                 if (IsWheelColourRow(row))
                 {
                     // Their Wheel Color is only available with custom wheels on (CMM_WHEELS_MAIN's builder).
@@ -208,6 +213,21 @@ namespace CarModShop
 
         private Shown Visible() => shown.LastOrDefault(s => s.Menu.Visible);
 
+        // Ours: their exhaust camera (SETUP_CARMOD_CAM's CMM_EXHAUST case) turns to the side only for the cars
+        // they list (USE_SIDE_L_CAM_FOR_MUFFLER, USE_REAR_R_CAM_FOR_MUFFLER: those rows carry their own camera
+        // from the crawl); every other car stays behind, where a side exit can't be seen (Joe, 2026-11-28). The
+        // car gives no way to find the part (its exhaust bones stay where they are whatever exhaust is on), so
+        // an exhaust its own name calls a side one gets what theirs gives their side-exit cars: the left side
+        // camera (MOD_CAM_SIDE_L, no turn). A rear quarter was tried: on the Brigham, whose side exits are
+        // behind the front wheels, it put them at the far end of the picture (recorded 2026-11-29).
+        private const float SideExhaustAngle = 0f;
+
+        private static bool IsSideExhaust(Row row, string cam)
+        {
+            if (row == null || cam != "MOD_CAM_REAR" || row.Effect.Count != 1 || !row.Effect.ContainsKey("m4")) return false;
+            return RowText(row).IndexOf("side", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         // The crawl walked every car on its stock wheels, where their Wheel Color opens nothing; with custom
         // wheels theirs opens the wheel colour list, which is one page shared by every car.
         private static bool IsWheelColourRow(Row row) => row.Opens == null && row.Label == "CMOD_MOD_WCL";
@@ -224,6 +244,7 @@ namespace CarModShop
             var row = entry.Rows[index];
             if (row == repairRow) { SelectRepair(); return; }
             if (IsService(row)) { SelectService(entry, index, row); return; }
+            if (row == plateRow) { SelectPlate(); return; }
             if (row.Locked) { Notify("That isn't available."); return; }
             string opens = row.Opens;
             if (IsWheelColourRow(row))
@@ -261,7 +282,10 @@ namespace CarModShop
             if (row.Price > total) { Notify("You can't afford that."); PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true); return; }
             pending = nextRequest++;
             pendingRow = row;
-            TriggerEvent("pd_carmod:lua:buy", pending, row.Page, row.Index, row.Price);
+            // The pearlescent the paint brought with it (see the server's withPearl): read off the preview.
+            int pearl = -1;
+            if (previewing == row && row.Effect.ContainsKey("p1")) pearl = CarState.Read(veh, "x0")[0];
+            TriggerEvent("pd_carmod:lua:buy", pending, row.Page, row.Index, row.Price, pearl);
         }
 
         /// <summary>Their DO_STAGE_SUPERMOD on accept: the model the car already is (CMOD_HAVE), can't afford
@@ -345,18 +369,130 @@ namespace CarModShop
 
         // ---- previews ------------------------------------------------------------------------------
 
+        // A preview waiting for its parts to stream in (their bPreloadMods): the car keeps the last preview
+        // until then, so no part is ever drawn missing.
+        private Row loadingRow;
+        private Dictionary<string, int[]> loadingBackup;
+        private int loadingSince;
+        private int hornAt, hornTime;                            // their bTriggerHorn: 150 ms after the horn is fitted
+        private int hornUntil;                                   // player control is off until then (see StartHorn)
+        private static readonly Dictionary<string, int[]> NoEffect = new Dictionary<string, int[]>();
+        private const int PreloadTimeout = 3000;
+
+        /// <summary>
+        /// Puts the highlighted row on the car in one step, from the car as bought: what earlier previews
+        /// changed goes back (every layer they touch, see CarState.Related) and the row's effect goes on,
+        /// in the same frame, once the row's parts have streamed in. Nothing is taken off first and put
+        /// back after, so a part that stays is never fitted again.
+        /// </summary>
         private void Preview(Row row)
         {
-            Unpreview();
-            if (row == null || row.Opens != null || row.Upgrade != null || row.Effect.Count == 0) return;
-            backup = CarState.Snapshot(veh, row.Effect.Keys);
-            CarState.Apply(veh, row.Effect);
-            previewing = row;
-            foreach (var key in row.Effect.Keys)
+            CancelLoading();
+            var effect = row == null || row.Opens != null || row.Upgrade != null ? NoEffect : row.Effect;
+            var noted = new Dictionary<string, int[]>();
+            if (backup != null) foreach (var pair in backup) noted[pair.Key] = pair.Value;
+            foreach (var key in CarState.Related(effect.Keys))
+                if (!noted.ContainsKey(key)) noted[key] = CarState.Read(veh, key);
+            var state = new Dictionary<string, int[]>(noted);
+            foreach (var pair in effect) state[pair.Key] = pair.Value;
+            ReleasePreloadMods(veh);
+            if (CarState.Preload(veh, CarState.Changes(veh, state)))
             {
-                if (key.StartsWith("n") || key == "xe" || key == "t22") SetVehicleLights(veh, 2); // see lights and neons
-                if (key == "m14") StartVehicleHorn(veh, HornTime(row.Effect[key].Length > 0 ? row.Effect[key][0] : -1), (uint)GetHashKey("HELDDOWN"), false);
+                loadingRow = row;
+                loadingBackup = noted;
+                loadingSince = GetGameTimer();
+                return;
             }
+            Fit(row, noted, effect);
+        }
+
+        /// <summary>
+        /// What was noted goes back first, except what the row sets itself (so a part the row replaces is
+        /// never fitted in between), then the row: a paint row's type then brings its own pearlescent over
+        /// the noted one, as their preview shows it.
+        /// </summary>
+        private void Fit(Row row, Dictionary<string, int[]> noted, Dictionary<string, int[]> effect)
+        {
+            var restore = new Dictionary<string, int[]>();
+            foreach (var pair in noted) if (!effect.ContainsKey(pair.Key)) restore[pair.Key] = pair.Value;
+            CarState.Apply(veh, CarState.Changes(veh, restore));
+            if (effect.Count > 0) CarState.Apply(veh, effect);
+            bool on = effect.Count > 0;
+            backup = on ? noted : null;
+            previewing = on ? row : null;
+            bool lights = false;
+            hornAt = 0;
+            StopHorn();
+            foreach (var key in effect.Keys)
+            {
+                if (key.StartsWith("n") || key == "xe" || key == "t22") lights = true;          // see lights and neons
+                if (key == "m14") { hornAt = GetGameTimer() + 150; hornTime = HornTime(effect[key].Length > 0 ? effect[key][0] : -1); }
+            }
+            SetVehicleLights(veh, lights ? 2 : 0);
+        }
+
+        /// <summary>
+        /// The previewed horn, as theirs: START_VEHICLE_HORN for the horn's time. The car's driver is the
+        /// player, and the player's input turns a scripted horn off the next frame (no horn pressed): every
+        /// preview was cut to one frame, so nothing was heard (Joe, 2026-11-28). SET_HORN_PERMANENTLY_ON_TIME
+        /// for the same time keeps it on over the player's input (measured: a 1 s horn sounds 1.5 s with its
+        /// release, a 4.5 s one 5 s); with it alone nothing sounds. Player control off didn't help.
+        /// </summary>
+        private void StartHorn()
+        {
+            Function.Call((Hash)0x9D44FCCE98450843, veh, (float)hornTime);   // SET_HORN_PERMANENTLY_ON_TIME
+            StartVehicleHorn(veh, hornTime, (uint)GetHashKey("HELDDOWN"), false);
+            hornStarted = GetGameTimer();
+            hornUntil = hornStarted + hornTime;
+        }
+
+        // The first horn of a visit went quiet after one frame, every time (its sound not loaded yet, it seems;
+        // the same horn played in full when highlighted again: recorded 2026-11-29). A horn that has gone quiet
+        // early is started once more.
+        private int hornStarted;
+        private bool hornRetried;
+
+        /// <summary>A horn still sounding stops when the highlight moves on (theirs starts the next one).</summary>
+        private void StopHorn()
+        {
+            if (hornUntil == 0) return;
+            if (GetGameTimer() < hornUntil && veh != 0 && DoesEntityExist(veh))
+            {
+                Function.Call((Hash)0x9D44FCCE98450843, veh, 0f);
+            }
+            hornUntil = 0;
+        }
+
+        private void CancelLoading()
+        {
+            loadingRow = null;
+            loadingBackup = null;
+        }
+
+        /// <summary>Every frame: fits a preview once its parts have loaded, and sounds a previewed horn.</summary>
+        private void UpdatePreview()
+        {
+            if (loadingBackup != null && (HasPreloadModsFinished(veh) || GetGameTimer() - loadingSince > PreloadTimeout))
+            {
+                var row = loadingRow;
+                var effect = row == null || row.Opens != null || row.Upgrade != null ? NoEffect : row.Effect;
+                var noted = loadingBackup;
+                CancelLoading();
+                Fit(row, noted, effect);
+            }
+            if (hornAt != 0 && GetGameTimer() >= hornAt)
+            {
+                hornAt = 0;
+                hornRetried = false;
+                StartHorn();
+            }
+            int since = GetGameTimer() - hornStarted;
+            if (hornUntil != 0 && !hornRetried && since > 50 && since < 500 && !IsHornActive(veh))
+            {
+                hornRetried = true;
+                StartHorn();
+            }
+            if (hornUntil != 0 && GetGameTimer() >= hornUntil) StopHorn();
         }
 
         // Their preview length per horn (carmod_shop_core's SWITCH on CARMOD_HORN_ENUM, whose ordinal is the horn
@@ -385,10 +521,15 @@ namespace CarModShop
 
         private void Unpreview()
         {
-            if (backup != null && veh != 0 && DoesEntityExist(veh)) CarState.Apply(veh, backup);
+            UnpreviewPlate();
+            CancelLoading();
+            hornAt = 0;
+            StopHorn();
+            bool exists = veh != 0 && DoesEntityExist(veh);
+            if (backup != null && exists) CarState.Apply(veh, CarState.Changes(veh, backup));
             backup = null;
             previewing = null;
-            if (veh != 0 && DoesEntityExist(veh)) SetVehicleLights(veh, 0);
+            if (exists) { SetVehicleLights(veh, 0); ReleasePreloadMods(veh); }
         }
 
         // ---- every frame ---------------------------------------------------------------------------
@@ -424,14 +565,19 @@ namespace CarModShop
                     confirming = null;
                 }
                 Preview(row);
+                PreviewPlate(row);
                 var p = current.Page;
                 pose.Set(veh, row != null && row.Pose != null ? row.Pose : p.Pose);
                 bool rowCam = row != null && row.Cam != null;
-                camera.Target(rowCam ? row.Cam : p.Cam, rowCam ? row.CamAngle : p.Angle, rowCam ? row.CamZ : p.Z, p.Radius,
+                string cam = rowCam ? row.Cam : p.Cam;
+                float angle = rowCam ? row.CamAngle : p.Angle;
+                if (IsSideExhaust(row, cam)) { cam = "MOD_CAM_SIDE_L"; angle = SideExhaustAngle; }
+                camera.Target(cam, angle, rowCam ? row.CamZ : p.Z, p.Radius,
                     new Vector3(p.LookX, p.LookY, p.LookZ), p.MinZ, p.MaxZ);
             }
             // The left mouse button drags the camera and Left Shift zooms: not the car's weapons or the
             // gameplay camera.
+            UpdatePreview();
             foreach (int c in new[] { 1, 2, 21, 24, 25, 68, 69, 70, 91, 92, 114, 257, 331 }) DisableControlAction(0, c, true);
             camera.Input(dt);
             camera.Update(veh, dt);

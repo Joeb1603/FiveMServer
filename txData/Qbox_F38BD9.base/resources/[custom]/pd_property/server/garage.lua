@@ -417,7 +417,11 @@ function Garage.streetProps(veh, reported)
         end
         props.modTurbo, props.model, props.pdBought = false, nil, {}
     end
-    props.plate = GetVehicleNumberPlateText(veh)
+    -- A car whose plate was taken off at LSC (pd_carmod, state pdNoPlate) is saved under its registration,
+    -- still without its plate (pd_carmod blanks it again when it comes out).
+    local st = Entity(veh).state
+    props.plate = st.pdNoPlate and st.pdPlate or GetVehicleNumberPlateText(veh)
+    props.pdNoPlate = st.pdNoPlate and true or nil
     return Garage.wear(veh, props, reported)
 end
 

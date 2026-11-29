@@ -29,11 +29,11 @@ AddEventHandler('pd_carmod:lua:notify', function(text)
     Carmod.notify(text, 'inform')
 end)
 
-AddEventHandler('pd_carmod:lua:buy', function(request, page, index, price)
+AddEventHandler('pd_carmod:lua:buy', function(request, page, index, price, pearl)
     CreateThread(function()
         local s = Carmod.session()
         if not s then return end
-        local ok, data = lib.callback.await('pd_carmod:buy', false, page, index, price, s.data.version)
+        local ok, data = lib.callback.await('pd_carmod:buy', false, page, index, price, s.data.version, math.tointeger(pearl) or -1)
         if ok then
             s.bought = true
             -- (A "Done. It will be on the car next time you take it out." note used to follow every purchase on
@@ -41,6 +41,23 @@ AddEventHandler('pd_carmod:lua:buy', function(request, page, index, price)
             TriggerEvent('pd_carmod:cs:result', request, true, nil, data.cash, data.bank)
         else
             TriggerEvent('pd_carmod:cs:result', request, false, data or 'That did not work.', nil, nil)
+        end
+    end)
+end)
+
+-- ---- The plate (ours: Remove Plate / Refit Plate on the Plate page, src/CarModShop/Plate.cs) ---------------
+AddEventHandler('pd_carmod:lua:plate', function(request, action)
+    CreateThread(function()
+        local s = Carmod.session()
+        if not s then return end
+        local ok, data = lib.callback.await('pd_carmod:plate', false, action)
+        if ok then
+            s.bought = true
+            -- The server set it too; ours shows it at once (the menu reads the plate back).
+            if DoesEntityExist(s.veh) then SetVehicleNumberPlateText(s.veh, data.plate) end
+            TriggerEvent('pd_carmod:cs:plateResult', request, true, nil, data.cash, data.bank)
+        else
+            TriggerEvent('pd_carmod:cs:plateResult', request, false, data or 'That did not work.', nil, nil)
         end
     end)
 end)

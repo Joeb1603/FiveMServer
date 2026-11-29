@@ -59,6 +59,7 @@
     <Compile Include="CarState.cs" />
     <Compile Include="Repair.cs" />
     <Compile Include="Services.cs" />
+    <Compile Include="Plate.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

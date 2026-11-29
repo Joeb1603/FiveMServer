@@ -206,6 +206,11 @@ local function finish(how)
         ClearPedTasks(cache.ped)
         session = nil
         cleanup()
+        -- Theirs, back to the gameplay camera: straight behind the car (SET_GAMEPLAY_CAM_RELATIVE_HEADING /
+        -- PITCH 0). Ours kept the angle from before the visit: at La Mesa it ended side-on, behind the
+        -- building's corner (recorded 2026-11-29).
+        SetGameplayCamRelativeHeading(0.0)
+        SetGameplayCamRelativePitch(0.0, 1.0)
     else
         session = nil
     end

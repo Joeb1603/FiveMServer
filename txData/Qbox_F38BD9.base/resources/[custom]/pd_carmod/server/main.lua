@@ -96,7 +96,10 @@ end
 --- The character's own saved car behind this entity, or nil (a street car, or someone else's).
 local function ownedRecord(vehicle, citizenid)
     if GetResourceState('qbx_vehicles') ~= 'started' then return nil end
-    local id = Entity(vehicle).state.vehicleid or exports.qbx_vehicles:GetVehicleIdByPlate(GetVehicleNumberPlateText(vehicle))
+    -- A car whose plate was taken off here is known by the registration it keeps (state pdPlate).
+    local st = Entity(vehicle).state
+    local plate = st.pdNoPlate and st.pdPlate or GetVehicleNumberPlateText(vehicle)
+    local id = st.vehicleid or exports.qbx_vehicles:GetVehicleIdByPlate(plate)
     if not id then return nil end
     local record = exports.qbx_vehicles:GetPlayerVehicle(id)
     if not record then return nil end
@@ -140,7 +143,9 @@ lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
     local record, vehicleId, mine = ownedRecord(vehicle, citizenid)
     if record and not mine then return false, "That's not your car. The owner has to bring it in.", 'VEH_MODEL_FAIL_PERSONAL' end
 
-    sessions[src] = { shop = shopId, kind = kind, net = netId, model = model, citizenid = citizenid, vehicleId = mine and vehicleId or nil }
+    -- plate: the registration as the car drove in (the menu's Remove Plate preview blanks it on the car).
+    sessions[src] = { shop = shopId, kind = kind, net = netId, model = model, citizenid = citizenid, vehicleId = mine and vehicleId or nil,
+        plate = GetVehicleNumberPlateText(vehicle) }
     inShop[shopId] = src
     door(shopId, 'shut')
     local cash, bank = money(src)
@@ -150,8 +155,17 @@ lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
         firstVisit = firstVisit }
 end)
 
---- page = page id, index = row index, expectedPrice = the price the menu showed.
-lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice, version)
+--- A primary paint row's effect, with the pearlescent the paint brought: their SET_VEHICLE_MOD_COLOR_1 gives a
+--- paint type its own pearlescent (Pure Gold's is 160), which the row's effect doesn't name, so the driver's
+--- client reports it from the car. Only a colour index is taken, and only for a primary paint row.
+local function withPearl(effect, pearl)
+    if effect.p1 and math.type(pearl) == 'integer' and pearl >= 0 and pearl <= 255 then effect.x0 = pearl end
+    return effect
+end
+
+--- page = page id, index = row index, expectedPrice = the price the menu showed, pearl = the car's
+--- pearlescent with the row on (see withPearl; -1 when not known).
+lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice, version, pearl)
     local s = sessions[src]
     if not s then return false, 'You are not in the shop.' end
     if version ~= Carmod.version then return false, 'The shop changed. Drive out and back in.' end
@@ -181,9 +195,9 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
     if s.vehicleId then
         local record = exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
         local props = record and record.props or {}
-        Carmod.applyToProps(props, Carmod.parseEffect(row.effect))
+        Carmod.applyToProps(props, withPearl(Carmod.parseEffect(row.effect), pearl))
         -- A car saved off the street keeps a list of what was really bought for it (Carmod.trustStreetProps).
-        if type(props.pdBought) == 'table' then Carmod.applyToProps(props.pdBought, Carmod.parseEffect(row.effect)) end
+        if type(props.pdBought) == 'table' then Carmod.applyToProps(props.pdBought, withPearl(Carmod.parseEffect(row.effect), pearl)) end
         local ok = record and pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
         if not ok then
             refund(src, account, s.kind)
@@ -192,12 +206,94 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
         end
     else
         local parts = streetParts[vehicle] or {}
-        Carmod.applyToProps(parts, Carmod.parseEffect(row.effect))
+        Carmod.applyToProps(parts, withPearl(Carmod.parseEffect(row.effect), pearl))
         streetParts[vehicle] = parts
     end
     busy[src] = nil
     local cash, bank = money(src)
     return true, { account = account, cash = cash, bank = bank, saved = s.vehicleId ~= nil }
+end)
+
+-- ---- The plate (ours, Joe's ask 2026-11-28: not in Online) -------------------------------------------------
+-- "Remove Plate" ($500) leaves the plate blank: GTA can't hide the plate itself. The car's registration stays
+-- what identifies it: player_vehicles.plate and the saved props' plate are untouched, the saved props carry
+-- pdNoPlate, and the car carries the replicated state pdNoPlate (a street car also pdPlate, its registration).
+-- Whichever client owns a car with pdNoPlate keeps its plate blank (client/plate.lua), so it stays blank when a
+-- garage dresses the car with its props or control moves. "Refit Plate" (free) puts the registration back.
+local PLATE_REMOVE_PRICE = 500
+local BLANK_PLATE = '        '
+
+local function blank(text) return type(text) ~= 'string' or text:gsub('%s', '') == '' end
+
+lib.callback.register('pd_carmod:plate', function(src, action)
+    local s = sessions[src]
+    if not s then return false, 'You are not in the shop.' end
+    if s.kind ~= 'lsc' then return false, 'That is not sold here.' end
+    if action ~= 'remove' and action ~= 'refit' then return false, 'That is not sold here.' end
+    local now = GetGameTimer()
+    if busy[src] or (lastBuy[src] and now - lastBuy[src] < BUY_COOLDOWN_MS) then return false, 'Slow down.' end
+    local vehicle = NetworkGetEntityFromNetworkId(s.net)
+    if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= GetPlayerPed(src) then
+        return false, 'Your car is gone.'
+    end
+    local st = Entity(vehicle).state
+    local off = st.pdNoPlate == true
+    if action == 'remove' and off then return false, 'There is no plate on it.' end
+    if action == 'refit' and not off then return false, 'It already has its plate.' end
+    lastBuy[src], busy[src] = now, true
+
+    local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
+    if s.vehicleId and not record then busy[src] = nil return false, 'The garage could not record the work.' end
+    local registration = record and record.plate or st.pdPlate
+    if blank(registration) then registration = s.plate end
+    if action == 'refit' and blank(registration) then busy[src] = nil return false, 'There is no plate to refit.' end
+
+    local paid = { cash = 0, bank = 0 }
+    if action == 'remove' then
+        local why
+        paid, why = pay(src, PLATE_REMOVE_PRICE, s.kind)
+        if not paid then busy[src] = nil return false, why end
+    end
+    if record then
+        local props = record.props or {}
+        props.pdNoPlate = action == 'remove' or nil
+        local ok = pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
+        if not ok then
+            refund(src, paid, s.kind)
+            busy[src] = nil
+            return false, 'The garage could not record the work. You were not charged.'
+        end
+    end
+    local plate = action == 'remove' and BLANK_PLATE or registration
+    if action == 'remove' then
+        st:set('pdPlate', registration, true)
+        st:set('pdNoPlate', true, true)
+    else
+        st:set('pdNoPlate', nil, true)
+        st:set('pdPlate', nil, true)
+    end
+    SetVehicleNumberPlateText(vehicle, plate)
+    busy[src] = nil
+    local cash, bank = money(src)
+    return true, { plate = plate, cash = cash, bank = bank }
+end)
+
+-- A saved car whose plate was taken off comes out of a garage without it: the state goes on as the car gets
+-- its vehicleid (pd_property, qbx), and its owner's client blanks the plate.
+AddStateBagChangeHandler('vehicleid', '', function(bagName, _, value)
+    if type(value) ~= 'number' then return end
+    local entity = GetEntityFromStateBagName(bagName)
+    if entity == 0 then return end
+    CreateThread(function()
+        local row = MySQL.single.await('SELECT plate, mods FROM player_vehicles WHERE id = ?', { value })
+        if not row or not DoesEntityExist(entity) then return end
+        local ok, props = pcall(json.decode, row.mods or '{}')
+        if ok and type(props) == 'table' and props.pdNoPlate then
+            Entity(entity).state:set('pdPlate', row.plate, true)
+            Entity(entity).state:set('pdNoPlate', true, true)
+            SetVehicleNumberPlateText(entity, BLANK_PLATE)
+        end
+    end)
 end)
 
 -- ---- Benny's upgrade (their PROCCESS_SUPERMOD_VEHICLE_UPGRADE) ------------------------------------------
@@ -233,13 +329,16 @@ lib.callback.register('pd_carmod:upgrade', function(src, page, index, expectedPr
     -- fields their copy rules read are used, and its performance parts only as far as they were bought here.
     local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
     local old = record and record.props or Carmod.trustStreetProps(reported, streetParts[vehicle])
-    old.plate = GetVehicleNumberPlateText(vehicle)
+    -- A car whose plate was taken off (the plate section below) keeps its registration and stays without it.
+    local noPlate = Entity(vehicle).state.pdNoPlate == true
+    old.plate = noPlate and Entity(vehicle).state.pdPlate or GetVehicleNumberPlateText(vehicle)
     local props = Carmod.convertProps(old, s.model, row.upgrade)
     if not props then
         busy[src] = nil
         return false, 'That is not sold for this car.'
     end
     if type(old.pdBought) == 'table' then props.pdBought = old.pdBought end
+    props.pdNoPlate = noPlate or nil
 
     local account, why = pay(src, row.price, s.kind)
     if not account then

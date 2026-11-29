@@ -35,6 +35,7 @@ client_scripts {
     'client/shops.lua',
     'client/mechanic.lua',
     'client/doors.lua',
+    'client/plate.lua', -- a plate taken off at LSC stays off on whichever client owns the car
     'CarModShop.net.dll', -- the menu, previews and camera (C#, source in src/CarModShop)
 }
 
