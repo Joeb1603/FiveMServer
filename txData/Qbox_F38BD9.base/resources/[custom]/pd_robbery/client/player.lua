@@ -314,6 +314,24 @@ local function atSpot(pos, spot)
     return math.abs(pos.x - spot.x) <= 0.6 and math.abs(pos.y - spot.y) <= 0.6 and math.abs(pos.z - spot.z) <= 1.2
 end
 
+--- Ours (Joe, 2026-11-29: "a little blue floating arrow above the bag just to show it can be picked up"): Online's
+--- bag only has the pickup glow. The arrow is the one their scripts float over an object to fetch
+--- (DRAW_MARKER_ABOVE_BOUNTY_TARGET in am_treasurehunt.sch: MARKER_ARROW turned to point down, bobbing, facing the
+--- camera), at a bag's size, in the HUD's blue, a little over the top of the bag. Their alpha (100) over a shop's
+--- brown counter read as a muddy yellow: it is drawn at 200.
+local ARROW_SIZE, ARROW_ABOVE, ARROW_ALPHA = 0.3, 0.35, 200
+local ARROW_R, ARROW_G, ARROW_B = 93, 182, 229     -- HUD_COLOUR_BLUE (what GetHudColour(9) answers in the dev bridge)
+
+local function bagArrow(post, state)
+    if state.bag ~= 'ready' or state.state == 'emptying' then return end
+    local bag = Rob.prop(post, 'bag')
+    if not bag or not IsEntityVisible(bag) then return end
+    local c = GetEntityCoords(bag)
+    local _, top = GetModelDimensions(GetEntityModel(bag))
+    DrawMarker(2, c.x, c.y, c.z + top.z + ARROW_ABOVE, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, ARROW_SIZE, ARROW_SIZE, ARROW_SIZE,
+        ARROW_R, ARROW_G, ARROW_B, ARROW_ALPHA, true, true, 2, false, nil, nil, false)
+end
+
 local function prompts(post, state, ped, pos)
     if busy then return end
     -- Ours: every other till of the shop, by hand, any time during the hold-up (client/tills.lua finds them).
@@ -443,6 +461,7 @@ CreateThread(function()
                     if Rob.frame[i](ctx) then handled = true end
                 end
             end
+            bagArrow(post, state)       -- every frame, whatever prompt is up
             if not handled then prompts(post, state, ped, pos) end
 
             -- As theirs: the stars don't fade while the robber is still standing in the store.

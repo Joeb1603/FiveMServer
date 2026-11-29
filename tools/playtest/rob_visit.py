@@ -176,6 +176,12 @@ def main():
               "if b == 0 then return false end local c = GetEntityCoords(b) return { c.x, c.y }")
     if bag:
         bag = [bag[k] for k in sorted(bag, key=int)] if isinstance(bag, dict) else bag
+        # The player looks over at it first (the camera turned to it, as the right stick would).
+        lua(f"local p = PlayerPedId() local a = GetEntityCoords(p) "
+            f"SetGameplayCamRelativeHeading(((GetHeadingFromVector_2d({bag[0]} - a.x, {bag[1]} - a.y) - GetEntityHeading(p) + 540.0) % 360.0) - 180.0) "
+            "SetGameplayCamRelativePitch(-25.0, 1.0) return true")
+        mark("look at the bag")
+        time.sleep(2.5)
         mark(f"walk to the bag {bag[0]:.2f},{bag[1]:.2f}")
         walk([(bag[0], bag[1])])
         mark("E (take)")
