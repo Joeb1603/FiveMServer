@@ -375,6 +375,9 @@ namespace TattooShop
                     int row = selection >= 0 && selection < zones.Count ? zones[selection].Row : 0;
                     if (leftZone || showing != null) Show(null, row);   // back from a tattoo: the clone wears what is worn
                     else camera.Zone(ZoneOf(row));
+                    // Ours: out of a zone the camera comes back to the front (Joe, 2026-11-28: turned to the head's side
+                    // or round by the player, it stayed turned after leaving it).
+                    if (leftZone) camera.Face("front");
                     if (leftZone) foreach (var z in zones) Refresh(z);
                 }
             }

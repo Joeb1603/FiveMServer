@@ -31,6 +31,7 @@ PD.testFeatures = {
             'Aim at the clerk: he fills a bag from the till. Shouting into your mic or a shot near him hurries him up.',
             'When his hands go up, E by the bag takes the cash. 2 stars, more for stores robbed in a row.',
             'Kill him or scare him off before the bag has anything in it, then go behind the counter: E at the till empties it by hand.',
+            'Any other till in the shop (the 24/7s and clothes shops have two or three): go behind it during the hold-up, E empties it by hand and its drawer springs open.',
             'Stop aiming and a clerk with a hidden gun draws it and fights. There is nothing to do about that but keep him covered.',
             'The store is shut for 10 minutes afterwards; Tools > Reset robbery cooldowns reopens everything.',
         },
@@ -41,7 +42,7 @@ PD.testFeatures = {
         tp = vec4(320.9, 180.3, 103.59, 110.0),
         extraTp = { { label = 'Alamo Tattoo Studio, Sandy Shores', coords = vec4(1864.4, 3747.77, 33.04, 27.6) } },
         steps = {
-            'Like a 24/7: aim at the artist and he goes to the till and fills a bag. Hands up, E by the bag takes the cash.',
+            'Like a 24/7: aim at the artist and he walks to the till, opens it and fills a bag (the store clerk\'s own scene). Hands up, E by the bag takes the cash.',
             'He may have a gun (a 24/7 clerk\'s chance): stop aiming and he draws it.',
             'While it is going on (and until everyone has left), the parlour does not serve.',
         },

@@ -1,4 +1,5 @@
-"""Hold up every pd_robbery post and record how the clerk acts it out."""
+"""Hold up every pd_robbery post and record how the clerk acts it out, then empty every other till of the shop by
+hand (2026-11-29: the tills are found on the map, client/tills.lua) and photograph each one's drawer."""
 import json
 import math
 import sys
@@ -37,6 +38,10 @@ if ped ~= 0 and DoesEntityExist(ped) then
   r.ragdoll = IsPedRagdoll(ped) and 1 or 0
 end
 if s.bagCoords then r.bx, r.by, r.bz = s.bagCoords.x, s.bagCoords.y, s.bagCoords.z end
+r.scene2 = g and g.scene2 or nil
+local t = exports.pd_robbery:devTills()
+if t and t.tills[1] then r.tills, r.mainStandIn, r.mainHidden = #t.tills, t.tills[1].main and t.tills[1].standIn, t.tills[1].hidden end
+r.open = g and g.open
 return r
 """
 
@@ -90,10 +95,65 @@ def one(pid):
     rec["take"] = drive.run(["take"])
     rec["cash"] = [cash0, drive.run(["cash"])]
     rec["wantedAfter"] = drive.run(["wanted"])
+    rec["byHand"] = by_hand(pid)
     drive.run(["wanted", "0"])
     drive.run(["unarm"])
     drive.run(["reopen", str(pid)])
+    time.sleep(2.0)
+    rec["afterReopen"] = live.lua(AFTER, timeout=15.0)
     return rec
+
+
+TILLS = "local t = exports.pd_robbery:devTills() return t and t.tills or {}"
+
+# Behind the till (half a metre on the clerk's side), E there through the dev hook, the scene, then what is left.
+GRAB = """
+local i = %d
+local t = exports.pd_robbery:devTills().tills[i]
+local post = exports.pd_robbery:devTills().post
+local h = math.rad(t.heading)
+local ped = PlayerPedId()
+local x, y = t.origin.x + 0.5 * math.sin(h), t.origin.y - 0.5 * math.cos(h)
+SetEntityCoords(ped, x, y, t.origin.z, false, false, false, false)
+Wait(800)
+local ok = exports.pd_robbery:devTill(i)
+Wait(7500)
+local g = GlobalState['pdRob:' .. post]
+local after = exports.pd_robbery:devTills().tills[i]
+return { ok = ok, state = g.tills and g.tills[t.key], open = g.open and g.open[t.key], standIn = after.standIn, hidden = after.hidden }
+"""
+
+# Nothing of a robbery left once the shop has reopened: no scene till, every map till shown.
+AFTER = """
+local t = exports.pd_robbery:devTills()
+local left = 0
+for _, x in ipairs(t and t.tills or {}) do if x.standIn or x.hidden then left = left + 1 end end
+return { leftovers = left }
+"""
+
+
+def by_hand(pid):
+    out = []
+    tills = live.lua(TILLS, timeout=15.0) or []
+    if isinstance(tills, dict):
+        tills = [tills[k] for k in sorted(tills, key=int)]
+    for i, till in enumerate(tills, start=1):
+        if till.get("main"):
+            continue
+        cash0 = drive.run(["cash"])
+        r = live.lua(GRAB % i, timeout=25.0)
+        r["key"] = till["key"]
+        r["cash"] = [cash0, drive.run(["cash"])]
+        o = till["origin"]
+        try:
+            live.lua(f"OFF=nil X={o['x']} Y={o['y']} Z={o['z'] + 0.1} HEIGHT=1.0\n" + (ROOT / "tools/fivem/snippets/topcam.lua").read_text(), timeout=10.0)
+            time.sleep(1.5)
+            live.screenshot().save(OUT / f"post{pid:02d}_till{i}.jpg", quality=80)
+            live.lua("OFF=true\n" + (ROOT / "tools/fivem/snippets/topcam.lua").read_text(), timeout=10.0)
+        except Exception as e:  # noqa: BLE001
+            r["shotErr"] = str(e)
+        out.append(r)
+    return out
 
 
 def main():

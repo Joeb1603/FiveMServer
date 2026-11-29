@@ -164,3 +164,13 @@ Joe's notes, and what was changed for each:
 - **"Don't show the prompt to buy weapons if it's not possible."** `pd_guns` and `pd_clothing` hide their "press E" prompt while the clerk isn't serving (new client export `servingAt`). Checked by photo at a gun shop before and during a hold-up.
 - **"While searching, the weapon is still in the hand."** It is put away for the search and taken out again after. Checked.
 - Also: three natives FiveM only has by hash (`0xB45EFF719D8427A6`, `0x0032A6DBA562C518`, `0x4669B3ED80F24B4E`); a shot that kills the clerk is still reported (the claim used to be dropped because he was already dead). Both refusal tests still pass (19 and 21).
+
+## The shops play-test (2026-11-29)
+
+Joe's list (ROADMAP.md section 3, "Shops"), and what was done for each (details in `CLAUDE.md`):
+
+- **"The person emptying the till isn't always in the right spot ... no opening the till, and the till doesn't actually open."** Every shop with a till now plays Rockstar's own till scene on the till the map has there (the clothes shops, Ammu-Nations, tattoo parlours, barbers, the salon, the mask stall; the Ponsonbys get a till on the desk, Joe's choice), with a second scene for the till where its counter isn't at a store's height. The drawer opens and stays open.
+- **"He sprinted to the till, a walk would be better."** Rockstar's shop staff walk (`PEDMOVEBLENDRATIO_WALK`, their own walk), round the counter on the navmesh: 1.5-1.7 m/s, was 2.1-2.8.
+- **"Most the registers still can't be manually robbed."** The tills are found on the map in each shop's region (pd_core's `shared/regions.lua`), every one robbable by hand during a hold-up; the hand-made second-till list went. The clerk steps out of the aisle for a robber (Joe's choice). The prompt key was `INPUT_PICKUP` (LB on a pad): now their `INPUT_CONTEXT`.
+- **"When robbing a till yourself, should it not open?"** It springs open as the hands reach it.
+- Checked: `tools/playtest/rob_sweep.py` over all 59 posts, and recorded visits as a player (`tools/playtest/rob_visit.py`) at a 24/7, a clothes shop, the Ponsonbys, the mask stall, an Ammu-Nation, two tattoo parlours' layouts, a barber and the salon.

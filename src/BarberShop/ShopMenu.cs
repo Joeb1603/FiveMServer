@@ -541,7 +541,11 @@ namespace BarberShop
                     Show(page, row);
                     if (dirty) { RefreshAll(); dirty = false; }
                 }
-                else Show(page, null);
+                else
+                {
+                    Show(page, null);
+                    if (changedPage) camera.Straighten();   // out of a list: the camera comes back round
+                }
                 camera.Zoomed(page != null && page.Def.Name != "HME_NGMP_CHEST");
             }
             else if (page != null && Tints(row)) Show(page, row);

@@ -25,7 +25,7 @@ namespace BarberShop
         private int cam;
         private Vector3 lookAt, offset;
         private float baseHeading, heading, lift, zoom;
-        private bool zoomed, dragging;
+        private bool zoomed, dragging, straightening;
         private float lastX, lastY;
 
         public bool Active => cam != 0;
@@ -61,6 +61,10 @@ namespace BarberShop
         /// <summary>Their item lists zoom in; the main page, Makeup and Chest stay wide.</summary>
         public void Zoomed(bool on) { zoomed = on; }
 
+        /// <summary>Ours: back on the first page the camera eases back to where it started (Joe, 2026-11-28: turned
+        /// round the head in a list, it stayed turned after leaving it). The stick or a drag takes over again.</summary>
+        public void Straighten() { straightening = true; }
+
         public void Turn(float degrees)
         {
             heading = Clamp(heading + degrees, baseHeading - LowerTurn, baseHeading + UpperTurn);
@@ -93,6 +97,7 @@ namespace BarberShop
                 lastX = cx;
                 lastY = cy;
             }
+            if (x != 0f || y != 0f || dragging) straightening = false;
             heading += -x * StickTurn * frames;
             lift += y * StickLift * frames;
             heading = Clamp(heading, baseHeading - LowerTurn, baseHeading + UpperTurn);
@@ -106,6 +111,13 @@ namespace BarberShop
             zoom = zoomed ? Math.Min(1f, zoom + ZoomStep * frames) : Math.Max(0f, zoom - ZoomStep * frames);
             float fov = zoom > 0f ? Fov + (ZoomFov - Fov) * (1f - (float)Math.Cos(zoom * Math.PI)) / 2f : Fov;  // their COSINE_INTERP_FLOAT
             SetCamFov(cam, fov);
+            if (straightening)
+            {
+                float k = 1f - (float)Math.Pow(0.75, frames);   // a quarter of the way a frame, as their other eases
+                heading += (baseHeading - heading) * k;
+                lift += (0f - lift) * k;
+                if (Math.Abs(heading - baseHeading) < 0.1f && Math.Abs(lift) < 0.002f) { heading = baseHeading; lift = 0f; straightening = false; }
+            }
             Place();
         }
 

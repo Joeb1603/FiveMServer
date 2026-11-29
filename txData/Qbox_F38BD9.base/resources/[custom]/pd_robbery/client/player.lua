@@ -7,7 +7,7 @@ local R = Rob.rules
 local DICT = 'mp_am_hold_up'
 local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
 local ACT_RANGE = 15.0          -- how near the clerk's post the player has to be for any of this
-local E = 38                    -- INPUT_CONTEXT
+local E = 51                    -- INPUT_CONTEXT, as theirs (38 is INPUT_PICKUP: LB on a pad, so a pad could take nothing)
 local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY, AF_ADDITIVE, AF_USE_KINEMATIC_PHYSICS = 1, 16, 32, 256, 262144
 
 -- Things in the hand that don't make a hold-up (their list).
@@ -154,29 +154,62 @@ end
 
 -- ---- the till, by hand --------------------------------------------------------------------------------------
 
---- which = 2: the store's second register (ours), else the post's till.
-local function grabTill(post, which)
-    local second = which == 2
+--- The scene till for a till opened by hand: the one standing in already (the clerk's scene made it), else a
+--- new one, told to the server so it goes when the shop reopens. Returns it once this client controls it.
+local function standInFor(post, till, key)
+    local entity = Rob.standIn(till)
+    local deadline = GetGameTimer() + 1500
+    if not entity then
+        repeat
+            entity = Rob.makeStandIn(till)
+            if not entity then Wait(0) end
+        until entity or GetGameTimer() > deadline
+        if not entity then return nil end
+        TriggerServerEvent('pd_robbery:server:tillProp', post.id, key, NetworkGetNetworkIdFromEntity(entity))
+        return entity
+    end
+    while not NetworkHasControlOfEntity(entity) and GetGameTimer() < deadline do
+        NetworkRequestControlOfEntity(entity)
+        Wait(0)
+    end
+    return NetworkHasControlOfEntity(entity) and entity or nil
+end
+
+--- Empties a till by hand. `till`: one of Rob.tills(post); nil or the clerk's: the post's own till (only once
+--- he can't), else any other till of the shop during a hold-up (ours).
+local function grabTill(post, till)
     if busy then return end
     busy = true
     CreateThread(function()
-        if not lib.callback.await(second and 'pd_robbery:till2Start' or 'pd_robbery:tillStart', false, post.id) then
+        local main = not till or till.main
+        local state = Rob.state(post)
+        local openKey = main and 'main' or till.key
+        local wasOpen = (state.open or {})[openKey]
+        local key
+        if main then
+            key = lib.callback.await('pd_robbery:tillStart', false, post.id)
+        else
+            key = lib.callback.await('pd_robbery:tillsStart', false, post.id, till.pos.x, till.pos.y, till.pos.z)
+        end
+        if not key then
             busy = false
             return
         end
         local ped = cache.ped
         RequestAnimDict(TILL_DICT)
+        RequestAnimDict(DICT)
         local deadline = GetGameTimer() + 3000
-        while not HasAnimDictLoaded(TILL_DICT) and GetGameTimer() < deadline do Wait(0) end
+        while not (HasAnimDictLoaded(TILL_DICT) and HasAnimDictLoaded(DICT)) and GetGameTimer() < deadline do Wait(0) end
 
         -- Their scene: stand at the till facing it, weapon away, enter / loop / exit, a hand-held camera
         -- drifting round for six seconds; money on two beats of every loop.
-        local spot = second and Rob.till2Spot(post) or Rob.tillSpot(post, true)
-        local till = second and post.till2 or post.till
+        till = till or Rob.mainTill(post)
+        local spot = main and Rob.tillSpot(post, true) or Rob.behind(till.at, till.heading)
+        local at = till and till.at or post.till
         local weapon = GetSelectedPedWeapon(ped)
         SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
         SetEntityCoords(ped, spot.x, spot.y, GetEntityCoords(ped).z - 1.0, false, false, false, false)
-        SetEntityHeading(ped, GetHeadingFromVector_2d(till.x - spot.x, till.y - spot.y))
+        SetEntityHeading(ped, GetHeadingFromVector_2d(at.x - spot.x, at.y - spot.y))
         local sequence = OpenSequenceTask()
         TaskPlayAnim(0, TILL_DICT, 'enter', 8.0, -8.0, 4000, AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
         TaskPlayAnim(0, TILL_DICT, 'loop', 8.0, -8.0, 4000, AF_LOOPING | AF_USE_KINEMATIC_PHYSICS, 0.0, false, false, false)
@@ -186,13 +219,45 @@ local function grabTill(post, which)
         ClearSequenceTask(sequence)
         SetPedUsingActionMode(ped, false, -1, 0)
 
+        -- Ours (Joe, 2026-11-28: "when robbing a till yourself, should it not open?"): theirs leaves the till as
+        -- the clerk's scene left it, shut if he never got to it. The till springs open as the hand reaches it:
+        -- their scene till stands in for the map's and their till anim pops its drawer, from the middle of the
+        -- player's reach (their enter, 0.87 s). A drawer already open (the clerk got that far) stays as it is.
+        if till and not wasOpen then
+            CreateThread(function()
+                local entity = standInFor(post, till, openKey)
+                if not entity then return end
+                local reachBy = GetGameTimer() + 2000
+                while GetGameTimer() < reachBy and not IsEntityDead(ped) do
+                    if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then break end
+                    if IsEntityPlayingAnim(ped, TILL_DICT, 'enter', 3) and GetEntityAnimCurrentTime(ped, TILL_DICT, 'enter') >= 0.35 then break end
+                    Wait(0)
+                end
+                Rob.openDrawer(till, entity)
+            end)
+        end
+
+        -- Their camera points are 3 m in front of the player: at the mask stall (emptied from the front) that is
+        -- inside the stall, and the shot went dark (2026-11-29). A point with something between it and the
+        -- player comes in to 0.3 m short of it.
+        local function clear(x, y, z)
+            local from = GetOffsetFromEntityInWorldCoords(ped, 0.0, 0.0, 0.6)
+            local to = GetOffsetFromEntityInWorldCoords(ped, x, y, z)
+            local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ped, 7)
+            local _, hit, stop = GetShapeTestResult(ray)
+            if hit ~= 1 then return x, y, z end
+            local k = math.max(0.25, (#(stop - from) - 0.3) / #(to - from))
+            return x * k, y * k, 0.6 + (z - 0.6) * k
+        end
         local camFrom = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
-        AttachCamToEntity(camFrom, ped, -0.1878, 3.0635, 0.68, true)
+        local fx, fy, fz = clear(-0.1878, 3.0635, 0.68)
+        AttachCamToEntity(camFrom, ped, fx, fy, fz, true)
         PointCamAtEntity(camFrom, ped, -0.0129, 0.0927, 0.3008, true)
         SetCamFov(camFrom, 35.0)
         ShakeCam(camFrom, 'HAND_SHAKE', 0.1)
         local camTo = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
-        AttachCamToEntity(camTo, ped, -1.0346, 2.9183, 0.68, true)
+        local tx, ty, tz = clear(-1.0346, 2.9183, 0.68)
+        AttachCamToEntity(camTo, ped, tx, ty, tz, true)
         PointCamAtEntity(camTo, ped, -0.0574, 0.1074, 0.3008, true)
         SetCamFov(camTo, 35.0)
         ShakeCam(camTo, 'HAND_SHAKE', 0.1)
@@ -209,7 +274,9 @@ local function grabTill(post, which)
                 if beat and not inBeat and not grabbing then
                     grabbing = true
                     CreateThread(function()
-                        local amount = lib.callback.await(second and 'pd_robbery:till2Grab' or 'pd_robbery:tillGrab', false, post.id)
+                        local amount
+                        if main then amount = lib.callback.await('pd_robbery:tillGrab', false, post.id)
+                        else amount = lib.callback.await('pd_robbery:tillsGrab', false, post.id, key) end
                         if amount and amount > 0 then
                             PlaySoundFrontend(-1, 'ROBBERY_MONEY_TOTAL', 'HUD_FRONTEND_CUSTOM_SOUNDSET', true)
                             lib.notify({ id = 'pd_robbery_cash', type = 'success', description = ('You grabbed $%d.'):format(amount) })
@@ -232,7 +299,8 @@ local function grabTill(post, which)
             if weapon ~= joaat('WEAPON_UNARMED') then SetCurrentPedWeapon(ped, weapon, true) end
             SetPedUsingActionMode(ped, true, -1, 0)
         end
-        TriggerServerEvent(second and 'pd_robbery:server:till2End' or 'pd_robbery:server:tillEnd', post.id)
+        if main then TriggerServerEvent('pd_robbery:server:tillEnd', post.id)
+        else TriggerServerEvent('pd_robbery:server:tillsEnd', post.id, key) end
         RemoveAnimDict(TILL_DICT)
         busy = false
     end)
@@ -240,15 +308,25 @@ end
 
 -- ---- every frame near a clerk -------------------------------------------------------------------------------
 
+--- Is the player standing where a till is emptied from (their IS_ENTITY_AT_COORD with <<0.5, 0.5, 1.0>>; ours a
+--- little wider across)?
+local function atSpot(pos, spot)
+    return math.abs(pos.x - spot.x) <= 0.6 and math.abs(pos.y - spot.y) <= 0.6 and math.abs(pos.z - spot.z) <= 1.2
+end
+
 local function prompts(post, state, ped, pos)
     if busy then return end
-    -- Ours: the store's second register, by hand, any time during the hold-up.
-    if state.till2 == 'full' and post.till2 then
-        local spot2 = Rob.till2Spot(post)
-        if math.abs(pos.x - spot2.x) <= 0.6 and math.abs(pos.y - spot2.y) <= 0.6 and math.abs(pos.z - spot2.z) <= 1.2 then
-            help('FHU_MANR')
-            if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post, 2) end
-            return
+    -- Ours: every other till of the shop, by hand, any time during the hold-up (client/tills.lua finds them).
+    if state.state ~= 'idle' and state.state ~= 'wary' then
+        local taken = state.tills or {}
+        local count = 0
+        for _ in pairs(taken) do count = count + 1 end
+        for _, till in ipairs(Rob.tills(post)) do
+            if not till.main and not taken[till.key] and count < Rob.MAX_TILLS and atSpot(pos, Rob.behind(till.at, till.heading)) then
+                help('FHU_MANR')
+                if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post, till) end
+                return
+            end
         end
     end
     -- The bag on the counter.
@@ -264,9 +342,9 @@ local function prompts(post, state, ped, pos)
     -- The till, when the clerk can't empty it any more.
     if state.till == 'full' and (state.state == 'dead' or state.state == 'flee') then
         local spot = Rob.tillSpot(post, true)
-        if math.abs(pos.x - spot.x) <= 0.6 and math.abs(pos.y - spot.y) <= 0.6 and math.abs(pos.z - spot.z) <= 1.2 then
+        if atSpot(pos, spot) then
             help('FHU_MANR')
-            if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post) end
+            if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post, Rob.mainTill(post)) end
         elseif Rob.inMainRoom(post, ped) then
             helpOnce('FHU_HELPM')   -- "The store clerk is no longer able to empty the register..."
         end
@@ -392,10 +470,10 @@ exports('devTake', function()
     local post = Rob.near()
     return post and lib.callback.await('pd_robbery:takeBag', false, post.id) or false
 end)
-exports('devTill', function()
+exports('devTill', function(index)
     local post = Rob.near()
     if not post then return false end
-    grabTill(post)
+    grabTill(post, index and Rob.tills(post)[index] or Rob.mainTill(post))
     return true
 end)
 exports('devTillSpot', function()

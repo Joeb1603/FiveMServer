@@ -32,10 +32,12 @@ local function publish(post)
         rate = post.rate,           -- speed of the till scene
         bag = post.bag,             -- nil | 'ready' (on the counter) | 'taken'
         till = post.till,           -- nil | 'full' (can be emptied by hand) | 'busy' | 'empty'
-        till2 = post.rob and post.rob.till2,   -- ours: the second register, the same values
+        tills = post.rob and post.tills,      -- ours: the shop's other tills, key -> 'busy' | 'empty' (none yet: full)
+        open = post.open,           -- tills whose drawer is open: key (the clerk's: 'main') -> true
         cue = post.cue,             -- counters that go up when he should say something (see server/robbery.lua)
         arms = post.arms,           -- what he fights with: { weapon, accuracy }
         scene = post.scene,         -- network id of the till scene, so any client can follow it
+        scene2 = post.scene2,       -- the till's own scene, where its counter isn't at a store's height
     }
 end
 Clerks.publish = publish

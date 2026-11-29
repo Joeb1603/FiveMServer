@@ -61,18 +61,17 @@ local function begin(post, src)
     local now = GetGameTimer()
     local factor = R[post.def.kind .. 'Cash'] or 1.0    -- clothes shops hold less than a store, gun shops more
     -- A till that was emptied a moment ago has not filled up again yet (the bag and the first till by hand
-    -- share one register; the second register fills up on its own clock).
+    -- share one register; every other till fills up on its own clock, post.tillTaken).
     local refill = post.takenAt and math.min(1.0, (now - post.takenAt) / R.cooldownMs) or 1.0
-    local refill2 = post.taken2At and math.min(1.0, (now - post.taken2At) / R.cooldownMs) or 1.0
     local rob = {
-        startedAt = now, by = src, factor = factor, refill = refill, refill2 = refill2,
+        startedAt = now, by = src, factor = factor, refill = refill,
         cash = math.floor(math.random(R.cashMin, R.cashMax) * factor * refill),   -- what the till holds
         phase = 0.0, shout = 0.0, fill = 0.0,
         aim = {},       -- src -> time of their last "aiming at him" report
         wanted = {},    -- src -> what each player who took part has had from the police: { streak, stars }
         grabs = 0,      -- handfuls taken from the till by hand
-        -- ours: the store's second register, by hand, any time during the hold-up (server/till2.lua)
-        till2 = post.def.till2 and 'full' or nil, grabs2 = 0,
+        -- ours: the shop's other tills, by hand, any time during the hold-up: key -> { state, by, grabs, last }
+        tills = {}, tillCount = 0,
     }
     post.rob = rob
     Clerks.cooldown(post)
@@ -230,9 +229,13 @@ end
 function Clerks.onReopen(post)
     deleteProp(post, 'bag')
     deleteProp(post, 'till')
+    for _, net in pairs(post.props and post.props.tills or {}) do
+        local entity = NetworkGetEntityFromNetworkId(net)
+        if entity ~= 0 and DoesEntityExist(entity) then DeleteEntity(entity) end
+    end
     post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.cue, post.arms = nil, nil, nil, nil, nil, nil
-    post.scene = nil
+    post.scene, post.scene2, post.open, post.tills = nil, nil, nil, nil
 end
 
 AddEventHandler('pd_robbery:server:clerkDied', function(id, was)
@@ -337,8 +340,9 @@ RegisterNetEvent('pd_robbery:server:claim', function(id, kind, arg)
 end)
 
 --- The client simulating the clerk made the bag and the till drawer for the scene: remember them, so they
---- can be cleared away when the bag is taken or the store reopens.
-RegisterNetEvent('pd_robbery:server:props', function(id, bagNet, tillNet, scene)
+--- can be cleared away when the bag is taken or the store reopens. `scene2`: the till's own scene where its
+--- counter isn't at a store's height; `plain`: no scene (no till on the map), he has reached the till.
+RegisterNetEvent('pd_robbery:server:props', function(id, bagNet, tillNet, scene, scene2, plain)
     local src = source
     local post = Clerks.posts[tonumber(id) or 0]
     if not post or post.state == 'idle' or limited(src, 'props') or not robber(src, post, 60.0) then return end
@@ -353,8 +357,11 @@ RegisterNetEvent('pd_robbery:server:props', function(id, bagNet, tillNet, scene)
         end
     end
     if post.bag == 'taken' then deleteProp(post, 'bag') end
+    -- The scene (or the plain loop) has started: his clock starts (see tickPost).
+    if post.state == 'emptying' and post.rob and (type(scene) == 'number' or plain == true) then post.rob.atTill = true end
     if type(scene) == 'number' and post.state == 'emptying' and post.scene ~= scene then
         post.scene = scene
+        post.scene2 = type(scene2) == 'number' and scene2 or nil
         Clerks.publish(post)
     end
 end)
@@ -425,26 +432,26 @@ local function tickPost(post, now, dt)
     if not rob then return end
     alarmChecks(post, now)
     if post.state == 'emptying' then
-        -- Ours: in shops without their scene he first walks to the till (the salon's hairdresser about 5 s to the
-        -- reception desk); the clock starts once the server sees him there, or after TILL_WALK_MAX_MS whatever
-        -- the clients do, so a till far from the clerk doesn't run out while he is still on his way.
+        -- Ours: outside the stores he first walks to the till (the salon's hairdresser about 5 s to the reception
+        -- desk); the clock starts when the client running him starts the scene there (or the plain loop where
+        -- the map has no till), or after TILL_WALK_MAX_MS whatever the clients do, so a till far from the clerk
+        -- doesn't run out while he is still on his way.
         if not Rob.hasScene(post.def) and not rob.atTill then
-            local spot = Rob.tillSpot(post.def)
-            local ped = Clerks.ped(post)
-            local c = ped and GetEntityCoords(ped)
-            if (c and math.sqrt((c.x - spot.x) ^ 2 + (c.y - spot.y) ^ 2) <= 0.9)
-                or now - (post.emptyingAt or now) >= TILL_WALK_MAX_MS then
-                rob.atTill = true
-            else
-                return
-            end
+            if now - (post.emptyingAt or now) >= TILL_WALK_MAX_MS then rob.atTill = true else return end
         end
         -- Their speed rule: base plus how loud the robbers are, a bit more while he is aimed at.
         rob.shout = math.max(0.0, rob.shout - R.shoutDecay * dt / R.shoutDecayMs)
         local rate = math.max(R.rateMin, rob.shout + R.rateBase)
         if aimedAt(rob, now) then rate = rate + R.rateAimed end
         rate = math.min(R.rateMax, rate)
-        rob.phase = rob.phase + dt / (Rob.hasScene(post.def) and R.sceneMs or R.simpleEmptyMs) * rate
+        rob.phase = rob.phase + dt / ((Rob.hasScene(post.def) or post.scene) and R.sceneMs or R.simpleEmptyMs) * rate
+        -- Their scene has sprung the till's drawer open (it does between 0.45 and 0.48): emptied by hand later
+        -- it isn't opened again.
+        if post.scene and rob.phase >= Rob.DRAWER_PHASE and not (post.open and post.open.main) then
+            post.open = post.open or {}
+            post.open.main = true
+            Clerks.publish(post)
+        end
         local shown = math.floor(rate * 20 + 0.5) / 20
         if shown ~= post.rate then
             post.rate = shown
@@ -507,6 +514,8 @@ lib.callback.register('pd_robbery:tillStart', function(src, id)
     if not player or #(GetEntityCoords(ped) - post.def.till.xyz) > R.tillRange then return false end
     post.till = 'busy'
     rob.tillBy, rob.lastGrab = src, GetGameTimer()
+    post.open = post.open or {}
+    post.open.main = true       -- the robber's client springs it open as the hands go in
     Clerks.publish(post)
     wanted(src, post)
     return true
@@ -552,52 +561,108 @@ RegisterNetEvent('pd_robbery:server:tillEnd', function(id)
     if post then releaseTill(post, source) end
 end)
 
--- ---- ours: the store's second register --------------------------------------------------------------------
--- Joe, 2026-11-17: "if there are multiple tills make the second one robbable by the player". Any time during a
--- hold-up (the robbery has begun and the store hasn't reopened), the robber can empty the other register by
--- hand with the same scene and the same money as the first one by hand. Once per robbery.
+-- ---- ours: the shop's other tills ------------------------------------------------------------------------
+-- Joe, 2026-11-17: "if there are multiple tills make the second one robbable by the player"; 2026-11-28: every
+-- till. Any time during a hold-up (the robbery has begun and the shop hasn't reopened) the robber can empty any
+-- other till of the shop by hand, with the same scene and the same money as the clerk's till by hand, once per
+-- robbery and till. The clients find the tills on the map (client/tills.lua); the server takes a till where it
+-- is told it stands, inside the post's region (Rob.region) and within reach of the robber, Rob.MAX_TILLS at most.
 
-local function till2Ok(post, src)
+--- The till at `pos`, if the robber can be emptying it now: returns rob, key.
+local function otherTill(post, src, x, y, z)
     local rob = post.rob
-    if not rob or not post.def.till2 or post.state == 'idle' or post.state == 'wary' then return nil end
+    if not rob or post.state == 'idle' or post.state == 'wary' then return nil end
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)
+    if not x or not y or not z then return nil end
+    local pos = vec3(x, y, z)
+    if Rob.isMainTill(post.def, pos) or not Regions.contains(Rob.region(post.def), pos) then return nil end
     local player, ped = robber(src, post)
-    if not player or #(GetEntityCoords(ped) - post.def.till2.xyz) > R.tillRange then return nil end
-    return rob
+    if not player or #(GetEntityCoords(ped) - pos) > R.tillRange then return nil end
+    return rob, Rob.tillKey(pos)
 end
 
-lib.callback.register('pd_robbery:till2Start', function(src, id)
-    local post = Clerks.posts[tonumber(id) or 0]
-    local rob = post and till2Ok(post, src)
-    if not rob or rob.till2 ~= 'full' then return false end
-    rob.till2, rob.till2By, rob.lastGrab2 = 'busy', src, GetGameTimer()
+local function publishTills(post)
+    local rob = post.rob
+    local out = {}
+    for key, till in pairs(rob and rob.tills or {}) do out[key] = till.state end
+    post.tills = out
     Clerks.publish(post)
-    wanted(src, post)
-    return true
-end)
+end
 
-lib.callback.register('pd_robbery:till2Grab', function(src, id)
+lib.callback.register('pd_robbery:tillsStart', function(src, id, x, y, z)
     local post = Clerks.posts[tonumber(id) or 0]
-    local rob = post and till2Ok(post, src)
-    if not rob or rob.till2 ~= 'busy' or rob.till2By ~= src or rob.grabs2 >= R.tillGrabs then return false end
-    local now = GetGameTimer()
-    if now - rob.lastGrab2 < 400 then return false end
-    rob.grabs2, rob.lastGrab2 = rob.grabs2 + 1, now
-    post.taken2At = now
-    local amount = handful(rob, rob.refill2)
-    if rob.grabs2 >= R.tillGrabs then
-        rob.till2, rob.till2By = 'empty', nil
-        Clerks.publish(post)
+    local rob, key = nil, nil
+    if post then rob, key = otherTill(post, src, x, y, z) end
+    if not rob then return false end
+    local till = rob.tills[key]
+    if till and till.state ~= 'full' then return false end
+    if not till then
+        if rob.tillCount >= Rob.MAX_TILLS then return false end
+        rob.tillCount = rob.tillCount + 1
+        till = { state = 'full', grabs = 0 }
+        rob.tills[key] = till
     end
-    return pay(src, amount, 'store robbery: second till')
+    till.state, till.by, till.last = 'busy', src, GetGameTimer()
+    post.open = post.open or {}
+    post.open[key] = true
+    publishTills(post)
+    wanted(src, post)
+    return key
 end)
 
-RegisterNetEvent('pd_robbery:server:till2End', function(id)
+lib.callback.register('pd_robbery:tillsGrab', function(src, id, key)
     local post = Clerks.posts[tonumber(id) or 0]
     local rob = post and post.rob
-    if not rob or rob.till2 ~= 'busy' or rob.till2By ~= source then return end
-    rob.till2By = nil
-    rob.till2 = rob.grabs2 >= R.tillGrabs and 'empty' or 'full'
-    Clerks.publish(post)
+    local till = rob and type(key) == 'string' and rob.tills[key]
+    if not till or till.state ~= 'busy' or till.by ~= src or till.grabs >= R.tillGrabs then return false end
+    local now = GetGameTimer()
+    if now - till.last < 400 then return false end
+    local player, ped = robber(src, post)
+    local x, y, z = key:match('^(-?[%d.]+):(-?[%d.]+):(-?[%d.]+)$')
+    if not player or not x or #(GetEntityCoords(ped) - vec3(tonumber(x), tonumber(y), tonumber(z))) > R.tillRange then return false end
+    till.grabs, till.last = till.grabs + 1, now
+    -- Each till fills up again on its own clock.
+    post.tillTaken = post.tillTaken or {}
+    local taken = post.tillTaken[key]
+    local refill = taken and math.min(1.0, (now - taken) / R.cooldownMs) or 1.0
+    if till.grabs == 1 then till.refill = refill end
+    post.tillTaken[key] = now
+    local amount = handful(rob, till.refill or refill)
+    if till.grabs >= R.tillGrabs then
+        till.state, till.by = 'empty', nil
+        publishTills(post)
+    end
+    return pay(src, amount, 'store robbery: till')
+end)
+
+RegisterNetEvent('pd_robbery:server:tillsEnd', function(id, key)
+    local post = Clerks.posts[tonumber(id) or 0]
+    local rob = post and post.rob
+    local till = rob and type(key) == 'string' and rob.tills[key]
+    if not till or till.state ~= 'busy' or till.by ~= source then return end
+    till.by = nil
+    till.state = till.grabs >= R.tillGrabs and 'empty' or 'full'
+    publishTills(post)
+end)
+
+--- The robber's client made a scene till to stand in for a till it opens by hand (`key` 'main': the clerk's):
+--- remembered, so it goes when the shop reopens.
+RegisterNetEvent('pd_robbery:server:tillProp', function(id, key, net)
+    local src = source
+    local post = Clerks.posts[tonumber(id) or 0]
+    if not post or post.state == 'idle' or limited(src, 'props') or not robber(src, post, 60.0) then return end
+    local entity = type(net) == 'number' and NetworkGetEntityFromNetworkId(net) or 0
+    if entity == 0 or not DoesEntityExist(entity) or GetEntityType(entity) ~= 3
+        or GetEntityModel(entity) ~= joaat(Rob.models.till)
+        or not Regions.contains(Rob.region(post.def), GetEntityCoords(entity)) then return end
+    post.props = post.props or {}
+    if key == 'main' then
+        if post.props.till and post.props.till ~= net then deleteProp(post, 'till') end
+        post.props.till = net
+    elseif type(key) == 'string' then
+        post.props.tills = post.props.tills or {}
+        post.props.tills[key] = net
+    end
 end)
 
 AddEventHandler('playerDropped', function()

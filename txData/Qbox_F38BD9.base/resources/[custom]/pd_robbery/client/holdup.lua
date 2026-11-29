@@ -23,7 +23,6 @@ local LINES = {
 }
 
 local said = {}       -- post id -> { cue -> how many times this client has heard it raised }
-local hidden = {}     -- post id -> true while the map's own till is hidden here
 local lastState = {}  -- post id -> the state this client last saw
 
 local function loadDict(dict)
@@ -53,17 +52,30 @@ end
 
 --- The scene's cash bag or till drawer, if there is one at this post.
 function Rob.prop(post, name)
+    if name == 'till' then
+        local main = Rob.mainTill(post)
+        if main then return Rob.standIn(main) end
+    end
     local s = post.scene
     local entity = GetClosestObjectOfType(s.x, s.y, s.z, 3.0, joaat(Rob.models[name]), false, false, false)
     return entity ~= 0 and entity or nil
 end
 
---- The local handle of the post's till scene, or nil when it isn't running here.
-local function runningScene(state)
-    if not state.scene then return nil end
-    local scene = NetworkGetLocalSceneFromNetworkId(state.scene)
+--- The local handle of the post's till scene, or nil when it isn't running here. `which` = 2: the till's own
+--- scene, where the till's counter isn't at a store's height (see placement).
+local function runningScene(state, which)
+    local net = which == 2 and state.scene2 or state.scene
+    if not net then return nil end
+    local scene = NetworkGetLocalSceneFromNetworkId(net)
     if scene == -1 or not IsSynchronizedSceneRunning(scene) then return nil end
     return scene
+end
+
+local function setRate(state, rate)
+    for which = 1, 2 do
+        local scene = runningScene(state, which)
+        if scene then SetSynchronizedSceneRate(scene, rate + 0.0) end
+    end
 end
 
 local function taskActive(ped, name)
@@ -81,9 +93,14 @@ local function sceneProps(post)
     if not bagModel or not tillModel then return nil end
     local bag, till = Rob.prop(post, 'bag'), Rob.prop(post, 'till')
     if not till then
-        till = CreateObject(tillModel, post.till.x, post.till.y, post.till.z - 0.12, true, true, false)
-        SetEntityHeading(till, post.till.w)
-        FreezeEntityPosition(till, true)
+        if Rob.hasScene(post) then
+            till = CreateObject(tillModel, post.till.x, post.till.y, post.till.z - 0.12, true, true, false)
+            SetEntityHeading(till, post.till.w)
+            FreezeEntityPosition(till, true)
+        else
+            till = Rob.makeStandIn(Rob.mainTill(post))
+            if not till then return nil end
+        end
     end
     if not bag then
         bag = CreateObject(bagModel, post.bag.x, post.bag.y, post.bag.z, true, true, false)
@@ -93,6 +110,8 @@ local function sceneProps(post)
         SetEntityVisible(bag, false, false)     -- he takes it out from under the counter part way through
     end
     if not DoesEntityExist(bag) or not DoesEntityExist(till) then return nil end
+    Rob.retain(bag, post)
+    Rob.retain(till, post)
     for _, prop in ipairs({ bag, till }) do
         if not NetworkHasControlOfEntity(prop) then
             NetworkRequestControlOfEntity(prop)
@@ -103,28 +122,123 @@ local function sceneProps(post)
 end
 
 local starting = {}   -- post id -> time this client started the scene (until the server's state shows it)
+local walkStarted = {}  -- post id -> when this client sent the clerk to the till
+local scared = {}       -- post id -> the clerk was given the scared walk
+
+--- Where the clerk walks to the till (the tattoo artist, the barbers, the salon's hairdresser) he walks as Rockstar's
+--- shop staff do: TASK_GO_STRAIGHT_TO_COORD at PEDMOVEBLENDRATIO_WALK with the ped's own walk (their barber script),
+--- his face stressed. Ours before, the scared walk set (move_m/f@scared, feedback 2026-11-17: "the barber casually
+--- walked over"), went at 2.1-2.8 m/s even at a walk's blend ratio: a jog (feedback 2026-11-28: "he sprinted to the
+--- till, a walk would be better"). A shop's clerk left with that set from before is put back on his own walk.
+local WALK = 1.0
+local function scaredWalk(ped)
+    ResetPedMovementClipset(ped, 0.25)
+end
+
+--- Where their till scene goes at a post. The stores: their own spot (`post.scene`). Every other shop with a
+--- till on the map (ours, feedback 2026-11-28: the clerk "isn't always in the right spot ... the till doesn't
+--- actually open"): on the till the map has there, turned as it is, as their scene stands on their till, at the
+--- height it has over a store's floor (1 m: the clerk's feet on the floor). Where that counter is lower or higher
+--- than a store's (the clothes shops 3 cm, the salon's desk 25 cm, the mask stall's table 14 cm), the till gets a
+--- second scene of its own at its real height, run alongside. Returns the clerk's place, the till's (nil: the
+--- same) and the map till; nil where the shop has no till (the Ponsonbys' card terminal).
+local function placement(post)
+    if Rob.hasScene(post) then return post.scene end
+    local main = Rob.mainTill(post)
+    if not main then return nil end
+    local at = vec4(main.at.x, main.at.y, post.clerk.z - 0.02, main.yaw)
+    if math.abs(main.origin.z - at.z) <= 0.03 then return at, nil, main end
+    return at, vec4(main.origin.x, main.origin.y, main.origin.z, main.yaw), main
+end
+Rob.placement = placement
+
+--- Does the clerk empty a till with their scene here (a store, or a shop with a till on the map)?
+function Rob.scened(post)
+    return Rob.hasScene(post) or Rob.mainTill(post) ~= nil
+end
+
+--- Walks him to where their scene starts him (nothing to do in a store: he stands there). True once there.
+local walkMode = {}     -- post id -> 'nav' | 'straight': how the clerk is being walked to the scene
+local stall = {}        -- post id -> { pos, at }: where he last moved from, and when
+
+local function atSceneStart(ped, post, at)
+    local start = GetAnimInitialOffsetPosition(DICT, SCENE_ANIM, at.x, at.y, at.z, 0.0, 0.0, at.w, 0.0, 2)
+    local rot = GetAnimInitialOffsetRotation(DICT, SCENE_ANIM, at.x, at.y, at.z, 0.0, 0.0, at.w, 0.0, 2)
+    local pos = GetEntityCoords(ped)
+    local away = math.sqrt((pos.x - start.x) ^ 2 + (pos.y - start.y) ^ 2)
+    local started = walkStarted[post.id]
+    if away <= 0.3 then return true end     -- the scene's blend-in puts him exactly
+    if taskActive(ped, 'SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD') or taskActive(ped, 'SCRIPT_TASK_GO_STRAIGHT_TO_COORD') then
+        -- Pressed against the counter (some barbers' spot is inside its corner): as near as he gets.
+        local now, last = GetGameTimer(), stall[post.id]
+        if not last or #(pos - last.pos) > 0.05 then stall[post.id] = { pos = pos, at = now }
+        elseif now - last.at > 1000 and away <= 1.5 then return true end
+        return false
+    end
+    if not started then
+        StopAnimTask(ped, DICT, 'wary_loop', -4.0)
+        ClearPedSecondaryTask(ped)
+        TaskClearLookAt(ped)
+        SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
+        walkStarted[post.id] = GetGameTimer()
+        -- Round the counter if need be (the El Burro artist and the salon's hairdresser start in front of it): the
+        -- navmesh walk their hold-up script has for the clerk (commented out in AM_HOLD_UP.sc, as he stands there
+        -- already), sliding onto the spot and its heading at the end (ENAV_ADV_SLIDE_TO_COORD_AND_ACHIEVE_HEADING_AT_END).
+        walkMode[post.id] = 'nav'
+        TaskFollowNavMeshToCoord(ped, start.x, start.y, start.z, WALK, 20000, 0.25, 2, rot.z + 0.0)
+        return false
+    end
+    -- The navmesh walk ended short (behind some counters there is no navmesh: the walk ends at once): straight
+    -- there instead, as their shop staff walk.
+    if walkMode[post.id] == 'nav' then
+        walkMode[post.id] = 'straight'
+        TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.05)
+        return false
+    end
+    -- Both walks over: as near as the counter lets him get (the blend-in covers the rest).
+    if away <= 1.5 or GetGameTimer() - started > 12000 then return true end
+    TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.05)
+    return false
+end
 
 local function startScene(ped, post, state)
     if not loadDict(DICT) then return end
+    local at, tillAt = placement(post)
+    if not Rob.hasScene(post) and not atSceneStart(ped, post, at) then return end
     local bag, till = sceneProps(post)
     if not bag then return end
+    walkStarted[post.id], walkMode[post.id], stall[post.id] = nil, nil, nil
     StopAnimTask(ped, DICT, 'wary_loop', -4.0)
     ClearPedSecondaryTask(ped)
     TaskLookAtEntity(ped, robberPed(state), 30000, 2048, 3)
     SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
-    local s = post.scene
-    local scene = NetworkCreateSynchronisedScene(s.x, s.y, s.z, 0.0, 0.0, s.w, 2, true, false, 1.0, 0.0, 1.0)
+    local scene = NetworkCreateSynchronisedScene(at.x, at.y, at.z, 0.0, 0.0, at.w, 2, true, false, 1.0, 0.0, 1.0)
     NetworkAddPedToSynchronisedScene(ped, scene, DICT, SCENE_ANIM, 4.0, -1.5, PED_SCENE_FLAGS, RBF_PLAYER_IMPACT, 1000.0, 0)
     SetEntityDynamic(bag, true)
     NetworkAddEntityToSynchronisedScene(bag, scene, DICT, SCENE_ANIM .. '_bag', 4.0, -4.0, PROP_SCENE_FLAGS)
-    NetworkAddEntityToSynchronisedScene(till, scene, DICT, SCENE_ANIM .. '_till', 4.0, -4.0, PROP_SCENE_FLAGS)
+    local scene2
+    if tillAt then
+        scene2 = NetworkCreateSynchronisedScene(tillAt.x, tillAt.y, tillAt.z, 0.0, 0.0, tillAt.w, 2, true, false, 1.0, 0.0, 1.0)
+        NetworkAddEntityToSynchronisedScene(till, scene2, DICT, SCENE_ANIM .. '_till', 4.0, -4.0, PROP_SCENE_FLAGS)
+    else
+        NetworkAddEntityToSynchronisedScene(till, scene, DICT, SCENE_ANIM .. '_till', 4.0, -4.0, PROP_SCENE_FLAGS)
+    end
     NetworkStartSynchronisedScene(scene)
+    if scene2 then NetworkStartSynchronisedScene(scene2) end
     starting[post.id] = GetGameTimer()
-    TriggerServerEvent('pd_robbery:server:props', post.id, NetworkGetNetworkIdFromEntity(bag), NetworkGetNetworkIdFromEntity(till), scene)
+    TriggerServerEvent('pd_robbery:server:props', post.id, NetworkGetNetworkIdFromEntity(bag), NetworkGetNetworkIdFromEntity(till), scene, scene2)
 end
 
 local function stopScene(post, state)
+    -- Their drawer is out from 0.48: it stays out (stopping the scene would put the till back shut).
+    local main = Rob.mainTill(post)
+    local till = Rob.prop(post, 'till')
+    local scene = runningScene(state, state.scene2 and 2 or 1)
+    if main and till and scene and GetSynchronizedScenePhase(scene) >= Rob.DRAWER_PHASE and NetworkHasControlOfEntity(till) then
+        Rob.holdDrawer(main, till)
+    end
     if runningScene(state) then NetworkStopSynchronisedScene(state.scene) end
+    if runningScene(state, 2) then NetworkStopSynchronisedScene(state.scene2) end
     starting[post.id] = nil
     -- The bag stays where it was let go: on the counter when he was done, wherever his hand was otherwise.
     local bag = Rob.prop(post, 'bag')
@@ -147,24 +261,9 @@ end
 
 local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
 local bagMadeAt = {}    -- post id -> when this client put the bag on the counter
-local walkStarted = {}  -- post id -> when this client sent the clerk to the till
-local scared = {}       -- post id -> the clerk was given the scared walk
+local plainSent = {}    -- post id -> this client told the server he is at the till
 
---- Ours: in the shops without their scene the clerk walks to the till; with a gun on him that walk was a calm
---- stroll (feedback 2026-11-17: the barber casually walked over). He walks scared, a little faster.
-local function scaredWalk(ped, on)
-    if on then
-        local set = IsPedMale(ped) and 'move_m@scared' or 'move_f@scared'
-        RequestAnimSet(set)
-        local t = GetGameTimer() + 1000
-        while not HasAnimSetLoaded(set) and GetGameTimer() < t do Wait(0) end
-        if HasAnimSetLoaded(set) then SetPedMovementClipset(ped, set, 0.25) end
-    else
-        ResetPedMovementClipset(ped, 0.25)
-    end
-end
-
---- Emptying the till the plain way: to the till, facing it, then the same hands-in-the-drawer loop a player uses.
+--- Emptying the till the plain way (only where the map has no till: the Ponsonbys' card terminal): to the till, facing it, then the same hands-in-the-drawer loop a player uses.
 local function simpleEmptying(ped, post)
     if not loadDict(TILL_DICT) then return end
     local spot = Rob.tillSpot(post)
@@ -190,11 +289,9 @@ local function simpleEmptying(ped, post)
                 ClearPedSecondaryTask(ped)
                 TaskClearLookAt(ped)            -- the wary state's look at the robber turned him off the till
                 SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
-                scaredWalk(ped, true)
-                scared[post.id] = true
                 walkStarted[post.id] = GetGameTimer()
             end
-            TaskGoStraightToCoord(ped, spot.x, spot.y, pos.z, 1.5, 5000, post.till.w, 0.1)
+            TaskGoStraightToCoord(ped, spot.x, spot.y, pos.z, WALK, 8000, post.till.w, 0.1)
         end
         return
     end
@@ -209,6 +306,74 @@ local function simpleEmptying(ped, post)
     end
     walkStarted[post.id] = nil
     TaskPlayAnim(ped, TILL_DICT, 'loop', 4.0, -4.0, -1, AF_LOOPING, 0.0, false, false, false)
+    if not plainSent[post.id] then
+        plainSent[post.id] = true
+        TriggerServerEvent('pd_robbery:server:props', post.id, nil, nil, nil, nil, true)   -- at the till: his clock starts
+    end
+end
+
+-- ---- hands up: out of a robber's way ---------------------------------------------------------------------------
+-- Ours (Joe, 2026-11-29): in the 24/7s the second till is along the narrow aisle behind the counter, past the clerk,
+-- and a clerk standing there with his hands up blocked it. Rockstar's stores have one till, so nothing of theirs
+-- covers it. A robber who comes behind the counter to within reach of him makes him back off along the aisle,
+-- away from them, to the farthest clear spot up to 2.4 m off, and put his hands up again there facing them.
+
+local ASIDE_REACH = 1.5     -- a robber this near him, behind the counter, has him step aside
+local asideAt = {}          -- post id -> when he last stepped aside
+
+--- A player behind the counter (on the clerk's side of the till) within reach of him, if there is one.
+local function robberBehind(ped, post)
+    local c = GetEntityCoords(ped)
+    local main = Rob.mainTill(post)
+    local t, h = main and main.pos or post.till.xyz, math.rad(main and main.heading or post.till.w)
+    local fx, fy = -math.sin(h), math.cos(h)        -- the till's front: the customer's side
+    for _, player in ipairs(GetActivePlayers()) do
+        local other = GetPlayerPed(player)
+        if other ~= 0 and other ~= ped and not IsEntityDead(other) then
+            local o = GetEntityCoords(other)
+            if #(o - c) < ASIDE_REACH and (o.x - t.x) * fx + (o.y - t.y) * fy < -0.2 then return other, o end
+        end
+    end
+    return nil
+end
+
+--- Steps him out of the way of a robber behind the counter. True while he is moving (or just started to).
+local function stepAside(ped, post)
+    if taskActive(ped, 'SCRIPT_TASK_PERFORM_SEQUENCE') then return true end
+    local now = GetGameTimer()
+    if now - (asideAt[post.id] or 0) < 2000 then return false end
+    local other, o = robberBehind(ped, post)
+    if not other then return false end
+    local c = GetEntityCoords(ped)
+    -- Along the counter (the aisle runs sideways to the till), on the side away from the robber first.
+    local main = Rob.mainTill(post)
+    local h = math.rad(main and main.heading or post.till.w)
+    local rx, ry = math.cos(h), math.sin(h)
+    if (c.x - o.x) * rx + (c.y - o.y) * ry < 0 then rx, ry = -rx, -ry end
+    local to
+    for _, side in ipairs({ 1, -1 }) do
+        local dx, dy = rx * side, ry * side
+        for _, d in ipairs({ 2.4, 1.8, 1.2 }) do
+            -- at hip height: the counter is in the way, the aisle isn't
+            local x, y = c.x + dx * d, c.y + dy * d
+            local ray = StartExpensiveSynchronousShapeTestLosProbe(c.x, c.y, c.z - 0.4, x + dx * 0.3, y + dy * 0.3, c.z - 0.4, 1 | 16, ped, 7)
+            local _, hit = GetShapeTestResult(ray)
+            -- not onto the robber's side of him
+            if hit == 0 and #(vec3(x, y, c.z) - o) > ASIDE_REACH then to = vec3(x, y, c.z) break end
+        end
+        if to then break end
+    end
+    asideAt[post.id] = now
+    if not to then return false end
+    ClearPedTasks(ped)
+    local sequence = OpenSequenceTask()
+    TaskGoStraightToCoord(0, to.x, to.y, to.z, WALK, 4000, GetHeadingFromVector_2d(o.x - to.x, o.y - to.y), 0.1)
+    TaskHandsUp(0, -1, other, -1, false)
+    CloseSequenceTask(sequence)
+    TaskPerformSequence(ped, sequence)
+    ClearSequenceTask(sequence)
+    SetPedKeepTask(ped, true)
+    return true
 end
 
 --- Done: the bag is on the counter, the hands go up.
@@ -230,7 +395,7 @@ local function simpleHandsup(ped, post, state)
             TriggerServerEvent('pd_robbery:server:props', post.id, NetworkGetNetworkIdFromEntity(bag))
         end
     end
-    if IsPedRagdoll(ped) or taskActive(ped, 'SCRIPT_TASK_HANDS_UP') then return end
+    if IsPedRagdoll(ped) or stepAside(ped, post) or taskActive(ped, 'SCRIPT_TASK_HANDS_UP') then return end
     TaskHandsUp(ped, -1, robberPed(state), -1, false)
     SetPedKeepTask(ped, true)
 end
@@ -255,7 +420,7 @@ function behaviours.idle(ped, post, state)
         StopAnimTask(ped, DICT, 'wary_loop', -4.0)
         ClearFacialIdleAnimOverride(ped)
     end
-    if scared[post.id] then scaredWalk(ped, false) scared[post.id] = nil end
+    if scared[post.id] then scaredWalk(ped) scared[post.id] = nil end
     baseIdle(ped, post, state)
 end
 
@@ -273,10 +438,10 @@ end
 
 --- Filling the bag: their scene, at the speed the server gives.
 function behaviours.emptying(ped, post, state)
-    if not Rob.hasScene(post) then return simpleEmptying(ped, post) end
+    if not Rob.scened(post) then return simpleEmptying(ped, post) end
     local scene = runningScene(state)
     if scene then
-        SetSynchronizedSceneRate(scene, (state.rate or R.rateMin) + 0.0)
+        setRate(state, state.rate or R.rateMin)
         local bag = Rob.prop(post, 'bag')
         if bag and not IsEntityVisible(bag) and GetSynchronizedScenePhase(scene) > R.bagShown and NetworkHasControlOfEntity(bag) then
             SetEntityVisible(bag, true, false)
@@ -292,10 +457,10 @@ end
 
 --- The register is done: hands up, facing whoever robbed him.
 function behaviours.handsup(ped, post, state)
-    if not Rob.hasScene(post) then return simpleHandsup(ped, post, state) end
+    if not Rob.scened(post) then return simpleHandsup(ped, post, state) end
     local scene = runningScene(state)
     if scene and GetSynchronizedScenePhase(scene) < 0.95 then
-        SetSynchronizedSceneRate(scene, R.rateMax + 0.0)    -- the server's clock is ahead of the scene here: catch up
+        setRate(state, R.rateMax)    -- the server's clock is ahead of the scene here: catch up
         local bag = Rob.prop(post, 'bag')
         if bag and not IsEntityVisible(bag) and NetworkHasControlOfEntity(bag) then
             SetEntityVisible(bag, true, false)
@@ -304,7 +469,7 @@ function behaviours.handsup(ped, post, state)
         return
     end
     if scene or starting[post.id] then stopScene(post, state) end
-    if IsPedRagdoll(ped) or taskActive(ped, 'SCRIPT_TASK_HANDS_UP') then return end
+    if IsPedRagdoll(ped) or stepAside(ped, post) or taskActive(ped, 'SCRIPT_TASK_HANDS_UP') then return end
     TaskHandsUp(ped, -1, robberPed(state), -1, false)
     SetRagdollBlockingFlags(ped, RBF_PLAYER_IMPACT)
     SetPedKeepTask(ped, true)
@@ -312,7 +477,10 @@ end
 
 --- He runs for the back room and cowers there (their sequence).
 function behaviours.flee(ped, post, state)
-    if not Rob.hasScene(post) then return simpleFlee(ped) end
+    if not Rob.hasScene(post) then
+        if runningScene(state) or starting[post.id] then stopScene(post, state) end
+        return simpleFlee(ped)
+    end
     if runningScene(state) or starting[post.id] then stopScene(post, state) end
     if not loadDict(DICT) then return end
     if taskActive(ped, 'SCRIPT_TASK_PERFORM_SEQUENCE') or IsPedRagdoll(ped) then return end
@@ -368,19 +536,8 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
     -- Rockstar's hold-up script does while a player is at a store. Asked for until it is there.
     if not bankLoaded then bankLoaded = RequestScriptAudioBank(CASH_BANK, false) and true or false end
 
-    -- The map's till and the scene's till drawer are the same model: only one of them at a time.
-    local till = state.state ~= 'idle' and Rob.prop(post, 'till')
-    if till and not hidden[id] then
-        for _, hide in ipairs(post.hides) do
-            CreateModelHide(hide.pos.x, hide.pos.y, hide.pos.z, hide.radius, joaat(hide.model), true)
-        end
-        hidden[id] = true
-    elseif not till and hidden[id] then
-        for _, hide in ipairs(post.hides) do
-            RemoveModelHide(hide.pos.x, hide.pos.y, hide.pos.z, hide.radius, joaat(hide.model), false)
-        end
-        hidden[id] = nil
-    end
+    -- A map till and the scene till standing in for it: only one of them at a time (client/tills.lua).
+    Rob.hideStoodIn(post, state)
 
     -- A bag that has been taken goes, also when the server never learned which object it was.
     if state.bag == 'taken' then removeProp(post, 'bag') end
@@ -405,19 +562,18 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         -- this resource left behind), and so does the blood.
         removeProp(post, 'bag')
         removeProp(post, 'till')
+        for _, till in ipairs(Rob.tills(post)) do      -- the tills robbed by hand
+            local standIn = Rob.standIn(till)
+            if standIn and NetworkHasControlOfEntity(standIn) then
+                SetEntityAsMissionEntity(standIn, true, true)
+                DeleteEntity(standIn)
+            end
+        end
         if lastState[id] ~= 'idle' then
-            said[id], starting[id], walkStarted[id] = {}, nil, nil
+            said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
             RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end
     end
     lastState[id] = state.state
 end
 
-AddEventHandler('onResourceStop', function(resource)
-    if resource ~= GetCurrentResourceName() then return end
-    for id in pairs(hidden) do
-        for _, hide in ipairs(Rob.posts[id].hides) do
-            RemoveModelHide(hide.pos.x, hide.pos.y, hide.pos.z, hide.radius, joaat(hide.model), false)
-        end
-    end
-end)

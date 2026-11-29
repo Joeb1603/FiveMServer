@@ -1,0 +1,249 @@
+-- Ours: the tills of every post, found in the map instead of listed by hand (Joe, 2026-11-28: "most the registers
+-- still can't be manually robbed ... make a smart way of knowing. could even use regions"). pd_core's Regions
+-- lists the map's till objects in the post's region (Rob.region); the one at the post's till spot is the clerk's,
+-- the others can be emptied by hand during a hold-up.
+--
+-- A till that is opened stands in for the map's: Rockstar's scene till (p_till_01_s, the till with a drawer that
+-- mp_am_hold_up's holdup_victim_20s_till opens) is made where the map's till is, and the map's is hidden on every
+-- client while it is there (their CREATE_MODEL_HIDE).
+
+local DICT = 'mp_am_hold_up'
+local TILL_ANIM = 'holdup_victim_20s_till'
+-- The drawer in their till anim: shut until 0.45, out at 0.48, out to the end (measured on screenshots with
+-- tools/fivem/snippets/till_drawer_look.lua; the bones of an animated object read 0, so there is no number to read).
+-- A scene that is stopped (the clerk's at 0.95, for his hands up) puts the till back as it was made, shut: an open
+-- drawer is then held where their anim has it open (Rob.holdDrawer: a scene at DRAWER_HELD that doesn't run).
+Rob.DRAWER_FROM, Rob.DRAWER_HELD = 0.44, 0.6
+-- Their scene puts the till's root 0.1188 m above the scene's origin (their vTillPos, the anim's initial offset)
+-- and makes the till 0.12 m below that (vTillPos - <<0, 0, 0.12>>): its bottom on the scene's origin. A map till
+-- of another model is matched by its bottom (prop_till_01's origin is 0.12 m above its bottom, prop_till_03's on it).
+local TILL_ROOT = 0.1188
+local STAND_IN_ROOM = 0.2   -- a stand-in this near (across) a map till stands in for it
+
+local found = {}        -- post id -> { till, ... }
+local scannedAt = {}    -- post id -> when this client last looked
+
+local function modelBottom(model)
+    local low = GetModelDimensions(model)
+    return low.z
+end
+
+-- Till models that stand together within this of each other are one register: the gas stations' LTD counters
+-- have the old till (prop_till_01) on top of a card keypad (prop_till_03), 0.38 m apart. Their scene till hides
+-- every till model within 0.5 m of it, as their CREATE_SHOP_TILL does (PROP_TILL_01, _02 and _03).
+local SAME_REGISTER = 0.5
+local PREFER = { [joaat('prop_till_01')] = 1, [joaat('prop_till_02')] = 2, [joaat('prop_till_01_dam')] = 3 }
+
+-- Their scene till is deeper than the salon's slim till (prop_till_03): stood where that one is, its base came out
+-- through the reception desk's front panel. Stood in for another model it goes this far back towards the clerk
+-- (measured at the salon, 2026-11-29: 0.1 m clears the panel).
+local SLIM_BACK = 0.18
+local DEEP = { [joaat('prop_till_01')] = true, [joaat('prop_till_01_dam')] = true, [joaat('p_till_01_s')] = true }
+
+local function register(t)
+    local h = math.rad(t.heading)
+    local back = DEEP[t.model] and 0.0 or SLIM_BACK
+    local x, y = t.pos.x + math.sin(h) * back, t.pos.y - math.cos(h) * back
+    return {
+        key = Rob.tillKey(t.pos), pos = t.pos, heading = t.heading, model = t.model, entity = t.entity,
+        -- where the scene till stands (`at`, the map till's height) and where their scene goes (`origin`)
+        at = vec3(x, y, t.pos.z),
+        origin = vec3(x, y, t.pos.z + modelBottom(t.model) + 0.12 - TILL_ROOT),
+        yaw = t.heading - 180.0,
+        parts = { { pos = t.pos, model = t.model, entity = t.entity } },
+    }
+end
+
+--- Every till of the post's region, the clerk's first: { key, pos, heading, model, entity, main, origin, yaw,
+--- parts }. `origin` / `yaw`: where Rockstar's scene goes for this till (its bottom; facing the clerk's way
+--- round). `parts`: every map object of the register (itself included), hidden together.
+--- Looked for again every 3 s: what turns up is added, nothing is dropped (right after a teleport the interior is
+--- still streaming in, and the first look at gas station 20 found only its far till).
+function Rob.tills(post)
+    local list = found[post.id]
+    local now = GetGameTimer()
+    if list and now - (scannedAt[post.id] or 0) < 3000 then return list end
+    scannedAt[post.id] = now
+    list = list or {}
+    local objects = Regions.tillsIn(Rob.region(post))
+    table.sort(objects, function(a, b) return (PREFER[a.model] or 9) < (PREFER[b.model] or 9) end)
+    local added = false
+    for _, t in ipairs(objects) do
+        local key = Rob.tillKey(t.pos)
+        local home
+        for _, till in ipairs(list) do
+            if math.sqrt((till.pos.x - t.pos.x) ^ 2 + (till.pos.y - t.pos.y) ^ 2) <= SAME_REGISTER then home = till break end
+        end
+        if not home then
+            list[#list + 1] = register(t)
+            added = true
+        else
+            local known = false
+            for _, part in ipairs(home.parts) do
+                if Rob.tillKey(part.pos) == key then known = true part.entity = t.entity end
+            end
+            if not known then
+                home.parts[#home.parts + 1] = { pos = t.pos, model = t.model, entity = t.entity }
+                -- the till proper turned up after the keypad under it: it is the register
+                if (PREFER[t.model] or 9) < (PREFER[home.model] or 9) then
+                    local better = register(t)
+                    home.key, home.pos, home.heading, home.model, home.entity = better.key, better.pos, better.heading, better.model, better.entity
+                    home.at, home.origin, home.yaw = better.at, better.origin, better.yaw
+                end
+                added = true
+            end
+        end
+    end
+    if added or not found[post.id] then
+        -- The clerk's till first: of the tills by his till spot, the nearest.
+        local t = post.till
+        local function away(till) return math.sqrt((till.pos.x - t.x) ^ 2 + (till.pos.y - t.y) ^ 2) end
+        for _, till in ipairs(list) do till.main = Rob.isMainTill(post, till.pos) end
+        table.sort(list, function(a, b)
+            if a.main ~= b.main then return a.main end
+            return away(a) < away(b)
+        end)
+        for i = 2, #list do list[i].main = false end
+    end
+    found[post.id] = list
+    return list
+end
+
+--- The till the clerk empties, if the map has one at this post (the three Ponsonbys have a card terminal).
+function Rob.mainTill(post)
+    local first = Rob.tills(post)[1]
+    return first and first.main and first or nil
+end
+
+--- The scene till standing in for this map till, if there is one.
+function Rob.standIn(till)
+    local o = till.origin
+    local entity = GetClosestObjectOfType(o.x, o.y, o.z, STAND_IN_ROOM + 0.3, joaat(Rob.models.till), false, false, false)
+    if entity == 0 then return nil end
+    local p = GetEntityCoords(entity)
+    if math.sqrt((p.x - o.x) ^ 2 + (p.y - o.y) ^ 2) > STAND_IN_ROOM or math.abs(p.z - o.z) > 0.3 then return nil end
+    return entity
+end
+
+--- Makes the scene till for a map till (networked, so everybody sees it; this client controls it). nil while
+--- its model is loading.
+function Rob.makeStandIn(till)
+    local model = joaat(Rob.models.till)
+    if not HasModelLoaded(model) then
+        RequestModel(model)
+        return nil
+    end
+    local o = till.origin
+    local entity = CreateObject(model, o.x, o.y, o.z, true, true, false)
+    SetEntityCoordsNoOffset(entity, o.x, o.y, o.z, false, false, false)
+    SetEntityHeading(entity, till.heading + 0.0)
+    FreezeEntityPosition(entity, true)
+    return entity
+end
+
+local function drawerScene(till, entity, from, rate)
+    if not HasAnimDictLoaded(DICT) then RequestAnimDict(DICT) return false end
+    local o = till.origin
+    local scene = NetworkCreateSynchronisedScene(o.x, o.y, o.z, 0.0, 0.0, till.yaw + 0.0, 2, true, false, 1.0, from, rate)
+    NetworkAddEntityToSynchronisedScene(entity, scene, DICT, TILL_ANIM, 1000.0, -1000.0, 1 | 8 | 128)
+    NetworkStartSynchronisedScene(scene)
+    return true
+end
+
+--- Springs the drawer of a scene till open: their till anim from just before the drawer moves, as a networked
+--- scene so every client sees it (Rob.holdDrawer keeps it open once it ends). `entity` must be this client's.
+function Rob.openDrawer(till, entity)
+    return drawerScene(till, entity, Rob.DRAWER_FROM, 1.0)
+end
+
+--- Holds an open drawer open: their till anim at a point where the drawer is out, not running.
+function Rob.holdDrawer(till, entity)
+    return drawerScene(till, entity, Rob.DRAWER_HELD, 0.0)
+end
+
+-- ---- the tills we put where the map has none (the Ponsonbys' desk: `addTill`) -------------------------------------
+-- A local object on every client near the shop, as pd_clothing's mask stall table: it is found by Rob.tills like a
+-- till of the map (the region looks for any till that isn't networked).
+
+local added = {}    -- post id -> the till object
+
+CreateThread(function()
+    while true do
+        local pos = GetEntityCoords(PlayerPedId())
+        for id, post in pairs(Rob.posts) do
+            if post.addTill then
+                local near = #(pos - post.till.xyz) < 60.0
+                if near and not (added[id] and DoesEntityExist(added[id])) then
+                    local model = joaat(post.addTill)
+                    RequestModel(model)
+                    local deadline = GetGameTimer() + 5000
+                    while not HasModelLoaded(model) and GetGameTimer() < deadline do Wait(0) end
+                    if HasModelLoaded(model) then
+                        local t = post.till
+                        local till = CreateObject(model, t.x, t.y, t.z, false, false, false)
+                        SetEntityCoordsNoOffset(till, t.x, t.y, t.z, false, false, false)
+                        SetEntityHeading(till, t.w + 0.0)
+                        FreezeEntityPosition(till, true)
+                        SetModelAsNoLongerNeeded(model)
+                        added[id] = till
+                    end
+                elseif not near and added[id] then
+                    if DoesEntityExist(added[id]) then DeleteObject(added[id]) end
+                    added[id] = nil
+                end
+            end
+        end
+        Wait(1000)
+    end
+end)
+
+-- ---- every client near a post: the map's till hidden where a scene till stands in for it -----------------------
+
+local hidden = {}   -- till key -> the till, while hidden here
+
+local function hide(till, on)
+    for _, part in ipairs(till.parts) do
+        local p = part.pos
+        if on then
+            CreateModelHide(p.x, p.y, p.z, 0.2, part.model, true)
+            -- a till a script made (the mask stall's) isn't hidden by a model hide
+            if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, false, false) end
+        else
+            RemoveModelHide(p.x, p.y, p.z, 0.2, part.model, false)
+            if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, true, false) end
+        end
+    end
+    hidden[till.key] = on and till or nil
+end
+
+--- Called by the post watcher (client/holdup.lua) a few times a second: hides a map till a scene till stands in
+--- for, and (on the client that controls it) keeps an open drawer open once nothing animates it.
+function Rob.hideStoodIn(post, state)
+    local open = state and state.open or {}
+    for _, till in ipairs(Rob.tills(post)) do
+        local standIn = Rob.standIn(till)
+        if standIn and not hidden[till.key] then hide(till, true)
+        elseif not standIn and hidden[till.key] then hide(till, false) end
+        if standIn and open[till.main and 'main' or till.key] and NetworkHasControlOfEntity(standIn)
+            and not IsEntityPlayingAnim(standIn, DICT, TILL_ANIM, 3) then
+            Rob.holdDrawer(till, standIn)
+        end
+    end
+end
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for _, till in pairs(hidden) do hide(till, false) end
+    for _, till in pairs(added) do if DoesEntityExist(till) then DeleteObject(till) end end
+end)
+
+exports('devTills', function()
+    local post = Rob.near()
+    if not post then return false end
+    local out = {}
+    for _, t in ipairs(Rob.tills(post)) do
+        out[#out + 1] = { key = t.key, main = t.main, heading = t.heading, model = t.model, standIn = Rob.standIn(t) ~= nil,
+            hidden = hidden[t.key] ~= nil, origin = t.origin, parts = #t.parts }
+    end
+    return { post = post.id, tills = out }
+end)

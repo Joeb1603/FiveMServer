@@ -19,6 +19,7 @@ shared_scripts {
     'config.lua',
     'shared/testfeatures.lua',
     'shared/run.lua',
+    'shared/regions.lua',
 }
 
 server_scripts {
@@ -45,4 +46,5 @@ client_scripts {
 -- downloads another resource's file when that resource lists it.
 files {
     'shared/notice.lua',
+    'shared/regions.lua',
 }

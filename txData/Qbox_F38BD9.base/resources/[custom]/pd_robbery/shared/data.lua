@@ -52,12 +52,10 @@ local function load()
                 -- f[36], f[37]: the old safe columns, always empty (the safes went on 2026-11-18)
                 sign = f[38] and f[38] ~= '-' and f[38] or nil,           -- the shop's own name, where it has one
                 front = f[39] and n(f[39]) or nil,                        -- ours: a robber empties it from the front, this far out
+                reach = f[40] and n(f[40]) or nil,                        -- ours: a robber stands this far behind it (default 0.5)
+                addTill = f[41] and f[41] ~= '-' and f[41] or nil,        -- ours: a till we put there (the Ponsonbys have none)
                 looks = {}, boxes = {}, hides = {},
             }
-        elseif kind == 'till2' then
-            -- Ours: the store's other register (tools/robbery/second_tills.py), emptied by hand in a hold-up.
-            local post = Rob.posts[n(f[2])]
-            if post then post.till2 = vec4(n(f[3]), n(f[4]), n(f[5]), n(f[6])) end
         elseif kind == 'look' then
             local parts = {}
             for i = 5, 13, 2 do parts[#parts + 1] = { n(f[i]), n(f[i + 1]) } end
@@ -115,23 +113,57 @@ function Rob.hasScene(post)
     return post.kind == '247' or post.kind == 'liquor' or post.kind == 'gas'
 end
 
---- Where somebody stands to empty a post's till: half a metre behind it, on the clerk's side (their offset).
---- A robber (`robber` true) at a post with a `front` distance stands that far in front of it instead (ours: the
---- mask stall's till is on a table that can't be walked round, so it is emptied across the table).
---- Where a robber stands to empty the store's second till (behind it, as for the first).
-function Rob.till2Spot(post)
-    local t = post.till2
-    if not t then return nil end
-    local h = math.rad(t.w)
-    return vec3(t.x + 0.5 * math.sin(h), t.y - 0.5 * math.cos(h), t.z)
+--- Where somebody stands to empty a till at `pos` facing `heading`: half a metre behind it, on the clerk's side
+--- (their offset, GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(till, <<0, -0.5, 0>>)).
+function Rob.behind(pos, heading)
+    local h = math.rad(heading)
+    return vec3(pos.x + 0.5 * math.sin(h), pos.y - 0.5 * math.cos(h), pos.z)
 end
 
+--- Where somebody stands to empty a post's till. A robber (`robber` true) at a post with a `front` distance
+--- stands that far in front of it instead (ours: the mask stall's till is on a table that can't be walked round,
+--- so it is emptied across the table).
 function Rob.tillSpot(post, robber)
     local h = math.rad(post.till.w)
     if robber and post.front then
         return vec3(post.till.x - post.front * math.sin(h), post.till.y + post.front * math.cos(h), post.till.z)
     end
-    return vec3(post.till.x + 0.5 * math.sin(h), post.till.y - 0.5 * math.cos(h), post.till.z)
+    local back = robber and post.reach or 0.5
+    return vec3(post.till.x + back * math.sin(h), post.till.y - back * math.cos(h), post.till.z)
+end
+
+-- ---- the tills: every till of the map in a post's region (pd_core's Regions) --------------------------------
+-- Ours (Joe, 2026-11-28: "most the registers still can't be manually robbed ... make a smart way of knowing"):
+-- the tills aren't listed by hand. Clients find the map's till objects in the post's region (client/tills.lua);
+-- the server checks a till it is told about is inside the same region.
+
+Rob.MAIN_TILL = 0.6     -- a till this near the post's own till spot is the one the clerk empties
+Rob.MAX_TILLS = 4       -- the most other tills one robbery can empty by hand (the most any shop has is 3)
+Rob.DRAWER_PHASE = 0.48 -- by this point of their till scene its drawer is open (client/tills.lua)
+
+--- The area a post's tills are looked for in: their store box, its extra area and the back room for the stores;
+--- for the other shops 5 m round the till, within 1.5 m of its height and (on the client) in its interior.
+function Rob.region(post)
+    if post.region then return post.region end
+    local boxes = {}
+    for _, name in ipairs({ 'store', 'extra', 'back' }) do
+        if post.boxes[name] then boxes[#boxes + 1] = post.boxes[name] end
+    end
+    local region = { anchor = post.till.xyz, sameInterior = true, spheres = { Regions.sphere(post.till.xyz, 5.0, 1.5) } }
+    if #boxes > 0 then region.boxes, region.spheres = boxes, { Regions.sphere(post.till.xyz, 1.0, 1.0) } end
+    post.region = region
+    return region
+end
+
+--- A till's key: where it stands, to a centimetre (every client reads the same map coordinates).
+function Rob.tillKey(pos)
+    return ('%.2f:%.2f:%.2f'):format(pos.x, pos.y, pos.z)
+end
+
+--- Is this the post's own till (the one the clerk empties)?
+function Rob.isMainTill(post, pos)
+    local t = post.till
+    return math.sqrt((pos.x - t.x) ^ 2 + (pos.y - t.y) ^ 2) <= Rob.MAIN_TILL and math.abs(pos.z - t.z) <= 0.5
 end
 
 --- The key of a post's public state in GlobalState.

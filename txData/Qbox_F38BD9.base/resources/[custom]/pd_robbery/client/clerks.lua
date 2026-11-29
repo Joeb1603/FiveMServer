@@ -97,6 +97,16 @@ function Rob.say(ped, post, context)
     speak(ped, post, context, true)
 end
 
+--- Keeps an entity of the post (the clerk, the bag, a scene till) in the shop's interior, as their hold-up does
+--- (RETAIN_ENTITY_IN_INTERIOR with GET_INTERIOR_AT_COORDS(vRegStaff)). Without it a clerk let go by the till scene
+--- could lose the interior and drop through its floor (three of the barbers, 2026-11-29).
+function Rob.retain(entity, post)
+    local c = post.clerk
+    local interior = GetInteriorAtCoords(c.x, c.y, c.z)
+    -- RETAIN_ENTITY_IN_INTERIOR: FiveM's Lua only has it under its hash
+    if interior ~= 0 and entity and DoesEntityExist(entity) then Citizen.InvokeNative(0xEE4B783969C74BA1, entity, interior) end
+end
+
 --- Is a ped in the store's main room (where the counter is)?
 function Rob.inMainRoom(post, ped)
     local room = GetRoomKeyFromEntity(ped) & 0xFFFFFFFF
@@ -137,6 +147,7 @@ CreateThread(function()
                 local dead = IsEntityDead(clerk)
                 owner = NetworkHasControlOfEntity(clerk)
                 if owner then
+                    Rob.retain(clerk, near)
                     local bag = Entity(clerk).state.pdClerk
                     local lookName = bag and bag.look or 'day'
                     if not dead and dressed[clerk] ~= lookName then setUp(clerk, near, lookName) end

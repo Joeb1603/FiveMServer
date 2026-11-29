@@ -59,7 +59,14 @@ namespace ClothingShop
             cam = -1;
         }
 
-        public void SetShot(Shot next) => shot = next;
+        /// <summary>A new framing starts from the front again: turned round the head with Q/E, the camera came out
+        /// of the head view still turned (Joe, 2026-11-28: "the head is still turned"). It glides back with the
+        /// framing (Update's ease).</summary>
+        public void SetShot(Shot next)
+        {
+            if (next != shot) orbit = 0f;
+            shot = next;
+        }
 
         private void Target(int ped, out Vector3 camPos, out Vector3 lookAt)
         {
