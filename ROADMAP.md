@@ -124,11 +124,7 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 - "stoped playtesting the heist there becasue of how buggy it was."
 
 ### Shops (pd_clothing, pd_guns, pd_tattoo, pd_barber, pd_robbery)
-- "When you turn your head in a shop and go out of the head mode the head is still turned"
-- "animation in non corner shops of the person emptying the till isn't always in the right spot, and they just do the pulling money out animation, no opening the till, and the till doesn't actually open. and they are often in the wrong spot. somehow lock them to the correct spot."
-- "robbed a tattoo shop and he sprinted to the till, a walk would be better."
-- "Also most the registers still can't be manually robbed. the second register in the corener shop can. not the other ones. make a smart way of knowing. could even use regions or something, and in general these might come in handy. knowing if a player is in a region, detecting till models in a region etc" (a shared regions helper: is a player in a region, which till models are in a region)
-- "When robbing a till yourself, should it not open? should the animation not show the till opening animation"
+- (batch done 2026-11-29, see "Done")
 
 ### World, HUD and realism (pd_core)
 - "having an instinct mode, so when you hold down alt police units are highlihghted visuall in blue, vehicles and foot units, with black outlines maybe, and maybe different colours for cars and people to make them distinct. red for any enemies agro'd on you, orange for any that aren't, and maybe green for any civilians." (Left Alt is pma-voice's key now: check for a clash)
@@ -192,3 +188,10 @@ Batch 1 of section 3 (2026-11-28, commit 3f6c490). Each was checked in the game 
   - **Remove Plate** ("add option in lsc to remove reg plate"): Plate page, $500 (Joe's price), leaves a blank plate; Refit Plate (free) puts the registration back. Saved with an owned car and kept blank when it comes out of a garage.
   - **Found on the way:** after the drive-out the gameplay camera kept its old angle (at La Mesa, side-on behind the building's corner); it is now straight behind the car, as theirs.
   - **Garage door sound** ("leave lsc garage door opens instantly, no animation or sound"): it rolls up in view (recorded 2026-11-28 and 2026-11-29). It stays silent, as theirs (their script plays no door sound and the door system moves it silently; Joe: "If there's no sound then fine", 2026-11-29).
+- **Shops batch** (Joe's play-test list, 2026-11-29, commit 6d7054b). Checked with `tools/playtest/rob_sweep.py` over all 59 posts and recorded visits as a player (`tools/playtest/rob_visit.py`: pad walk in, LT, d-pad E, OBS from before the walk in to after the walk out) at a 24/7, a clothes shop, the Ponsonbys, the mask stall, an Ammu-Nation, a tattoo parlour, a barber and the salon; frames read across the clerk's walk, his spot, the drawer, the grab and the head views (details in `tools/robbery/CLAUDE.md`, `tools/playtest/FINDINGS.md`):
+  - **Clerk at the till** ("isn't always in the right spot ... the till doesn't actually open"): every shop with a till plays Rockstar's own till scene on the till the map has there (as their hold-up does in the stores): locked to it, their drawer opens and stays open. A counter at another height gets the till its own scene at its real height. The Ponsonbys had no till (a card terminal): one on the desk's ledge (Joe's choice).
+  - **Tattoo artist sprinting** ("a walk would be better"): Rockstar's shop staff walk (`PEDMOVEBLENDRATIO_WALK`, his own walk; navmesh round the counter): 1.5-1.7 m/s, was 2.1-2.8.
+  - **Every till robbable** ("make a smart way of knowing ... regions"): `pd_core/shared/regions.lua` (is a point, entity or player in a region; which objects of some models are in it; `tillsIn`), included by pd_robbery and exported by pd_core. Each shop's tills are found on the map in its region; every one can be emptied by hand during a hold-up. The clerk steps out of the aisle for a robber (Joe's choice).
+  - **The till opening when robbed by hand:** it springs open as the hands reach it (theirs leaves it as the clerk left it).
+  - **Head view still turned:** the clothes shop's head view (Q/E), the tattoo parlour's zones and the barber's lists: the camera comes back straight on leaving the view.
+  - **Found on the way:** the bag and till prompts read LB on a pad (`INPUT_PICKUP`), now the context button; three barbers dropped through the floor as their scene ended (kept in the interior now); the salon's scene till came through the desk; the till camera was inside the mask stall.
