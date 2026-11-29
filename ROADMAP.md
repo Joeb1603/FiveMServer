@@ -130,9 +130,6 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 - "Also most the registers still can't be manually robbed. the second register in the corener shop can. not the other ones. make a smart way of knowing. could even use regions or something, and in general these might come in handy. knowing if a player is in a region, detecting till models in a region etc" (a shared regions helper: is a player in a region, which till models are in a region)
 - "When robbing a till yourself, should it not open? should the animation not show the till opening animation"
 
-### Los Santos Customs (pd_carmod)
-- "leave lsc garage door opens instantly, no animation or sound": it rolls up in view (recorded 2026-11-28 and 2026-11-29). **Sound, Joe's call:** theirs plays none either (their script has no door sound, and the door system moves the door silently: recorded on foot by La Mesa's door, nothing in the audio). A sound would be ours; the only scripted garage-door sound in their source (Car Steal 2's `Garage_Open`) doesn't play outside its mission.
-
 ### World, HUD and realism (pd_core)
 - "having an instinct mode, so when you hold down alt police units are highlihghted visuall in blue, vehicles and foot units, with black outlines maybe, and maybe different colours for cars and people to make them distinct. red for any enemies agro'd on you, orange for any that aren't, and maybe green for any civilians." (Left Alt is pma-voice's key now: check for a clash)
 - "Minimap shouldn't show how regardless of how far you are from it. only maybe vehicle should do that. shouldn't z make the minimap bigger or is my key binding just wrong" (Z: pd_core `client/money.lua` shows cash and bank on `INPUT_MULTIPLAYER_INFO`; in Online Z also expands the minimap)
@@ -194,3 +191,4 @@ Batch 1 of section 3 (2026-11-28, commit 3f6c490). Each was checked in the game 
   - **Horns** ("Horns still aren't playing when you hover over them"): the player's own input cut every preview after one frame. Now held for the horn's time; heard in the recordings (+6 to +10 dB in the horn's band over each preview), the first horn of a visit included.
   - **Remove Plate** ("add option in lsc to remove reg plate"): Plate page, $500 (Joe's price), leaves a blank plate; Refit Plate (free) puts the registration back. Saved with an owned car and kept blank when it comes out of a garage.
   - **Found on the way:** after the drive-out the gameplay camera kept its old angle (at La Mesa, side-on behind the building's corner); it is now straight behind the car, as theirs.
+  - **Garage door sound** ("leave lsc garage door opens instantly, no animation or sound"): it rolls up in view (recorded 2026-11-28 and 2026-11-29). It stays silent, as theirs (their script plays no door sound and the door system moves it silently; Joe: "If there's no sound then fine", 2026-11-29).
