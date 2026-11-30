@@ -73,12 +73,15 @@ OURS.update({
 # (tools/fivem/snippets/robbery_clothes_look.lua and robbery_clothes_probe.lua). The high-end shop (Ponsonbys)
 # has a card terminal on a lower part of the desk instead of a till: ours (Joe, 2026-11-29) is a till on the
 # desk's front ledge by the monitor (`addTill`, made by pd_robbery/client/tills.lua; placed with
-# tools/fivem/snippets/till_try.lua: its origin 1.04 m up, the ledge 0.92 m), facing the customer as she does. The
-# desk is 0.9 m deep behind it, so a robber empties it from that far back (`reach`; Rockstar's is 0.5 m).
+# tools/fivem/snippets/till_try.lua: its origin 1.04 m up, the ledge 0.92 m), facing the customer as she does. It
+# stood 1.35 m out until 2026-11-30, and their till scene then wanted her 0.2 m closer to the desk than she can stand:
+# she was snapped there as it started (tools/playtest/scene_jumps.py). At 1.15 m it is still on the ledge (which runs
+# 0.3 m back before the desk top steps up 4 cm) and she stands on her spot. The desk is 0.7 m deep behind it, so a
+# robber empties it from that far back (`reach`; Rockstar's is 0.5 m).
 CLOTHES_LAYOUT = {
     "low": {"till": (-1.03, 0.85, 1.07), "bag": (-0.4, 1.0, 0.97)},
     "mid": {"till": (-0.07, 0.91, 1.07), "bag": (0.5, 1.0, 0.97)},
-    "high": {"till": (0.3, 1.35, 1.04), "bag": (-0.4, 0.9, 0.94), "addTill": "prop_till_01", "reach": 0.9},
+    "high": {"till": (0.3, 1.15, 1.04), "bag": (-0.4, 0.9, 0.94), "addTill": "prop_till_01", "reach": 0.7},
 }
 
 # The same for the gun shops (both of their interiors measure alike): the till stands at an angle to the

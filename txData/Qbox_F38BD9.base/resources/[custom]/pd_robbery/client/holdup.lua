@@ -165,7 +165,25 @@ local stall = {}        -- post id -> { pos, at }: where he last moved from, and
 -- Hawick barber, 2026-11-30: 0.22 m short and turned 62 degrees off), the scene put him there in one frame, a pop
 -- in plain view; their stores never show it, the clerk stands on the spot already. The walk ends on the spot, he turns
 -- on the spot to face their way (TASK_ACHIEVE_HEADING), then the scene starts.
-local ON_SPOT, FACING = 0.08, 6.0
+local ON_SPOT, FACING = 0.03, 6.0
+local GLIDE, GLIDE_MS = 0.4, 250
+
+--- The last few centimetres he can't walk (a counter's edge, a table: the tattoo artist at Sandy Shores stopped
+--- 0.17 m short, the mask stall's seller 0.18 m): he glides there over a quarter of a second, where the scene would
+--- put him there in one frame.
+local function glide(ped, start, heading)
+    local from, h0 = GetEntityCoords(ped), GetEntityHeading(ped)
+    local dh = (heading - h0 + 540.0) % 360.0 - 180.0
+    local t0 = GetGameTimer()
+    while true do
+        local k = math.min((GetGameTimer() - t0) / GLIDE_MS, 1.0)
+        local e = k * k * (3.0 - 2.0 * k)
+        SetEntityCoordsNoOffset(ped, from.x + (start.x - from.x) * e, from.y + (start.y - from.y) * e, from.z, false, false, false)
+        SetEntityHeading(ped, h0 + dh * e)
+        if k >= 1.0 then return end
+        Wait(0)
+    end
+end
 
 local function atSceneStart(ped, post, at)
     local start = GetAnimInitialOffsetPosition(DICT, SCENE_ANIM, at.x, at.y, at.z, 0.0, 0.0, at.w, 0.0, 2)
@@ -180,7 +198,17 @@ local function atSceneStart(ped, post, at)
         -- Pressed against the counter (some barbers' spot is inside its corner): as near as he gets.
         local now, last = GetGameTimer(), stall[post.id]
         if not last or #(pos - last.pos) > 0.05 then stall[post.id] = { pos = pos, at = now }
-        elseif now - last.at > 1500 and away <= 1.5 and walkMode[post.id] ~= 'turn' then return true end
+        elseif now - last.at > 1500 and away <= 1.5 and walkMode[post.id] ~= 'turn' then
+            -- As near as he gets: he faces their way on his feet first, so the scene doesn't spin him round (the
+            -- mask stall's seller, short by 0.18 m, was turned 39 degrees in one frame, 2026-11-30).
+            if off > FACING then
+                walkMode[post.id] = 'turn'
+                TaskAchieveHeading(ped, rot.z + 0.0, 1500)
+                return false
+            end
+            if away <= GLIDE then glide(ped, start, rot.z) end
+            return true
+        end
         return false
     end
     if not started then
@@ -215,6 +243,11 @@ local function atSceneStart(ped, post, at)
         TaskAchieveHeading(ped, rot.z + 0.0, 1500)
         return false
     end
+    -- The walk ended a few centimetres off it (it stops within its own radius): glide the rest, turning on the way.
+    if away <= GLIDE and walkMode[post.id] ~= 'nav' then
+        glide(ped, start, rot.z)
+        return true
+    end
     -- The navmesh walk ended short (behind some counters there is no navmesh: the walk ends at once): straight
     -- there instead, as their shop staff walk.
     if walkMode[post.id] == 'nav' then
@@ -222,8 +255,11 @@ local function atSceneStart(ped, post, at)
         TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.02)
         return false
     end
-    -- Both walks over: as near as the counter lets him get (the blend-in covers the rest).
-    if away <= 1.5 or GetGameTimer() - started > 12000 then return true end
+    -- Both walks over (or turned where he stalled): as near as the counter lets him get.
+    if away <= 1.5 or GetGameTimer() - started > 12000 then
+        if away <= GLIDE then glide(ped, start, rot.z) end
+        return true
+    end
     TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.02)
     return false
 end

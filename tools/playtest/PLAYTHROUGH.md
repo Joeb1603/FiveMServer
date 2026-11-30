@@ -69,3 +69,24 @@ Backspace, walked out.
   does the camera go (the C# menus' `Close(byPlayer)` leave the camera to Lua's close after its fade).
 - **OK:** the floor circles and prompts, the fade into each menu, previews, the purchase and its message, the
   barber's intro shot and chair exit, the Ammu-Nation's wall camera.
+
+### 4. Hold-ups (2026-11-30 01:45-03:30: `scene_jumps.py` over every post not checked yet, 46 posts; recorded visits)
+
+- **OK, 40 of 46 first time:** all 20 stores (their clerk stands on their spot) and most other shops: walk, turn,
+  scene, no jump; the bag taken every time.
+- **Fixed: the Ponsonbys' assistant snapped 0.2 m into her spot.** Our till on the desk's front ledge stood so far
+  out that their scene wanted her closer to the desk than she can stand. It stands 0.2 m further back on the same
+  ledge (`CLOTHES_LAYOUT` high: 1.15 m out, the robber's reach 0.7 m): no jump at all three.
+- **Fixed: a clerk who can't reach his spot was snapped onto it** (the Sandy Shores tattoo artist 0.17 m, the
+  mask stall's seller 0.18 m and 39 degrees). Where he stalls he now turns on his feet to face their way, and the
+  last few centimetres (up to 0.4 m) are a quarter-second glide (`glide` in client/holdup.lua). The "on the
+  spot" tolerance is 3 cm (was 8). A slower blend into the scene was tried: their scene sets the root in one
+  frame whatever the blend.
+- **Left: the mask stall** still shows 7-10 cm of jitter for half a second as the seller reaches the table
+  (the glide and the table's collision push against each other). Outdoors, at a stall: barely visible.
+- **Harness, not the game:** post 12 stayed wary in one run (the pad's aim didn't register; it ran fine again),
+  post 48's visit started on the pavement (its clerk faces the street, so the auto start lands outside).
+- **Not reproduced:** after the hour-long sweep the game's cash display (`HUD_MP_CASH`) stayed on in the corner
+  for good; `RemoveMultiplayerWalletCash`, `DisplayHud` off and on, a wallet change and restarting every resource
+  of ours left it; a reconnect cleared it. A gun shop visit, a hold-up with the bag taken, Z and a death did not
+  bring it back.
