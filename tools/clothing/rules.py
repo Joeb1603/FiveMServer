@@ -59,6 +59,16 @@ BASE_TOP_OVERRIDES = {
           11: (11, (3, 0)), 12: (12, (3, 0)), 13: (4, (13, 0)), 14: (14, (3, 0)), 15: (15, (3, 0))},
 }
 
+# DLC tops that Rockstar's shop puts on differently from what their data forces: {sex: {top drawable: (arms
+# drawable, (under-layer drawable, texture))}}. Their try-on of the Fleece Gilets (equip.py try m ... c11:501:0) takes
+# off the long-sleeved top the data forces under them and gives bare arms 113; with the data's arms (4, made for
+# those sleeves) and that top gone, the menu showed a gilet with no upper arms (2026-11-29). Theirs was photographed
+# front and back (2026-11-30): clean.
+TOP_AS_ROCKSTAR = {
+    "m": {501: (113, (15, 0))},
+    "f": {},
+}
+
 # ---- Jackets and under-layers (layering.py, fit.py) -----------------------------------------------
 # The under-layer drawable that shows nothing: the one Rockstar's scripts use for "nothing" (their
 # rules test for exactly it).

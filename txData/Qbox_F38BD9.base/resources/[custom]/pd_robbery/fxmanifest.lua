@@ -28,6 +28,7 @@ client_scripts {
     'client/clerks.lua',
     'client/tills.lua',
     'client/holdup.lua',
+    'client/chairs.lua',
     'client/player.lua',
     'client/extras.lua',
     'client/blips.lua',

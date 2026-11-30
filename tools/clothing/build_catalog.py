@@ -25,7 +25,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from dumpdata import HASH_OF_ZERO, ROOT, SEXES, load_all, load_meta, load_outfits
-from rules import (ALT_VERSION_TAGS, BASE_TOP_OVERRIDES, BENIGN_TAG_PREFIXES, BENIGN_TAGS, BLOCKING_TAGS,
+from rules import (ALT_VERSION_TAGS, BASE_TOP_OVERRIDES, TOP_AS_ROCKSTAR, BENIGN_TAG_PREFIXES, BENIGN_TAGS, BLOCKING_TAGS,
                    FORMAL_WORDS, GROUP_PRICE_FACTOR, GROUPS, HANDLED_TAGS, MENUS, NECK_CHAIN_TAGS,
                    NECK_CHAIN_WORDS, NECK_NONE, NECK_SCARF_TAGS, NECK_SCARF_WORDS, PENDING_TAGS,
                    SELL_ONLY_BUILD, SLOT_ALLOWED_TAGS, SOLD_SLOTS, STARTER_ITEMS, TIER_BANDS, MASK_TIER, TIER_NAMES, TIER_SPLIT,
@@ -211,6 +211,9 @@ def resolve_top(sex: Sex, item, none_under, evidence, stats) -> tuple:
             return None, "jacket that needs a chosen under-layer (layering step)"
         else:
             return None, "the game does not say what goes under it"
+        if item.drawable in TOP_AS_ROCKSTAR[sex.sex]:
+            arms, under = TOP_AS_ROCKSTAR[sex.sex][item.drawable]
+            return ((arms, 0), under, decal), None
         seen = evidence.get(item.drawable)
         if seen:
             stats["outfit_checked"] += 1
@@ -266,7 +269,10 @@ def top_rules(sex: Sex, entry, under_tags: dict, unaudited: Counter) -> int:
     wrists = arms_wrists(sex.sex, arm)
     if wrists == "unchecked":
         unaudited[arm] += 1
-    if wrists != "bare" or "LONG_SLEEVE" in entry.item.tags:
+    # a top dressed as Rockstar's shop does (TOP_AS_ROCKSTAR: the Fleece Gilets, over bare arms) is tagged for the
+    # long sleeves its data put under it; their watch check lets a watch on with it
+    sleeves = "LONG_SLEEVE" in entry.item.tags and entry.item.drawable not in TOP_AS_ROCKSTAR[sex.sex]
+    if wrists != "bare" or sleeves:
         flags |= FLAG_COVERS_WRISTS
     return flags
 

@@ -161,43 +161,70 @@ end
 local walkMode = {}     -- post id -> 'nav' | 'straight': how the clerk is being walked to the scene
 local stall = {}        -- post id -> { pos, at }: where he last moved from, and when
 
+-- Ours: the scene only takes over once he stands on its start and faces its way. Started within 0.3 m mid-walk (the
+-- Hawick barber, 2026-11-30: 0.22 m short and turned 62 degrees off), the scene put him there in one frame, a pop
+-- in plain view; their stores never show it, the clerk stands on the spot already. The walk ends on the spot, he turns
+-- on the spot to face their way (TASK_ACHIEVE_HEADING), then the scene starts.
+local ON_SPOT, FACING = 0.08, 6.0
+
 local function atSceneStart(ped, post, at)
     local start = GetAnimInitialOffsetPosition(DICT, SCENE_ANIM, at.x, at.y, at.z, 0.0, 0.0, at.w, 0.0, 2)
     local rot = GetAnimInitialOffsetRotation(DICT, SCENE_ANIM, at.x, at.y, at.z, 0.0, 0.0, at.w, 0.0, 2)
     local pos = GetEntityCoords(ped)
     local away = math.sqrt((pos.x - start.x) ^ 2 + (pos.y - start.y) ^ 2)
+    local off = math.abs((GetEntityHeading(ped) - rot.z + 540.0) % 360.0 - 180.0)
     local started = walkStarted[post.id]
-    if away <= 0.3 then return true end     -- the scene's blend-in puts him exactly
-    if taskActive(ped, 'SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD') or taskActive(ped, 'SCRIPT_TASK_GO_STRAIGHT_TO_COORD') then
+    if away <= ON_SPOT and off <= FACING then return true end
+    if taskActive(ped, 'SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD') or taskActive(ped, 'SCRIPT_TASK_GO_STRAIGHT_TO_COORD')
+        or taskActive(ped, 'SCRIPT_TASK_ACHIEVE_HEADING') then
         -- Pressed against the counter (some barbers' spot is inside its corner): as near as he gets.
         local now, last = GetGameTimer(), stall[post.id]
         if not last or #(pos - last.pos) > 0.05 then stall[post.id] = { pos = pos, at = now }
-        elseif now - last.at > 1000 and away <= 1.5 then return true end
+        elseif now - last.at > 1500 and away <= 1.5 and walkMode[post.id] ~= 'turn' then return true end
         return false
     end
     if not started then
         StopAnimTask(ped, DICT, 'wary_loop', -4.0)
         ClearPedSecondaryTask(ped)
-        TaskClearLookAt(ped)
+        -- Ours: he keeps an eye on the gun as he goes (head only; the walk turned it away and the salon's hairdresser
+        -- walked off round the corner without a glance back, 2026-11-30).
+        local robber = robberPed(Rob.state(post))
+        if robber then TaskLookAtEntity(ped, robber, -1, 2048, 3) else TaskClearLookAt(ped) end
         SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
         walkStarted[post.id] = GetGameTimer()
         -- Round the counter if need be (the El Burro artist and the salon's hairdresser start in front of it): the
         -- navmesh walk their hold-up script has for the clerk (commented out in AM_HOLD_UP.sc, as he stands there
         -- already), sliding onto the spot and its heading at the end (ENAV_ADV_SLIDE_TO_COORD_AND_ACHIEVE_HEADING_AT_END).
+        -- A short walk with nothing in the way goes straight: the navmesh route to a spot 0.5 m off at the Hawick
+        -- barber went the wrong way first and turned her right round (2026-11-30).
+        local ray = StartExpensiveSynchronousShapeTestLosProbe(pos.x, pos.y, pos.z - 0.4, start.x, start.y, pos.z - 0.4, 1 | 16, ped, 7)
+        local _, blocked = GetShapeTestResult(ray)
+        if away < 2.0 and blocked ~= 1 then
+            walkMode[post.id] = 'straight'
+            TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.02)
+            return false
+        end
         walkMode[post.id] = 'nav'
-        TaskFollowNavMeshToCoord(ped, start.x, start.y, start.z, WALK, 20000, 0.25, 2, rot.z + 0.0)
+        TaskFollowNavMeshToCoord(ped, start.x, start.y, start.z, WALK, 20000, 0.05, 2, rot.z + 0.0)
+        return false
+    end
+    -- On the spot: turn to face their way, then the scene.
+    if away <= ON_SPOT then
+        if walkMode[post.id] == 'turn' then return true end    -- turned as far as he will
+        walkMode[post.id] = 'turn'
+        TaskAchieveHeading(ped, rot.z + 0.0, 1500)
         return false
     end
     -- The navmesh walk ended short (behind some counters there is no navmesh: the walk ends at once): straight
     -- there instead, as their shop staff walk.
     if walkMode[post.id] == 'nav' then
         walkMode[post.id] = 'straight'
-        TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.05)
+        TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.02)
         return false
     end
     -- Both walks over: as near as the counter lets him get (the blend-in covers the rest).
     if away <= 1.5 or GetGameTimer() - started > 12000 then return true end
-    TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.05)
+    TaskGoStraightToCoord(ped, start.x, start.y, pos.z, WALK, 8000, rot.z + 0.0, 0.02)
     return false
 end
 

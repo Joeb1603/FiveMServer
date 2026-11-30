@@ -1,4 +1,4 @@
-#v1 build=3889 sex=m rows=8752 version=ad01924fb476
+#v1 build=3889 sex=m rows=8752 version=208cbe1734b1
 #key	kind	slot	drawable	texture	gxt	name	menu	group	tier	price	flags	torso	decal	under	collection	localIndex
 bm.c1.1.0	c	1	1	0	M_FMM_1_0	Pink Pig	Masks	Animals	3	279	0					1
 bm.c1.1.1	c	1	1	1	M_FMM_1_1	Brown Pig	Masks	Animals	3	279	0					1
@@ -3924,32 +3924,32 @@ h5b0a938e	c	11	289	10	CLO_AWM_U_17_10	Black Splinter Mercenary Vest	Tops	Vests	0
 h5e9a9a76	c	11	289	11	CLO_AWM_U_17_11	Black & Red Mercenary Vest	Tops	Vests	0	269	38	2:0		15:0	mp_m_christmas2018	17
 h415091bf	c	11	365	1	CLO_TRM_U_3_1	Lost Print Darted Vest	Tops	Vests	0	20	20	0:0		85:0	mp_m_tuner	3
 h5cba76a8	c	11	366	0	CLO_TRM_U_4_0	Lost Print Flat Front Cut	Tops	Vests	0	25	20	112:0		15:0	mp_m_tuner	4
-h64e576da	c	11	501	0	CLO_X7M_U_6_0	Black Fleece Gilet	Tops	Vests	0	159	14	4:0		202:1	mp_m_2023_02	6
-h52a3d257	c	11	501	1	CLO_X7M_U_6_1	Dark Gray Fleece Gilet	Tops	Vests	0	159	14	4:0		202:2	mp_m_2023_02	6
-h4946bf9d	c	11	501	2	CLO_X7M_U_6_2	Gray Fleece Gilet	Tops	Vests	0	159	14	4:0		202:1	mp_m_2023_02	6
-h37281b60	c	11	501	3	CLO_X7M_U_6_3	Ice Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
-h1949df90	c	11	501	4	CLO_X7M_U_6_4	Beige Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h27087b0d	c	11	501	5	CLO_X7M_U_6_5	Chocolate Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
-hf429154f	c	11	501	6	CLO_X7M_U_6_6	Burgundy Fleece Gilet	Tops	Vests	0	159	14	4:0		202:2	mp_m_2023_02	6
-h02fab2f2	c	11	501	7	CLO_X7M_U_6_7	Hot Pink Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
-h4f834c06	c	11	501	8	CLO_X7M_U_6_8	Scarlet Fleece Gilet	Tops	Vests	0	159	14	4:0		202:2	mp_m_2023_02	6
-h5e4de99b	c	11	501	9	CLO_X7M_U_6_9	Orange Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
-h9fe81d86	c	11	501	10	CLO_X7M_U_6_10	Amber Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h1a1f11ee	c	11	501	11	CLO_X7M_U_6_11	Lemon Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h4f347c18	c	11	501	12	CLO_X7M_U_6_12	Royal Blue Fleece Gilet	Tops	Vests	0	159	14	4:0		202:1	mp_m_2023_02	6
-hf87f4ea7	c	11	501	13	CLO_X7M_U_6_13	Blue Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h2babb507	c	11	501	14	CLO_X7M_U_6_14	Teal Fleece Gilet	Tops	Vests	0	159	14	4:0		202:1	mp_m_2023_02	6
-h8512e7d4	c	11	501	15	CLO_X7M_U_6_15	Cyan Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h725e426b	c	11	501	16	CLO_X7M_U_6_16	Light Blue Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h3f40dc31	c	11	501	17	CLO_X7M_U_6_17	Lilac Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h6d55b85a	c	11	501	18	CLO_X7M_U_6_18	Dark Green Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
-haf54bc53	c	11	501	19	CLO_X7M_U_6_19	Emerald Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
-h20ba6de5	c	11	501	20	CLO_X7M_U_6_20	Moss Fleece Gilet	Tops	Vests	0	159	14	4:0		202:1	mp_m_2023_02	6
-h68ae7dd0	c	11	501	21	CLO_X7M_U_6_21	Lime Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h36709955	c	11	501	22	CLO_X7M_U_6_22	Peach Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
-h843434db	c	11	501	23	CLO_X7M_U_6_23	Lavender Fleece Gilet	Tops	Vests	0	159	14	4:0		202:3	mp_m_2023_02	6
-h51ed504e	c	11	501	24	CLO_X7M_U_6_24	Purple Fleece Gilet	Tops	Vests	0	159	14	4:0		202:2	mp_m_2023_02	6
-h79dc202f	c	11	501	25	CLO_X7M_U_6_25	Magenta Fleece Gilet	Tops	Vests	0	159	14	4:0		202:0	mp_m_2023_02	6
+h64e576da	c	11	501	0	CLO_X7M_U_6_0	Black Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h52a3d257	c	11	501	1	CLO_X7M_U_6_1	Dark Gray Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h4946bf9d	c	11	501	2	CLO_X7M_U_6_2	Gray Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h37281b60	c	11	501	3	CLO_X7M_U_6_3	Ice Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h1949df90	c	11	501	4	CLO_X7M_U_6_4	Beige Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h27087b0d	c	11	501	5	CLO_X7M_U_6_5	Chocolate Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+hf429154f	c	11	501	6	CLO_X7M_U_6_6	Burgundy Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h02fab2f2	c	11	501	7	CLO_X7M_U_6_7	Hot Pink Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h4f834c06	c	11	501	8	CLO_X7M_U_6_8	Scarlet Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h5e4de99b	c	11	501	9	CLO_X7M_U_6_9	Orange Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h9fe81d86	c	11	501	10	CLO_X7M_U_6_10	Amber Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h1a1f11ee	c	11	501	11	CLO_X7M_U_6_11	Lemon Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h4f347c18	c	11	501	12	CLO_X7M_U_6_12	Royal Blue Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+hf87f4ea7	c	11	501	13	CLO_X7M_U_6_13	Blue Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h2babb507	c	11	501	14	CLO_X7M_U_6_14	Teal Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h8512e7d4	c	11	501	15	CLO_X7M_U_6_15	Cyan Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h725e426b	c	11	501	16	CLO_X7M_U_6_16	Light Blue Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h3f40dc31	c	11	501	17	CLO_X7M_U_6_17	Lilac Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h6d55b85a	c	11	501	18	CLO_X7M_U_6_18	Dark Green Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+haf54bc53	c	11	501	19	CLO_X7M_U_6_19	Emerald Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h20ba6de5	c	11	501	20	CLO_X7M_U_6_20	Moss Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h68ae7dd0	c	11	501	21	CLO_X7M_U_6_21	Lime Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h36709955	c	11	501	22	CLO_X7M_U_6_22	Peach Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h843434db	c	11	501	23	CLO_X7M_U_6_23	Lavender Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h51ed504e	c	11	501	24	CLO_X7M_U_6_24	Purple Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
+h79dc202f	c	11	501	25	CLO_X7M_U_6_25	Magenta Fleece Gilet	Tops	Vests	0	159	6	113:0		15:0	mp_m_2023_02	6
 hc155ebef	c	11	157	0	CLO_BIM_U_0_0	Black Leather Cut	Tops	Vests	1	239	20	0:0		81:0	mp_m_bikerdlc_01	0
 h65b634ad	c	11	157	1	CLO_BIM_U_0_1	Worn Black Leather Cut	Tops	Vests	1	239	20	0:0		81:0	mp_m_bikerdlc_01	0
 he3f1b126	c	11	157	2	CLO_BIM_U_0_2	Chocolate Leather Cut	Tops	Vests	1	239	20	0:0		81:0	mp_m_bikerdlc_01	0

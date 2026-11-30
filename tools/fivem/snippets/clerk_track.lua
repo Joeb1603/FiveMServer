@@ -1,6 +1,6 @@
 -- Dev: logs the near robbery post's clerk every frame for SECS seconds (prefix POST=57 SECS=60) into CLERKTRACK,
 -- for finding where he goes out of sight or jumps: the time since start (ms), his position, whether he's visible,
--- his alpha, his room key and interior, and the post's state. Read it back with READ=true (and STEP=n to thin it).
+-- his heading, alpha, room key and interior, and the post's state. Read it back with READ=true (and STEP=n to thin it).
 if READ then
     local out, step = {}, STEP or 1
     for i = 1, #(CLERKTRACK or {}), step do out[#out + 1] = CLERKTRACK[i] end
@@ -17,7 +17,7 @@ CreateThread(function()
         local line
         if c ~= 0 and DoesEntityExist(c) then
             local p = GetEntityCoords(c)
-            line = ('%5d %.2f %.2f %.2f vis=%s a=%d room=%x int=%d onScreen=%s %s'):format(GetGameTimer() - t0, p.x, p.y, p.z,
+            line = ('%5d %.2f %.2f %.2f h=%.0f vis=%s a=%d room=%x int=%d onScreen=%s %s'):format(GetGameTimer() - t0, p.x, p.y, p.z, GetEntityHeading(c),
                 tostring(IsEntityVisible(c)), GetEntityAlpha(c), GetRoomKeyFromEntity(c) & 0xFFFFFFFF, GetInteriorFromEntity(c),
                 tostring(IsEntityOnScreen(c)), g.state)
         else
