@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  /* GTA's own busy spinner sits bottom right with its text: a ring and a word, nothing else */
+  .busy { position: absolute; right: 3.2vw; bottom: 4.2vh; display: flex; align-items: center; gap: 0.7vw;
+          font: 600 1.35vh "Segoe UI", Arial, sans-serif; color: #f0f0f0; letter-spacing: 0.02em; }
+  .ring { width: 1.9vh; height: 1.9vh; border: 0.32vh solid rgba(240, 240, 240, 0.25); border-top-color: #f0f0f0;
+          border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div class="busy"><span>Loading</span><div class="ring"></div></div>
+</body>
+</html>

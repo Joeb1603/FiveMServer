@@ -37,6 +37,20 @@ function PD.firePlayerLoaded()
     TriggerEvent('QBCore:Client:OnPlayerLoaded')
 end
 
+local FREEMODE = { [joaat('mp_m_freemode_01')] = true, [joaat('mp_f_freemode_01')] = true }
+
+--- Waits (5 s at most) until the character's saved look is on: the login makes illenium-appearance swap the model
+--- and dress it, and the screen faded in on the PD lobby half a second before the player was there (2026-11-30).
+function PD.waitForLook()
+    local start, ped, since = GetGameTimer(), PlayerPedId(), GetGameTimer()
+    while GetGameTimer() - start < 5000 do
+        local now = PlayerPedId()
+        if now ~= ped then ped, since = now, GetGameTimer() end
+        if FREEMODE[GetEntityModel(ped)] and GetGameTimer() - since > 400 and HaveAllStreamingRequestsCompleted(ped) then return end
+        Wait(0)
+    end
+end
+
 --- Put the logged-in character at the PD and finish the login.
 function PD.spawnAtPd()
     PD.fadeOut(500)
@@ -52,6 +66,7 @@ function PD.spawnAtPd()
     TriggerEvent('playerSpawned', { x = PD.config.pdSpawn.x, y = PD.config.pdSpawn.y, z = PD.config.pdSpawn.z })
 
     PD.firePlayerLoaded()
+    PD.waitForLook()
     PD.shutdownLoadingScreen()
     DisplayRadar(true)
     PD.fadeIn(750)

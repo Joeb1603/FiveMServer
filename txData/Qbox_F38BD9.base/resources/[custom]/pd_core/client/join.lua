@@ -4,6 +4,9 @@
 
 local function startJoinFlow()
     PD.fadeOut(0)
+    -- The game's own loading screen (the GTA V artwork) goes now, under ours (pd_loadscreen, closed at the spawn):
+    -- closed together with ours at the spawn, it showed for a second before the PD (2026-11-30).
+    ShutdownLoadingScreen()
     pcall(function() exports.spawnmanager:setAutoSpawn(false) end)
 
     local characters = lib.callback.await('qbx_core:server:getCharacters', false) or {}

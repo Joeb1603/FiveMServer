@@ -7,14 +7,27 @@
 local MULTIPLAYER_INFO = 20
 local WALLET, BANK = joaat('MP0_WALLET_BALANCE'), joaat('BANK_BALANCE')
 
+-- The first figures after loading in set the stats from nothing, and the game popped that up as earnings: joining
+-- showed "+$814230" under the cash (2026-11-30). Online shows nothing on arrival: the cash, the bank and the change
+-- pop-up stay hidden for a few seconds after the first figures (unless Z is held), while the game takes them in.
+local QUIET_MS = 6000
+local quietUntil, primed = 0, false
+
 local function sync(money)
     money = money or (exports.qbx_core:GetPlayerData() or {}).money
     if not money then return end
+    if not primed then
+        primed = true
+        quietUntil = GetGameTimer() + QUIET_MS
+    end
     StatSetInt(WALLET, math.floor(money.cash or 0), true)
     StatSetInt(BANK, math.floor(money.bank or 0), true)
 end
 
-RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function() sync() end)
+RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
+    primed = false
+    sync()
+end)
 RegisterNetEvent('QBCore:Player:SetPlayerData', function(data) sync(data and data.money) end)
 RegisterNetEvent('QBCore:Client:OnMoneyChange', function() sync() end)
 
@@ -36,6 +49,12 @@ CreateThread(function()
             RemoveMultiplayerWalletCash()
             RemoveMultiplayerBankCash()
             shown = false
+        end
+        if not held and GetGameTimer() < quietUntil then
+            HideHudComponentThisFrame(3)    -- HUD_CASH
+            HideHudComponentThisFrame(4)    -- HUD_MP_CASH
+            HideHudComponentThisFrame(5)    -- HUD_MP_MESSAGE: the "+$814230" line (not HUD_CASH_CHANGE, 13: measured
+                                            -- with tools/fivem/snippets/cash_change_probe.lua)
         end
         Wait(0)
     end

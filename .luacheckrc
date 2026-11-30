@@ -16,7 +16,7 @@ read_globals = {
     "MySQL", "qbx", "QBX", "locale", "joaat", "lib",
     "fx_version", "game", "lua54", "name", "description", "version", "author",
     "dependencies", "dependency", "shared_scripts", "shared_script", "server_scripts", "server_script",
-    "client_scripts", "client_script", "files", "file", "ui_page", "data_file", "provide", "this_is_a_map",
+    "client_scripts", "client_script", "files", "file", "ui_page", "loadscreen", "loadscreen_manual_shutdown", "loadscreen_cursor", "data_file", "provide", "this_is_a_map",
 }
 
 -- pd_core shares its namespace + config as globals across its own files.
