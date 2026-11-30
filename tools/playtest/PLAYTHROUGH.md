@@ -57,3 +57,15 @@ telescope, the shower water and camera, the heist items, the instinct mode, the 
   play-test (2026-11-29). After a fresh join they never did. Likely the test menu's "Show wanted stars and police
   blips" switch, which lasts until a reconnect.
 - **Open (Joe's list):** taking a car at gunpoint should use story mode's animation.
+
+### 2-3. Clothes shop, tattoo parlour, barber, Ammu-Nation (recorded 2026-11-30 01:26-01:42)
+
+Walked in from outside the door with the pad (`routes/binco_textile_walkin.json`, `tools/playtest/shop_visit.py`),
+opened with the context button, browsed with the real arrow keys, bought with Enter (Gray Chinos), backed out with
+Backspace, walked out.
+- **Fixed: a glimpse of the changing area on leaving** (clothes, tattoo, Ammu-Nation). Backing out stopped the
+  shop camera first and only then faded: for half a second the gameplay camera showed the player in the changing
+  area (the clothes shop) or at the counter. The menu now hides, the shop's own view fades to black, and only then
+  does the camera go (the C# menus' `Close(byPlayer)` leave the camera to Lua's close after its fade).
+- **OK:** the floor circles and prompts, the fade into each menu, previews, the purchase and its message, the
+  barber's intro shot and chair exit, the Ammu-Nation's wall camera.

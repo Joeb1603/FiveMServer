@@ -167,10 +167,12 @@ namespace GunShop
             open = false;
             Tick -= OnTick;
             pool.CloseAllMenus();
+            pendingRequest = 0;
+            // The player backed out: the wall and camera stay until Lua has faded out (it closes the menu again then).
+            // Stopped here, the gameplay camera showed for half a second while the screen faded.
+            if (byPlayer) { TriggerEvent("pd_guns:lua:closed"); return; }
             wall.Stop();
             camera.Stop();
-            pendingRequest = 0;
-            if (byPlayer) TriggerEvent("pd_guns:lua:closed");
         }
 
         // =================================================================================================

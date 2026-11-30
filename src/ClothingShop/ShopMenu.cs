@@ -200,14 +200,18 @@ namespace ClothingShop
         {
             PdShared.MenuNotice.Restore();
             PdShared.ShopCash.Stop();
-            if (!open) return;
+            // Lua closing after the player backed out: the screen is faded out now, the shop camera can go.
+            if (!open) { camera.Stop(); return; }
             open = false;
             Tick -= OnTick;
             committed.Apply(Ped); // drop any preview
             pool.CloseAllMenus();
-            camera.Stop();
             pendingRequest = 0;
-            if (byPlayer) TriggerEvent("pd_clothing:lua:closed");
+            // The player backed out: the camera stays until Lua has faded out (it closes the menu again then).
+            // Stopped here, the gameplay camera showed the player in the changing area for half a second while the
+            // screen faded (2026-11-30).
+            if (byPlayer) { TriggerEvent("pd_clothing:lua:closed"); return; }
+            camera.Stop();
         }
 
         // =================================================================================================

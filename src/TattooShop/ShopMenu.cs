@@ -132,10 +132,12 @@ namespace TattooShop
             Tick -= OnTick;
             SaveViewed();
             if (pool != null) pool.CloseAllMenus();
-            camera.Stop();
             ReleaseNamedScriptAudioBank("HUD_TATTOO_SHOP");
             pending = 0;
-            if (byPlayer) TriggerEvent("pd_tattoo:lua:closed");
+            // The player backed out: the camera stays until Lua has faded out (it closes the menu again then, and the
+            // camera goes). Stopped here, the gameplay camera showed for half a second while the screen faded.
+            if (byPlayer) { TriggerEvent("pd_tattoo:lua:closed"); return; }
+            camera.Stop();
         }
 
         private void ReadOwned(string text)
