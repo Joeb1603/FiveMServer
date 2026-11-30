@@ -1,0 +1,38 @@
+{
+ "start": {
+  "x": -792.0,
+  "y": 338.5,
+  "z": 205.3,
+  "h": 90.0
+ },
+ "points": [
+  {
+   "name": "north-of-sofa",
+   "x": -795.0,
+   "y": 341.6,
+   "radius": 0.5,
+   "pace": "walk"
+  },
+  {
+   "name": "sofa-end",
+   "x": -798.6,
+   "y": 341.3,
+   "radius": 0.4,
+   "pace": "walk"
+  },
+  {
+   "name": "seat0-circle",
+   "x": -798.6,
+   "y": 339.5,
+   "radius": 0.25,
+   "pace": "walk",
+   "then": [
+    "wait:900",
+    "right",
+    "wait:9000",
+    "right",
+    "wait:5000"
+   ]
+  }
+ ]
+}

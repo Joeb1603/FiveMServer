@@ -90,3 +90,34 @@ Backspace, walked out.
   for good; `RemoveMultiplayerWalletCash`, `DisplayHud` off and on, a wallet change and restarting every resource
   of ours left it; a reconnect cleared it. A gun shop visit, a hold-up with the bag taken, Z and a death did not
   bring it back.
+
+### 5. Los Santos Customs (recorded 2026-11-30 03:50)
+
+A Sultan 12 m out, driven in with W, browsed, a part bought, backed out. **OK:** the drive in, their intro shot, the
+menu and its camera moves, the preview on the side camera, the purchase, the garage door and drive-out back to the
+gameplay camera.
+
+### 6. Phone and internet (recorded 2026-11-30 03:51)
+
+Up, across the apps, into one and back, the Internet, a link (Dynasty 8), Backspace out. **OK:** the phone and its
+screen never missed a frame; the page load shows their blank page with the hourglass. The browser's own count
+reported one missed frame; reading every frame across each change found no visible flash.
+
+### 7. Apartments (recorded 2026-11-30 03:53-03:57)
+
+Walked into Eclipse Towers (their door cutscene), sat on the sofa, the TV view (off until turned on, as theirs),
+stood up, left through the exit menu and door cutscene. **OK.** The activities were swept on 2026-11-28; the
+whiskey, the shower water and the telescope are still on Joe's list.
+
+### 8. Interaction Menu (2026-11-30 03:58)
+
+- **Fixed: M took 0.18 s to open the menu.** Every press asked the server for the player's cash (only the Kill
+  Yourself row's price); it is the client's own figure now (the server still checks the real one when the row is
+  chosen): 0.08 s, the rest NativeUI building the menu.
+- **Measured: held arrow keys.** Ours moves a row every 0.215 s held; Rockstar's own Interaction Menu every 0.25 s
+  (`MENU_MOVE_DELAY` in AM_PI_MENU.sc), and quick taps all register. Joe's "a bit slow" may have been the opening;
+  if it is the scrolling, ours is already a little faster than theirs.
+
+### 9. Heists
+
+Not played in this pass: they are mid-build (`tools/heist/PLAN.md`) and most of Joe's heist list is open.

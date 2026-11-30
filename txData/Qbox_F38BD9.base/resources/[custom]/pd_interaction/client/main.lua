@@ -461,6 +461,14 @@ local function openRunMain(index, confirming)
     }, index)
 end
 
+--- The player's cash as this client has it (qbx_core's player data): only the Kill Yourself row's price. It was asked
+--- of the server on every M, and the menu came up 0.18 s after the key (Joe, 2026-11-28: "m menu is a bit slow").
+--- The server still checks and takes the real figure when the row is chosen.
+local function localCash()
+    local data = exports.qbx_core:GetPlayerData()
+    return data and data.money and data.money.cash or 0
+end
+
 function openMain(index)
     local rows, actions = {}, {}
     -- On a heist run (pd_core/shared/run.lua): the real world's rows are sealed off (nothing may be bought, sold,
@@ -570,12 +578,12 @@ CreateThread(function()
         elseif IsControlJustPressed(0, INPUT_INTERACTION_MENU) and playerOk() and not LocalPlayer.state.invBusy
             and not (GetResourceState('pd_phone') == 'started' and exports.pd_phone:onScreen())
             and not propertyMenuOpen() then
-            I.cash = lib.callback.await('pd_interaction:cash', false)
+            I.cash = localCash()
             openMain(1)
         end
         Wait(sleep)
     end
 end)
 
-exports('devOpen', function() I.cash = lib.callback.await('pd_interaction:cash', false) openMain(1) return true end)
+exports('devOpen', function() I.cash = localCash() openMain(1) return true end)
 exports('devState', function() return { killUntil = I.killUntil and math.max(0, I.killUntil - GetGameTimer()) or 0, canKill = canKill() } end)

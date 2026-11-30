@@ -101,7 +101,7 @@ Keep every item until it is done and checked in the game. When one is done, move
 Joe played and sent this list. Batch 1 (quick removals and placement) is fixed and in "Done"; the rest is open. Fix each one, check it in the game the way a player would (see section 4), then move it to "Done". His words are kept as he wrote them, grouped by area.
 
 ### Interaction Menu (M)
-- "m menu is a bit slow when using arrow keys."
+- "m menu is a bit slow when using arrow keys." (2026-11-30: M now opens it in 0.08 s, was 0.18 s: a server round trip on every press. Held arrows move a row every 0.215 s, Rockstar's own menu every 0.25 s: ask Joe whether it still feels slow)
 
 ### Phone, contacts and services (pd_property `client/contacts.lua`, `services.lua`; pd_phone)
 - "show mechanic menu as soon as he starts talking, same with mors mutual."
