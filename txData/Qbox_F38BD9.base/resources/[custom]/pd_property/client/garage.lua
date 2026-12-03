@@ -11,6 +11,7 @@
 --     garage.
 
 local dressed = {}     -- entity -> key of what was applied
+local dressing = {}    -- entity -> true while its damage goes back on (hidden meanwhile)
 
 local function garageCars()
     local out = {}
@@ -30,10 +31,18 @@ CreateThread(function()
                 if NetworkHasControlOfEntity(veh) then
                     local key = st.key .. ':' .. st.display
                     if dressed[veh] ~= key then
-                        if st.props and next(st.props) then lib.setVehicleProperties(veh, st.props) end
-                        SetVehicleOnGroundProperly(veh)
-                        SetVehicleEngineOn(veh, false, true, false)
                         dressed[veh] = key
+                        dressing[veh] = true
+                        -- Hidden until its dents are back (about a second): nobody sees them appear.
+                        SetEntityVisible(veh, false, false)
+                        CreateThread(function()
+                            if st.props and next(st.props) then lib.setVehicleProperties(veh, st.props) end
+                            SetVehicleOnGroundProperly(veh)
+                            SetVehicleEngineOn(veh, false, true, false)
+                            Damage.apply(veh, st.props)
+                            if DoesEntityExist(veh) then SetEntityVisible(veh, true, false) end
+                            dressing[veh] = nil
+                        end)
                     end
                     -- Frozen until someone sits in it.
                     local occupied = not IsVehicleSeatFree(veh, -1)
@@ -47,6 +56,29 @@ CreateThread(function()
         end
     end
 end)
+
+--- Wait (up to `ms`) until the garage has made all its cars, this game has each, and each is dressed with
+--- its damage, so a fade-in never shows one appearing or its dents going on.
+function Prop.waitGarageDressed(ms)
+    local t = GetGameTimer() + (ms or 5000)
+    local nets
+    while GetGameTimer() < t do
+        nets = lib.callback.await('pd_property:garageMade', false)
+        if nets then break end
+        Wait(100)
+    end
+    while GetGameTimer() < t do
+        local busy = false
+        for _, net in ipairs(nets or {}) do
+            local veh = NetworkDoesEntityExistWithNetworkId(net) and NetToVeh(net) or 0
+            if veh == 0 or not DoesEntityExist(veh) or dressing[veh] or Entity(veh).state.pdDmgBy == -1
+                or (NetworkHasControlOfEntity(veh) and not dressed[veh]) then busy = true break end
+        end
+        if not busy then return true end
+        Wait(50)
+    end
+    return false
+end
 
 -- ---- driving out ----------------------------------------------------------------------------------
 
@@ -88,7 +120,10 @@ local function afterDriveOut(net, property, props, withScene, at, seat)
             Wait(0)
         end
         FreezeEntityPosition(veh, false)
-        if NetworkHasControlOfEntity(veh) and props and next(props) then lib.setVehicleProperties(veh, props) end
+        if NetworkHasControlOfEntity(veh) and props and next(props) then
+            lib.setVehicleProperties(veh, props)
+            Damage.apply(veh, props)     -- under the fade: its dents are on before anyone sees it
+        end
         SetVehicleEngineOn(veh, true, true, false)
     end
     local s6 = withScene and Prop.scene(6, Prop.building(property))
@@ -205,6 +240,68 @@ function Prop.drivingInto(veh, ent)
     return false
 end
 
+-- Ours: the drive-in's clone shows the car's damage. Putting dents on takes about a second, so while the
+-- player drives near a garage of theirs (Prop.me.nearGarageAt, exterior.lua) a clone with the car's current
+-- look and damage is kept ready, unseen 40 m above it (frozen and see-through: hits and bullets still land).
+local ready              -- { car, clone, sig, done }
+
+local function dropReady()
+    if ready and ready.clone and DoesEntityExist(ready.clone) then DeleteEntity(ready.clone) end
+    ready = nil
+end
+
+local function makeClone(veh, at, heading)
+    local clone = CreateVehicle(GetEntityModel(veh), at.x, at.y, at.z, heading, false, false)
+    SetEntityAlpha(clone, 0, false)
+    FreezeEntityPosition(clone, true)
+    lib.setVehicleProperties(clone, lib.getVehicleProperties(veh))
+    return clone
+end
+
+CreateThread(function()
+    while true do
+        Wait(500)
+        local ped = PlayerPedId()
+        local veh = GetVehiclePedIsIn(ped, false)
+        local near = Prop.me.stage == 'outside' and veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped
+            and GetGameTimer() - (Prop.me.nearGarageAt or 0) < 1500
+        if not near then
+            if ready and not ready.taken then dropReady() end
+        elseif not (ready and ready.taken) then
+            local s = Damage.read(veh)
+            local sig = Damage.signature(veh, s)
+            if not ready or ready.car ~= veh or ready.sig ~= sig then
+                dropReady()
+                Damage.withRecipe(veh, s)
+                local entry = { car = veh, sig = sig }
+                ready = entry
+                local p = GetEntityCoords(veh)
+                entry.clone = makeClone(veh, p + vector3(0.0, 0.0, 40.0), GetEntityHeading(veh))
+                Damage.apply(entry.clone, { pdDamage = s, bodyHealth = GetVehicleBodyHealth(veh),
+                    engineHealth = GetVehicleEngineHealth(veh), tankHealth = GetVehiclePetrolTankHealth(veh) })
+                entry.done = true
+            end
+        end
+    end
+end)
+
+--- The clone for the drive-in: the one kept ready when it is this car's and finished, else one made now
+--- with its damage put on first (about a second).
+local function takeClone(veh, at, heading)
+    if ready and ready.car == veh and ready.done and DoesEntityExist(ready.clone) then
+        local clone = ready.clone
+        ready.taken = true
+        ready = nil
+        SetEntityCoordsNoOffset(clone, at.x, at.y, at.z, false, false, false)
+        SetEntityHeading(clone, heading)
+        return clone
+    end
+    dropReady()
+    local clone = makeClone(veh, at, heading)
+    Damage.copy(veh, clone)
+    return clone
+end
+
 local function fakeDriveIn(property, veh)
     local data = Prop.t('GET_MP_FAKE_GARAGE_DRIVE_DATA', Prop.building(property))
     if not data or Prop.isZero(data.vstartpoint) then
@@ -213,10 +310,9 @@ local function fakeDriveIn(property, veh)
     end
     local start, finish = Prop.vec(data.vstartpoint), Prop.vec(data.vendpoint)
     local r0, r1 = Prop.vec(data.vstartrotation), Prop.vec(data.vendrotation)
-    local model = GetEntityModel(veh)
-    -- The clone: a local copy of the car with copies of whoever is in it.
-    local clone = CreateVehicle(model, start.x, start.y, start.z - 10.0, r0.z, false, false)
-    lib.setVehicleProperties(clone, lib.getVehicleProperties(veh))
+    -- The clone: a local copy of the car (its look and damage) with copies of whoever is in it.
+    local clone = takeClone(veh, start - vector3(0.0, 0.0, 10.0), r0.z)
+    ResetEntityAlpha(clone)
     SetEntityCollision(clone, false, false)
     FreezeEntityPosition(clone, true)
     SetVehicleLights(clone, 2)
@@ -292,6 +388,8 @@ function Prop.driveIn(property, entrance, veh)
     end
     Prop.me.stage = 'busy'
     local props = lib.getVehicleProperties(veh)
+    props.pdDamage = Damage.read(veh)
+    Damage.withRecipe(veh, props.pdDamage, props)     -- made already while driving, unless just dented
     local r = lib.callback.await('pd_property:driveIn', false, property, entrance, VehToNet(veh), props,
         GetVehicleClass(veh), Prop.version)
     if not r or not r.ok then
@@ -315,9 +413,10 @@ function Prop.driveIn(property, entrance, veh)
     end
     SetEntityVisible(PlayerPedId(), true, false)
     boardCar(a.net, a.at, a.seat)
-    Scenes.cleanup()
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
+    Prop.waitGarageDressed()
+    Scenes.cleanup()
     Prop.me.exitCooldown = GetGameTimer() + 4000
     SetGameplayCamRelativeHeading(0.0)
     Wait(500)
@@ -332,9 +431,10 @@ RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat)
     Prop.fadeOut(300)
     SetEntityVisible(PlayerPedId(), true, false)
     boardCar(net, at, seat)
-    Scenes.cleanup()
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
+    Prop.waitGarageDressed()
+    Scenes.cleanup()
     Prop.me.exitCooldown = GetGameTimer() + 4000
     Prop.fadeIn(500)
     getOut()

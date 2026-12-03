@@ -205,6 +205,7 @@ openTools = function()
         { label = 'Set time', icon = 'clock', values = { '08:00', '12:00', '18:00', '23:00', '03:00' }, defaultIndex = 2 },
         { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts pd_robbery: every clerk comes back' },
         { label = 'Clear all Tested ticks', icon = 'eraser' },
+        { label = 'Vehicle damage', icon = 'car-burst', description = 'Dent, break, smash, burst, shoot or repair the car you are in (client/testdamage.lua)' },
     }
     local hours = { 8, 12, 18, 23, 3 }
     lib.registerMenu({
@@ -224,6 +225,8 @@ openTools = function()
         elseif selected == 4 then
             for _, f in ipairs(PD.testFeatures) do setTested(f.id, false) end
             notify('All ticks cleared', 'success')
+        elseif selected == 5 then
+            return PD.openDamageTool(openTools)
         end
         openTools()
     end)
@@ -303,7 +306,7 @@ openMain = function()
         { label = 'Give me money and guns', icon = 'sack-dollar', description = '$100,000 cash and bank, and a pistol, SMG, carbine, shotgun, sniper rifle, knife and grenades with full ammo' },
         { label = 'Teleport to waypoint', icon = 'location-dot', description = 'The waypoint set on the map; takes your car along when you drive' },
         { label = 'Spawn a T20', icon = 'car', description = 'Where you stand, with you in the driver seat' },
-        { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, cooldown reset, ticks' },
+        { label = 'Tools', icon = 'screwdriver-wrench', description = 'Heal, time, cooldown reset, ticks, vehicle damage' },
     }
     for _, cat in ipairs(PD.testCategories) do
         local done, total = countTested(cat)
@@ -352,4 +355,4 @@ lib.addKeybind({
 })
 
 -- Dev (devexec): which menu is open and the rows each page remembers.
-exports('devTestMenu', function() return { open = lib.getOpenMenu(), remembered = remembered } end)
+exports('devTestMenu', function() return { open = lib.getOpenMenu(), remembered = remembered, damageRow = PD.damageRow } end)

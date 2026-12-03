@@ -1,0 +1,579 @@
+-- Vehicle damage that persists (ROADMAP item 1, ours: GTA keeps no damage once a car leaves the world).
+-- An owned car (entity state `vehicleid`) keeps, besides ox_lib's health numbers, broken windows, doors and
+-- tyres (Garage.wear), what this file reads and puts back (`props.pdDamage`):
+--   * dents: GET_VEHICLE_DEFORMATION_AT_POS sampled over the model box's surface every STEP metres (the
+--     points dented more than MIN_DENT); put back by replaying their recipe of SET_VEHICLE_DAMAGE hits (see
+--     "recipes" below: worked out by `restoreDents`, steered by the reading, on a hidden copy of the car);
+--   * broken headlights: a 5-damage script bullet at the headlight bone (health is set back after);
+--   * bullet holes: each bullet hit on the car while it is out (`CEventNetworkEntityDamage`, the shooter's
+--     last impact), the offset and the direction it came from; made again with a zero-damage script bullet
+--     from that direction (holes are decals each game draws itself: every client puts them back);
+--   * the bumpers' state is read (loose / off) but can't be put back: no native sets it (2026-12-03).
+-- Scrapes and scuffs are decals too and can't be read at all. Measured 2026-12-03 (tools/fivem/snippets/vdmg_*.lua):
+-- SET_VEHICLE_DAMAGE changes no health, lands on frozen and off-screen cars, adds up linearly per hit until a
+-- point saturates, and its effect only reads back a few frames later; a hit is about 0.3 m across, and the
+-- same force dents a corner about five times deeper than a door: so each point learns its own gain.
+--
+-- Who reports: the client that controls an owned car sends its damage when it changes (at most every
+-- REPORT_MS); the server keeps the latest in the car's record (server/damage.lua). A car made from a record
+-- carries state `pdDmgBy = -1` until the client that dresses it has put its damage back; only then (and
+-- only that client, `pdDmgBy` = its server id) reports, so a half-restored car never overwrites the record.
+
+Damage = { traces = {} }    -- traces: entity -> the last restore's rounds (dev: devDamage('trace'))
+
+local STEP = 0.25            -- metres between sample points on the box's faces
+local MIN_DENT = 0.005       -- metres: less is no dent
+local MAX_POINTS = 600
+local ROUNDS, ROUND_MS = 16, 90
+local FIRST_F, MAX_F, DAMP, SEP, TOL = 2.0, 20.0, 0.7, 0.6, 0.01
+local MAX_HOLES = 60
+local REPORT_MS = 2000
+
+local function yes(v) return v == true or v == 1 end
+local function ask(hash, ...) return yes(Citizen.InvokeNative(hash, ..., Citizen.ReturnResultAnyway())) end
+local HAS_DAMAGE_DECALS = 0xD37B43EB5FB2E301
+local LEFT_HEADLIGHT_DAMAGED, RIGHT_HEADLIGHT_DAMAGED = 0x957511EA92CF8139, 0x2DFAF27126D5D66A
+local BUMPER_BOUNCING, BUMPER_BROKEN_OFF = 0xB27089B11E5DBCAD, 0xC9D76A6A7441F5A4
+
+-- SC_WINDOW_LIST and the bone of each (a window whose bone the model lacks doesn't exist, and
+-- IS_VEHICLE_WINDOW_INTACT answers false for it).
+local WINDOW_BONES = { [0] = 'window_lf', 'window_rf', 'window_lr', 'window_rr', 'window_lm', 'window_rm', 'windscreen', 'windscreen_r' }
+local PISTOL = joaat('WEAPON_PISTOL')
+local myId = GetPlayerServerId(PlayerId())
+
+-- ---- reading ---------------------------------------------------------------------------------------------
+
+local pointsOf = {}
+
+--- The sample points of a model: its box's faces (not the floor) every STEP metres.
+local function points(model)
+    if pointsOf[model] then return pointsOf[model] end
+    local min, max = GetModelDimensions(model)
+    local function n(a, b) return math.max(2, math.floor((b - a) / STEP + 0.5) + 1) end
+    local nx, ny, nz = n(min.x, max.x), n(min.y, max.y), n(min.z, max.z)
+    local out = {}
+    for i = 0, nx - 1 do
+        for j = 0, ny - 1 do
+            for k = 0, nz - 1 do
+                if i == 0 or i == nx - 1 or j == 0 or j == ny - 1 or k == nz - 1 then
+                    out[#out + 1] = vector3(min.x + (max.x - min.x) * i / (nx - 1), min.y + (max.y - min.y) * j / (ny - 1),
+                        min.z + (max.z - min.z) * k / (nz - 1))
+                end
+            end
+        end
+    end
+    pointsOf[model] = out
+    return out
+end
+
+local function cm(x) return math.floor(x * 100 + 0.5) end
+
+--- The car's dents: { { x, y, z (cm), depth (mm) }, ... }.
+function Damage.dents(veh)
+    local out = {}
+    for _, o in ipairs(points(GetEntityModel(veh))) do
+        local d = #GetVehicleDeformationAtPos(veh, o.x, o.y, o.z)
+        if d > MIN_DENT then
+            out[#out + 1] = { cm(o.x), cm(o.y), cm(o.z), math.floor(d * 1000 + 0.5) }
+            if #out >= MAX_POINTS then break end
+        end
+    end
+    return out
+end
+
+-- Which windows a model has: IS_VEHICLE_WINDOW_INTACT answers false for a window the model lacks, and the
+-- bones aren't a guide (the Panto has a windscreen but no `windscreen` bone). So a clean local copy of the
+-- model, made once out of sight, says which windows are glass when new.
+local glassOf = {}
+local function glass(veh)
+    local model = GetEntityModel(veh)
+    if glassOf[model] then return glassOf[model] end
+    local p = GetEntityCoords(veh)
+    local ref = CreateVehicle(model, p.x, p.y, p.z - 50.0, 0.0, false, false)
+    local has = {}
+    if ref ~= 0 then
+        FreezeEntityPosition(ref, true)
+        SetEntityCollision(ref, false, false)
+        SetEntityVisible(ref, false, false)
+        for i = 0, 7 do has[i] = IsVehicleWindowIntact(ref, i) == 1 or IsVehicleWindowIntact(ref, i) == true end
+        DeleteEntity(ref)
+    else
+        for i = 0, 7 do has[i] = GetEntityBoneIndexByName(veh, WINDOW_BONES[i]) ~= -1 end
+    end
+    glassOf[model] = has
+    return has
+end
+local function windowExists(veh, i) return glass(veh)[i] end
+
+local holes = {}         -- entity -> { { x, y, z, dx, dy, dz }, ... } this game saw while it controlled the car
+-- A restore that ended short (a point that wouldn't go deep enough) must not make the record lose the dents
+-- it couldn't put back: they are reported at least as deep as saved until the car is repaired (every point
+-- reads flat again).
+local floor = {}         -- entity -> the saved dents
+local restoredAt = {}    -- entity -> GetGameTimer() of its last restore
+-- The cars this game restored or first took up since this resource started. A car that still says this player
+-- restored it (pdDmgBy) but isn't here was restored before a restart of this resource: what this game knew of
+-- its saved dents is gone, and reporting it saved a shallower car (2026-12-03). It isn't reported.
+local mine = {}
+local recipeOf = {}      -- entity -> { key, recipe }: the recipe last made or replayed, for the dents of key
+local sent = {}          -- entity -> { sig, at }: what was last reported
+local fixGlass           -- (below)
+local function dentKey(dents)
+    local t = {}
+    for i, d in ipairs(dents) do t[i] = d[1] .. ',' .. d[2] .. ',' .. d[3] .. ',' .. d[4] end
+    return table.concat(t, ';')
+end
+
+--- Everything this file keeps of a car's damage (props.pdDamage).
+function Damage.read(veh)
+    local s = { v = 1, dents = Damage.dents(veh), windows = {}, lights = {}, bumpers = {} }
+    local fl = floor[veh]
+    if fl then
+        local dented = false
+        for _, d in ipairs(s.dents) do if d[4] > 2 then dented = true break end end
+        if not dented then
+            floor[veh] = nil                -- repaired
+        else
+            local at = {}
+            for i, d in ipairs(s.dents) do at[d[1] .. ',' .. d[2] .. ',' .. d[3]] = i end
+            for _, f in ipairs(fl) do
+                local i = at[f[1] .. ',' .. f[2] .. ',' .. f[3]]
+                if not i then s.dents[#s.dents + 1] = { f[1], f[2], f[3], f[4] }
+                elseif s.dents[i][4] < f[4] then s.dents[i][4] = f[4] end
+            end
+        end
+    end
+    for i = 0, 7 do
+        if windowExists(veh, i) and not IsVehicleWindowIntact(veh, i) then s.windows[#s.windows + 1] = i end
+    end
+    if ask(LEFT_HEADLIGHT_DAMAGED, veh) then s.lights.l = true end
+    if ask(RIGHT_HEADLIGHT_DAMAGED, veh) then s.lights.r = true end
+    for key, front in pairs({ f = true, r = false }) do
+        if ask(BUMPER_BROKEN_OFF, veh, front) then s.bumpers[key] = 'off'
+        elseif ask(BUMPER_BOUNCING, veh, front) then s.bumpers[key] = 'loose' end
+    end
+    -- A repair (pd_carmod: SET_VEHICLE_FIXED, REMOVE_DECALS_FROM_VEHICLE) takes the holes away: no decals and no
+    -- dents. Not in the first seconds after a restore, whose bullets may not have landed yet; and never only
+    -- because the decals are missing: a restore whose hole bullets missed would lose them for good.
+    if not ask(HAS_DAMAGE_DECALS, veh) and GetGameTimer() - (restoredAt[veh] or 0) > 15000 then
+        local dented = false
+        for _, d in ipairs(s.dents) do if d[4] > 2 then dented = true break end end
+        if not dented then holes[veh] = nil end
+    end
+    s.holes = holes[veh] or {}
+    return s
+end
+
+-- ---- putting it back -------------------------------------------------------------------------------------
+
+local function loadPistol()
+    RequestWeaponAsset(PISTOL, 31, 0)
+    local t = GetGameTimer() + 2000
+    while not HasWeaponAssetLoaded(PISTOL) and GetGameTimer() < t do Wait(0) end
+end
+
+--- A script bullet at `at` (world) from `from`: nobody's, silent, unseen.
+local function bullet(from, at, damage)
+    ShootSingleBulletBetweenCoords(from.x, from.y, from.z, at.x, at.y, at.z, damage, true, PISTOL, 0, false, true, 1000.0)
+end
+
+--- Dent the car until each saved point reads its saved depth (close, not exact: a hit is wider than a
+--- crash's crumple). Rounds: hit the points furthest short, none within SEP of another this round, wait for
+--- the reading to catch up (it lags a few frames), learn each hit point's gain from what its hit did. A
+--- point a hit didn't move at all (a weak hit: each point has a threshold, force 1 to 3, below which a hit
+--- does nothing, and above it the depth per unit of force varies about fivefold over the car) is hit twice
+--- as hard next round, never guessed from nothing: guessing made dents ten times too deep (2026-12-03).
+--- Returns the worst shortfall left (metres) and the hits it made, round by round: { { x, y, z (cm), force *
+--- 100, round }, ... } (the recipe, see Damage.recipe).
+local function restoreDents(veh, dents)
+    local made = {}
+    if type(dents) ~= 'table' or #dents == 0 then return 0, made end
+    local pts, target = {}, {}
+    for _, d in ipairs(dents) do
+        pts[#pts + 1] = vector3(d[1] / 100, d[2] / 100, d[3] / 100)
+        target[#target + 1] = d[4] / 1000
+    end
+    local gain, force, last, stuck = {}, {}, {}, {}
+    local trace = { t0 = GetGameTimer(), rounds = {} }
+    Damage.traces[veh] = trace
+    local function depth(n) local o = pts[n] return #GetVehicleDeformationAtPos(veh, o.x, o.y, o.z) end
+    local worst = 0
+    local waited = false
+    local rounds = 0
+    while rounds < ROUNDS do
+        if not DoesEntityExist(veh) then return worst, made end
+        -- Nothing last round's hits did shows yet: give the reading one more round to catch up.
+        if next(last) and not waited then
+            local any = false
+            for n, l in pairs(last) do
+                if depth(n) - l.before > 0.0005 then any = true break end
+            end
+            if not any then
+                waited = true
+                trace.rounds[#trace.rounds + 1] = ('%d wait'):format(GetGameTimer() - trace.t0)
+                Wait(ROUND_MS)
+                goto continue
+            end
+        end
+        waited = false
+        rounds = rounds + 1
+        for n, l in pairs(last) do
+            local got = depth(n) - l.before
+            if got > 0.0005 then
+                gain[n] = got / l.f
+                if got < 0.002 and l.f >= 8 then stuck[n] = true end    -- saturated: deeper won't go
+            elseif l.f >= MAX_F then
+                stuck[n] = true
+            else
+                force[n] = math.min(MAX_F, l.f * 2)
+            end
+        end
+        last = {}
+        do
+            local todo = {}
+            worst = 0
+            for n = 1, #pts do
+                local cur = depth(n)
+                local miss = target[n] - cur
+                if miss > worst then worst = miss end
+                if not stuck[n] and miss > TOL then todo[#todo + 1] = { n = n, miss = miss, cur = cur } end
+            end
+            trace.rounds[#trace.rounds + 1] = ('%d todo %d worst %.0fmm'):format(GetGameTimer() - trace.t0, #todo, worst * 1000)
+            if #todo == 0 then return worst, made end
+            table.sort(todo, function(a, b) return a.miss > b.miss end)
+            local hit = {}
+            for _, t in ipairs(todo) do
+                local o = pts[t.n]
+                local clear = true
+                for _, h in ipairs(hit) do if #(h - o) < SEP then clear = false break end end
+                if clear then
+                    local f = gain[t.n] and math.min(MAX_F, math.max(0.5, t.miss / gain[t.n] * DAMP)) or force[t.n] or FIRST_F
+                    SetVehicleDamage(veh, o.x, o.y, o.z, f, 1000.0, true)
+                    made[#made + 1] = { cm(o.x), cm(o.y), cm(o.z), math.floor(f * 100 + 0.5), rounds }
+                    last[t.n] = { before = t.cur, f = f }
+                    hit[#hit + 1] = o
+                end
+            end
+        end
+        Wait(ROUND_MS)
+        ::continue::
+    end
+    return worst, made
+end
+
+-- ---- recipes -------------------------------------------------------------------------------------------
+-- Dents don't change at all while the screen is faded out (nothing is drawn): every hit made meanwhile lands on
+-- the first frame drawn after (2026-12-03: a garage's cars, dressed under the walk-in fade, came out 15 cm too
+-- deep, the reading flat until the fade lifted). So the reading can't steer a restore under a fade. Instead the
+-- game that reports a car's dents also works out, on a hidden copy of the car while the screen is live, the hits
+-- that rebuild them from a clean car (the recipe, saved with them); a restore replays it without reading (under
+-- a fade too: it all lands in the first frame drawn). The same hits on a clean car of the same model and parts
+-- dent it the same way.
+
+--- Mod parts (a blower bonnet, a body kit) stream in after lib.setVehicleProperties; dents put on before
+--- they are in come out shallow.
+local function waitMods(veh)
+    local t = GetGameTimer() + 3000
+    while DoesEntityExist(veh) and not yes(IsVehicleModLoadDone(veh)) and GetGameTimer() < t do Wait(0) end
+end
+
+local function waitLive(ms)
+    local t = GetGameTimer() + (ms or 10000)
+    while (IsScreenFadedOut() or IsScreenFadingOut()) and GetGameTimer() < t do Wait(100) end
+    return not IsScreenFadedOut()
+end
+
+--- The hits that rebuild `dents` on a clean car like `veh` (its model and parts): { { x, y, z, f, round } } or
+--- nil (no dents, or the screen stayed faded). About a second and a half.
+function Damage.recipe(veh, dents, props)
+    if type(dents) ~= 'table' or #dents == 0 then return {} end
+    if not waitLive() or not DoesEntityExist(veh) then return nil end
+    local model = GetEntityModel(veh)
+    local p = GetEntityCoords(PlayerPedId())
+    local copy = CreateVehicle(model, p.x, p.y, p.z + 25.0, 0.0, false, false)
+    if copy == 0 then return nil end
+    SetEntityVisible(copy, false, false)
+    SetEntityCollision(copy, false, false)
+    FreezeEntityPosition(copy, true)
+    lib.setVehicleProperties(copy, props or lib.getVehicleProperties(veh))
+    waitMods(copy)
+    Wait(ROUND_MS)
+    local _, made = restoreDents(copy, dents)
+    DeleteEntity(copy)
+    return made
+end
+
+--- Replay a recipe on a clean car (no reading: works under a fade).
+local function replay(veh, recipe)
+    local round
+    for _, h in ipairs(recipe) do
+        if not DoesEntityExist(veh) then return end
+        if round and h[5] ~= round then Wait(0) end
+        round = h[5]
+        SetVehicleDamage(veh, h[1] / 100, h[2] / 100, h[3] / 100, h[4] / 100, 1000.0, true)
+    end
+end
+
+local function restoreLights(veh, lights)
+    if type(lights) ~= 'table' then return end
+    for key, bone in pairs({ l = 'headlight_l', r = 'headlight_r' }) do
+        local broken = ask(key == 'l' and LEFT_HEADLIGHT_DAMAGED or RIGHT_HEADLIGHT_DAMAGED, veh)
+        local b = GetEntityBoneIndexByName(veh, bone)
+        if lights[key] and not broken and b ~= -1 then
+            local at = GetWorldPositionOfEntityBone(veh, b)
+            local off = GetOffsetFromEntityGivenWorldCoords(veh, at.x, at.y, at.z)
+            bullet(GetOffsetFromEntityInWorldCoords(veh, off.x, off.y + 1.5, off.z + 0.1), at, 5)
+        end
+    end
+end
+
+--- Bullet holes from a list of { x, y, z, dx, dy, dz } (offset cm, direction * 100, both car-relative).
+function Damage.restoreHoles(veh, list)
+    if type(list) ~= 'table' or #list == 0 then return end
+    loadPistol()
+    for _, h in ipairs(list) do
+        if not DoesEntityExist(veh) then return end
+        local at = GetOffsetFromEntityInWorldCoords(veh, h[1] / 100, h[2] / 100, h[3] / 100)
+        local dir = vector3(h[4] / 100, h[5] / 100, h[6] / 100)
+        -- From just outside the hole: further out, a garage car parked nose to the wall had the bullet start
+        -- behind the wall and hit that instead (2026-12-03).
+        local from = GetOffsetFromEntityInWorldCoords(veh, h[1] / 100 - dir.x * 0.35, h[2] / 100 - dir.y * 0.35, h[3] / 100 - dir.z * 0.35)
+        bullet(from, at + (at - from) * 0.05, 0)
+        Wait(0)
+    end
+end
+
+--- Only the saved windows broken (a hard dent can break glass the car still had).
+fixGlass = function(veh, windows)
+    local broken = {}
+    for _, i in ipairs(type(windows) == 'table' and windows or {}) do broken[i] = true end
+    for i = 0, 7 do
+        if windowExists(veh, i) then
+            if broken[i] and IsVehicleWindowIntact(veh, i) then SmashVehicleWindow(veh, i)
+            elseif not broken[i] and not IsVehicleWindowIntact(veh, i) then FixVehicleWindow(veh, i) end
+        end
+    end
+end
+
+local function setHealth(veh, props)
+    if props.bodyHealth then SetVehicleBodyHealth(veh, props.bodyHealth + 0.0) end
+    if props.engineHealth then SetVehicleEngineHealth(veh, props.engineHealth + 0.0) end
+    if props.tankHealth then SetVehiclePetrolTankHealth(veh, props.tankHealth + 0.0) end
+end
+
+--- Put a car's saved damage back (after lib.setVehicleProperties, by the client that controls it); takes
+--- about a second with dents. Marks the car as restored by this client (`pdDmgBy`), which then reports it.
+function Damage.apply(veh, props)
+    props = props or {}
+    local s = props.pdDamage
+    if type(s) == 'table' then
+        -- No reports until the restore has landed and been read as the baseline (below): read under a fade,
+        -- before the hits land, the car is flat, and that was saved over its dents (2026-12-03).
+        sent[veh] = { sig = '', at = math.huge }
+        loadPistol()
+        waitMods(veh)
+        if type(s.recipe) == 'table' and #s.recipe > 0 then
+            replay(veh, s.recipe)
+        elseif type(s.dents) == 'table' and #s.dents > 0 then
+            -- An older record (no recipe): steered by the reading, which needs the screen live.
+            waitLive()
+            restoreDents(veh, s.dents)
+        end
+        -- A restore comes out a little shallower than saved here and there: reported as read, the dents would
+        -- fade away over a few garage visits. The saved ones are a floor until the car is repaired.
+        floor[veh] = type(s.dents) == 'table' and #s.dents > 0 and s.dents or nil
+        if not DoesEntityExist(veh) then return end
+        fixGlass(veh, s.windows)
+        holes[veh] = type(s.holes) == 'table' and #s.holes > 0 and s.holes or nil
+        restoredAt[veh] = GetGameTimer()
+        setHealth(veh, props)
+        -- Then, once the screen is live and the car shown (a garage car is hidden while it is dressed): the
+        -- replayed dents have landed, so check the glass again; the headlight and hole bullets (a bullet leaves
+        -- no hole in a hidden car, and these were lost, 2026-12-03), and the health after them (the headlight
+        -- bullets take some); and take what the car reads as the baseline, so it isn't reported (nor its recipe
+        -- worked out again) until something really changes.
+        CreateThread(function()
+            waitLive()
+            local t = GetGameTimer() + 5000
+            while DoesEntityExist(veh) and not IsEntityVisible(veh) and GetGameTimer() < t do Wait(0) end
+            if not DoesEntityExist(veh) then return end
+            fixGlass(veh, s.windows)
+            restoreLights(veh, s.lights)
+            Damage.restoreHoles(veh, s.holes)
+            restoredAt[veh] = GetGameTimer()
+            Wait(300)
+            if not DoesEntityExist(veh) then return end
+            setHealth(veh, props)
+            if NetworkGetEntityIsNetworked(veh) then
+                local now = Damage.read(veh)
+                sent[veh] = { sig = Damage.signature(veh, now), at = GetGameTimer() }
+                if type(s.recipe) == 'table' then recipeOf[veh] = { key = dentKey(now.dents), recipe = s.recipe } end
+            end
+        end)
+    end
+    if DoesEntityExist(veh) and NetworkGetEntityIsNetworked(veh) and NetworkHasControlOfEntity(veh) then
+        Entity(veh).state:set('pdDmgBy', myId, true)
+        mine[veh] = true
+    end
+end
+
+--- Copy one car's damage onto another (the drive-in's local clone).
+function Damage.copy(from, to)
+    local props = { pdDamage = Damage.read(from), bodyHealth = GetVehicleBodyHealth(from),
+        engineHealth = GetVehicleEngineHealth(from), tankHealth = GetVehiclePetrolTankHealth(from) }
+    Damage.apply(to, props)
+end
+
+-- ---- bullet holes while the car is out -------------------------------------------------------------------
+
+local function isBullet(weapon) return weapon and weapon ~= 0 and GetWeaponDamageType(weapon) == 3 end
+
+AddEventHandler('gameEventTriggered', function(name, args)
+    if name ~= 'CEventNetworkEntityDamage' then return end
+    local victim, attacker, weapon = args[1], args[2], args[7]
+    if not victim or not IsEntityAVehicle(victim) or not Entity(victim).state.vehicleid then return end
+    if not NetworkHasControlOfEntity(victim) or not isBullet(weapon) then return end
+    if not attacker or attacker == 0 or not IsEntityAPed(attacker) then return end
+    local ok, at = GetPedLastWeaponImpactCoord(attacker)
+    if not yes(ok) or #(at - GetEntityCoords(victim)) > 6.0 then return end
+    local from = GetPedBoneCoords(attacker, 0xDEAD, 0.0, 0.0, 0.0)   -- SKEL_R_Hand: the gun
+    local off = GetOffsetFromEntityGivenWorldCoords(victim, at.x, at.y, at.z)
+    local back = GetOffsetFromEntityGivenWorldCoords(victim, from.x, from.y, from.z)
+    local dir = off - back
+    if #dir < 0.01 then return end
+    dir = dir / #dir
+    local list = holes[victim] or {}
+    list[#list + 1] = { cm(off.x), cm(off.y), cm(off.z), cm(dir.x), cm(dir.y), cm(dir.z) }
+    while #list > MAX_HOLES do table.remove(list, 1) end
+    holes[victim] = list
+end)
+
+-- A hole made by a script bullet nobody fired (pd_core's test menu, Vehicle damage > Shoot holes): the game's
+-- damage report names no shooter, so the tool says where it hit (offset and direction, car-relative metres).
+AddEventHandler('pd_property:client:hole', function(veh, off, dir)
+    if not DoesEntityExist(veh) or not Entity(veh).state.vehicleid or not NetworkHasControlOfEntity(veh) then return end
+    local list = holes[veh] or {}
+    list[#list + 1] = { cm(off.x), cm(off.y), cm(off.z), cm(dir.x), cm(dir.y), cm(dir.z) }
+    while #list > MAX_HOLES do table.remove(list, 1) end
+    holes[veh] = list
+end)
+
+-- ---- reporting -------------------------------------------------------------------------------------------
+
+--- A cheap fingerprint of the car's damage: what changes when anything worth saving does.
+local function signature(veh, s)
+    local depth = 0
+    for _, d in ipairs(s.dents) do depth = depth + d[4] end
+    return table.concat({ #s.dents, depth // 5, table.concat(s.windows, ','), s.lights.l and 1 or 0, s.lights.r and 1 or 0,
+        s.bumpers.f or '', s.bumpers.r or '', #s.holes, math.floor(GetVehicleBodyHealth(veh) / 10),
+        math.floor(GetVehicleEngineHealth(veh) / 10), math.floor(GetVehiclePetrolTankHealth(veh) / 10),
+        math.floor(GetVehicleDirtLevel(veh)), (function()
+            local t = {}
+            for i = 0, 5 do if IsVehicleDoorDamaged(veh, i) then t[#t + 1] = i end end
+            for i = 0, 7 do if IsVehicleTyreBurst(veh, i, false) then t[#t + 1] = 't' .. i end end
+            return table.concat(t, ',')
+        end)() }, '|')
+end
+
+Damage.signature = signature
+
+--- Send this car's damage now if it changed (force: even if it didn't).
+function Damage.report(veh, force)
+    if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return end
+    -- Nothing reads true while the screen is faded (dents don't update): never report then.
+    if IsScreenFadedOut() or IsScreenFadingOut() or IsScreenFadingIn() then return end
+    local st = Entity(veh).state
+    if not st.vehicleid then return end
+    local by = st.pdDmgBy
+    if by == -1 or (by and by ~= myId) or (by and not mine[veh]) then return end
+    if not by then
+        st:set('pdDmgBy', myId, true)
+        mine[veh] = true
+    end
+    local s = Damage.read(veh)
+    local sig = signature(veh, s)
+    local last = sent[veh]
+    if not force and last and last.sig == sig then return end
+    sent[veh] = { sig = sig, at = GetGameTimer() }
+    local p = lib.getVehicleProperties(veh)
+    if not Damage.withRecipe(veh, s, p) then
+        sent[veh] = nil     -- the screen stayed faded: next time
+        return
+    end
+    if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return end
+    TriggerServerEvent('pd_property:server:damage', VehToNet(veh), s,
+        { windows = p.windows, doors = p.doors, tyres = p.tyres })
+end
+
+--- Put the recipe for s.dents into s (the one already made for these dents, else worked out now: about a
+--- second and a half). False when it couldn't be (the screen stayed faded).
+function Damage.withRecipe(veh, s, props)
+    local key = dentKey(s.dents)
+    local known = recipeOf[veh]
+    if known and known.key == key then
+        s.recipe = known.recipe
+        return true
+    end
+    local recipe = Damage.recipe(veh, s.dents, props)
+    if not recipe then return false end
+    recipeOf[veh] = { key = key, recipe = recipe }
+    s.recipe = recipe
+    return true
+end
+
+CreateThread(function()
+    while true do
+        Wait(1000)
+        local now = GetGameTimer()
+        for _, veh in ipairs(GetGamePool('CVehicle')) do
+            local st = Entity(veh).state
+            if st.vehicleid and NetworkHasControlOfEntity(veh) and not (sent[veh] and now - sent[veh].at < REPORT_MS) then
+                Damage.report(veh)
+            end
+        end
+        for veh in pairs(sent) do if not DoesEntityExist(veh) then sent[veh] = nil end end
+        for veh in pairs(holes) do if not DoesEntityExist(veh) then holes[veh] = nil end end
+        for veh in pairs(floor) do if not DoesEntityExist(veh) then floor[veh] = nil end end
+        for veh in pairs(recipeOf) do if not DoesEntityExist(veh) then recipeOf[veh] = nil end end
+        for veh in pairs(restoredAt) do if not DoesEntityExist(veh) then restoredAt[veh] = nil end end
+        for veh in pairs(mine) do if not DoesEntityExist(veh) then mine[veh] = nil end end
+        for veh in pairs(Damage.traces) do if not DoesEntityExist(veh) then Damage.traces[veh] = nil end end
+    end
+end)
+
+-- Other players' games: an owned car's restored bullet holes (state `pdHoles`, set by the server from the
+-- record), drawn once per car as it streams in. The controlling client makes its own in Damage.apply.
+local holesDrawn = {}
+CreateThread(function()
+    while true do
+        Wait(1000)
+        local me = GetEntityCoords(PlayerPedId())
+        for _, veh in ipairs(GetGamePool('CVehicle')) do
+            local list = Entity(veh).state.pdHoles
+            if list and not holesDrawn[veh] and Entity(veh).state.pdDmgBy ~= myId and Entity(veh).state.pdDmgBy ~= -1
+                and #(GetEntityCoords(veh) - me) < 80.0 then
+                holesDrawn[veh] = true
+                CreateThread(function() Damage.restoreHoles(veh, list) end)
+            end
+        end
+        for veh in pairs(holesDrawn) do if not DoesEntityExist(veh) then holesDrawn[veh] = nil end end
+    end
+end)
+
+-- Dev (devexec): the damage of the car the player is in (or VNET), and putting a snapshot on a car.
+exports('devDamage', function(cmd, net, snap)
+    -- net: a network id, or { ent = handle } for a local car
+    local veh = type(net) == 'table' and net.ent or net and NetToVeh(net) or GetVehiclePedIsIn(PlayerPedId(), true)
+    if veh == 0 or not DoesEntityExist(veh) then return { error = 'no car' } end
+    if cmd == 'read' then return Damage.read(veh) end
+    if cmd == 'apply' then
+        local t = GetGameTimer()
+        Damage.apply(veh, { pdDamage = snap })
+        return { ms = GetGameTimer() - t }
+    end
+    if cmd == 'report' then Damage.report(veh, true) return 'sent' end
+    if cmd == 'trace' then return Damage.traces[veh] end
+    if cmd == 'recipe' then return Damage.recipe(veh, snap) end
+    if cmd == 'replay' then replay(veh, snap) return 'ok' end
+    return { by = Entity(veh).state.pdDmgBy, id = Entity(veh).state.vehicleid, holes = holes[veh] and #holes[veh] or 0 }
+end)

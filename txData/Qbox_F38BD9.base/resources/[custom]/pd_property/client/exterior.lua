@@ -226,6 +226,10 @@ local function loopEntrances(building)
                 end
             end
         end
+        -- Near enough to drive in: the drive-in's clone of the car gets its damage ahead (client/garage.lua).
+        if dist <= ENTRANCE_RANGE * 2 and #mine > 0 and ent.itype == Prop.ENTRANCE_TYPE_GARAGE then
+            Prop.me.nearGarageAt = GetGameTimer()
+        end
         -- Driving into a garage entrance of a building where you own a property.
         if dist <= WALK_IN_RANGE and #mine > 0 and ent.itype == Prop.ENTRANCE_TYPE_GARAGE then
             local ped = PlayerPedId()

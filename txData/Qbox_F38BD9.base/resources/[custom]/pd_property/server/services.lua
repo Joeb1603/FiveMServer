@@ -193,6 +193,7 @@ local function bringOut(src, citizenid, car, pos, heading)
     SetVehicleNumberPlateText(veh, car.plate)
     local st = Entity(veh).state
     st:set('vehicleid', car.id, true)
+    Damage.made(veh, car.props)
     st:set('pdDress', { id = car.id, props = car.props }, true)
     PV.taken(src, citizenid, car, veh)
     return veh
@@ -276,6 +277,10 @@ lib.callback.register('pd_property:morsClaim', function(src, id, spot)
     for _, car in ipairs(claim) do
         MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags & ~? WHERE vehicle_id = ?',
             { Garage.FLAG_DESTROYED + Garage.FLAG_MUST_PAY + Garage.FLAG_OUT, car.id })
+        -- Their claim gives a new car: none of the wreck's damage comes with it.
+        Damage.clear(car.id)
+        car.props.pdDamage, car.props.windows, car.props.doors, car.props.tyres = nil, {}, {}, {}
+        car.props.bodyHealth, car.props.engineHealth, car.props.tankHealth, car.props.dirtLevel = 1000, 1000, 1000, 0
     end
     -- One car, and no personal vehicle out: it waits at Mors Mutual as the personal vehicle.
     if id ~= 'all' and not PV.of(citizenid) and not Instances.of(src) then

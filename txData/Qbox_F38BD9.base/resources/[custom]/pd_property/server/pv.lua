@@ -37,6 +37,7 @@ end
 function PV.returnToGarage(citizenid, force)
     local pv = current[citizenid]
     if not pv then return end
+    Damage.flush(pv.entity)     -- its last damage, with its health as the server sees it now
     if DoesEntityExist(pv.entity) and (force or not occupied(pv.entity)) then
         DeleteEntity(pv.entity)
     elseif DoesEntityExist(pv.entity) then

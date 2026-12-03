@@ -1,0 +1,6 @@
+{
+  "start": {"x": -790.3, "y": 300.0, "z": 85.7, "h": 0.0},
+  "points": [
+    {"name": "garage-door", "x": -790.3, "y": 308.1, "radius": 0.6, "pace": "walk", "then": ["wait:9000"]}
+  ]
+}

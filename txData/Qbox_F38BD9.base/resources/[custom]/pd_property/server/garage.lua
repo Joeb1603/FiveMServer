@@ -120,6 +120,7 @@ local function spawnOne(inst, car)
     SetVehicleNumberPlateText(veh, car.plate)
     local st = Entity(veh).state
     st:set('vehicleid', car.id, true)
+    Damage.made(veh, car.props)
     st:set('pdGarageCar', { key = inst.key, display = car.display, owner = inst.owner, props = car.props }, true)
     inst.cars[car.display] = { entity = veh, id = car.id }
 end
@@ -130,6 +131,7 @@ function Garage.spawnFor(inst, again)
     if inst.carsMade and not again then return end
     inst.carsMade = true
     inst.cars = inst.cars or {}
+    inst.making = (inst.making or 0) + 1
     CreateThread(function()
         for _, car in ipairs(Garage.vehiclesOf(inst.owner, inst.slot)) do
             if not bit(car.flags, Garage.FLAG_OUT) and not bit(car.flags, Garage.FLAG_DESTROYED)
@@ -137,8 +139,23 @@ function Garage.spawnFor(inst, again)
                 spawnOne(inst, car)       -- one at a time, as theirs
             end
         end
+        inst.making = inst.making - 1
     end)
 end
+
+--- Has the player's garage made all its cars? (false, or the net ids of its cars: the client waits until it
+--- has each and has dressed it before fading in, client/garage.lua Prop.waitGarageDressed.)
+lib.callback.register('pd_property:garageMade', function(src)
+    local inst = Instances.of(src)
+    if not inst then return {} end
+    if (inst.making or 0) > 0 then return false end
+    local nets = {}
+    for _, c in pairs(inst.cars or {}) do
+        if c.pending then return false end
+        if c.entity and DoesEntityExist(c.entity) then nets[#nets + 1] = NetworkGetNetworkIdFromEntity(c.entity) end
+    end
+    return nets
+end)
 
 function Garage.membersChanged(inst)
     for _, part in pairs(inst.members) do
@@ -149,7 +166,10 @@ end
 function Garage.instanceClosed(inst)
     inst.closed = true
     for _, c in pairs(inst.cars or {}) do
-        if c.entity and DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
+        if c.entity and DoesEntityExist(c.entity) then
+            Damage.flush(c.entity)
+            DeleteEntity(c.entity)
+        end
     end
     inst.cars = {}
     inst.carsMade = false
@@ -228,6 +248,7 @@ lib.callback.register('pd_property:driveOut', function(src, netId)
             end
         end
     end
+    Damage.flush(veh)       -- shot or dented in the garage: the record first
     local record
     for _, c in ipairs(Garage.vehiclesOf(inst.owner, inst.slot)) do
         if c.id == car.id then record = c end
@@ -241,6 +262,7 @@ lib.callback.register('pd_property:driveOut', function(src, netId)
     if not out then return { ok = false, reason = 'NOT_SAFE' } end
     SetVehicleNumberPlateText(out, record.plate)
     Entity(out).state:set('vehicleid', record.id, true)
+    Damage.made(out, record.props)
     -- The server can't seat a player in a car their client doesn't have yet (a kilometre away): each rider's
     -- client warps itself beside it and into its seat (client/garage.lua afterDriveOut).
     if PV then PV.taken(src, inst.owner, record, out) end
@@ -383,24 +405,14 @@ local function modelName(hash)
     return info and info.model or nil
 end
 
---- The car's wear, saved with it: health and dirt as the server sees them, broken windows and doors and
---- burst tyres from the driver's report (whole numbers only). Returns `props`.
+--- The car's wear, saved with it: health and dirt as the server sees them, broken windows and doors, burst
+--- tyres and its dents, lights and bullet holes (pdDamage, server/damage.lua) from the driver's report
+--- (whole numbers only). Returns `props`.
 function Garage.wear(veh, props, reported)
-    props.bodyHealth = math.floor(GetVehicleBodyHealth(veh) + 0.5)
-    props.engineHealth = math.floor(GetVehicleEngineHealth(veh) + 0.5)
-    props.tankHealth = math.floor(GetVehiclePetrolTankHealth(veh) + 0.5)
-    props.dirtLevel = math.floor(GetVehicleDirtLevel(veh) + 0.5)
-    for _, key in ipairs({ 'windows', 'doors', 'tyres' }) do
-        local list = type(reported) == 'table' and reported[key]
-        local clean = {}
-        if type(list) == 'table' then
-            for k, v in pairs(list) do
-                k = math.tointeger(tonumber(k))
-                if k and k >= 0 and k <= 16 and type(v) == 'number' then clean[k] = math.floor(v) end
-            end
-        end
-        props[key] = clean
-    end
+    for k, v in pairs(Damage.health(veh)) do props[k] = v end
+    local parts = Damage.cleanParts(reported)
+    props.windows, props.doors, props.tyres = parts.windows, parts.doors, parts.tyres
+    props.pdDamage = Damage.clean(type(reported) == 'table' and reported.pdDamage) or props.pdDamage
     return props
 end
 
@@ -444,6 +456,7 @@ lib.callback.register('pd_property:arriveByCar', function(src)
         if not row then return { ok = false, reason = 'NOT_SAFE' } end
         local okDecode, saved = pcall(json.decode, row.mods or '{}')
         props = Garage.wear(veh, okDecode and type(saved) == 'table' and saved or {}, p.props)
+        Damage.drop(id)
         MySQL.query.await('UPDATE player_vehicles SET mods = ?, state = 1, garage = ? WHERE id = ? AND citizenid = ?',
             { json.encode(props), 'pd_property', id, citizenid })
     else

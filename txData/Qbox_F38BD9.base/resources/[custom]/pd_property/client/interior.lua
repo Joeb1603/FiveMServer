@@ -55,8 +55,10 @@ function Prop.enter(property, entrance, part, how)
         return
     end
     placeInside(property, a.part)
-    Scenes.cleanup()
     Prop.me.property, Prop.me.part, Prop.me.entrance = property, a.part, entrance
+    -- Ours: the garage's cars are all there with their damage on before the screen opens.
+    if a.part == 'garage' then Prop.waitGarageDressed() end
+    Scenes.cleanup()
     -- Their arrival inside (TRAN_ANIM_WALK_INTO_PROPERTY, or into the garage); none when just bought (their
     -- HANDLE_WARP_INTO_HOUSE warps under the fade).
     -- Ours (Joe, 2026-11-17): in from the street on foot you come through the garage's big door, so the
@@ -146,6 +148,7 @@ local function moveTo(part)
             placeInside(property, 'house')
         end
         Prop.me.part = part
+        if part == 'garage' then Prop.waitGarageDressed() end
         Scenes.cleanup()
         -- And their arrival in the other part (bTransitionedWithinInterior): the front door, the lift or the
         -- garage door.

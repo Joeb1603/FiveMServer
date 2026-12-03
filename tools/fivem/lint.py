@@ -53,7 +53,9 @@ def main() -> None:
             lines = f.read_text(encoding="utf-8", errors="replace").split("\n")
             lines = [COMPOUND.sub(r"\1 = \1 \2", l) for l in lines]
             dest.write_text("\n".join(lines), encoding="utf-8")
-            mapping[str(dest)] = str(rel)
+            # Relative to the temp dir (luacheck runs there): absolute paths made the command line too long
+            # for Windows (WinError 206) once there were enough files.
+            mapping[str(dest.relative_to(tmp))] = str(rel)
         shutil.copy(ROOT / ".luacheckrc", tmp / ".luacheckrc")
         proc = subprocess.run(
             [str(LUACHECK), "--config", str(tmp / ".luacheckrc"), "--no-color", *mapping.keys()],

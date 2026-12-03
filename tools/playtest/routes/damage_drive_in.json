@@ -1,0 +1,7 @@
+{
+  "points": [
+    {"name": "approach", "x": -797.5, "y": 290.0, "radius": 3.0, "speed": 8},
+    {"name": "line-up", "x": -796.2, "y": 300.0, "radius": 1.5, "speed": 5},
+    {"name": "entrance", "x": -796.2, "y": 311.0, "radius": 1.5, "speed": 4, "then": ["wait:14000"]}
+  ]
+}

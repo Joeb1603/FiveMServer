@@ -1,0 +1,10 @@
+{
+  "points": [
+    {"name": "south", "x": -796.5, "y": 292.0, "radius": 2.5, "speed": 6},
+    {"name": "loop-w", "x": -803.0, "y": 284.0, "radius": 2.5, "speed": 5},
+    {"name": "loop-s", "x": -797.0, "y": 279.0, "radius": 2.5, "speed": 5},
+    {"name": "loop-e", "x": -791.0, "y": 286.0, "radius": 2.5, "speed": 5},
+    {"name": "line-up", "x": -795.8, "y": 298.0, "radius": 1.5, "speed": 5},
+    {"name": "entrance", "x": -796.2, "y": 311.0, "radius": 1.5, "speed": 4}
+  ]
+}

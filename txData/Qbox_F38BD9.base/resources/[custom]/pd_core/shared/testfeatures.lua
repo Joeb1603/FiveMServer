@@ -189,6 +189,17 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'vehdamage', cat = 'Vehicles', label = 'Vehicle damage that persists',
+        steps = {
+            'Own a property with a garage (Property > Apartment or garage) and drive a car of yours (or any street car) out.',
+            'Crash it, shoot it, or use Tools > Vehicle damage: dent a side, break off a door, bonnet or boot, smash a window, burst a tyre, shoot holes, break a headlight, set engine / body / tank health.',
+            'Drive it into your garage, leave, take it out again: the dents, glass, doors, tyres, headlights, bullet holes and health are as you left it.',
+            'The same after logging off with it out, a server restart, the Mechanic bringing it, and the impound. Mors Mutual gives you a new car (no damage), as in Online.',
+            "Not kept (the game can't read or set them): scrapes and scuffs, cracked (not broken) glass, a hanging or missing bumper.",
+            "LSC's Repair fixes it for good.",
+        },
+    },
+    {
         id = 'customs', cat = 'Vehicles', label = 'Los Santos Customs (pd_carmod)',
         setup = { money = { bank = 100000 } },
         tp = vec4(-370.0, -131.0, 38.7, 250.0),

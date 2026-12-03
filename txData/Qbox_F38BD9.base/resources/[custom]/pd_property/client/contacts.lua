@@ -312,9 +312,15 @@ CreateThread(function()
         for _, veh in ipairs(GetGamePool('CVehicle')) do
             local d = Entity(veh).state.pdDress
             if d and dressed[veh] ~= d.id and NetworkHasControlOfEntity(veh) then
-                if d.props and next(d.props) then lib.setVehicleProperties(veh, d.props) end
-                SetVehicleOnGroundProperly(veh)
                 dressed[veh] = d.id
+                -- Hidden until its damage is back on (client/damage.lua; about a second).
+                SetEntityVisible(veh, false, false)
+                CreateThread(function()
+                    if d.props and next(d.props) then lib.setVehicleProperties(veh, d.props) end
+                    SetVehicleOnGroundProperly(veh)
+                    Damage.apply(veh, d.props)
+                    if DoesEntityExist(veh) then SetEntityVisible(veh, true, false) end
+                end)
             end
         end
         Wait(500)

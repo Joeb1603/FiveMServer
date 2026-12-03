@@ -6,39 +6,9 @@ Keep every item until it is done and checked in the game. When one is done, move
 
 ---
 
-## 1. Vehicle damage that persists (next; Joe: "really crucial for this server, it wouldn't be the same without it")
+## 1. Vehicle damage that persists: done (2026-12-03, see "Done")
 
-**Goal:** an owned car keeps all its damage: scratches, dents, bullet holes, everything. It fits the "actions have consequences" theme: a car you crashed or got shot up stays that way until you pay to fix it. **Not started: Joe said don't build it yet.**
-
-### How GTA V damage works (worked out 2026-11-28)
-- **Two separate layers.** Health numbers decide whether the car works; deformation (dents) only changes how it looks.
-- **The health numbers:**
-  - engine health: 1000 down to -4000. It smokes when low and loses power; fire below 0; explodes at -4000. At 0 or below the car is "undriveable" (Rockstar's `IS_VEHICLE_DRIVEABLE`; pd_mission uses the same test).
-  - petrol tank health: 1000 down to -1000. Leaks below about 700; fire below 0, then an explosion (how bullets blow cars up).
-  - body health: 1000 to 0. Mostly a tally; it barely changes driving, and 0 doesn't destroy the car.
-  - entity health: usually 1000; a poor guide for cars (the armoured Kuruma drove fine at 0).
-  - Per-part states: each window (intact or smashed), each door, bonnet and boot (on or broken off), each tyre (fine, burst, on the rim), bumpers, lights; rotor health on helicopters.
-- **How damage gets applied:** the engine does it. A collision, bullet or explosion gives an impact point, force and type; it takes away from the pools near the hit (front crash: engine; near the fuel cap: tank; everything: body), breaks parts past a threshold (windows, doors and bumpers are separate pieces of the model), and adds dents round the impact. Natives: `SetVehicleEngineHealth`, `SetVehicleBodyHealth`, `SetVehiclePetrolTankHealth`, `SmashVehicleWindow`, `SetVehicleDoorBroken`, `SetVehicleTyreBurst`, `SetVehicleDamage(veh, x, y, z, force, radius, ...)` (a dent at a point), `SetVehicleFixed` / `SetVehicleDeformationFixed`.
-- **Multiplayer:** the game that owns the car simulates its damage and syncs the health numbers and part states. The server can read them (`GetVehicleEngineHealth` etc. on the server). Dents sync only roughly (as far as is known: a coarse damage level per side of the car, not the exact shape), so another player's crashed car can look a little different on your screen.
-- **Dents** aren't health. As far as is publicly known, each car keeps a small deformation map, and the renderer bends the model by it. There is no native to read or set the whole map. `GetVehicleDeformationAtPos(veh, offset)` reads the dent at one point.
-- **Scratches and scuffs** are drawn from the same damage as the dents, not stored separately.
-- **Bullet holes are NOT synced state.** Each player's game sees the shot and draws the hole itself. A player who joins later, or a car that comes out of a garage, has no holes: there is no hole list anywhere to read. (Joe's point that other players see the damage is right for health, parts and rough dents, but not for holes.)
-- **GTA itself saves no damage:** it lives on the car only while the car is in the world.
-
-### What the project saves today
-- `Garage.wear` in `pd_property/server/garage.lua` (about line 388), when a car goes into a garage. The server reads engine, body and tank health and the dirt level from the synced car. The driver's game reports smashed windows, missing doors and burst tyres (`lib.getVehicleProperties`). All of it goes into the car's props in `pd_property_vehicles`, and ox_lib's `setVehicleProperties` puts it back when the car comes out.
-- **Not saved:** dents, scratches, bullet holes, bumpers, lights.
-- **Not checked in the game:** whether the saved windows, doors and tyres really come back. Joe thinks the garage doesn't keep damage ("it doesn't right?"). Treat it as unverified until it has been checked.
-
-### The plan (Joe agreed it sounds possible; build when he says)
-1. **An F6 test-menu damage tool** (`pd_core/shared/testfeatures.lua` and the test menu's tools): break a door off (each door, bonnet, boot), smash a window, burst a tyre, dent a side, set engine, body and tank health, shoot holes. So Joe can test the saving by hand.
-2. **Check the garage really keeps what it claims** (health, windows, doors, tyres) with that tool. Fix it if it doesn't.
-3. **Dents:** when the car is saved, sample `GetVehicleDeformationAtPos` at a fixed set of points over the car's model box (a few dozen: the corners, the middle of each side, the roof, the bonnet, the boot). Store the vectors with the car's props. When it comes back, `SetVehicleDamage` at each point, read again, and repeat until the reading matches. Close, not exact: dents in the right places at about the right depth, not the same crumple. Community resources already do this.
-4. **Scratches** should come back with the dents (same damage map). Check.
-5. **Bumpers hanging or off, broken lights:** readable (natives like `IsVehicleBumperBrokenOff` and the headlight-damaged checks). Putting them back probably means a hard hit at the exact spot. Needs testing.
-6. **Bullet holes:** record each hit while the car is out. The game that owns the car logs every bullet impact on it (the offset on the car and the direction it came from) and the list travels with the car. When the car comes back, fire a harmless script bullet (`ShootSingleBulletBetweenCoords`, no damage) at each saved spot from its direction, so the game makes the real hole again. A trick: prove it in the game first.
-7. **Save whenever an owned car leaves the world,** not only in a garage: the owner logging off, the car being cleaned up from the street, the mechanic or Mors bringing it, impound, vehicle storage. Street cars nobody owns stay as GTA treats them.
-8. Remove the "not dents" line from CLAUDE.md's known issues once dents persist.
+The plan, what GTA keeps and how it is put back are in `tools/property/CLAUDE.md` ("Vehicle damage that persists" and "Found the hard way"). Left for Joe to decide: scrapes and scuffs (see section 3, "Joe's questions").
 
 ---
 
@@ -135,6 +105,7 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 ### More from Joe (2026-11-28, evening)
 
 ### Joe's questions, to answer when work resumes
+- **Vehicle scrapes and scuffs (2026-12-03, ROADMAP item 1):** a crash's torn paint and scuffs turn out to be decals, like bullet holes, not part of the dents, so they don't come back with them (the plan's step 4 assumed they would). No native reads them, so they can't be saved as they were. Options: leave them out (as now); try to find the game's own scrape decal and put a few back where the dents are (guesswork about how they looked); or log each collision while the car is out, as the bullet holes are, and make a scrape there again (only if a scrape decal can be found and put on a car at all). Also not kept, no native for them: cracked but unbroken glass, a hanging or missing bumper.
 - "How is stuff this buggy when you literally have the source code"
 - "Why is your play testing not picking up any of these playability items. it must be flawed in some way. you have access to so many tools, screenshots screen recording virual kb+m and controller. Do you need more help? Do you need codex to analyse videos and pictures you take?"
 - "are you keeping track in a file of all the playability issues and stuff i tell you to fix to try and avoid them" (this file, from 2026-11-28, is the answer to that)
@@ -167,6 +138,7 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 ---
 
 ## Done
+- **Vehicle damage that persists** (ROADMAP item 1, 2026-12-03; `tools/property/CLAUDE.md`, "Vehicle damage that persists"). An owned car keeps its health, broken glass, doors off, burst tyres, dents, broken headlights and bullet holes however it leaves the world: the client controlling it reports its damage as it changes, the server writes it into the car's record, and the car comes back with it from a garage, the Mechanic, the impound, after a reconnect and after a server restart. Dents go back as a recipe of `SET_VEHICLE_DAMAGE` hits worked out on a hidden copy of the car (dents don't change at all while the screen is faded, so the garage's restore can't read them; replayed, they all land on the first frame drawn: no pop). Headlights and holes go back with script bullets once the car is shown. The F6 test menu has Tools > Vehicle damage (step 1). Play-tested with the pad, recorded (`tools/playtest/damage_run.py`): the Rhapsody crashed into a garden pillar at 75 km/h, shot, damaged with the F6 tool, driven into Eclipse Towers' garage, out again, after a reconnect and after a full server restart; the Panto the same with a reconnect. Each time the car's state matched its record (dents within 1-2 cm per point, glass, boot off, tyres, both headlights, 6 holes, health to the point), and the frames across the walk-in show every car in place on the first frame after the fade. Found and fixed on the way: the reading-steered restore over-dented by 15 cm under the garage's fade, reports under a fade saved a flat car, repeated restores let the dents fade away, hole bullets were stopped by the garage wall and missed hidden cars, the headlight bullets wore the body health down by 5 each restore. Not kept: scrapes and scuffs (Joe to decide, section 3), cracked glass, bumpers.
 Batch 1 of section 3 (2026-11-28, commit 3f6c490). Each was checked in the game with real input (pad walker routes in `tools/playtest/routes/`, real keys and clicks), recorded, and the frames read across the change:
 - **Phone apps** ("get rid of quick join and job list and securo serve"): off the home screen, the rest move up (Email, Texts, Contacts / Settings, Snapmatic, Internet). The movie won't move its highlight into an empty slot, so a press across the empty row sets it directly; checked with Up and the arrows every 0.25 s of the recording (the highlight followed every press, no missed frames).
 - **Top-middle notifications:** ox_lib's notify draws nothing while `pd:notifications` is false (`ox.cfg`); a qbx and an ox_lib notification fired, none on screen.

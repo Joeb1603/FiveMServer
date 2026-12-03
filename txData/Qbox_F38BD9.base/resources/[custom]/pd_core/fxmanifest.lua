@@ -40,6 +40,7 @@ client_scripts {
     'client/police.lua',
     'client/carjack.lua',
     'client/testmenu.lua',
+    'client/testdamage.lua',
 }
 
 -- Client files other resources include ('@pd_core/shared/notice.lua' in the shops' client_scripts): a client only
