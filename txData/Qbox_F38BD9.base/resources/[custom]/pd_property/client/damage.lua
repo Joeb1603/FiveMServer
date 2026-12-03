@@ -27,6 +27,7 @@ local MAX_POINTS = 600
 local ROUNDS, ROUND_MS = 16, 90
 local FIRST_F, MAX_F, DAMP, SEP, TOL = 2.0, 20.0, 0.7, 0.6, 0.01
 local MAX_HOLES = 60
+local MAX_SCRAPES = 40
 local REPORT_MS = 2000
 
 local function yes(v) return v == true or v == 1 end
@@ -106,6 +107,7 @@ end
 local function windowExists(veh, i) return glass(veh)[i] end
 
 local holes = {}         -- entity -> { { x, y, z, dx, dy, dz }, ... } this game saw while it controlled the car
+local scrapes = {}       -- entity -> { { x, y, z, tx, ty, tz, strength }, ... } (see "scrapes" below)
 -- A restore that ended short (a point that wouldn't go deep enough) must not make the record lose the dents
 -- it couldn't put back: they are reported at least as deep as saved until the car is repaired (every point
 -- reads flat again).
@@ -158,9 +160,10 @@ function Damage.read(veh)
     if not ask(HAS_DAMAGE_DECALS, veh) and GetGameTimer() - (restoredAt[veh] or 0) > 15000 then
         local dented = false
         for _, d in ipairs(s.dents) do if d[4] > 2 then dented = true break end end
-        if not dented then holes[veh] = nil end
+        if not dented then holes[veh] = nil scrapes[veh] = nil end
     end
     s.holes = holes[veh] or {}
+    s.scrapes = scrapes[veh] or {}
     return s
 end
 
@@ -303,13 +306,12 @@ function Damage.recipe(veh, dents, props)
     return made
 end
 
---- Replay a recipe on a clean car (no reading: works under a fade).
+--- Replay a recipe on a clean car (no reading: works under a fade). Every hit in one frame: under a fade only
+--- the last frame's hits land (a 71-hit recipe replayed round by round came out 3.8 cm deep of 24; all in one
+--- frame, the whole of it, 2026-12-03), and with the screen live one frame does the same as the rounds.
 local function replay(veh, recipe)
-    local round
+    if not DoesEntityExist(veh) then return end
     for _, h in ipairs(recipe) do
-        if not DoesEntityExist(veh) then return end
-        if round and h[5] ~= round then Wait(0) end
-        round = h[5]
         SetVehicleDamage(veh, h[1] / 100, h[2] / 100, h[3] / 100, h[4] / 100, 1000.0, true)
     end
 end
@@ -317,9 +319,9 @@ end
 local function restoreLights(veh, lights)
     if type(lights) ~= 'table' then return end
     for key, bone in pairs({ l = 'headlight_l', r = 'headlight_r' }) do
-        local broken = ask(key == 'l' and LEFT_HEADLIGHT_DAMAGED or RIGHT_HEADLIGHT_DAMAGED, veh)
+        -- Even when it already reads broken: a hard dent sets the flag with the glass left whole (2026-12-03).
         local b = GetEntityBoneIndexByName(veh, bone)
-        if lights[key] and not broken and b ~= -1 then
+        if lights[key] and b ~= -1 then
             local at = GetWorldPositionOfEntityBone(veh, b)
             local off = GetOffsetFromEntityGivenWorldCoords(veh, at.x, at.y, at.z)
             bullet(GetOffsetFromEntityInWorldCoords(veh, off.x, off.y + 1.5, off.z + 0.1), at, 5)
@@ -385,6 +387,7 @@ function Damage.apply(veh, props)
         if not DoesEntityExist(veh) then return end
         fixGlass(veh, s.windows)
         holes[veh] = type(s.holes) == 'table' and #s.holes > 0 and s.holes or nil
+        scrapes[veh] = type(s.scrapes) == 'table' and #s.scrapes > 0 and s.scrapes or nil
         restoredAt[veh] = GetGameTimer()
         setHealth(veh, props)
         -- Then, once the screen is live and the car shown (a garage car is hidden while it is dressed): the
@@ -400,6 +403,15 @@ function Damage.apply(veh, props)
             fixGlass(veh, s.windows)
             restoreLights(veh, s.lights)
             Damage.restoreHoles(veh, s.holes)
+            Damage.restoreScrapes(veh, s.scrapes)
+            -- A heavy sweep can break glass or knock the bonnet open: the glass as saved, every part that is
+            -- still on shut.
+            fixGlass(veh, s.windows)
+            for i = 0, 5 do
+                if GetIsDoorValid(veh, i) and not IsVehicleDoorDamaged(veh, i) and GetVehicleDoorAngleRatio(veh, i) > 0.01 then
+                    SetVehicleDoorShut(veh, i, true)
+                end
+            end
             restoredAt[veh] = GetGameTimer()
             Wait(300)
             if not DoesEntityExist(veh) then return end
@@ -422,6 +434,133 @@ function Damage.copy(from, to)
     local props = { pdDamage = Damage.read(from), bodyHealth = GetVehicleBodyHealth(from),
         engineHealth = GetVehicleEngineHealth(from), tankHealth = GetVehiclePetrolTankHealth(from) }
     Damage.apply(to, props)
+end
+
+-- ---- scrapes -------------------------------------------------------------------------------------------
+-- Scrapes and scuffs are decals the game makes where a car touches something hard; no native reads or makes
+-- them (ADD_DECAL leaves nothing on a car, whatever the render setting: all 183 tried, 2026-12-03). A real
+-- touch does: a hidden RC car (`rcbandito`, small, a car's materials) swept along a car's side leaves the
+-- game's own scratch lines, with no dent, no health lost, no glass broken (a full-size car as the rubber
+-- dented 10 cm and smashed windows). So each new contact while the car is out is logged (the point on the
+-- model box towards the last hit's normal, which points from the car at what it hit; the way it was sliding
+-- along the surface; light / medium / heavy by speed), and a restore sweeps a hidden RC car through each.
+
+local RUBBER = joaat('rcbandito')
+local SCRAPE_MIN_SPEED = 2.5          -- m/s: slower touches leave nothing worth keeping
+local SCRAPE_MERGE = 0.45             -- m: a new scrape this close to a logged one only raises its strength
+local SCRAPE_SPEED = { 4.0, 6.0, 9.0 }       -- the sweep per strength (m/s)
+local SCRAPE_GAP = { 0.25, 0.21, 0.17 }      -- the rubber's middle out from the surface per strength (m)
+
+--- The point on a model's box towards local direction n from its middle.
+local function boxPoint(model, n)
+    local min, max = GetModelDimensions(model)
+    local mid = (min + max) / 2
+    local half = (max - min) / 2
+    local t = math.huge
+    for _, a in ipairs({ 'x', 'y', 'z' }) do
+        if math.abs(n[a]) > 0.01 then t = math.min(t, half[a] / math.abs(n[a])) end
+    end
+    return mid + n * t
+end
+
+local lastTouch = {}     -- entity -> { at, p } the last contact logged
+
+local function logScrape(veh)
+    local speed = GetEntitySpeed(veh)
+    local last = lastTouch[veh]
+    local nw = GetCollisionNormalOfLastHitForEntity(veh)
+    if #nw < 0.5 then return end
+    local o = GetEntityCoords(veh)
+    local n = GetOffsetFromEntityGivenWorldCoords(veh, o.x + nw.x, o.y + nw.y, o.z + nw.z)
+    n = n / #n
+    if n.z < -0.6 or n.z > 0.8 then return end               -- the underside, or something on the roof
+    local p = boxPoint(GetEntityModel(veh), n)
+    if last and GetGameTimer() - last.at < 300 and #(last.p - p) < 0.5 then return end
+    lastTouch[veh] = { at = GetGameTimer(), p = p }
+    if speed < SCRAPE_MIN_SPEED then return end
+    local v = GetEntitySpeedVector(veh, true)
+    local slide = v - n * (v.x * n.x + v.y * n.y + v.z * n.z)
+    if #slide < 0.3 then slide = vector3(n.y, -n.x, 0.0) end  -- head-on: across the face
+    slide = slide / #slide
+    local strength = speed < 8.0 and 1 or speed < 16.0 and 2 or 3
+    local list = scrapes[veh] or {}
+    for _, sc in ipairs(list) do
+        if #(vector3(sc[1], sc[2], sc[3]) / 100 - p) < SCRAPE_MERGE then
+            sc[7] = math.max(sc[7], strength)
+            scrapes[veh] = list
+            return
+        end
+    end
+    list[#list + 1] = { cm(p.x), cm(p.y), cm(p.z), cm(slide.x), cm(slide.y), cm(slide.z), strength }
+    while #list > MAX_SCRAPES do table.remove(list, 1) end
+    scrapes[veh] = list
+end
+
+-- Owned cars this game controls, each frame while one is moving: a new contact is a scrape.
+CreateThread(function()
+    while true do
+        local busy = false
+        for _, veh in ipairs(GetGamePool('CVehicle')) do
+            if Entity(veh).state.vehicleid and NetworkHasControlOfEntity(veh) and GetEntitySpeed(veh) > 1.0 then
+                busy = true
+                if HasEntityCollidedWithAnything(veh) then logScrape(veh) end
+            end
+        end
+        Wait(busy and 0 or 250)
+        for veh in pairs(lastTouch) do if not DoesEntityExist(veh) then lastTouch[veh] = nil end end
+    end
+end)
+
+--- Make the logged scrapes again: a hidden RC car swept through each, all at once (about a third of a second).
+function Damage.restoreScrapes(veh, list)
+    if type(list) ~= 'table' or #list == 0 or not DoesEntityExist(veh) then return end
+    RequestModel(RUBBER)
+    local t = GetGameTimer() + 3000
+    while not HasModelLoaded(RUBBER) and GetGameTimer() < t do Wait(0) end
+    if not HasModelLoaded(RUBBER) then return end
+    local sweeps = {}
+    for _, sc in ipairs(list) do
+        local p = vector3(sc[1], sc[2], sc[3]) / 100
+        local slide = vector3(sc[4], sc[5], sc[6]) / 100
+        local strength = math.max(1, math.min(3, sc[7] or 1))
+        -- Outward: the face of the box the point is on (the largest of its offsets from the middle, in halves).
+        local min, max = GetModelDimensions(GetEntityModel(veh))
+        local n = p - (min + max) / 2
+        n = vector3(n.x / ((max.x - min.x) / 2), n.y / ((max.y - min.y) / 2), n.z / ((max.z - min.z) / 2))
+        local ax = math.abs(n.x) >= math.abs(n.y) and math.abs(n.x) >= math.abs(n.z) and 'x'
+            or math.abs(n.y) >= math.abs(n.z) and 'y' or 'z'
+        n = vector3(ax == 'x' and (n.x > 0 and 1 or -1) or 0, ax == 'y' and (n.y > 0 and 1 or -1) or 0, ax == 'z' and (n.z > 0 and 1 or -1) or 0)
+        local mid = p + n * SCRAPE_GAP[strength]
+        local from, to = mid - slide * 0.6, mid + slide * 0.6
+        local a = GetOffsetFromEntityInWorldCoords(veh, from.x, from.y, from.z)
+        local r = CreateVehicle(RUBBER, a.x, a.y, a.z, GetEntityHeading(veh), false, false)
+        if r ~= 0 then
+            SetEntityVisible(r, false, false)
+            SetEntityHasGravity(r, false)
+            sweeps[#sweeps + 1] = { r = r, from = from, to = to, speed = SCRAPE_SPEED[strength] }
+        end
+    end
+    local t0 = GetGameTimer()
+    local done = false
+    while not done do
+        done = true
+        local el = (GetGameTimer() - t0) / 1000
+        for _, s in ipairs(sweeps) do
+            local len = #(s.to - s.from)
+            local k = math.min(1.0, el * s.speed / len)
+            if k < 1.0 then done = false end
+            if DoesEntityExist(veh) and DoesEntityExist(s.r) then
+                local q = GetOffsetFromEntityInWorldCoords(veh, s.from.x + (s.to.x - s.from.x) * k,
+                    s.from.y + (s.to.y - s.from.y) * k, s.from.z + (s.to.z - s.from.z) * k)
+                local w = (GetOffsetFromEntityInWorldCoords(veh, s.to.x, s.to.y, s.to.z) - GetOffsetFromEntityInWorldCoords(veh, s.from.x, s.from.y, s.from.z)) / len
+                SetEntityCoordsNoOffset(s.r, q.x, q.y, q.z, false, false, false)
+                SetEntityVelocity(s.r, w.x * s.speed, w.y * s.speed, w.z * s.speed)
+            end
+        end
+        Wait(0)
+    end
+    for _, s in ipairs(sweeps) do if DoesEntityExist(s.r) then DeleteEntity(s.r) end end
+    SetModelAsNoLongerNeeded(RUBBER)
 end
 
 -- ---- bullet holes while the car is out -------------------------------------------------------------------
@@ -465,7 +604,7 @@ local function signature(veh, s)
     local depth = 0
     for _, d in ipairs(s.dents) do depth = depth + d[4] end
     return table.concat({ #s.dents, depth // 5, table.concat(s.windows, ','), s.lights.l and 1 or 0, s.lights.r and 1 or 0,
-        s.bumpers.f or '', s.bumpers.r or '', #s.holes, math.floor(GetVehicleBodyHealth(veh) / 10),
+        s.bumpers.f or '', s.bumpers.r or '', #s.holes, #s.scrapes, math.floor(GetVehicleBodyHealth(veh) / 10),
         math.floor(GetVehicleEngineHealth(veh) / 10), math.floor(GetVehiclePetrolTankHealth(veh) / 10),
         math.floor(GetVehicleDirtLevel(veh)), (function()
             local t = {}
@@ -533,6 +672,7 @@ CreateThread(function()
         end
         for veh in pairs(sent) do if not DoesEntityExist(veh) then sent[veh] = nil end end
         for veh in pairs(holes) do if not DoesEntityExist(veh) then holes[veh] = nil end end
+        for veh in pairs(scrapes) do if not DoesEntityExist(veh) then scrapes[veh] = nil end end
         for veh in pairs(floor) do if not DoesEntityExist(veh) then floor[veh] = nil end end
         for veh in pairs(recipeOf) do if not DoesEntityExist(veh) then recipeOf[veh] = nil end end
         for veh in pairs(restoredAt) do if not DoesEntityExist(veh) then restoredAt[veh] = nil end end
@@ -575,5 +715,6 @@ exports('devDamage', function(cmd, net, snap)
     if cmd == 'trace' then return Damage.traces[veh] end
     if cmd == 'recipe' then return Damage.recipe(veh, snap) end
     if cmd == 'replay' then replay(veh, snap) return 'ok' end
+    if cmd == 'scrapes' then Damage.restoreScrapes(veh, snap) return 'ok' end
     return { by = Entity(veh).state.pdDmgBy, id = Entity(veh).state.vehicleid, holes = holes[veh] and #holes[veh] or 0 }
 end)

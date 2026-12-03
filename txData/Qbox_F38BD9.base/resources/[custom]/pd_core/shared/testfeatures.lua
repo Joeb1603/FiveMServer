@@ -195,7 +195,7 @@ PD.testFeatures = {
             'Crash it, shoot it, or use Tools > Vehicle damage: dent a side, break off a door, bonnet or boot, smash a window, burst a tyre, shoot holes, break a headlight, set engine / body / tank health.',
             'Drive it into your garage, leave, take it out again: the dents, glass, doors, tyres, headlights, bullet holes and health are as you left it.',
             'The same after logging off with it out, a server restart, the Mechanic bringing it, and the impound. Mors Mutual gives you a new car (no damage), as in Online.',
-            "Not kept (the game can't read or set them): scrapes and scuffs, cracked (not broken) glass, a hanging or missing bumper.",
+            "Scrapes come back where the car slid against something (a hidden RC car scratches them on again). Not kept (the game can't read or set them): cracked (not broken) glass, a hanging or missing bumper.",
             "LSC's Repair fixes it for good.",
         },
     },

@@ -86,7 +86,7 @@ def walk_in():
 
 
 def get_in_and_drive_out(slot):
-    spot = {0: (226.3, -980.9), 1: (226.3, -986.4), 2: (226.3, -991.7)}[slot]
+    spot = {0: (226.3, -980.9), 1: (226.3, -986.4), 2: (226.3, -991.7), 3: (226.3, -997.3), 4: (226.3, -1002.8)}[slot]
     rc, _ = run(FIVEM / "walk.py", "to", f"{spot[0]},{spot[1]},0.8")
     log("at car", rc=rc)
     pad("y", "wait:3500")

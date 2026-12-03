@@ -174,7 +174,7 @@ Only the core stock resources run (since 2026-11-18): `oxmysql`, `ox_lib`, `cfxl
 Each feature's own known issues (not verified live, by design) are at the end of its doc. These are the ones that belong to no feature:
 
 - **Game client crashes seen on build 3889:** `ERR_GEN_MAP` from the clothing tools' bulk garment checks in the game's first minutes (see `wearable.py`; the shops are far below it), and once `poppedRuntime == runtime` (the event-in-event crash of the barber notes) as a property sweep started; the same sweep ran clean after a relaunch.
-- **Not persisted:** ped weapons not bought at an Ammu-Nation (pickups, the test menu's guns) don't survive a disconnect. An owned car's damage persists (health, glass, doors, tyres, dents, headlights, bullet holes: `pd_property`, 2026-12-03) except its scrapes and scuffs, cracked but unbroken glass and a hanging or missing bumper, which no native reads or sets.
+- **Not persisted:** ped weapons not bought at an Ammu-Nation (pickups, the test menu's guns) don't survive a disconnect. An owned car's damage persists (health, glass, doors, tyres, dents, headlights, bullet holes: `pd_property`, 2026-12-03) with its scrapes made again by a hidden car's sweep; cracked but unbroken glass and a hanging or missing bumper aren't kept (no native reads or sets them).
 - **Cop-car shotgun reward:** ox_inventory still blocks it with `DisablePlayerVehicleRewards` every frame inside its own code.
 - **First-person FOV (all scrapped):**
   - There's no `SetGameplayCamFov` native.

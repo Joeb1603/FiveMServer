@@ -54,6 +54,16 @@ function Damage.clean(s)
         local x, y, z, f, r = int(h[1], -1500, 1500), int(h[2], -1500, 1500), int(h[3], -800, 800), int(h[4], 1, 2000), int(h[5], 0, 100)
         if x and y and z and f and r then return { x, y, z, f, r } end
     end)
+    -- Scrapes (client/damage.lua): point (cm), the way it slid (* 100), strength 1-3.
+    out.scrapes = list(s.scrapes, 40, function(h)
+        if type(h) ~= 'table' then return nil end
+        local v = {}
+        for i = 1, 7 do
+            v[i] = int(h[i], i <= 3 and -1500 or i <= 6 and -101 or 1, i <= 3 and 1500 or i <= 6 and 101 or 3)
+            if not v[i] then return nil end
+        end
+        return v
+    end)
     out.windows = list(s.windows, 8, function(i) return int(i, 0, 7) end)
     out.lights = {}
     if type(s.lights) == 'table' then
