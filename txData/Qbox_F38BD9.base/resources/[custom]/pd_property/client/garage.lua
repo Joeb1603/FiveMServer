@@ -72,7 +72,7 @@ function Prop.waitGarageDressed(ms)
         for _, net in ipairs(nets or {}) do
             local veh = NetworkDoesEntityExistWithNetworkId(net) and NetToVeh(net) or 0
             if veh == 0 or not DoesEntityExist(veh) or dressing[veh] or Entity(veh).state.pdDmgBy == -1
-                or (NetworkHasControlOfEntity(veh) and not dressed[veh]) then busy = true break end
+                or (NetworkHasControlOfEntity(veh) and not dressed[veh]) or Damage.busy(veh) then busy = true break end
         end
         if not busy then return true end
         Wait(50)
@@ -123,6 +123,7 @@ local function afterDriveOut(net, property, props, withScene, at, seat)
         if NetworkHasControlOfEntity(veh) and props and next(props) then
             lib.setVehicleProperties(veh, props)
             Damage.apply(veh, props)     -- under the fade: its dents are on before anyone sees it
+            Damage.waitSettled(veh, 4000)  -- and its headlight / hole bullets and scrapes, debris settled
         end
         SetVehicleEngineOn(veh, true, true, false)
     end
@@ -277,6 +278,8 @@ CreateThread(function()
                 ready = entry
                 local p = GetEntityCoords(veh)
                 entry.clone = makeClone(veh, p + vector3(0.0, 0.0, 40.0), GetEntityHeading(veh))
+                -- Its holes and scrapes aren't made: the car's own decals are moved onto it as the scene starts.
+                s.holes, s.scrapes = {}, {}
                 Damage.apply(entry.clone, { pdDamage = s, bodyHealth = GetVehicleBodyHealth(veh),
                     engineHealth = GetVehicleEngineHealth(veh), tankHealth = GetVehiclePetrolTankHealth(veh) })
                 entry.done = true
@@ -287,18 +290,24 @@ end)
 
 --- The clone for the drive-in: the one kept ready when it is this car's and finished, else one made now
 --- with its damage put on first (about a second).
+local MOVE_VEHICLE_DECALS = 0x4E2DE31AF276DF50    -- (from, to): the same model only
+
 local function takeClone(veh, at, heading)
+    local clone
     if ready and ready.car == veh and ready.done and DoesEntityExist(ready.clone) then
-        local clone = ready.clone
+        clone = ready.clone
         ready.taken = true
         ready = nil
         SetEntityCoordsNoOffset(clone, at.x, at.y, at.z, false, false, false)
         SetEntityHeading(clone, heading)
-        return clone
+    else
+        dropReady()
+        clone = makeClone(veh, at, heading)
+        Damage.copy(veh, clone, true)
     end
-    dropReady()
-    local clone = makeClone(veh, at, heading)
-    Damage.copy(veh, clone)
+    -- The car's own decals (scrapes, the impact's torn paint, bullet holes: exactly as they are) onto the clone,
+    -- as Rockstar's LSC intro does with its cutscene copy (carmod_shop_core.sch); moved back as it goes.
+    Citizen.InvokeNative(MOVE_VEHICLE_DECALS, veh, clone)
     return clone
 end
 
@@ -361,6 +370,8 @@ local function fakeDriveIn(property, veh)
     end
     Prop.fadeOut(500)
     for _, p in ipairs(peds) do DeleteEntity(p) end
+    -- "Return the damage" (their LSC intro): the decals back onto the car, which a refused drive-in shows again.
+    if DoesEntityExist(veh) then Citizen.InvokeNative(MOVE_VEHICLE_DECALS, clone, veh) end
     DeleteEntity(clone)
     if DoesCamExist(cam) then DestroyCam(cam, false) end
     if cam2 and DoesCamExist(cam2) then DestroyCam(cam2, false) end

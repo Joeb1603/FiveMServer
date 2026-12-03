@@ -1,0 +1,7 @@
+{
+  "start": {"x": 29.8, "y": 95.85, "z": 79.0, "h": 159.9},
+  "points": [
+    {"name": "line-up", "x": 26.0, "y": 85.5, "radius": 1.5, "speed": 5},
+    {"name": "entrance", "x": 22.9, "y": 77.1, "radius": 1.5, "speed": 4}
+  ]
+}

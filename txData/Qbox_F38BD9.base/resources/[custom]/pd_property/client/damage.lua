@@ -113,6 +113,17 @@ local scrapes = {}       -- entity -> { { x, y, z, tx, ty, tz, strength }, ... }
 -- reads flat again).
 local floor = {}         -- entity -> the saved dents
 local restoredAt = {}    -- entity -> GetGameTimer() of its last restore
+local effects = {}       -- entity -> when its restore's bullets and sweeps are over and their debris settled
+local SETTLE_MS = 600
+
+--- Is this car's restore still shooting, sweeping or throwing debris? (A fade-in waits for it.)
+function Damage.busy(veh) return effects[veh] ~= nil and GetGameTimer() < effects[veh] end
+
+--- Wait (up to ms) until Damage.busy is over.
+function Damage.waitSettled(veh, ms)
+    local t = GetGameTimer() + (ms or 4000)
+    while Damage.busy(veh) and GetGameTimer() < t do Wait(0) end
+end
 -- The cars this game restored or first took up since this resource started. A car that still says this player
 -- restored it (pdDmgBy) but isn't here was restored before a restart of this resource: what this game knew of
 -- its saved dents is gone, and reporting it saved a shallower car (2026-12-03). It isn't reported.
@@ -128,7 +139,10 @@ end
 
 --- Everything this file keeps of a car's damage (props.pdDamage).
 function Damage.read(veh)
-    local s = { v = 1, dents = Damage.dents(veh), windows = {}, lights = {}, bumpers = {} }
+    local s = { v = 1, dents = Damage.dents(veh), windows = {}, lights = {}, bumpers = {},
+        -- The "shader layer" Online keeps with every saved car (net_vehicle_setup.sch: GET_VEHICLE_ENVEFF_SCALE):
+        -- the worn / patina look some models have. Whole hundredths.
+        enveff = math.floor(GetVehicleEnveffScale(veh) * 100 + 0.5) }
     local fl = floor[veh]
     if fl then
         local dented = false
@@ -372,6 +386,7 @@ function Damage.apply(veh, props)
         -- No reports until the restore has landed and been read as the baseline (below): read under a fade,
         -- before the hits land, the car is flat, and that was saved over its dents (2026-12-03).
         sent[veh] = { sig = '', at = math.huge }
+        if type(s.enveff) == 'number' then SetVehicleEnveffScale(veh, s.enveff / 100) end
         loadPistol()
         waitMods(veh)
         if type(s.recipe) == 'table' and #s.recipe > 0 then
@@ -390,16 +405,18 @@ function Damage.apply(veh, props)
         scrapes[veh] = type(s.scrapes) == 'table' and #s.scrapes > 0 and s.scrapes or nil
         restoredAt[veh] = GetGameTimer()
         setHealth(veh, props)
-        -- Then, once the screen is live and the car shown (a garage car is hidden while it is dressed): the
-        -- replayed dents have landed, so check the glass again; the headlight and hole bullets (a bullet leaves
-        -- no hole in a hidden car, and these were lost, 2026-12-03), and the health after them (the headlight
-        -- bullets take some); and take what the car reads as the baseline, so it isn't reported (nor its recipe
-        -- worked out again) until something really changes.
+        -- Then, once the car is shown (a garage car is hidden while it is dressed; a bullet leaves no hole in a
+        -- hidden car, and these were lost, 2026-12-03), still under the fade where there is one (bullets and
+        -- sweeps work then, and their glass shards and dust burst out in view when this waited for the screen,
+        -- 2026-12-03): the headlight and hole bullets, the scrape sweeps, the health after them (the headlight
+        -- bullets take some). Damage.busy says when that is over and the debris has settled. Once the screen is
+        -- live, the glass is checked again (the replayed dents land then) and what the car reads is taken as
+        -- the baseline, so it isn't reported (nor its recipe worked out again) until something really changes.
+        effects[veh] = math.huge
         CreateThread(function()
-            waitLive()
             local t = GetGameTimer() + 5000
             while DoesEntityExist(veh) and not IsEntityVisible(veh) and GetGameTimer() < t do Wait(0) end
-            if not DoesEntityExist(veh) then return end
+            if not DoesEntityExist(veh) then effects[veh] = nil return end
             fixGlass(veh, s.windows)
             restoreLights(veh, s.lights)
             Damage.restoreHoles(veh, s.holes)
@@ -414,8 +431,21 @@ function Damage.apply(veh, props)
             end
             restoredAt[veh] = GetGameTimer()
             Wait(300)
-            if not DoesEntityExist(veh) then return end
+            if not DoesEntityExist(veh) then effects[veh] = nil return end
             setHealth(veh, props)
+            effects[veh] = GetGameTimer() + SETTLE_MS
+            waitLive()
+            -- The replayed dents land on the first frame drawn and throw their debris (paint flakes over the
+            -- floor in the garage's first frames, 2026-12-03): a restored car has nothing else flying, so for a
+            -- second every particle round it goes.
+            local untilMs = GetGameTimer() + 1000
+            while GetGameTimer() < untilMs and DoesEntityExist(veh) do
+                local c = GetEntityCoords(veh)
+                RemoveParticleFxInRange(c.x, c.y, c.z, 5.0)
+                Wait(0)
+            end
+            if not DoesEntityExist(veh) then return end
+            fixGlass(veh, s.windows)
             if NetworkGetEntityIsNetworked(veh) then
                 local now = Damage.read(veh)
                 sent[veh] = { sig = Damage.signature(veh, now), at = GetGameTimer() }
@@ -429,9 +459,12 @@ function Damage.apply(veh, props)
     end
 end
 
---- Copy one car's damage onto another (the drive-in's local clone).
-function Damage.copy(from, to)
-    local props = { pdDamage = Damage.read(from), bodyHealth = GetVehicleBodyHealth(from),
+--- Copy one car's damage onto another (the drive-in's local clone). noDecals: its holes and scrapes aren't
+--- made (the caller moves the car's own decals over, MOVE_VEHICLE_DECALS).
+function Damage.copy(from, to, noDecals)
+    local s = Damage.read(from)
+    if noDecals then s.holes, s.scrapes = {}, {} end
+    local props = { pdDamage = s, bodyHealth = GetVehicleBodyHealth(from),
         engineHealth = GetVehicleEngineHealth(from), tankHealth = GetVehiclePetrolTankHealth(from) }
     Damage.apply(to, props)
 end
@@ -604,7 +637,7 @@ local function signature(veh, s)
     local depth = 0
     for _, d in ipairs(s.dents) do depth = depth + d[4] end
     return table.concat({ #s.dents, depth // 5, table.concat(s.windows, ','), s.lights.l and 1 or 0, s.lights.r and 1 or 0,
-        s.bumpers.f or '', s.bumpers.r or '', #s.holes, #s.scrapes, math.floor(GetVehicleBodyHealth(veh) / 10),
+        s.bumpers.f or '', s.bumpers.r or '', #s.holes, #s.scrapes, s.enveff, math.floor(GetVehicleBodyHealth(veh) / 10),
         math.floor(GetVehicleEngineHealth(veh) / 10), math.floor(GetVehiclePetrolTankHealth(veh) / 10),
         math.floor(GetVehicleDirtLevel(veh)), (function()
             local t = {}
@@ -676,6 +709,7 @@ CreateThread(function()
         for veh in pairs(floor) do if not DoesEntityExist(veh) then floor[veh] = nil end end
         for veh in pairs(recipeOf) do if not DoesEntityExist(veh) then recipeOf[veh] = nil end end
         for veh in pairs(restoredAt) do if not DoesEntityExist(veh) then restoredAt[veh] = nil end end
+        for veh in pairs(effects) do if not DoesEntityExist(veh) then effects[veh] = nil end end
         for veh in pairs(mine) do if not DoesEntityExist(veh) then mine[veh] = nil end end
         for veh in pairs(Damage.traces) do if not DoesEntityExist(veh) then Damage.traces[veh] = nil end end
     end
