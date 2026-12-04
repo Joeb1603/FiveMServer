@@ -131,6 +131,14 @@ local mine = {}
 local recipeOf = {}      -- entity -> { key, recipe }: the recipe last made or replayed, for the dents of key
 local sent = {}          -- entity -> { sig, at }: what was last reported
 local fixGlass           -- (below)
+-- Cracked windscreens. A bullet cracks a windscreen (a spider-web hole, the glass stays) and the game then
+-- reports it not intact, exactly as one smashed out (IS_VEHICLE_WINDOW_INTACT, 2026-12-04): saved as broken, it
+-- came back missing. A windscreen a bullet turned not intact is noted as cracked: it isn't listed as broken
+-- (so nothing removes it) and the restore's hole bullets crack it again. A crack from a crash can't be told
+-- from a smash: it still comes back as broken.
+local WINDSCREENS = { 6, 7 }
+local cracked = {}       -- entity -> { [window] = true }
+local glassWas = {}      -- entity -> { [window] = intact } a moment ago (owned cars this game controls)
 local function dentKey(dents)
     local t = {}
     for i, d in ipairs(dents) do t[i] = d[1] .. ',' .. d[2] .. ',' .. d[3] .. ',' .. d[4] end
@@ -160,7 +168,16 @@ function Damage.read(veh)
         end
     end
     for i = 0, 7 do
-        if windowExists(veh, i) and not IsVehicleWindowIntact(veh, i) then s.windows[#s.windows + 1] = i end
+        if windowExists(veh, i) and not IsVehicleWindowIntact(veh, i) then
+            if cracked[veh] and cracked[veh][i] then
+                s.cracked = s.cracked or {}
+                s.cracked[#s.cracked + 1] = i
+            else
+                s.windows[#s.windows + 1] = i
+            end
+        elseif cracked[veh] then
+            cracked[veh][i] = nil         -- whole again: repaired
+        end
     end
     if ask(LEFT_HEADLIGHT_DAMAGED, veh) then s.lights.l = true end
     if ask(RIGHT_HEADLIGHT_DAMAGED, veh) then s.lights.r = true end
@@ -359,12 +376,12 @@ function Damage.restoreHoles(veh, list)
     end
 end
 
---- Only the saved windows broken (a hard dent can break glass the car still had).
+--- Only the saved windows broken (a hard dent can break glass the car still had); cracked ones left as they are.
 fixGlass = function(veh, windows)
     local broken = {}
     for _, i in ipairs(type(windows) == 'table' and windows or {}) do broken[i] = true end
     for i = 0, 7 do
-        if windowExists(veh, i) then
+        if windowExists(veh, i) and not (cracked[veh] and cracked[veh][i]) then
             if broken[i] and IsVehicleWindowIntact(veh, i) then SmashVehicleWindow(veh, i)
             elseif not broken[i] and not IsVehicleWindowIntact(veh, i) then FixVehicleWindow(veh, i) end
         end
@@ -386,6 +403,10 @@ function Damage.apply(veh, props)
         -- No reports until the restore has landed and been read as the baseline (below): read under a fade,
         -- before the hits land, the car is flat, and that was saved over its dents (2026-12-03).
         sent[veh] = { sig = '', at = math.huge }
+        if type(s.cracked) == 'table' and #s.cracked > 0 then
+            cracked[veh] = {}
+            for _, i in ipairs(s.cracked) do cracked[veh][i] = true end
+        end
         if type(s.enveff) == 'number' then SetVehicleEnveffScale(veh, s.enveff / 100) end
         loadPistol()
         waitMods(veh)
@@ -618,6 +639,45 @@ AddEventHandler('gameEventTriggered', function(name, args)
     list[#list + 1] = { cm(off.x), cm(off.y), cm(off.z), cm(dir.x), cm(dir.y), cm(dir.z) }
     while #list > MAX_HOLES do table.remove(list, 1) end
     holes[victim] = list
+    Damage.noteCracks(victim)
+end)
+
+--- After a bullet: a windscreen that was whole a moment ago and isn't now was cracked by it.
+function Damage.noteCracks(veh)
+    CreateThread(function()
+        Wait(0)
+        if not DoesEntityExist(veh) then return end
+        local was = glassWas[veh] or {}
+        for _, i in ipairs(WINDSCREENS) do
+            if was[i] and windowExists(veh, i) and not IsVehicleWindowIntact(veh, i) then
+                cracked[veh] = cracked[veh] or {}
+                cracked[veh][i] = true
+            end
+        end
+    end)
+end
+
+--- ox_lib's window list without the cracked windscreens (it would remove them: RemoveVehicleWindow).
+function Damage.oxWindows(veh, list)
+    if not cracked[veh] or type(list) ~= 'table' then return list end
+    local out = {}
+    for _, i in ipairs(list) do if not cracked[veh][tonumber(i)] then out[#out + 1] = i end end
+    return out
+end
+
+-- Which windscreens of the owned cars this game controls are whole, a few times a second.
+CreateThread(function()
+    while true do
+        for _, veh in ipairs(GetGamePool('CVehicle')) do
+            if Entity(veh).state.vehicleid and NetworkHasControlOfEntity(veh) then
+                local w = glassWas[veh] or {}
+                for _, i in ipairs(WINDSCREENS) do w[i] = yes(IsVehicleWindowIntact(veh, i)) end
+                glassWas[veh] = w
+            end
+        end
+        for veh in pairs(glassWas) do if not DoesEntityExist(veh) then glassWas[veh] = nil cracked[veh] = nil end end
+        Wait(200)
+    end
 end)
 
 -- A hole made by a script bullet nobody fired (pd_core's test menu, Vehicle damage > Shoot holes): the game's
@@ -628,6 +688,7 @@ AddEventHandler('pd_property:client:hole', function(veh, off, dir)
     list[#list + 1] = { cm(off.x), cm(off.y), cm(off.z), cm(dir.x), cm(dir.y), cm(dir.z) }
     while #list > MAX_HOLES do table.remove(list, 1) end
     holes[veh] = list
+    Damage.noteCracks(veh)
 end)
 
 -- ---- reporting -------------------------------------------------------------------------------------------
@@ -674,7 +735,7 @@ function Damage.report(veh, force)
     end
     if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return end
     TriggerServerEvent('pd_property:server:damage', VehToNet(veh), s,
-        { windows = p.windows, doors = p.doors, tyres = p.tyres })
+        { windows = Damage.oxWindows(veh, p.windows), doors = p.doors, tyres = p.tyres })
 end
 
 --- Put the recipe for s.dents into s (the one already made for these dents, else worked out now: about a

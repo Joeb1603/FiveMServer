@@ -400,6 +400,7 @@ function Prop.driveIn(property, entrance, veh)
     Prop.me.stage = 'busy'
     local props = lib.getVehicleProperties(veh)
     props.pdDamage = Damage.read(veh)
+    props.windows = Damage.oxWindows(veh, props.windows)
     Damage.withRecipe(veh, props.pdDamage, props)     -- made already while driving, unless just dented
     local r = lib.callback.await('pd_property:driveIn', false, property, entrance, VehToNet(veh), props,
         GetVehicleClass(veh), Prop.version)

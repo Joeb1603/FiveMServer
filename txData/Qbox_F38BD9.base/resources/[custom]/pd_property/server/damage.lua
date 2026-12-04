@@ -65,6 +65,7 @@ function Damage.clean(s)
         return v
     end)
     out.windows = list(s.windows, 8, function(i) return int(i, 0, 7) end)
+    out.cracked = list(s.cracked, 2, function(i) return int(i, 6, 7) end)
     out.enveff = int(s.enveff, 0, 100)
     out.lights = {}
     if type(s.lights) == 'table' then
