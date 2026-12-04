@@ -25,7 +25,7 @@ local function place(v, id, along, height, w, h)
     local inward = GetOffsetFromEntityInWorldCoords(v, 1.0, along, height) - GetOffsetFromEntityInWorldCoords(v, 0.0, along, height)
     local fwd = GetOffsetFromEntityInWorldCoords(v, 0.0, 1.0, 0.0) - GetOffsetFromEntityInWorldCoords(v, 0.0, 0.0, 0.0)
     return AddDecal(id, pos.x, pos.y, pos.z, inward.x, inward.y, inward.z, fwd.x, fwd.y, fwd.z, w or 0.5, h or 0.35,
-        1.0, 1.0, 1.0, 1.0, -1.0, false, true, false)
+        1.0, 1.0, 1.0, 1.0, -1.0, false, true, COMPLEX == true)
 end
 
 if MODE == 'clear' then
