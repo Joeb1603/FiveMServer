@@ -137,6 +137,22 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 
 ---
 
+## 4b. Rockstar pieces left out (audit of every feature doc, 2026-12-04; Joe to pick)
+
+Joe: copy GTA Online exactly; nothing gets left out without his OK. From the docs' "left out" / "still to do" / "not done" lines:
+
+**Not built yet (Rockstar has it, it could be built here):**
+- Property: scene 3, the real drive-in cutscene (ours: the fake drive-in for every size); scene 2, on foot into the garage from the street (a fade); the drive-out's clone; walking out of the 10-car garage's lift when coming in from the street; the garage's big door walks you out as you step in (ours: Press E); the apartment entrance walks you in (ours: Press E, Joe now wants theirs, see section 3); the buzzer answered from inside and guests; exterior model hides; custom apartment style IPLs; the replace-vehicle menu when the garage is full; getting on a bicycle from its bracket; their per-model vehicle table; the text messages after a purchase or a claim (the phone keeps no texts); the Mechanic's and Mors Mutual's cooldowns and their spawn search; the impound's "your vehicle was destroyed" calls; the TV's CCTV / spectate channels and the radio; the shower's singing meter and the bathroom door lock.
+- Car mod: Pay 'n' Spray (theirs is in the same file); LSC's sell value minus the repair cost.
+- Guns: the gun light rig (one shop); a clerk who can be robbed or shoots back; picking guns with the mouse.
+- Robbery: the plain till-emptying flow for a post with no till on the map.
+- Barber: the penthouse station and the waiting sofa.
+- Phone: the Eyefind email inbox, Maze Bank's balance pages, yacht naming, Snapmatic quick launch (second Up), the long press for the latest text, the mouse wheel on the home screen; real prices for the newer website cars.
+- Clothing: the clothes newer than build 3258 (FUTURE.md); masks, one-piece suits and mission gear.
+- Heists: in progress; what isn't built is in `tools/heist/coverage.md` (protect, minigames as theirs, crowd control, spectating, the aggro rules, the Casco mocap...).
+
+**Left out because it has no home here (Joe's design, or the place doesn't exist):** rank / award / story unlocks, sales and discounts (everything is for sale from the start); crews (colours, emblems); the tattoo parlour in the LS Car Meet; mod shops in offices, hangars, bunkers, the Arena, the Avenger; aircraft and boats at LSC; Mk II weapons (a bunker workshop), the shooting range, parachute bags and smoke trails; Online's key-fob hydraulics (Interaction Menu > Vehicles); custom plate text (needs their moderation service); the Interaction Menu cut down to Joe's rows; the Eclipse Blvd Garage (their source is unfinished); the stock-market sites (blocked in Online too).
+
 ## 5. The heists: what's left of M3 (`tools/heist/PLAN.md`)
 - H1 (the wall), H2 (back to the apartment) and H3 (the TV console) are done; the two-player test passed (commit c49765f).
 - H4: the docs are mostly done. Still to do: a finale's pay into the heist money; the owner disconnecting mid-run (the guest should go to the building's front door); the board's look (section 3).
