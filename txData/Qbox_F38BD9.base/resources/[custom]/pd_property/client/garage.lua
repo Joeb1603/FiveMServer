@@ -33,10 +33,15 @@ CreateThread(function()
                     if dressed[veh] ~= key then
                         dressed[veh] = key
                         dressing[veh] = true
-                        -- Hidden until its dents are back (about a second): nobody sees them appear.
-                        SetEntityVisible(veh, false, false)
+                        -- Hidden until its dents are back, so nobody sees them appear; but only with the screen
+                        -- live. Under a fade the fade hides it, and a hidden car's dent hits under a fade mostly
+                        -- don't land (the Premier's came back 44 mm off its record hidden, 8 mm shown;
+                        -- transparent, 29: 2026-12-04): the garage showed cars barely dented, and which ones
+                        -- varied.
+                        local faded = IsScreenFadedOut() or IsScreenFadingOut()
+                        if not faded then SetEntityVisible(veh, false, false) end
                         CreateThread(function()
-                            if st.props and next(st.props) then lib.setVehicleProperties(veh, st.props) end
+                            Damage.dress(veh, st.props)
                             SetVehicleOnGroundProperly(veh)
                             SetVehicleEngineOn(veh, false, true, false)
                             Damage.apply(veh, st.props)
@@ -74,7 +79,13 @@ function Prop.waitGarageDressed(ms)
             if veh == 0 or not DoesEntityExist(veh) or dressing[veh] or Entity(veh).state.pdDmgBy == -1
                 or (NetworkHasControlOfEntity(veh) and not dressed[veh]) or Damage.busy(veh) then busy = true break end
         end
-        if not busy then return true end
+        if not busy then
+            -- Their dents, put back where the screen is live under a cover (client/damage.lua).
+            local vehs = {}
+            for _, net in ipairs(nets or {}) do vehs[#vehs + 1] = NetToVeh(net) end
+            Damage.liveCover(vehs, 4000)
+            return true
+        end
         Wait(50)
     end
     return false
@@ -121,9 +132,10 @@ local function afterDriveOut(net, property, props, withScene, at, seat)
         end
         FreezeEntityPosition(veh, false)
         if NetworkHasControlOfEntity(veh) and props and next(props) then
-            lib.setVehicleProperties(veh, props)
+            Damage.dress(veh, props)
             Damage.apply(veh, props)     -- under the fade: its dents are on before anyone sees it
             Damage.waitSettled(veh, 4000)  -- and its headlight / hole bullets and scrapes, debris settled
+            Damage.liveCover({ veh }, 4000)   -- and its dents, landed and topped up under a cover
         end
         SetVehicleEngineOn(veh, true, true, false)
     end
@@ -255,7 +267,7 @@ local function makeClone(veh, at, heading)
     local clone = CreateVehicle(GetEntityModel(veh), at.x, at.y, at.z, heading, false, false)
     SetEntityAlpha(clone, 0, false)
     FreezeEntityPosition(clone, true)
-    lib.setVehicleProperties(clone, lib.getVehicleProperties(veh))
+    Damage.dress(clone, lib.getVehicleProperties(veh))
     return clone
 end
 

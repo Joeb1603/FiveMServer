@@ -19,7 +19,7 @@
 -- carries state `pdDmgBy = -1` until the client that dresses it has put its damage back; only then (and
 -- only that client, `pdDmgBy` = its server id) reports, so a half-restored car never overwrites the record.
 
-Damage = { traces = {} }    -- traces: entity -> the last restore's rounds (dev: devDamage('trace'))
+Damage = { traces = {}, replays = {} }   -- replays: the last recipe replays (dev: devDamage('replays'))    -- traces: entity -> the last restore's rounds (dev: devDamage('trace'))
 
 local STEP = 0.25            -- metres between sample points on the box's faces
 local MIN_DENT = 0.005       -- metres: less is no dent
@@ -115,6 +115,38 @@ local floor = {}         -- entity -> the saved dents
 local restoredAt = {}    -- entity -> GetGameTimer() of its last restore
 local effects = {}       -- entity -> when its restore's bullets and sweeps are over and their debris settled
 local SETTLE_MS = 600
+local pendingLive = {}   -- entity -> its recipe waits for a live screen (see Damage.liveCover)
+
+--- Under a fade nothing reads back and dent hits are partly lost: when any of these cars' rebuilds waits for a
+--- live screen, lift the fade under a black cover drawn every frame (the world draws beneath it, so dents land and
+--- read back), wait until they are done (topped up where short), then put the fade back and take the cover away.
+--- The caller then fades in as it would have.
+function Damage.liveCover(vehs, ms)
+    local any = false
+    for _, v in ipairs(vehs or {}) do if pendingLive[v] then any = true end end
+    if not any or not IsScreenFadedOut() then return end
+    local covering = true
+    CreateThread(function()
+        while covering do
+            DrawRect(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 255)
+            HideHudAndRadarThisFrame()
+            Wait(0)
+        end
+    end)
+    Wait(0)
+    DoScreenFadeIn(0)
+    local t = GetGameTimer() + (ms or 4000)
+    while GetGameTimer() < t do
+        local busy = false
+        for _, v in ipairs(vehs) do if pendingLive[v] and DoesEntityExist(v) then busy = true end end
+        if not busy then break end
+        Wait(0)
+    end
+    DoScreenFadeOut(0)
+    while not IsScreenFadedOut() do Wait(0) end
+    Wait(0)
+    covering = false
+end
 
 --- Is this car's restore still shooting, sweeping or throwing debris? (A fade-in waits for it.)
 function Damage.busy(veh) return effects[veh] ~= nil and GetGameTimer() < effects[veh] end
@@ -304,6 +336,16 @@ end
 -- a fade too: it all lands in the first frame drawn). The same hits on a clean car of the same model and parts
 -- dent it the same way.
 
+--- lib.setVehicleProperties for a car whose damage goes back on: with GTA's auto-repair off first. Setting a
+--- car's extras (ox_lib sets the saved ones) repairs it completely, dents, glass and all, and the repair can land
+--- after the damage went back on: the Premier came out of the garage flat every time, other cars more or less
+--- dented by chance (2026-12-04). SET_VEHICLE_AUTO_REPAIR_DISABLED (FiveM's) stops that; ox_lib has the call
+--- commented out.
+function Damage.dress(veh, props)
+    SetVehicleAutoRepairDisabled(veh, true)
+    if props and next(props) then lib.setVehicleProperties(veh, props) end
+end
+
 --- Mod parts (a blower bonnet, a body kit) stream in after lib.setVehicleProperties; dents put on before
 --- they are in come out shallow.
 local function waitMods(veh)
@@ -329,7 +371,7 @@ function Damage.recipe(veh, dents, props)
     SetEntityVisible(copy, false, false)
     SetEntityCollision(copy, false, false)
     FreezeEntityPosition(copy, true)
-    lib.setVehicleProperties(copy, props or lib.getVehicleProperties(veh))
+    Damage.dress(copy, props or lib.getVehicleProperties(veh))
     waitMods(copy)
     Wait(ROUND_MS)
     local _, made = restoreDents(copy, dents)
@@ -342,6 +384,10 @@ end
 --- frame, the whole of it, 2026-12-03), and with the screen live one frame does the same as the rounds.
 local function replay(veh, recipe)
     if not DoesEntityExist(veh) then return end
+    Damage.replays[#Damage.replays + 1] = ('%d %s hits%d fade%s fading%s vis%s ctl%s frozen%s'):format(GetGameTimer(),
+        tostring(Entity(veh).state.vehicleid), #recipe, tostring(IsScreenFadedOut()), tostring(IsScreenFadingIn()),
+        tostring(IsEntityVisible(veh)), tostring(NetworkHasControlOfEntity(veh)), tostring(IsEntityPositionFrozen(veh)))
+    while #Damage.replays > 40 do table.remove(Damage.replays, 1) end
     for _, h in ipairs(recipe) do
         SetVehicleDamage(veh, h[1] / 100, h[2] / 100, h[3] / 100, h[4] / 100, 1000.0, true)
     end
@@ -410,8 +456,18 @@ function Damage.apply(veh, props)
         if type(s.enveff) == 'number' then SetVehicleEnveffScale(veh, s.enveff / 100) end
         loadPistol()
         waitMods(veh)
+        -- Under a fade the recipe waits for the fade to start lifting, then all of it goes in one frame (the
+        -- first frames of a fade-in are near black). Hits made under a fade are only kept a short while: a
+        -- garage's first car, rebuilt a second or two before the fade lifted, came out flat while the last one
+        -- kept its dents, which car changing walk-in to walk-in (2026-12-04).
+        local lateReplay = false
         if type(s.recipe) == 'table' and #s.recipe > 0 then
-            replay(veh, s.recipe)
+            if IsScreenFadedOut() or IsScreenFadingOut() then
+                lateReplay = true
+                pendingLive[veh] = true          -- Damage.liveCover lifts the fade under a black cover for it
+            else
+                replay(veh, s.recipe)
+            end
         elseif type(s.dents) == 'table' and #s.dents > 0 then
             -- An older record (no recipe): steered by the reading, which needs the screen live.
             waitLive()
@@ -456,6 +512,19 @@ function Damage.apply(veh, props)
             setHealth(veh, props)
             effects[veh] = GetGameTimer() + SETTLE_MS
             waitLive()
+            if lateReplay and DoesEntityExist(veh) then replay(veh, s.recipe) end
+            -- With the screen live the reading works: a car whose recipe came out short (part of a batch can be
+            -- lost: four garage cars rebuilt in one frame, one of them now and then got nothing, 2026-12-04) is
+            -- topped up from its saved dents, steered by the reading (it only adds).
+            if type(s.dents) == 'table' and #s.dents > 0 and DoesEntityExist(veh) then
+                Wait(ROUND_MS * 2)
+                local short = 0
+                for _, d in ipairs(s.dents) do
+                    short = short + math.max(0, d[4] / 1000 - #GetVehicleDeformationAtPos(veh, d[1] / 100, d[2] / 100, d[3] / 100))
+                end
+                if short / #s.dents > TOL then restoreDents(veh, s.dents) end
+            end
+            pendingLive[veh] = nil
             -- The replayed dents land on the first frame drawn and throw their debris (paint flakes over the
             -- floor in the garage's first frames, 2026-12-03): a restored car has nothing else flying, so for a
             -- second every particle round it goes.
@@ -555,7 +624,10 @@ CreateThread(function()
     while true do
         local busy = false
         for _, veh in ipairs(GetGamePool('CVehicle')) do
-            if Entity(veh).state.vehicleid and NetworkHasControlOfEntity(veh) and GetEntitySpeed(veh) > 1.0 then
+            -- Not while its own restore runs: the scrape sweeps touch it and were logged as new scrapes, one
+            -- more set every garage trip (the Sultan's 4 became 7, 2026-12-04).
+            local restoring = effects[veh] ~= nil and GetGameTimer() < effects[veh] + 1000
+            if Entity(veh).state.vehicleid and NetworkHasControlOfEntity(veh) and GetEntitySpeed(veh) > 1.0 and not restoring then
                 busy = true
                 if HasEntityCollidedWithAnything(veh) then logScrape(veh) end
             end
@@ -771,6 +843,7 @@ CreateThread(function()
         for veh in pairs(recipeOf) do if not DoesEntityExist(veh) then recipeOf[veh] = nil end end
         for veh in pairs(restoredAt) do if not DoesEntityExist(veh) then restoredAt[veh] = nil end end
         for veh in pairs(effects) do if not DoesEntityExist(veh) then effects[veh] = nil end end
+        for veh in pairs(pendingLive) do if not DoesEntityExist(veh) then pendingLive[veh] = nil end end
         for veh in pairs(mine) do if not DoesEntityExist(veh) then mine[veh] = nil end end
         for veh in pairs(Damage.traces) do if not DoesEntityExist(veh) then Damage.traces[veh] = nil end end
     end
@@ -808,6 +881,7 @@ exports('devDamage', function(cmd, net, snap)
     end
     if cmd == 'report' then Damage.report(veh, true) return 'sent' end
     if cmd == 'trace' then return Damage.traces[veh] end
+    if cmd == 'replays' then return Damage.replays end
     if cmd == 'recipe' then return Damage.recipe(veh, snap) end
     if cmd == 'replay' then replay(veh, snap) return 'ok' end
     if cmd == 'scrapes' then Damage.restoreScrapes(veh, snap) return 'ok' end

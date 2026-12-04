@@ -316,7 +316,7 @@ CreateThread(function()
                 -- Hidden until its damage is back on (client/damage.lua; about a second).
                 SetEntityVisible(veh, false, false)
                 CreateThread(function()
-                    if d.props and next(d.props) then lib.setVehicleProperties(veh, d.props) end
+                    Damage.dress(veh, d.props)
                     SetVehicleOnGroundProperly(veh)
                     Damage.apply(veh, d.props)
                     if DoesEntityExist(veh) then SetEntityVisible(veh, true, false) end
