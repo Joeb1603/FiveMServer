@@ -105,6 +105,7 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 ### More from Joe (2026-11-28, evening)
 
 ### Joe's questions, to answer when work resumes
+- **Vehicle damage, after Joe's own test (2026-12-04: "I will test it in game sometime first and come back to you").** Offered, not started, in this order: (1) the streaming gap: a personal vehicle that streams out (driven far away) and back in gets a new local handle, so the game that restored it stops reporting it (`mine` in `pd_property/client/damage.lua`) and its scrape / hole log and dent floor are lost until it next goes through a garage (unverified); (2) sharper dents (sampling every 15 cm, more and harder recipe rounds); (3) crash-cracked windscreens (log a hard front hit at windscreen height, crack it on restore with a harmless bullet); (4) scrapes tuned to their logged strength. Not possible: the torn paint and bonnet peel of a hard hit, a hanging or missing bumper, the exact crumple. Joe declined keeping the same car entity through the garage (2026-12-04).
 - **Vehicle scrapes and scuffs (2026-12-03):** answered: option 3 (log each collision, make a scrape there again). Done, see "Done".
 - "How is stuff this buggy when you literally have the source code"
 - "Why is your play testing not picking up any of these playability items. it must be flawed in some way. you have access to so many tools, screenshots screen recording virual kb+m and controller. Do you need more help? Do you need codex to analyse videos and pictures you take?"
