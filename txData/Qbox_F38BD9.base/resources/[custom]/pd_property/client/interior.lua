@@ -28,7 +28,10 @@ end
 --- Go into your own property (property, their entrance index, 'house' | 'garage'). how = 'bought': just
 --- bought at the sign, warped in under a fade (their HANDLE_WARP_INTO_HOUSE), no door scene.
 function Prop.enter(property, entrance, part, how)
-    if Prop.me.stage ~= 'outside' and Prop.me.stage ~= 'busy' then return end
+    -- Only from the street: an entry, exit or menu already running ('busy') refuses a second one. Until
+    -- 2026-12-05 'busy' was let through, and an entry started over a running one left a clone of the player
+    -- standing at the door (Joe, 2026-12-04, while a dev entry ran on his client).
+    if Prop.me.stage ~= 'outside' then return end
     Prop.me.stage = 'busy'
     Prop.clearHelp()
     local r = lib.callback.await('pd_property:enter', false, property, entrance, part, Prop.version)
@@ -46,6 +49,8 @@ function Prop.enter(property, entrance, part, how)
     else
         Prop.control(false)
         Prop.fadeOut(500)
+        -- Their HANDLE_WARP_INTO_GARAGE: the garage door's sound as the screen goes (not the high-end ones).
+        if part == 'garage' and how ~= 'bought' then Sounds.garageDoor(true, property) end
     end
     local a = lib.callback.await('pd_property:arrive', false)
     if not a or not a.ok then
@@ -114,7 +119,9 @@ local function exitToStreet(viaGarageDoor)
     local r = lib.callback.await('pd_property:leave', false)
     if not r or not r.ok then Scenes.cleanup() Prop.fadeIn(500) Prop.control(true) Prop.me.stage = 'inside' return end
     Prop.me.stage = 'busy'
+    Sounds.exitStart()
     if viaGarageDoor or Prop.isGarageOnly(property) then
+        Sounds.garageDoor(false)     -- their PLAY_EXITING_GARAGE_SOUND (an exit by the garage)
         local g = Prop.prop(property).garage
         Prop.warp(Prop.vec(g.vexitplayerpos), g.fexitplayerheading, true)
         SetGameplayCamRelativeHeading(0.0)
@@ -128,6 +135,7 @@ local function exitToStreet(viaGarageDoor)
     Prop.me.property, Prop.me.part = nil, nil
     Prop.me.buzzerCooldown = GetGameTimer() + 2000
     Prop.me.buzzerHeld = true
+    Sounds.exitDone()
 end
 
 --- Between the apartment and its garage.
@@ -339,6 +347,7 @@ RegisterNetEvent('pd_property:client:kicked', function(why)
     Menu.close()
     Prop.me.stage = 'busy'
     Prop.fadeOut(500)
+    Sounds.exitStart()
     if why == 'owner_left' then Prop.help('MP_PROP_PUR_KICK2') end
     if guestOfSale then
         AddTextEntry('PD_SOLD_KICK', 'The owner sold this property.')
@@ -350,6 +359,7 @@ RegisterNetEvent('pd_property:client:kicked', function(why)
     Prop.me.stage = 'outside'
     Prop.me.property, Prop.me.part = nil, nil
     Prop.me.buzzerHeld = true
+    Sounds.exitDone()
 end)
 
 -- Dying inside: pd_core takes the player to the PD; out of the instance first.

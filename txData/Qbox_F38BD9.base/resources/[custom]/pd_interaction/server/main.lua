@@ -29,5 +29,5 @@ lib.callback.register('pd_interaction:killYourself', function(src)
     local cost = math.min(COST, cash)                                -- NETWORK_CAN_SPEND_MONEY2: what there is
     if cost > 0 then exports.qbx_core:RemoveMoney(src, 'cash', cost, 'healthcare') end
     if GetResourceState('pd_property') == 'started' then exports.pd_property:impound(src) end
-    return true, COOLDOWN
+    return true, COOLDOWN, cost < COST                            -- bDoDamageEffect
 end)

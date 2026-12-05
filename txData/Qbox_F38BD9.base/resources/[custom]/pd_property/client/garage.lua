@@ -183,10 +183,13 @@ local function driveOut(veh)
     end
     Prop.me.stage = 'busy'
     Prop.me.property, Prop.me.part = nil, nil
+    Sounds.exitStart()
+    Sounds.garageDoor(false)     -- their PLAY_EXITING_GARAGE_SOUND
     afterDriveOut(r.net, property, r.props, r.scene, r.at, r.seat)
     Prop.me.stage = 'outside'
     Prop.me.buzzerCooldown = GetGameTimer() + 3000
     Prop.me.buzzerHeld = true
+    Sounds.exitDone()
 end
 
 -- A passenger of a car someone else drove out.
@@ -195,8 +198,11 @@ RegisterNetEvent('pd_property:client:droveOut', function(net, property, props, _
     Prop.me.stage = 'busy'
     Prop.me.property, Prop.me.part = nil, nil
     Prop.fadeOut(300)
+    Sounds.exitStart()
+    Sounds.garageDoor(false)
     afterDriveOut(net, property, props, false, at, seat)
     Prop.me.stage = 'outside'
+    Sounds.exitDone()
 end)
 
 -- Their interior loop: sitting in a garage car as its driver with the engine running (any bicycle),
@@ -357,6 +363,7 @@ local function fakeDriveIn(property, veh)
     ShakeCam(cam, 'HAND_SHAKE', (data.fcamshake or 0) + 0.0)
     SetCamActive(cam, true)
     RenderScriptCams(true, false, 0, true, false)
+    Sounds.garageDoor(false)     -- their PLAY_ENTER_GARGE_OPENING_SOUND, as the cutscene starts
     local cam2
     if not Prop.isZero(data.vcamcoord2) then
         cam2 = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
@@ -426,6 +433,7 @@ function Prop.driveIn(property, entrance, veh)
     end
     SetEntityInvincible(veh, true)
     fakeDriveIn(property, veh)
+    Sounds.garageDoor(true, property)     -- their HANDLE_WARP_INTO_GARAGE, under the fade
     local a = lib.callback.await('pd_property:arriveByCar', false)
     if not a or not a.ok then
         SetEntityVisible(veh, true, false)
@@ -453,6 +461,7 @@ RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat)
     Menu.close()
     Prop.me.stage = 'busy'
     Prop.fadeOut(300)
+    Sounds.garageDoor(true, property)
     SetEntityVisible(PlayerPedId(), true, false)
     boardCar(net, at, seat)
     Prop.me.stage = 'inside'

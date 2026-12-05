@@ -56,65 +56,105 @@ end)
 
 -- ---- Kill Yourself -----------------------------------------------------------------------------------
 
-local function killNow()
-    SetEntityHealth(PlayerPedId(), 0)                          -- SET_PLAYERS_HEALTH_ZERO_FOR_SUICIDE
+-- Their flags: SET_PLAYER_CONTROL(FALSE, SPC_ALLOW_PLAYER_DAMAGE | SPC_CLEAR_TASKS | SPC_LEAVE_CAMERA_CONTROL_ON |
+-- SPC_REENABLE_CONTROL_ON_DEATH) and TASK_PLAY_ANIM(AF_ENDS_IN_DEAD_POSE | AF_EXIT_AFTER_INTERRUPTED |
+-- AF_USE_ALTERNATIVE_FP_ANIM). (Until 2026-12-05 the animation went with 1048576 + 2048 + 8388608, each flag one bit
+-- off: AF_HIDE_WEAPON among them, so the pistol was never seen, Joe 2026-12-04.)
+local SPC_KILL = 512 + 4 + 256 + 128
+local AF_KILL = 2097152 + 8192 + 268435456
+local PISTOL, PISTOL_MK2 = GetHashKey('WEAPON_PISTOL'), GetHashKey('WEAPON_PISTOL_MK2')
+
+--- DISABLE_CONTROLS_ON_KILL_YOURSELF (every frame while it runs).
+local function disableKillControls()
+    DisableControlAction(2, 199, true)   -- INPUT_FRONTEND_PAUSE
+    DisableControlAction(2, 189, true)   -- INPUT_FRONTEND_LEFT
+    DisableControlAction(2, 190, true)   -- INPUT_FRONTEND_RIGHT
+    DisableControlAction(2, 187, true)   -- INPUT_FRONTEND_DOWN
+    SuppressContextButtonActionsThisFrame()
 end
 
+--- The end of MAINTAIN_KILL_YOURSELF: (ragdoll,) SET_PLAYERS_HEALTH_ZERO_FOR_SUICIDE, KILL_YOURSELF_CLEANUP.
+local function killNow(ped, ragdoll)
+    if ragdoll then SetPedToRagdoll(ped, 0, 250, 0, false, false, false) end   -- TASK_RELAX
+    ClearEntityLastDamageEntity(ped)
+    SetEntityHealth(ped, 0)
+    SetWantedLevelMultiplier(1.0)
+    RemoveAnimDict('MP_SUICIDE')
+end
+
+--- Their MAINTAIN_KILL_YOURSELF, after the server took the money (INIT_KILL_YOURSELF's spend).
 local function killYourself()
     Menu.close()
-    local ok, cooldown = lib.callback.await('pd_interaction:killYourself', false)
+    local ok, cooldown, short = lib.callback.await('pd_interaction:killYourself', false)
     if not ok then
         if cooldown then I.killUntil = GetGameTimer() + cooldown end
         return
     end
     I.killUntil = GetGameTimer() + (cooldown or 300000)
+    I.damagePack = short == true       -- bDoDamageEffect: not the whole cost in cash
     local ped = PlayerPedId()
+    -- INIT_KILL_YOURSELF
     ClearPedTasks(ped)
-    -- MAINTAIN_KILL_YOURSELF: no animation in a vehicle, deep water, the air or a ragdoll
-    if IsPedInAnyVehicle(ped, false) or IsEntityInWater(ped) and GetEntitySubmergedLevel(ped) > 0.7
-        or IsPedRagdoll(ped) or IsEntityInAir(ped) then
-        killNow()
+    SetPlayerControl(PlayerId(), false, SPC_KILL)
+    SetPedStealthMovement(ped, false, 0)
+    SetWantedLevelMultiplier(0.0)
+    disableKillControls()
+    -- No animation in a vehicle, deep water (IS_ENTITY_IN_DEEP_WATER: WATER_SUBMERGED_LEVEL 0.7), a ragdoll, the
+    -- air, or not free for an ambient task.
+    if IsPedInAnyVehicle(ped, false) or (IsEntityInWater(ped) and GetEntitySubmergedLevel(ped) >= 0.7)
+        or IsPedRagdoll(ped) or IsEntityInAir(ped) or not IsPlayerFreeForAmbientTask(PlayerId()) then
+        killNow(ped, false)
         return
     end
+    -- HAVE_KILL_YOURSELF_ANIMS_LOADED
     RequestAnimDict('MP_SUICIDE')
-    local t = GetGameTimer() + 3000
-    while not HasAnimDictLoaded('MP_SUICIDE') and GetGameTimer() < t do Wait(0) end
-    local pistol
-    for _, w in ipairs({ GetHashKey('WEAPON_PISTOL'), GetHashKey('WEAPON_PISTOL_MK2') }) do
-        if not pistol and HasPedGotWeapon(ped, w, false) and GetAmmoInPedWeapon(ped, w) > 0 then pistol = w end
+    local t = GetGameTimer() + 5000
+    while not HasAnimDictLoaded('MP_SUICIDE') and GetGameTimer() < t do
+        disableKillControls()
+        if IsPedRagdoll(ped) then killNow(ped, false) return end
+        Wait(0)
     end
-    if pistol and HasPedGotWeaponComponent(ped, GetHashKey('WEAPON_PISTOL'), GetHashKey('COMPONENT_AT_PI_SUPP_02')) and pistol == GetHashKey('WEAPON_PISTOL') then
-        pistol = nil
-    end
+    -- PISTOL: a pistol (or Mk II) with ammo, the pistol without its suppressor, not in a property or a shop.
+    local hasPistol, hasMk2 = HasPedGotWeapon(ped, PISTOL, false), HasPedGotWeapon(ped, PISTOL_MK2, false)
     local anim, ragdollAt
-    if pistol then
-        SetCurrentPedWeapon(ped, pistol, true)
+    if (hasPistol or hasMk2)
+        and (GetAmmoInPedWeapon(ped, PISTOL) > 0 or GetAmmoInPedWeapon(ped, PISTOL_MK2) > 0)
+        and not HasPedGotWeaponComponent(ped, PISTOL, GetHashKey('COMPONENT_AT_PI_SUPP_02'))
+        and not inProperty() and not LocalPlayer.state.invBusy then
+        SetCurrentPedWeapon(ped, hasPistol and PISTOL or PISTOL_MK2, true)
         anim, ragdollAt = 'PISTOL', 0.365
     else
         SetCurrentPedWeapon(ped, GetHashKey('WEAPON_UNARMED'), true)
         anim, ragdollAt = 'PILL', 0.536
     end
-    -- AF_ENDS_IN_DEAD_POSE | AF_EXIT_AFTER_INTERRUPTED | AF_USE_ALTERNATIVE_FP_ANIM
-    TaskPlayAnim(ped, 'MP_SUICIDE', anim, 8.0, -8.0, -1, 1048576 + 2048 + 8388608, 0.0, false, false, false)
-    SetPlayerControl(PlayerId(), false, 0)
+    TaskPlayAnim(ped, 'MP_SUICIDE', anim, 8.0, -8.0, -1, AF_KILL, 0.0, false, false, false)
+    I.killAnim, I.killFired = anim, false
+    -- The task shows as playing a frame after it is given (theirs checks from the next frame on).
+    t = GetGameTimer() + 500
+    repeat disableKillControls() Wait(0) until IsEntityPlayingAnim(ped, 'MP_SUICIDE', anim, 3) or GetGameTimer() > t
     local fired = false
-    t = GetGameTimer() + 10000
-    Wait(100)
-    while GetGameTimer() < t do
-        DisableControlAction(2, 199, true)
-        if not IsEntityPlayingAnim(ped, 'MP_SUICIDE', anim, 3) then break end
-        if pistol and not fired and HasAnimEventFired(ped, GetHashKey('Fire')) then
-            SetPedShootsAtCoord(ped, 0.0, 0.0, 0.0, true)
+    while true do
+        disableKillControls()
+        if IsPedRagdoll(ped) then killNow(ped, false) return end
+        if not IsEntityPlayingAnim(ped, 'MP_SUICIDE', anim, 3) then killNow(ped, true) return end
+        if anim == 'PISTOL' and not fired and HasAnimEventFired(ped, GetHashKey('Fire')) then
+            ClearEntityLastDamageEntity(ped)
+            local w = GetSelectedPedWeapon(ped)
+            if w == PISTOL or w == PISTOL_MK2 then SetPedShootsAtCoord(ped, 0.0, 0.0, 0.0, true) end
             fired = true
+            I.killFired = true
         end
-        if GetEntityAnimCurrentTime(ped, 'MP_SUICIDE', anim) > ragdollAt then break end
+        if GetEntityAnimCurrentTime(ped, 'MP_SUICIDE', anim) > ragdollAt then killNow(ped, true) return end
         Wait(0)
     end
-    SetPedToRagdoll(ped, 0, 250, 0, false, false, false)
-    killNow()
-    SetPlayerControl(PlayerId(), true, 0)
-    RemoveAnimDict('MP_SUICIDE')
 end
+
+-- SET_PLAYER_ATTRIBUTES_AFTER_SPAWN: killed without the cash for the whole cost, the player comes back battered.
+AddEventHandler('pd_core:client:respawned', function()
+    if not I.damagePack then return end
+    I.damagePack = false
+    ApplyPedDamagePack(PlayerPedId(), 'Explosion_Med', 0.0, 1.0)
+end)
 
 -- ---- Style -------------------------------------------------------------------------------------------
 
@@ -586,4 +626,7 @@ CreateThread(function()
 end)
 
 exports('devOpen', function() I.cash = localCash() openMain(1) return true end)
-exports('devState', function() return { killUntil = I.killUntil and math.max(0, I.killUntil - GetGameTimer()) or 0, canKill = canKill() } end)
+exports('devState', function()
+    return { killUntil = I.killUntil and math.max(0, I.killUntil - GetGameTimer()) or 0, canKill = canKill(),
+        killAnim = I.killAnim or false, killFired = I.killFired or false, damagePack = I.damagePack or false }
+end)

@@ -43,6 +43,7 @@ server_scripts {
 client_scripts {
     'client/util.lua',
     'client/menu.lua',
+    'client/sounds.lua',
     'client/scenes.lua',
     'client/transitions.lua',
     'client/exterior.lua',

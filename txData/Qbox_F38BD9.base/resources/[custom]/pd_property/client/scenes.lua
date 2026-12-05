@@ -111,13 +111,17 @@ local function frontDoor(property, entrance, dir)
         PlaySynchronizedEntityAnim(obj, sid, 'ext_door', dict, 1000.0, -1000.0, 0, 1000.0)
     end
     SetSynchronizedScenePhase(sid, START_PHASE)
+    -- Their DO_APARTMENT_DOOR_SOUNDS (EXT going in, INT's TRAN_ANIM_OUT_APT_EXT_DOOR coming out).
+    local sounds = Sounds.door(dir == 'in' and 'enter' or 'exit', property, dict)
 
     local started = GetGameTimer()
     while GetGameTimer() - started < 5000 do
         HideHudAndRadarThisFrame()
+        Sounds.step(sounds, sid)
         if IsSynchronizedSceneRunning(sid) and GetSynchronizedScenePhase(sid) > SECOND_CUT_PHASE then break end
         Wait(0)
     end
+    Sounds.finish(sounds, sid, dict, 'ext_player')
     if DoesEntityExist(clone) then DeleteEntity(clone) end
     if obj and DoesEntityExist(obj) then DeleteEntity(obj) end
     if hidden then RemoveModelHide(hidden.coords.x, hidden.coords.y, hidden.coords.z, 1.0, hidden.model, false) end

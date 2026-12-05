@@ -101,8 +101,16 @@ end
 -- ---- the 10-car garage's lift doors (FILL_GARAGE_ELEVATOR_DOOR_DETAILS, MOVE_ELEVATOR_DOOR) --------------------
 
 local Lift = {}
+local standing            -- the frozen pair that stands shut while you are in the garage (see below)
 
-function Lift.make()
+--- A lift scene's doors, or (standingDoors) the pair that stands shut. A scene's doors take the standing
+--- pair's place: two copies on one spot would show through each other as they slide.
+function Lift.make(standingDoors)
+    if not standingDoors and standing then
+        local s = standing
+        standing = nil
+        Lift.remove(s)
+    end
     local model = joaat(R.liftModel or 'v_ilev_garageliftdoor')
     if not loadModel(model) then return nil end
     local h = R.liftHide
@@ -119,7 +127,9 @@ function Lift.make()
         if interior ~= 0 then ForceRoomForEntity(obj, interior, joaat(R.liftRoom or 'GtaMloRoom001')) end
         lift.doors[i] = { obj = obj, closed = c, opened = v3(d.open) }
     end
-    RequestScriptAudioBank('LIFTS', false)
+    lift.standing = standingDoors
+    if not standingDoors then Trans.liftScenes = (Trans.liftScenes or 0) + 1 end
+    if not standingDoors then RequestScriptAudioBank('LIFTS', false) end
     return lift
 end
 
@@ -146,18 +156,26 @@ function Lift.step(lift)
     if lift.stage == 0 and not allClosed then
         lift.sound = GetSoundId()
         PlaySoundFrontend(lift.sound, 'OPENING', 'MP_PROPERTIES_ELEVATOR_DOORS', true)
+        Sounds.heard('lift OPENING')
         lift.stage = 1
     elseif lift.stage == 1 and allOpen then
         StopSound(lift.sound) ReleaseSoundId(lift.sound) lift.sound = -1
+        if lift.tone and DoesEntityExist(lift.tone) then
+            PlaySoundFromEntity(-1, 'Tone', lift.tone, 'LIFT_POSH_SOUNDSET', false, 0)
+            Sounds.heard('lift Tone')
+        end
         PlaySoundFrontend(-1, 'OPENED', 'MP_PROPERTIES_ELEVATOR_DOORS', true)
+        Sounds.heard('lift OPENED')
         lift.stage = 2
     elseif lift.stage == 2 and not allOpen then
         lift.sound = GetSoundId()
         PlaySoundFrontend(lift.sound, 'CLOSING', 'MP_PROPERTIES_ELEVATOR_DOORS', true)
+        Sounds.heard('lift CLOSING')
         lift.stage = 3
     elseif lift.stage == 3 and allClosed then
         StopSound(lift.sound) ReleaseSoundId(lift.sound) lift.sound = -1
         PlaySoundFrontend(-1, 'CLOSED', 'MP_PROPERTIES_ELEVATOR_DOORS', true)
+        Sounds.heard('lift CLOSED')
         lift.stage = 4
     end
     lift.isOpen, lift.isClosed = allOpen, allClosed
@@ -172,7 +190,51 @@ function Lift.remove(lift)
     local h = R.liftHide
     if h then RemoveModelHide(h.pos[1] + 0.0, h.pos[2] + 0.0, h.pos[3] + 0.0, h.radius + 0.0, lift.model, false) end
     SetModelAsNoLongerNeeded(lift.model)
+    if lift == standing then standing = nil end
+    if not lift.standing then Trans.liftScenes = math.max(0, (Trans.liftScenes or 0) - 1) end
+    -- A scene's doors gone with the player still in the garage: the standing pair goes straight back, before
+    -- the map's own doors can show (they slide open for anyone close).
+    if not lift.standing and Lift.wanted() then standing = Lift.make(true) end
 end
+
+-- ---- the lift standing shut (SERVER_CREATE_DOORS, MAINTAIN_ELEVATOR_DOORS) ------------------------------------
+-- Their garage with a lift keeps the map's lift doors out of the way (GET_PROPERTY_INTERIOR_DOORS gives them
+-- DOORSTATE_FORCE_OPEN_THIS_FRAME) and puts two frozen, closed doors of theirs on FILL_GARAGE_ELEVATOR_DOOR_DETAILS's
+-- spots, forced into GtaMloRoom001: the lift never opens as you walk up to it (Joe, 2026-12-04: "the elevator
+-- doors still open when you are stood in front of them"). Ours: the map's doors hidden (as the scenes do) and
+-- the same frozen pair, local to each player in the garage (theirs are network objects for the instance).
+
+function Lift.wanted()
+    local property = Prop.me.stage ~= 'outside' and Prop.me.part == 'garage' and Prop.me.property
+    return property and (Prop.garageSize(property) or 0) >= 10 or false
+end
+
+CreateThread(function()
+    while true do
+        if Lift.wanted() then
+            -- A scene's doors are about while Trans.liftScenes > 0; they hand back to a standing pair themselves.
+            if not standing and (Trans.liftScenes or 0) == 0 then standing = Lift.make(true) end
+        elseif standing then
+            Lift.remove(standing)
+        end
+        Wait(250)
+    end
+end)
+
+AddEventHandler('onResourceStop', function(name)
+    if name == GetCurrentResourceName() and standing then Lift.remove(standing) end
+end)
+
+--- Dev: the standing lift ({ wanted, standing doors' positions, scenes running, stage, part }).
+exports('devLift', function()
+    local doors = {}
+    for i, d in ipairs(standing and standing.doors or {}) do
+        local c = DoesEntityExist(d.obj) and GetEntityCoords(d.obj)
+        doors[i] = c and { c.x, c.y, c.z } or false
+    end
+    return { wanted = Lift.wanted(), standing = standing ~= nil, doors = doors, scenes = Trans.liftScenes or 0,
+        stage = Prop.me.stage, part = Prop.me.part or false, property = Prop.me.property or false }
+end)
 
 --- Close the doors after the player has taken over, then take them away (their stage 5 onwards).
 local function closeLiftLater(lift)
@@ -310,6 +372,11 @@ local function playScene(property, name, d, how)
     ForcePedAiAndAnimationUpdate(clone, false, false)
 
     local complete = tonumber(d.complete) or 0.99
+    -- Their DO_APARTMENT_DOOR_SOUNDS for the apartment's front door.
+    local sounds = (name == 'APT_TO_WORLD' or name == 'APT_TO_GARAGE' or name == 'WALK_INTO_PROPERTY')
+        and Sounds.door('inside', property, d.dict, name) or nil
+    -- Their DO_GARAGE_ELEVATOR_SOUNDS: the posh lift's tone from the clone as the doors finish opening.
+    if lift then lift.tone = clone end
     local fadedIn = how ~= 'arrive'
     -- The scene only counts as running a frame or two after it is made: until then it is not over.
     local t = GetGameTimer() + 2000
@@ -330,9 +397,11 @@ local function playScene(property, name, d, how)
             lift.open = phase > s.open and phase <= s.close
             Lift.step(lift)
         end
+        Sounds.step(sounds, sid)
         if not running or phase >= complete then break end
         Wait(0)
     end
+    Sounds.finish(sounds, sid, d.dict, pedAnim)
 
     if how == 'arrive' then
         -- Their FINISHING stage: the player stands where the clone ended up, and the gameplay camera takes over.
@@ -396,6 +465,7 @@ local function liftOut(d)
         local now = GetGameTimer() - t0
         if not toned and now >= (o.toneMs or 600) then
             PlaySoundFromEntity(-1, 'Tone', clone, 'LIFT_POSH_SOUNDSET', false, 0)
+            Sounds.heard('lift Tone (out)')
             if lift then lift.open = true end
             toned = true
         end
