@@ -123,8 +123,9 @@ def damage_with_tool():
 def drive_back_in():
     rc, last = run(FIVEM / "walk.py", "run", "damage_drive_loop", timeout=240)
     log("drive-in route", rc=rc, last=last)
-    if rc != 0:
-        # The forecourt loop failed: the car goes back to the approach's start (logged), the rest is driven.
+    if rc != 0 and dev("return exports.pd_property:devState().stage") == "outside":
+        # The forecourt loop failed: the car goes back to the approach's start (logged), the rest is driven. Not
+        # once the car is in: moved out from under the drive-in, the player stood outside with the garage's state.
         dev("local v = GetVehiclePedIsIn(PlayerPedId(), false) SetEntityCoords(v, -796.2, 284.0, 85.8) "
             "SetEntityHeading(v, 0.0) SetVehicleOnGroundProperly(v) SetGameplayCamRelativeHeading(0.0) return 1")
         log("car put at the approach start")

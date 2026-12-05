@@ -34,10 +34,12 @@ function Prop.enter(property, entrance, part, how)
     if Prop.me.stage ~= 'outside' then return end
     Prop.me.stage = 'busy'
     Prop.clearHelp()
+    Block.starting()
     local r = lib.callback.await('pd_property:enter', false, property, entrance, part, Prop.version)
     if not r or not r.ok then
         local label = r and REASON_HELP[r.reason]
         if label then Prop.help(part == 'garage' and 'CUST_GAR_WH' or label) end
+        Prop.me.interiorStarting = nil
         Prop.me.stage = 'outside'
         Prop.me.buzzerCooldown = GetGameTimer() + 2000
         Prop.me.buzzerHeld = true
@@ -54,12 +56,14 @@ function Prop.enter(property, entrance, part, how)
     end
     local a = lib.callback.await('pd_property:arrive', false)
     if not a or not a.ok then
+        Prop.me.interiorStarting = nil
         Scenes.cleanup()
         Prop.fadeIn(500)
         Prop.me.stage = 'outside'
         return
     end
     placeInside(property, a.part)
+    Block.run(property)          -- their interior script starting: BLOCK_SCENARIOS_FOR_INTERIOR
     Prop.me.property, Prop.me.part, Prop.me.entrance = property, a.part, entrance
     -- Ours: the garage's cars are all there with their damage on before the screen opens.
     if a.part == 'garage' then Prop.waitGarageDressed() end
@@ -90,14 +94,17 @@ function Prop.enterAsGuest(key)
     end
     Prop.control(false)
     Prop.fadeOut(500)
+    Block.starting()
     local a = lib.callback.await('pd_property:arrive', false)
     if not a or not a.ok then
+        Prop.me.interiorStarting = nil
         Prop.control(true)
         Prop.fadeIn(500)
         Prop.me.stage = 'outside'
         return false, a and a.reason
     end
     placeInside(a.property, 'house')
+    Block.run(a.property)
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part, Prop.me.entrance = a.property, 'house', 0
     Prop.me.exitCooldown = GetGameTimer() + 2000
@@ -394,6 +401,7 @@ RegisterNetEvent('pd_property:client:returned', function(property)
     local e0 = p and p.entrance and p.entrance['0']
     if not e0 then return end
     Prop.extraIpls(property, Prop.vec(e0.vinplayerloc))
+    Block.run(property)
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part, Prop.me.entrance = property, 'house', 0
     Prop.me.exitCooldown = GetGameTimer() + 4000

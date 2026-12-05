@@ -25,7 +25,9 @@ end
 CreateThread(function()
     while true do
         local inside = LocalPlayer.state.pdProperty
-        if inside then
+        -- Not until their BLOCK_SCENARIOS_FOR_INTERIOR has cleared the interior (client/block.lua): its
+        -- CLEAR_AREA takes every decal in the garage, so the cars' scrapes and holes are made after it.
+        if inside and not Prop.me.interiorStarting then
             for _, c in ipairs(garageCars()) do
                 local veh, st = c.veh, c.st
                 if NetworkHasControlOfEntity(veh) then
@@ -39,7 +41,8 @@ CreateThread(function()
                         -- transparent, 29: 2026-12-04): the garage showed cars barely dented, and which ones
                         -- varied.
                         local faded = IsScreenFadedOut() or IsScreenFadingOut()
-                        if not faded then SetEntityVisible(veh, false, false) end
+                        if not faded then SetEntityVisible(veh, false, false)
+                        else Damage.mute('garage', true) end      -- its tyres and glass, unheard (damage.lua)
                         CreateThread(function()
                             Damage.dress(veh, st.props)
                             SetVehicleOnGroundProperly(veh)
@@ -84,10 +87,12 @@ function Prop.waitGarageDressed(ms)
             local vehs = {}
             for _, net in ipairs(nets or {}) do vehs[#vehs + 1] = NetToVeh(net) end
             Damage.liveCover(vehs, 4000)
+            Damage.mute('garage', false)
             return true
         end
         Wait(50)
     end
+    Damage.mute('garage', false)
     return false
 end
 
@@ -105,8 +110,9 @@ local function waitForEntity(net, ms)
 end
 
 --- Stand beside a car the server made (a spot `at` = {x, y, z, h}), wait for it, sit in `seat`.
-local function boardCar(net, at, seat)
+local function boardCar(net, at, seat, afterWarp)
     if at then Prop.warp(vector3(at.x, at.y, at.z + 1.0), at.h) end
+    if afterWarp then afterWarp() end
     local veh = net and waitForEntity(net, 8000)
     if not veh then return nil end
     local ped = PlayerPedId()
@@ -132,10 +138,12 @@ local function afterDriveOut(net, property, props, withScene, at, seat)
         end
         FreezeEntityPosition(veh, false)
         if NetworkHasControlOfEntity(veh) and props and next(props) then
+            Damage.mute('driveOut', true)
             Damage.dress(veh, props)
             Damage.apply(veh, props)     -- under the fade: its dents are on before anyone sees it
             Damage.waitSettled(veh, 4000)  -- and its headlight / hole bullets and scrapes, debris settled
             Damage.liveCover({ veh }, 4000)   -- and its dents, landed and topped up under a cover
+            Damage.mute('driveOut', false)
         end
         SetVehicleEngineOn(veh, true, true, false)
     end
@@ -261,7 +269,7 @@ end
 
 -- Ours: the drive-in's clone shows the car's damage. Putting dents on takes about a second, so while the
 -- player drives near a garage of theirs (Prop.me.nearGarageAt, exterior.lua) a clone with the car's current
--- look and damage is kept ready, unseen 40 m above it (frozen and see-through: hits and bullets still land).
+-- look and damage is kept ready, unseen 300 m above it (Damage.COPY_UP: nearer, its glass and tyres were heard; frozen and see-through: hits and bullets still land).
 local ready              -- { car, clone, sig, done }
 
 local function dropReady()
@@ -295,7 +303,7 @@ CreateThread(function()
                 local entry = { car = veh, sig = sig }
                 ready = entry
                 local p = GetEntityCoords(veh)
-                entry.clone = makeClone(veh, p + vector3(0.0, 0.0, 40.0), GetEntityHeading(veh))
+                entry.clone = makeClone(veh, p + vector3(0.0, 0.0, Damage.COPY_UP), GetEntityHeading(veh))
                 -- Its holes and scrapes aren't made: the car's own decals are moved onto it as the scene starts.
                 s.holes, s.scrapes = {}, {}
                 Damage.apply(entry.clone, { pdDamage = s, bodyHealth = GetVehicleBodyHealth(veh),
@@ -417,6 +425,7 @@ function Prop.driveIn(property, entrance, veh)
         return
     end
     Prop.me.stage = 'busy'
+    Block.starting()
     local props = lib.getVehicleProperties(veh)
     props.pdDamage = Damage.read(veh)
     props.windows = Damage.oxWindows(veh, props.windows)
@@ -426,6 +435,7 @@ function Prop.driveIn(property, entrance, veh)
     if not r or not r.ok then
         local label = r and (r.label or (r.reason == 'WANTED' and 'CUST_GAR_WH') or (r.reason == 'FULL' and 'MP_PROP_GAR_FULL'))
         if label and DoesTextLabelExist(label) then Prop.help(label) end
+        Prop.me.interiorStarting = nil
         Prop.me.stage = 'outside'
         Prop.me.buzzerCooldown = GetGameTimer() + 4000
         Prop.me.buzzerHeld = true
@@ -436,6 +446,7 @@ function Prop.driveIn(property, entrance, veh)
     Sounds.garageDoor(true, property)     -- their HANDLE_WARP_INTO_GARAGE, under the fade
     local a = lib.callback.await('pd_property:arriveByCar', false)
     if not a or not a.ok then
+        Prop.me.interiorStarting = nil
         SetEntityVisible(veh, true, false)
         SetEntityVisible(PlayerPedId(), true, false)
         Scenes.cleanup()
@@ -444,7 +455,7 @@ function Prop.driveIn(property, entrance, veh)
         return
     end
     SetEntityVisible(PlayerPedId(), true, false)
-    boardCar(a.net, a.at, a.seat)
+    boardCar(a.net, a.at, a.seat, function() Block.run(property) end)
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
     Prop.waitGarageDressed()
@@ -463,7 +474,8 @@ RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat)
     Prop.fadeOut(300)
     Sounds.garageDoor(true, property)
     SetEntityVisible(PlayerPedId(), true, false)
-    boardCar(net, at, seat)
+    Block.starting()
+    boardCar(net, at, seat, function() Block.run(property) end)
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
     Prop.waitGarageDressed()

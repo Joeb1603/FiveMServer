@@ -42,6 +42,61 @@ local WINDOW_BONES = { [0] = 'window_lf', 'window_rf', 'window_lr', 'window_rr',
 local PISTOL = joaat('WEAPON_PISTOL')
 local myId = GetPlayerServerId(PlayerId())
 
+-- ---- what a restore does, logged (dev: devDamage('fx'), devDamage('skip', nil, { smash = true, ... })) ----------
+-- Every effect a restore makes, with the time, the car (its vehicleid, or `L<handle>` for a local copy), and
+-- whether the screen was faded or under Damage.liveCover's black cover, to tie floor marks and sounds in the
+-- garage to their cause (ROADMAP: "Garage restore side effects"). Each kind can be skipped for a test.
+Damage.fxLog = {}
+Damage.skip = {}           -- { smash, fix, lights, holes, scrapes, dents } = true skips that kind; no reports meanwhile
+local covering = false     -- Damage.liveCover's cover is up
+Damage.COPY_UP = 300.0     -- metres over the player for the hidden copies (the recipe's, the drive-in's ready clone)
+
+-- ---- the world muted while cars are dressed under a fade ----------------------------------------------------
+-- A fade doesn't mute the world: dressing a garage's cars under the walk-in's fade, ox_lib's burst tyres
+-- (SET_VEHICLE_TYRE_BURST) and a smashed window each banged at -24 dB, and the dent rounds broke glass, all heard
+-- through the black (2026-12-05, recorded: two seconds of silence as the world loads, then the bangs). Rockstar's
+-- own FADE_OUT_WORLD_250MS_SCENE (taxiService.sc, under its journey-skip fade) takes the world's sound away and
+-- leaves frontend sounds (their garage door's) alone: measured, the bangs gone (-120 dB), the door sound as loud.
+-- Held by key (the garage's dressing, a drive-out) and let go before the screen opens.
+local MUTE_SCENE = 'FADE_OUT_WORLD_250MS_SCENE'
+local muting = {}
+function Damage.mute(key, on)
+    muting[key] = on and GetGameTimer() or nil
+    local any = next(muting) ~= nil
+    if any and not IsAudioSceneActive(MUTE_SCENE) then StartAudioScene(MUTE_SCENE)
+    elseif not any and IsAudioSceneActive(MUTE_SCENE) then StopAudioScene(MUTE_SCENE) end
+    Damage.fx(0, 'mute', ('%s %s'):format(key, on and 'on' or 'off'))
+end
+-- Never left on: a key held 15 s with the screen open is let go.
+CreateThread(function()
+    while true do
+        Wait(1000)
+        for key, since in pairs(muting) do
+            if GetGameTimer() - since > 15000 and IsScreenFadedIn() and not covering then Damage.mute(key, false) end
+        end
+    end
+end)
+AddEventHandler('onResourceStop', function(name)
+    if name == GetCurrentResourceName() and IsAudioSceneActive(MUTE_SCENE) then StopAudioScene(MUTE_SCENE) end
+end)
+local function fx(veh, kind, detail)
+    local id = DoesEntityExist(veh) and NetworkGetEntityIsNetworked(veh) and Entity(veh).state.vehicleid or ('L' .. veh)
+    Damage.fxLog[#Damage.fxLog + 1] = ('%d %s %s %s%s%s'):format(GetGameTimer(), tostring(id), kind, detail or '',
+        IsScreenFadedOut() and ' FADED' or IsScreenFadingIn() and ' FADING-IN' or IsScreenFadingOut() and ' FADING-OUT' or '',
+        covering and ' COVER' or '')
+    while #Damage.fxLog > 400 do table.remove(Damage.fxLog, 1) end
+end
+Damage.fx = fx
+
+--- What a line from `from` to `at` hits first: the hit (or nil), where, and a word for the log.
+local function probe(from, at, veh)
+    local h = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, at.x, at.y, at.z, -1, 0, 7)
+    local _, hit, pos, _, ent = GetShapeTestResult(h)
+    if not yes(hit) then return nil, nil, 'nothing' end
+    if ent == veh then return 'car', pos, 'car' end
+    return 'other', pos, ('OTHER(%s %.2f,%.2f,%.2f)'):format(ent ~= 0 and GetEntityType(ent) or 'map', pos.x, pos.y, pos.z)
+end
+
 -- ---- reading ---------------------------------------------------------------------------------------------
 
 local pointsOf = {}
@@ -119,13 +174,14 @@ local pendingLive = {}   -- entity -> its recipe waits for a live screen (see Da
 
 --- Under a fade nothing reads back and dent hits are partly lost: when any of these cars' rebuilds waits for a
 --- live screen, lift the fade under a black cover drawn every frame (the world draws beneath it, so dents land and
---- read back), wait until they are done (topped up where short), then put the fade back and take the cover away.
+--- read back), wait until they are done, then put the fade back and take the cover away.
 --- The caller then fades in as it would have.
 function Damage.liveCover(vehs, ms)
     local any = false
     for _, v in ipairs(vehs or {}) do if pendingLive[v] then any = true end end
     if not any or not IsScreenFadedOut() then return end
-    local covering = true
+    covering = true
+    fx(vehs[1] or 0, 'cover', 'up')
     CreateThread(function()
         while covering do
             DrawRect(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 255)
@@ -146,6 +202,7 @@ function Damage.liveCover(vehs, ms)
     while not IsScreenFadedOut() do Wait(0) end
     Wait(0)
     covering = false
+    fx(vehs[1] or 0, 'cover', 'down')
 end
 
 --- Is this car's restore still shooting, sweeping or throwing debris? (A fade-in waits for it.)
@@ -366,7 +423,9 @@ function Damage.recipe(veh, dents, props)
     if not waitLive() or not DoesEntityExist(veh) then return nil end
     local model = GetEntityModel(veh)
     local p = GetEntityCoords(PlayerPedId())
-    local copy = CreateVehicle(model, p.x, p.y, p.z + 25.0, 0.0, false, false)
+    -- 300 m up: its dent rounds can break its glass and its tyres burst as it is dressed, and 25 m up those were
+    -- heard in the street (2026-12-05). Dents land the same that far off (2.6 cm at 25 m and at 300 m).
+    local copy = CreateVehicle(model, p.x, p.y, p.z + Damage.COPY_UP, 0.0, false, false)
     if copy == 0 then return nil end
     SetEntityVisible(copy, false, false)
     SetEntityCollision(copy, false, false)
@@ -374,7 +433,11 @@ function Damage.recipe(veh, dents, props)
     Damage.dress(copy, props or lib.getVehicleProperties(veh))
     waitMods(copy)
     Wait(ROUND_MS)
+    fx(copy, 'recipe-copy', ('start at %.0f,%.0f,%.0f for %s'):format(p.x, p.y, p.z + Damage.COPY_UP, tostring(Entity(veh).state.vehicleid)))
     local _, made = restoreDents(copy, dents)
+    local broke = {}
+    for i = 0, 7 do if windowExists(copy, i) and not IsVehicleWindowIntact(copy, i) then broke[#broke + 1] = i end end
+    fx(copy, 'recipe-copy', ('done hits %d glass broken [%s]'):format(#made, table.concat(broke, ',')))
     DeleteEntity(copy)
     return made
 end
@@ -382,12 +445,28 @@ end
 --- Replay a recipe on a clean car (no reading: works under a fade). Every hit in one frame: under a fade only
 --- the last frame's hits land (a 71-hit recipe replayed round by round came out 3.8 cm deep of 24; all in one
 --- frame, the whole of it, 2026-12-03), and with the screen live one frame does the same as the rounds.
+local replayAt = 0
+local REPLAY_GAP_MS = 250
 local function replay(veh, recipe)
     if not DoesEntityExist(veh) then return end
+    -- One car at a time: the garage's cars all replayed in the same frame (up to about 390 hits), and one or two
+    -- of them got nothing, a different one each walk-in; the same recipe replayed alone landed whole at once
+    -- (2026-12-05). So each waits its turn, REPLAY_GAP_MS after the one before.
+    local now = GetGameTimer()
+    if replayAt > now then
+        local at = replayAt
+        replayAt = at + REPLAY_GAP_MS
+        while GetGameTimer() < at do Wait(0) end
+        if not DoesEntityExist(veh) then return end
+    else
+        replayAt = now + REPLAY_GAP_MS
+    end
     Damage.replays[#Damage.replays + 1] = ('%d %s hits%d fade%s fading%s vis%s ctl%s frozen%s'):format(GetGameTimer(),
         tostring(Entity(veh).state.vehicleid), #recipe, tostring(IsScreenFadedOut()), tostring(IsScreenFadingIn()),
         tostring(IsEntityVisible(veh)), tostring(NetworkHasControlOfEntity(veh)), tostring(IsEntityPositionFrozen(veh)))
     while #Damage.replays > 40 do table.remove(Damage.replays, 1) end
+    fx(veh, 'dents', ('replay %d hits%s'):format(#recipe, Damage.skip.dents and ' SKIPPED' or ''))
+    if Damage.skip.dents then return end
     for _, h in ipairs(recipe) do
         SetVehicleDamage(veh, h[1] / 100, h[2] / 100, h[3] / 100, h[4] / 100, 1000.0, true)
     end
@@ -401,7 +480,10 @@ local function restoreLights(veh, lights)
         if lights[key] and b ~= -1 then
             local at = GetWorldPositionOfEntityBone(veh, b)
             local off = GetOffsetFromEntityGivenWorldCoords(veh, at.x, at.y, at.z)
-            bullet(GetOffsetFromEntityInWorldCoords(veh, off.x, off.y + 1.5, off.z + 0.1), at, 5)
+            local from = GetOffsetFromEntityInWorldCoords(veh, off.x, off.y + 1.5, off.z + 0.1)
+            local what, pos, word = probe(from, at + (at - from) * 0.3, veh)
+            fx(veh, 'light', ('%s first hit %s%s'):format(key, word, Damage.skip.lights and ' SKIPPED' or what ~= 'car' and ' NOT FIRED' or ''))
+            if not Damage.skip.lights and what == 'car' then bullet(from, pos + (pos - from) / #(pos - from) * 0.02, 5) end
         end
     end
 end
@@ -417,7 +499,13 @@ function Damage.restoreHoles(veh, list)
         -- From just outside the hole: further out, a garage car parked nose to the wall had the bullet start
         -- behind the wall and hit that instead (2026-12-03).
         local from = GetOffsetFromEntityInWorldCoords(veh, h[1] / 100 - dir.x * 0.35, h[2] / 100 - dir.y * 0.35, h[3] / 100 - dir.z * 0.35)
-        bullet(from, at + (at - from) * 0.05, 0)
+        -- Only where the line meets the car, and the bullet ends there. A script bullet flies on past its end
+        -- point, and one that misses the car (a hole logged under the sill, or the shooter's impact a few metres
+        -- off) hit the garage floor or wall: dark impact marks round the cars (2026-12-05, devDamage('fx')).
+        local what, pos, word = probe(from, at + (at - from) * 1.7, veh)
+        fx(veh, 'hole', ('%d,%d,%d first hit %s%s'):format(h[1], h[2], h[3], word,
+            Damage.skip.holes and ' SKIPPED' or what ~= 'car' and ' NOT FIRED' or ''))
+        if not Damage.skip.holes and what == 'car' then bullet(from, pos + (pos - from) / #(pos - from) * 0.02, 0) end
         Wait(0)
     end
 end
@@ -428,8 +516,15 @@ fixGlass = function(veh, windows)
     for _, i in ipairs(type(windows) == 'table' and windows or {}) do broken[i] = true end
     for i = 0, 7 do
         if windowExists(veh, i) and not (cracked[veh] and cracked[veh][i]) then
-            if broken[i] and IsVehicleWindowIntact(veh, i) then SmashVehicleWindow(veh, i)
-            elseif not broken[i] and not IsVehicleWindowIntact(veh, i) then FixVehicleWindow(veh, i) end
+            if broken[i] and IsVehicleWindowIntact(veh, i) then
+                -- Taken out, as ox_lib does with a saved car's broken windows: SMASH_VEHICLE_WINDOW bangs as loud as a
+                -- tyre bursting (-24 dB) and throws shards; REMOVE_VEHICLE_WINDOW is silent (2026-12-05).
+                fx(veh, 'smash', ('window %d removed%s'):format(i, Damage.skip.smash and ' SKIPPED' or ''))
+                if not Damage.skip.smash then RemoveVehicleWindow(veh, i) end
+            elseif not broken[i] and not IsVehicleWindowIntact(veh, i) then
+                fx(veh, 'fix', ('window %d%s'):format(i, Damage.skip.fix and ' SKIPPED' or ''))
+                if not Damage.skip.fix then FixVehicleWindow(veh, i) end
+            end
         end
     end
 end
@@ -471,6 +566,7 @@ function Damage.apply(veh, props)
         elseif type(s.dents) == 'table' and #s.dents > 0 then
             -- An older record (no recipe): steered by the reading, which needs the screen live.
             waitLive()
+            fx(veh, 'dents', 'steered ' .. #s.dents)
             restoreDents(veh, s.dents)
         end
         -- A restore comes out a little shallower than saved here and there: reported as read, the dents would
@@ -512,18 +608,38 @@ function Damage.apply(veh, props)
             setHealth(veh, props)
             effects[veh] = GetGameTimer() + SETTLE_MS
             waitLive()
-            if lateReplay and DoesEntityExist(veh) then replay(veh, s.recipe) end
-            -- With the screen live the reading works: a car whose recipe came out short (part of a batch can be
-            -- lost: four garage cars rebuilt in one frame, one of them now and then got nothing, 2026-12-04) is
-            -- topped up from its saved dents, steered by the reading (it only adds).
-            if type(s.dents) == 'table' and #s.dents > 0 and DoesEntityExist(veh) then
-                Wait(ROUND_MS * 2)
-                local short = 0
-                for _, d in ipairs(s.dents) do
-                    short = short + math.max(0, d[4] / 1000 - #GetVehicleDeformationAtPos(veh, d[1] / 100, d[2] / 100, d[3] / 100))
+            local function total()
+                local sum = 0
+                for _, d in ipairs(type(s.dents) == 'table' and s.dents or {}) do
+                    sum = sum + #GetVehicleDeformationAtPos(veh, d[1] / 100, d[2] / 100, d[3] / 100)
                 end
-                if short / #s.dents > TOL then restoreDents(veh, s.dents) end
+                return sum
             end
+            local before = DoesEntityExist(veh) and total() or 0
+            local replayed = lateReplay and DoesEntityExist(veh)
+            if replayed then replay(veh, s.recipe) end
+            -- With the screen live the reading shows whether the replay landed (it reads within about 0.6 s). Only
+            -- logged: putting more on a car that read short (a top-up steered by the reading, then the recipe
+            -- again) overshot, as the reading can lag and late hits pile up (a Premier 40 mm over its record on
+            -- average, a Dominator 668 mm at worst, 15 walk-ins 2026-12-05).
+            if replayed then
+                CreateThread(function()
+                    local want = 0
+                    for _, d in ipairs(type(s.dents) == 'table' and s.dents or {}) do want = want + d[4] / 1000 end
+                    if want <= 0 then return end
+                    local rose, t0 = false, GetGameTimer()
+                    while not rose and GetGameTimer() - t0 < 3000 and DoesEntityExist(veh) do
+                        Wait(ROUND_MS)
+                        rose = total() - before > math.max(0.002, want * 0.25)
+                    end
+                    if DoesEntityExist(veh) then
+                        fx(veh, 'dents', ('reading %s after %d ms'):format(rose and 'rose' or 'never rose', GetGameTimer() - t0))
+                    end
+                end)
+            end
+            -- Glass the dents broke goes back before the cover lifts (it was fixed a second after the
+            -- garage showed, 2026-12-05).
+            if DoesEntityExist(veh) then fixGlass(veh, s.windows) end
             pendingLive[veh] = nil
             -- The replayed dents land on the first frame drawn and throw their debris (paint flakes over the
             -- floor in the garage's first frames, 2026-12-03): a restored car has nothing else flying, so for a
@@ -640,11 +756,20 @@ end)
 --- Make the logged scrapes again: a hidden RC car swept through each, all at once (about a third of a second).
 function Damage.restoreScrapes(veh, list)
     if type(list) ~= 'table' or #list == 0 or not DoesEntityExist(veh) then return end
+    fx(veh, 'scrapes', ('%d sweeps%s'):format(#list, Damage.skip.scrapes and ' SKIPPED' or ''))
+    if Damage.skip.scrapes then return end
     RequestModel(RUBBER)
     local t = GetGameTimer() + 3000
     while not HasModelLoaded(RUBBER) and GetGameTimer() < t do Wait(0) end
     if not HasModelLoaded(RUBBER) then return end
-    local sweeps = {}
+    -- The paths first. A scrape low on the car (a sill, a bumper's bottom edge) put the rubber's wheels on the
+    -- floor or inside it (its bottom 0.56 m under the garage floor, 2026-12-05). Such a path is raised until the
+    -- rubber's bottom is CLEAR over the ground.
+    local rmin = GetModelDimensions(RUBBER)
+    local CLEAR = 0.05
+    local paths = {}
+    local here = GetEntityCoords(veh)
+    local okG, ground = GetGroundZFor_3dCoord(here.x, here.y, here.z + 1.0, false)
     for _, sc in ipairs(list) do
         local p = vector3(sc[1], sc[2], sc[3]) / 100
         local slide = vector3(sc[4], sc[5], sc[6]) / 100
@@ -658,12 +783,27 @@ function Damage.restoreScrapes(veh, list)
         n = vector3(ax == 'x' and (n.x > 0 and 1 or -1) or 0, ax == 'y' and (n.y > 0 and 1 or -1) or 0, ax == 'z' and (n.z > 0 and 1 or -1) or 0)
         local mid = p + n * SCRAPE_GAP[strength]
         local from, to = mid - slide * 0.6, mid + slide * 0.6
-        local a = GetOffsetFromEntityInWorldCoords(veh, from.x, from.y, from.z)
+        local raise = 0
+        if yes(okG) then
+            for _, q in ipairs({ from, to }) do
+                local w = GetOffsetFromEntityInWorldCoords(veh, q.x, q.y, q.z)
+                raise = math.max(raise, ground + CLEAR - (w.z + rmin.z))
+            end
+        end
+        if raise > 0 then
+            from, to = from + vector3(0.0, 0.0, raise), to + vector3(0.0, 0.0, raise)
+            fx(veh, 'raise', ('sweep %d up %.2fm off the floor'):format(#paths + 1, raise))
+        end
+        paths[#paths + 1] = { from = from, to = to, speed = SCRAPE_SPEED[strength] }
+    end
+    local sweeps = {}
+    for _, pa in ipairs(paths) do
+        local a = GetOffsetFromEntityInWorldCoords(veh, pa.from.x, pa.from.y, pa.from.z)
         local r = CreateVehicle(RUBBER, a.x, a.y, a.z, GetEntityHeading(veh), false, false)
         if r ~= 0 then
             SetEntityVisible(r, false, false)
             SetEntityHasGravity(r, false)
-            sweeps[#sweeps + 1] = { r = r, from = from, to = to, speed = SCRAPE_SPEED[strength] }
+            sweeps[#sweeps + 1] = { r = r, from = pa.from, to = pa.to, speed = pa.speed, low = math.huge, n = #sweeps + 1 }
         end
     end
     local t0 = GetGameTimer()
@@ -681,11 +821,16 @@ function Damage.restoreScrapes(veh, list)
                 local w = (GetOffsetFromEntityInWorldCoords(veh, s.to.x, s.to.y, s.to.z) - GetOffsetFromEntityInWorldCoords(veh, s.from.x, s.from.y, s.from.z)) / len
                 SetEntityCoordsNoOffset(s.r, q.x, q.y, q.z, false, false, false)
                 SetEntityVelocity(s.r, w.x * s.speed, w.y * s.speed, w.z * s.speed)
+                -- Dev log: how close the rubber's bottom comes to the ground under it.
+                if yes(okG) and q.z + rmin.z - ground < s.low then s.low = q.z + rmin.z - ground end
             end
         end
         Wait(0)
     end
-    for _, s in ipairs(sweeps) do if DoesEntityExist(s.r) then DeleteEntity(s.r) end end
+    for _, s in ipairs(sweeps) do
+        fx(veh, 'sweep', ('%d from %.2f,%.2f,%.2f lowest %.2fm over ground'):format(s.n, s.from.x, s.from.y, s.from.z, s.low))
+        if DoesEntityExist(s.r) then DeleteEntity(s.r) end
+    end
     SetModelAsNoLongerNeeded(RUBBER)
 end
 
@@ -703,6 +848,12 @@ AddEventHandler('gameEventTriggered', function(name, args)
     if not yes(ok) or #(at - GetEntityCoords(victim)) > 6.0 then return end
     local from = GetPedBoneCoords(attacker, 0xDEAD, 0.0, 0.0, 0.0)   -- SKEL_R_Hand: the gun
     local off = GetOffsetFromEntityGivenWorldCoords(victim, at.x, at.y, at.z)
+    -- The shooter's last impact is a hit on this car only when it is on the car's box (it was a wall 5.3 m off,
+    -- which the restore then shot: a mark on the garage wall, 2026-12-05).
+    local min, max = GetModelDimensions(GetEntityModel(victim))
+    for _, a in ipairs({ 'x', 'y', 'z' }) do
+        if off[a] < min[a] - 0.15 or off[a] > max[a] + 0.15 then return end
+    end
     local back = GetOffsetFromEntityGivenWorldCoords(victim, from.x, from.y, from.z)
     local dir = off - back
     if #dir < 0.01 then return end
@@ -787,6 +938,10 @@ function Damage.report(veh, force)
     if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return end
     -- Nothing reads true while the screen is faded (dents don't update): never report then.
     if IsScreenFadedOut() or IsScreenFadingOut() or IsScreenFadingIn() then return end
+    -- Nor while a dev test skips part of a restore: the car is short of its record, and reporting it saved that
+    -- (2026-12-05: with the dents skipped, the Rhapsody and the Shinobi read as repaired 15 s later and lost their
+    -- holes, scrapes and headlights for good).
+    if next(Damage.skip) then return end
     local st = Entity(veh).state
     if not st.vehicleid then return end
     local by = st.pdDmgBy
@@ -870,6 +1025,9 @@ end)
 
 -- Dev (devexec): the damage of the car the player is in (or VNET), and putting a snapshot on a car.
 exports('devDamage', function(cmd, net, snap)
+    if cmd == 'fx' then return Damage.fxLog end
+    if cmd == 'fxclear' then Damage.fxLog = {} return 'ok' end
+    if cmd == 'skip' then Damage.skip = snap or {} return Damage.skip end
     -- net: a network id, or { ent = handle } for a local car
     local veh = type(net) == 'table' and net.ent or net and NetToVeh(net) or GetVehiclePedIsIn(PlayerPedId(), true)
     if veh == 0 or not DoesEntityExist(veh) then return { error = 'no car' } end

@@ -49,6 +49,7 @@ client_scripts {
     'client/exterior.lua',
     'client/interior.lua',
     'client/doors.lua',
+    'client/block.lua',
     'client/damage.lua',
     'client/garage.lua',
     'client/purchase.lua',
