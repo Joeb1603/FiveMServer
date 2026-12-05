@@ -70,7 +70,12 @@ local function disableKillControls()
     DisableControlAction(2, 189, true)   -- INPUT_FRONTEND_LEFT
     DisableControlAction(2, 190, true)   -- INPUT_FRONTEND_RIGHT
     DisableControlAction(2, 187, true)   -- INPUT_FRONTEND_DOWN
-    SuppressContextButtonActionsThisFrame()
+    -- SUPPRESS_CONTEXT_BUTTON_ACTIONS_THIS_FRAME is a script proc of theirs, not a native: it sets
+    -- g_bSuppressContextActionsThisFrame, and their context controller then fires no "Press [context]" action
+    -- this frame. Every context action of ours is INPUT_CONTEXT read with IsControlJustPressed, which a disabled
+    -- control never answers. (Called as a native until 2026-12-05: a nil call that ended the thread with control
+    -- already off.)
+    DisableControlAction(0, 51, true)    -- INPUT_CONTEXT
 end
 
 --- The end of MAINTAIN_KILL_YOURSELF: (ragdoll,) SET_PLAYERS_HEALTH_ZERO_FOR_SUICIDE, KILL_YOURSELF_CLEANUP.
@@ -83,7 +88,7 @@ local function killNow(ped, ragdoll)
 end
 
 --- Their MAINTAIN_KILL_YOURSELF, after the server took the money (INIT_KILL_YOURSELF's spend).
-local function killYourself()
+local function runKill()
     Menu.close()
     local ok, cooldown, short = lib.callback.await('pd_interaction:killYourself', false)
     if not ok then
@@ -146,6 +151,17 @@ local function killYourself()
         end
         if GetEntityAnimCurrentTime(ped, 'MP_SUICIDE', anim) > ragdollAt then killNow(ped, true) return end
         Wait(0)
+    end
+end
+
+-- Ours: an error once control is off would leave the player frozen (it did, 2026-12-05). The money is spent by
+-- then, so it ends as theirs always does: dead (SPC_REENABLE_CONTROL_ON_DEATH gives control back).
+local function killYourself()
+    local ok, err = pcall(runKill)
+    if not ok then
+        print(('^1pd_interaction: Kill Yourself failed: %s^7'):format(err))
+        local ped = PlayerPedId()
+        if not IsPlayerControlOn(PlayerId()) and not IsEntityDead(ped) then killNow(ped, false) end
     end
 end
 

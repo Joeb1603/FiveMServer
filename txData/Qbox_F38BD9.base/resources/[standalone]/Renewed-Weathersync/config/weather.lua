@@ -7,7 +7,7 @@ return {
     timeBetweenRain = 180, -- How many minutes between rain events
     rainAfterRestart = 60, -- How many minutes AFTER a server restart before rain will start to show?
 
-    decemberSnow = true, -- if turned on means that only snow will happen in december
+    decemberSnow = false, -- pd_core: no snow (Joe, 2026-12-05); was true (XMAS weather all December)
 
     useStaticWeather = true,
     staticWeather = {
@@ -69,7 +69,7 @@ return {
         },
 
         { -- snowing
-            probability = 0.3, -- 30%
+            probability = 0.0, -- pd_core: no snow (Joe, 2026-12-05); was 0.3
             month = 12, -- What month can there be snow?
             events = {
                 {
@@ -106,7 +106,7 @@ return {
         },
 
         { -- snowstorm
-            probability = 0.30, -- 30%
+            probability = 0.0, -- pd_core: no snow (Joe, 2026-12-05); was 0.30
             windDirection = 120.0, -- Storms come from the south
             month = 12, -- What month can there be snow?
             events = {
