@@ -300,7 +300,7 @@ local WEAPON_CONTROLS = { 14, 15, 16, 17, 37, 157, 158, 159, 160, 161, 162, 163,
 CreateThread(function()
     local UNARMED = joaat('WEAPON_UNARMED')
     while true do
-        if Prop.activityRunning or Prop.restBusy or Prop.tvBusy or Prop.radioBusy then
+        if Prop.activityRunning or Prop.restBusy or Prop.tvBusy or Prop.radioBusy or Prop.telescopeBusy then
             local ped = PlayerPedId()
             local _, weapon = GetCurrentPedWeapon(ped, true)
             if weapon ~= UNARMED then SetCurrentPedWeapon(ped, UNARMED, true) end

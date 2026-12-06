@@ -133,11 +133,19 @@ local function pressed(control)
 end
 P.pressed = pressed
 
+--- Their DISABLE_CELLPHONE_THIS_FRAME_ONLY for other resources (pd_property's activities call it every frame):
+--- the phone can't come out, and one already out is put away (their HANG_UP_AND_PUT_AWAY_PHONE). Holds for the
+--- frame it was called in and the next, so the order resources tick in doesn't matter.
+local disabledAt = -10
+exports('disableThisFrame', function() disabledAt = GetFrameCount() end)
+local function disabledNow() return GetFrameCount() - disabledAt <= 1 end
+
 --- Check_For_Takeout_Only / Check_User_Altering_PhoneDisplayStatus / the controller's gate, plus ours:
 --- not in a shop (invBusy), not in a menu, not browsing, logged in.
 local function mayTakeOut()
     local ped, pid = PlayerPedId(), PlayerId()
     if not LocalPlayer.state.isLoggedIn or LocalPlayer.state.invBusy or menuOpen() or propertyMenuOpen() then return false end
+    if disabledNow() then return false end
     if P.browserOpen and P.browserOpen() then return false end
     if not IsPlayerPlaying(pid) or not IsPlayerControlOn(pid) or IsPedInjured(ped) or IsEntityDead(ped) then return false end
     if IsWarningMessageActive() or IsPauseMenuActive() then return false end
@@ -169,7 +177,7 @@ end
 local function mustPutAway()
     local ped, pid = PlayerPedId(), PlayerId()
     if not IsPlayerPlaying(pid) or IsEntityDead(ped) or IsPedInjured(ped) then return true end
-    if IsPauseMenuActive() then return true end
+    if IsPauseMenuActive() or disabledNow() then return true end
     if GetEntitySubmergedLevel(ped) >= 1.0 or IsPedSwimmingUnderWater(ped) then return true end
     if sniperScope(ped) then return true end
     if IsPedBeingJacked(ped) or IsPedBeingStunned(ped, 0) or IsPlayerBeingArrested(pid, true) then return true end

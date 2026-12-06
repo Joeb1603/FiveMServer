@@ -156,6 +156,7 @@ PD.testFeatures = {
             'TV: walk to a seat, E sits, E watches (E on/off, A/D channel, W/S volume, V camera), Backspace back and up.',
             'Radio: E at it; A/D station, E on/off, right mouse to leave. Bed: E gets in, right mouse out. Shower: E in the bathroom, right mouse to stop.',
             'Wardrobe: E at it; owned clothes free, Outfits, Save Outfit (named on the keyboard; X rename, Y delete).',
+            'Telescope (high-end towers, stilt houses, custom apartments): E on its circle; right stick or mouse looks, left stick or mouse wheel zooms, E or Esc leaves. Traffic below should be moving.',
         },
     },
     {

@@ -17,3 +17,4 @@ Their `AM_PI_MENU.sc` / `am_pi_menu_header.sch` and Kill Yourself from `freemode
 - **Auto Bike Helmet** (ours; `client/helmet.lua`): On / Off, the ped config flag 35 (`PutOnMotorcycleHelmet`) kept every second; On (the game's default) unless switched off; resource KVP.
 - **Safe Tattoos** (ours; `client/tattoo.lua`): On / Off, sent to pd_tattoo (qbx metadata `pd_safe_tattoos`).
 - pd_phone takes the arrow keys while this menu is open into account (`menuState`), so Up doesn't bring the phone up.
+- M doesn't open it while pd_property's `interactionBlocked()` says so (their `DISABLE_INTERACTION_MENU`: the apartment telescope, from the walk to it until the exit).

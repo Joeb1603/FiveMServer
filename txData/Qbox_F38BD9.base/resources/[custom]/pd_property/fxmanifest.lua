@@ -63,6 +63,7 @@ client_scripts {
     'client/tv.lua',
     'client/radio.lua',
     'client/rest.lua',
+    'client/telescope.lua',
     'client/styles.lua',
     'client/invites.lua',
     'client/circles.lua',

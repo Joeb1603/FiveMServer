@@ -3,6 +3,8 @@
   "points": [
     {"name": "bedroom", "x": -790.5, "y": 334.5, "radius": 0.5, "pace": "walk"},
     {"name": "bathroom", "x": -787.0, "y": 333.0, "radius": 0.5, "pace": "walk"},
-    {"name": "shower-circle", "x": -787.84, "y": 329.85, "radius": 0.3, "pace": "walk", "then": ["wait:2500"]}
+    {"name": "shower-door", "x": -787.9, "y": 332.2, "radius": 0.3, "pace": "walk"},
+    {"name": "in-shower", "x": -787.85, "y": 331.0, "radius": 0.3, "pace": "walk"},
+    {"name": "shower-circle", "x": -787.84, "y": 329.95, "radius": 0.3, "pace": "walk", "then": ["wait:2500"]}
   ]
 }

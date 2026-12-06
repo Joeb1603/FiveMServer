@@ -1,7 +1,7 @@
 -- Ours (Joe, 2026-11-17: "no circle on floor for change clothes or shower etc., ideally one for every
 -- interaction"): the clothes shops' blue floor circle on every apartment interaction while inside: the drinks
 -- and bong (the middle of their trigger box), the shower (their trigger), the wardrobe, each bed side, each TV
--- seat, each radio unit (the garage's in the garage). Brighter while you stand in it; none while you are using
+-- seat, each radio unit (the garage's in the garage), the telescope (their spot at its side). Brighter while you stand in it; none while you are using
 -- one; off with the test menu's "Show shop floor circles" switch, as the shops.
 
 local raw = LoadResourceFile(GetCurrentResourceName(), 'data/activities.json')
@@ -71,7 +71,7 @@ end
 
 local function busy()
     -- invBusy: the wardrobe (pd_clothing's session) and anything else that holds the player
-    return Prop.activityRunning or Prop.restBusy or Prop.tvBusy or Prop.radioBusy or Menu.isOpen() or LocalPlayer.state.invBusy
+    return Prop.activityRunning or Prop.restBusy or Prop.tvBusy or Prop.radioBusy or Prop.telescopeBusy or Menu.isOpen() or LocalPlayer.state.invBusy
 end
 
 CreateThread(function()
@@ -82,7 +82,13 @@ CreateThread(function()
             if GetGameTimer() > onCheck then on, onCheck = circlesOn(), GetGameTimer() + 2000 end
             if on and not busy() then
                 local p = GetEntityCoords(PlayerPedId())
-                for _, c in ipairs(spotsFor(state)) do
+                local spots = spotsFor(state)
+                local tele = Prop.telescopeSpot and Prop.telescopeSpot()
+                if tele then
+                    spots = { table.unpack(spots) }
+                    spots[#spots + 1] = floorAt(tele, tele.z)
+                end
+                for _, c in ipairs(spots) do
                     local d = #(p - c)
                     if d < 12.0 then
                         DrawMarker(25, c.x, c.y, c.z + 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 0.9, 1.0, 93, 182, 229,

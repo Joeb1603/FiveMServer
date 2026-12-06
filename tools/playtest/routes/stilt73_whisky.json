@@ -1,0 +1,7 @@
+{
+  "start": {"x": -173.98, "y": 495.17, "z": 137.69, "h": 191.0},
+  "points": [
+    {"name": "hall", "x": -171.3, "y": 491.5, "radius": 0.4, "pace": "walk"},
+    {"name": "whisky", "x": -170.63, "y": 482.16, "radius": 0.3, "pace": "walk", "then": ["wait:1000"]}
+  ]
+}

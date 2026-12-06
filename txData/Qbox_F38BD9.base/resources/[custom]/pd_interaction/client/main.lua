@@ -46,7 +46,10 @@ local openMain, openStyle, openAccessories
 local function propertyMenuOpen()
     if GetResourceState('pd_property') ~= 'started' then return false end
     local ok, state = pcall(function() return exports.pd_property:menuState() end)
-    return ok and state ~= nil and state ~= 'closed'
+    if ok and state ~= nil and state ~= 'closed' then return true end
+    -- their DISABLE_INTERACTION_MENU (the apartment telescope, from the walk to it until the exit)
+    local ok2, blocked = pcall(function() return exports.pd_property:interactionBlocked() end)
+    return ok2 and blocked == true
 end
 
 -- pd_property opens one of its menus (walking into an exit or a buzzer): ours goes, so two never stack.

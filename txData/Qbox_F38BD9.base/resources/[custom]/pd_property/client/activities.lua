@@ -491,6 +491,34 @@ local function waitWalk(task)
 end
 
 --- The whole activity, from E to the end (their idleActivity cases 1-2, initSyncActivity, the runners).
+-- Their REQUEST_AUDIO_BANK_FOR_ACTIVITY: the bank the clips' audio events play from (the pour, the sips, the
+-- bong's bubbling). The bong's FRANKLIN branch needs a property both below BUS_HIGH_APT_1 and above
+-- BUS_HIGH_APT_5, so it is never taken: every bong is MICHAEL's.
+local AUDIO_BANK = {
+    WHEAT_GRASS_ENUM = 'SAFEHOUSE_MICHAEL_DRINK_WHEATGRASS', NEW_WHEAT_GRASS_ENUM = 'SAFEHOUSE_MICHAEL_DRINK_WHEATGRASS',
+    OLD_BEER_DRINKING_ENUM = 'SAFEHOUSE_FRANKLIN_DRINK_BEER',
+    NEW_BONG_ENUM = 'SAFEHOUSE_MICHAEL_USE_BONG',
+    WHISKY_DRINK_ENUM = 'SAFEHOUSE_MICHAEL_DRINK_WHISKEY', NEW_WHISKY_ENUM = 'SAFEHOUSE_MICHAEL_DRINK_WHISKEY',
+    NEW_WHISKY_2_ENUM = 'SAFEHOUSE_MICHAEL_DRINK_WHISKEY', NEW_WHISKY_3_ENUM = 'SAFEHOUSE_MICHAEL_DRINK_WHISKEY',
+    WINE_DRINK_ENUM = 'SAFEHOUSE_FRANKLIN_DRINK_WINE', NEW_WINE_DRINK_ENUM = 'SAFEHOUSE_FRANKLIN_DRINK_WINE',
+}
+
+--- REQUEST_SCRIPT_AUDIO_BANK until it loads; they give up (CLEANUP_ACTIVITY) after 4 s.
+local function loadBank(bank)
+    local t = GetGameTimer() + 4000
+    while not RequestScriptAudioBank(bank, false, -1) do
+        if GetGameTimer() > t then return false end
+        Wait(0)
+    end
+    return true
+end
+
+--- Their DISABLE_CELLPHONE_THIS_FRAME_ONLY (and the camera app's, which a phone that can't come out covers).
+local function phoneOff()
+    if GetResourceState('pd_phone') == 'started' then exports.pd_phone:disableThisFrame() end
+end
+Prop.phoneOff = phoneOff
+
 local function run(entry, act)
     local e = act.enumName
     running = e
@@ -498,7 +526,12 @@ local function run(entry, act)
     local ped = PlayerPedId()
     local dict = act.dict
     local ok = lib.callback.await('pd_property:actRequest', false, e)
-    if not ok or not loadDict(dict) then running = nil Prop.activityRunning = false return end
+    local bank = AUDIO_BANK[e]
+    if not ok or not loadDict(dict) or (bank and not loadBank(bank)) then
+        if ok then TriggerServerEvent('pd_property:server:actRelease', e) end
+        if bank then ReleaseNamedScriptAudioBank(bank) end
+        running = nil Prop.activityRunning = false return
+    end
     ClearHelp(true)
     SetCurrentPedWeapon(ped, joaat("WEAPON_UNARMED"), true)     -- and interior.lua keeps it away until the end
     -- Walk to the first animation's starting point.
@@ -530,6 +563,7 @@ local function run(entry, act)
     local enterPlayed = false
     while state ~= 0 do
         DisableControlAction(0, 19, true)        -- the character wheel (DISABLE_SELECTOR_THIS_FRAME)
+        phoneOff()
         HideHudAndRadarThisFrame()
         ped = PlayerPedId()
         if IsEntityDead(ped) then failed = true state = 9 end
@@ -687,6 +721,7 @@ local function run(entry, act)
     SetPedConfigFlag(ped, 122, false)
     restoreHead(saved)
     RemoveAnimDict(dict)
+    if bank then ReleaseNamedScriptAudioBank(bank) end      -- CLEANUP_ACTIVITY
     TriggerServerEvent('pd_property:server:actRelease', e)
     running = nil
     Prop.activityRunning = false

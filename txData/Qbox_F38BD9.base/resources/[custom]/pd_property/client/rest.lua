@@ -63,6 +63,7 @@ local function frameOff()
     for _, c in ipairs({ C.LOOK_LR, C.LOOK_UD }) do EnableControlAction(0, c, true) end
     EnableControlAction(2, C.SCRIPT_RUP, true)
     EnableControlAction(2, C.PAUSE, true)
+    if Prop.phoneOff then Prop.phoneOff() end    -- DISABLE_CELLPHONE_THIS_FRAME_ONLY
 end
 
 local function netScene(pos, rot, hold, looped)
@@ -150,14 +151,14 @@ local function showerAnims(female)
             enter = 'shower_undress_&_turn_on_water', toIdle = 'shower_enter_into_idle',
             idles = { 'shower_idle_a', 'shower_idle_b', 'shower_idle_b', 'shower_idle_a' }, exit = 'shower_Exit_To_Idle',
             doorIn = 'shower_undress_&_turn_on_water_door', doorOut = 'shower_Exit_To_Idle_Door',
-        }, { naked = 0.5, dressed = 0.5, ptfxOn = 0.384, ptfxOff = 0.166, look = 0.260, above = 0.9, water = 0.129, door = 0.76 }
+        }, { naked = 0.5, dressed = 0.5, ptfxOn = 0.384, ptfxOff = 0.166, water = 0.129, door = 0.76 }
     end
     return 'mp_safehouseshower@male@', {
         enter = 'male_shower_undress_&_turn_on_water', toIdle = 'male_shower_enter_into_idle',
         idles = { 'male_shower_idle_a', 'male_shower_idle_b', 'male_shower_idle_c', 'male_shower_idle_d' },
         exit = 'Male_Shower_Exit_To_Idle',
         doorIn = 'male_shower_undress_&_turn_on_water_door', doorOut = 'Male_Shower_Exit_To_Idle_Door',
-    }, { naked = 0.5, dressed = 0.55, ptfxOn = 0.833, ptfxOff = 0.25, look = 0.260, above = 0.9, water = 0.176, door = 0.8 }
+    }, { naked = 0.5, dressed = 0.55, ptfxOn = 0.833, ptfxOff = 0.25, water = 0.176, door = 0.8 }
 end
 
 --- STRIP_PLAYER / DRESS_PLAYER: their underwear, the look kept to put back.
@@ -192,7 +193,6 @@ end
 local function cam(pos, rot, fov)
     local p, r = v3(pos), v3(rot)
     SetCamParams(S.cam, p.x, p.y, p.z, r.x, r.y, r.z, fov + 0.0, 0, 1, 1, 2)
-    ShakeCam(S.cam, 'HAND_SHAKE', 0.3)
 end
 
 local function dayKey()
@@ -220,7 +220,11 @@ local function runShower(sh)
     phase.dressed = 0.89
     if not loadDict(dict) then S.stage = 'idle' release('shower') return end
     RequestAmbientAudioBank('dlc_EXEC1/MP_APARTMENT_SHOWER_01', false, -1)
-    RequestNamedPtfxAsset('core')
+    -- HAS_SHOWER_PTFX_ASSET_LOADED: their REQUEST_PTFX_ASSET is the script's own asset, scr_mp_house (the
+    -- SCRIPTFX data file); ent_amb_shower isn't in core.
+    RequestNamedPtfxAsset('scr_mp_house')
+    local tl = GetGameTimer() + 5000
+    while not HasNamedPtfxAssetLoaded('scr_mp_house') and GetGameTimer() < tl do Wait(0) end
     SetCurrentPedWeapon(ped, GetHashKey('WEAPON_UNARMED'), true)
     local door = showerDoor(sh)
     if door ~= 0 then FreezeEntityPosition(door, true) end
@@ -234,43 +238,38 @@ local function runShower(sh)
     SetCamActive(S.cam, true)
     RenderScriptCams(true, false, 0, true, false)
     cam(sh.vlookcamvec, sh.vlookcamrot, 40.0)
+    ShakeCam(S.cam, 'HAND_SHAKE', 0.3)              -- once, as they do when the camera is made
     local scene = localScene(scenePos, sceneRot)
     TaskSynchronizedScene(ped, scene, dict, a.enter, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 0, INSTANT_BLEND_IN, 4)
     if door ~= 0 then PlaySynchronizedEntityAnim(door, scene, a.doorIn, dict, REALLY_SLOW_BLEND_IN, NORMAL_BLEND_OUT, 1, 1000.0) end
     local soundId = GetSoundId()
-    local saved, water, steam
-    local camState = 'look'
-    local function camFrame()                       -- HANDLE_SHOWER_CAM, the part for getting in
-        if camState == 'look' and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) > phase.look then
-            cam(sh.vlookcamvec, sh.vlookcamrot, 40.0) camState = 'above'
-        elseif camState == 'above' and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) > phase.above then
-            cam(sh.vabovecamvec, sh.vabovecamrot, 32.0) camState = 'done'
-        end
-    end
-    local function startPtfx()
+    local saved, outfit, water, steam
+    local function startPtfx()                      -- START_SHOWER_PTFX
         if water then return end
-        UseParticleFxAsset('core')
+        UseParticleFxAsset('scr_mp_house')
         local h, hr = v3(sh.vshowerheadvec), v3(sh.vshowerheadrot)
         water = StartParticleFxLoopedAtCoord('ent_amb_shower', h.x, h.y, h.z, hr.x, hr.y, hr.z, 1.0, false, false, false, true)
-        UseParticleFxAsset('core')
+        UseParticleFxAsset('scr_mp_house')
         local s, sr = v3(sh.vsteamvec), v3(sh.vsteamrot)
         steam = StartParticleFxLoopedAtCoord('ent_amb_shower_steam', s.x, s.y, s.z, sr.x, sr.y, sr.z, 1.0, false, false, false, true)
+        S.ptfx = { water, steam }
         PlaySoundFromEntity(soundId, sh.plastic and 'GTAO_MP_APARTMENT_SHOWER_PLASTIC_MASTER' or 'MP_APARTMENT_SHOWER_MASTER', ped, 0, false, 0)
     end
     -- TS_RUN_IDLE_ANIM, SHOW_HEAD (2 s), START_SHOWER (1.5 s)
     PlaySoundFromEntity(-1, 'MP_APARTMENT_SHOWER_GET_UNDRESSED_MASTER', ped, 0, false, 0)
     local t0 = GetGameTimer()
-    while GetGameTimer() - t0 < 2000 do frameOff() camFrame() Wait(0) end
+    while GetGameTimer() - t0 < 2000 do frameOff() Wait(0) end
     if not sh.stiltScene then startPtfx() end
     saved = strip(ped)
     ClearPedBloodDamage(ped)
     t0 = GetGameTimer()
-    while GetGameTimer() - t0 < 1500 do frameOff() camFrame() Wait(0) end
+    while GetGameTimer() - t0 < 1500 do frameOff() Wait(0) end
     cam(sh.vabovecamvec, sh.vabovecamrot, 32.0)
     if sh.stiltScene then startPtfx() end
     scene = localScene(idlePos, idleRot)
     TaskSynchronizedScene(ped, scene, dict, a.toIdle, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 0, INSTANT_BLEND_IN, 0)
     if sh.stiltScene and female then SetSynchronizedScenePhase(scene, 0.3) end
+    ForcePedAiAndAnimationUpdate(ped, false, false)
     -- TS_WAIT_FOR_INPUT: idles in turn until their stop key or their two minutes a game day
     if S.day ~= dayKey() then S.day, S.showered = dayKey(), 0 end
     local started = GetGameTimer()
@@ -299,9 +298,12 @@ local function runShower(sh)
         local doorScene = sh.stiltExit and localScene(scenePos, sceneRot) or scene
         PlaySynchronizedEntityAnim(door, doorScene, a.doorOut, dict, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 1000.0)
     end
+    ForcePedAiAndAnimationUpdate(ped, false, false)
     cam(sh.vturnoffcamvec, sh.vturnoffcamrot, 48.0)
+    -- TS_CHECK_EXIT_SHOWER_ANIM: runs until the exit scene ends, the door's part of it too after the player was
+    -- dressed and put outside the shower.
     local doorSound, dressed, ptfxOff = false, false, false
-    while not IsEntityDead(ped) and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) < 0.99 and not dressed do
+    while not IsEntityDead(ped) and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) < 0.99 do
         frameOff()
         local ph = GetSynchronizedScenePhase(scene)
         if ph >= phase.water then StopSound(soundId) end
@@ -314,9 +316,10 @@ local function runShower(sh)
             if steam then StopParticleFxLooped(steam, false) end
             ptfxOff = true
         end
-        if ph > phase.dressed then
+        if dressed then -- luacheck: ignore 542
+        elseif ph > phase.dressed then
             dress(ped, saved)
-            saved = nil
+            outfit, saved = saved, nil
             ClearPedTasks(ped)
             local e = v3(sh.vexitshowerpos)
             SetEntityCoords(ped, e.x, e.y, e.z, false, false, false, false)
@@ -328,10 +331,11 @@ local function runShower(sh)
         end
         Wait(0)
     end
-    -- their exit camera on the dressed player for a moment, then back to the game
+    -- Then, where the base has one, their exit camera on the dressed player: dressed again every frame for
+    -- 1 s, the camera cut at 1 s, the end at 1.5 s (bases without one end at once).
     if sh.exitTimerCam and not IsEntityDead(ped) then
         t0 = GetGameTimer()
-        while GetGameTimer() - t0 < 1000 do frameOff() Wait(0) end
+        while GetGameTimer() - t0 < 1000 do frameOff() dress(ped, outfit or saved) Wait(0) end
         cam(sh.exitTimerCam.pos, sh.exitTimerCam.rot, 50.0)
         while GetGameTimer() - t0 < 1500 do frameOff() Wait(0) end
     end
@@ -340,9 +344,12 @@ local function runShower(sh)
     StopSound(soundId)
     ReleaseSoundId(soundId)
     dress(ped, saved)
-    RenderScriptCams(false, false, 0, true, false)
-    DestroyCam(S.cam, false)
+    -- CLEANUP_SHOWER_VARIABLES_AFTER_SHOWER: back to the game camera blending in over 1 m (catch-up).
+    ClearPedTasks(ped)
+    StopRenderingScriptCamsUsingCatchUp(false, 1.0, 3, 0)
+    local oldCam = S.cam
     S.cam = nil
+    SetTimeout(3000, function() if DoesCamExist(oldCam) then DestroyCam(oldCam, false) end end)
     ReleaseAmbientAudioBank()
     RemoveAnimDict(dict)
     S.stage = 'idle'
@@ -446,5 +453,6 @@ exports('devRest', function(what, arg)
         return true
     end
     return { stage = S.stage, sides = #((cur.entry.bed or {}).sides or {}), shower = cur.entry.shower and true or false,
-        showered = S.showered }
+        showered = S.showered, ptfx = S.ptfx and { S.ptfx[1], S.ptfx[2], DoesParticleFxLoopedExist(S.ptfx[1]),
+            DoesParticleFxLoopedExist(S.ptfx[2]) } }
 end)
