@@ -34,6 +34,10 @@ Ideas Joe has parked for later. None of them is a next step: don't start one unl
   - (b) Run the newer code itself (an interpreter for the decompiled code or for the bytecode), so every answer comes from the new build.
 - The newest files are probably already on Joe's PC: the GTA V install keeps itself up to date, and FiveM keeps its own copy of the build the server asks for. Not checked.
 
+## Instinct mode (noted 2026-11-28, parked 2026-12-06)
+
+Joe's idea: hold Left Alt and police (cars and on foot) are highlighted in blue, enemies aggro'd on you red, others orange, civilians green. Parked by Joe ("don't worry that feature doesn't really matter"). Found when asked: Left Alt is pma-voice's radio push-to-talk (unused here: no radio channel is joined) and GTA's character wheel key; the game's outline natives (`SET_ENTITY_DRAW_OUTLINE`) take one colour for all outlined entities at once, so several colours need markers or icons instead.
+
 ## The Eclipse Blvd Garage (noted 2026-11-16)
 
 **Why.** It is GTA Online's 50-car garage (property 129, `SIMPLE_INTERIOR_MULTISTOREY_GARAGE`) and the one Dynasty 8 property `pd_property` doesn't have (M12 in `tools/property/PLAN.md`).
