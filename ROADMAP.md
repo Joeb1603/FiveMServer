@@ -96,6 +96,7 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 - "having an instinct mode, so when you hold down alt police units are highlihghted visuall in blue, vehicles and foot units, with black outlines maybe, and maybe different colours for cars and people to make them distinct. red for any enemies agro'd on you, orange for any that aren't, and maybe green for any civilians." (Left Alt is pma-voice's key now: check for a clash)
 - "Minimap shouldn't show how regardless of how far you are from it. only maybe vehicle should do that. shouldn't z make the minimap bigger or is my key binding just wrong" (Z: pd_core `client/money.lua` shows cash and bank on `INPUT_MULTIPLAYER_INFO`; in Online Z also expands the minimap)
 - "taking car at gunpoint is wrong, should use the singleplayer animation" (pd_core `client/carjack.lua`)
+- Seen by me, not reported (2026-12-06, two game copies in apartment 31): player 2's clothes looked different in player 1's view from what player 2 wore. Maybe only the lighting; check whether another player's bought clothes, tattoos and hair sync (illenium's skin on remote peds).
 
 ### More from Joe (2026-11-28, evening)
 
