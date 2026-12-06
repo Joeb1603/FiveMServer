@@ -156,7 +156,7 @@ Joe: copy GTA Online exactly; nothing gets left out without his OK. From the doc
 ---
 
 ## Done
-- **Apartments: visible whiskey, the telescope's gear, its limit sounds, two players** (Joe's follow-up, 2026-12-06; `tools/property/CLAUDE.md`, "Drinks and the bong", "Telescope"):
+- **Apartments: visible whiskey, the telescope's gear, its limit sounds, two players** (Joe's follow-up, 2026-12-06, in c4b0385; `tools/property/CLAUDE.md`, "Drinks and the bong", "Telescope"):
   - **Whiskey** ("I want there to be visible whiskey in the glass"): ours on top of Rockstar's. Wherever the old glass `P_TUMBLER_CS2_S` is in their scene, each client puts the newer `P_TUMBLER_01_S` (same size to 0.4 mm, amber liquid) on it, the old one at alpha 0; it shows full while their bones say poured and pinned empty otherwise (`client/activities.lua`). Recorded in apartment 31 with a camera on the glass over three shots: amber after each pour, empty after each drink and on the table; also right on player 2's client.
   - **Gear** ("do the gear step for future proofing"): REMOVE_MP_HEIST_GEAR now in full: night vision and thermal off, the goggles' hair item replaced by the saved hair (tested 23→78), the head blend reset after a balaclava. The head-blend branch has no live case (no balaclava is ever handed out).
   - **Limit sounds** ("test the sound effects at the limit"): the game played `Turn_Limit` and `Zoom_Limit` at every limit with the pad (logged); in the recording repeated `Turn_Limit` clicks stand out clearly, `Zoom_Limit` faintly, and one click is hard to tell from the room tone (`tools/fivem/audio_diff.py`, `audio_peaks.py`). The clip went to Joe.
