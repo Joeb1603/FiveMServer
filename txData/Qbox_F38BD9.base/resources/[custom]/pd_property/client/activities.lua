@@ -778,8 +778,85 @@ CreateThread(function()
     end
 end)
 
+-- ---- the old whiskey's poured shot made visible (ours: Joe, 2026-12-06, "I want there to be visible whiskey
+-- in the glass") ---------------------------------------------------------------------------------------------
+-- Their P_TUMBLER_CS2_S draws its liquid colourless. While its anim copy is shown, each client lays a local
+-- P_TUMBLER_01_S (the newer whiskey's glass: same size to 0.4 mm, amber liquid) over it, attached to it, and
+-- makes the old glass alpha 0 (alpha doesn't pass to what's attached). The new glass's liquid answers only its
+-- own clips, so it follows the old one's: the old glass's liquid bones (2-12) are spread and at the glass's
+-- level while the shot is poured (mean local z -0.035..-0.01, spread 0.04-0.10, about 0.06 for each shot's
+-- pour to its drink; tools/fivem/snippets/glass_level.lua), collapsed or under the base otherwise. Poured:
+-- the new glass at rest (its liquid full); not: its drink_whisky_stage1_tumbler held at 0 (liquid collapsed).
+local OLD_TUMBLER, NEW_TUMBLER = GetHashKey('P_TUMBLER_CS2_S'), GetHashKey('P_TUMBLER_01_S')
+local NEW_DICT, NEW_EMPTY = 'anim@safehouse@whisky', 'drink_whisky_stage1_tumbler'
+local overlay                                -- { glass = old glass, obj = local new glass, full = bool }
+
+local function oldPoured(glass)
+    local base = GetWorldPositionOfEntityBone(glass, 2)
+    local sum, spread = 0.0, 0.0
+    for b = 2, 12 do
+        local w = GetWorldPositionOfEntityBone(glass, b)
+        sum = sum + GetOffsetFromEntityGivenWorldCoords(glass, w.x, w.y, w.z).z
+        spread = math.max(spread, #(w - base))
+    end
+    local z = sum / 11
+    return spread >= 0.035 and z > -0.05 and z < 0.06
+end
+
+local function dropOverlay()
+    if not overlay then return end
+    if DoesEntityExist(overlay.obj) then DeleteObject(overlay.obj) end
+    if DoesEntityExist(overlay.glass) then ResetEntityAlpha(overlay.glass) end
+    overlay = nil
+end
+
+--- The empty clip is pinned at its start every frame: a speed of 0 set the frame it starts doesn't hold, and
+--- the clip ran on into its own pour (liquid at 0.4-0.5), so the glass showed full on the table about 3 s after
+--- each drink (2026-12-06).
+local function setFull(full)
+    local holding = IsEntityPlayingAnim(overlay.obj, NEW_DICT, NEW_EMPTY, 3)
+    if full then
+        if holding then StopEntityAnim(overlay.obj, NEW_EMPTY, NEW_DICT, INSTANT_BLEND_IN) end
+    else
+        if not holding then
+            PlayEntityAnim(overlay.obj, NEW_EMPTY, NEW_DICT, INSTANT_BLEND_IN, true, true, false, 0.0, 0)
+            overlay.restarts = (overlay.restarts or 0) + 1
+        end
+        SetEntityAnimCurrentTime(overlay.obj, NEW_DICT, NEW_EMPTY, 0.0)
+        SetEntityAnimSpeed(overlay.obj, NEW_DICT, NEW_EMPTY, 0.0)
+    end
+    overlay.full = full
+end
+
+CreateThread(function()
+    while true do
+        local glass = cur and entity('animwhiskyglassprop') or 0
+        local shown = glass ~= 0 and DoesEntityExist(glass) and GetEntityModel(glass) == OLD_TUMBLER
+            and IsEntityVisible(glass)
+        if overlay and (not shown or overlay.glass ~= glass or not DoesEntityExist(overlay.obj)) then dropOverlay() end
+        if shown and not overlay and loadModel(NEW_TUMBLER) and loadDict(NEW_DICT) then
+            local p = GetEntityCoords(glass)
+            local obj = CreateObjectNoOffset(NEW_TUMBLER, p.x, p.y, p.z, false, false, false)
+            SetEntityCollision(obj, false, false)
+            AttachEntityToEntity(obj, glass, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
+            SetModelAsNoLongerNeeded(NEW_TUMBLER)
+            overlay = { glass = glass, obj = obj }
+            SetEntityAlpha(glass, 0, false)
+        end
+        if overlay then
+            SetEntityAlpha(overlay.glass, 0, false)
+            setFull(oldPoured(overlay.glass))
+            Wait(0)
+        else
+            Wait(250)
+        end
+    end
+end)
+
 AddEventHandler('onResourceStop', function(name)
-    if name == GetCurrentResourceName() and cur then removeHides() end
+    if name ~= GetCurrentResourceName() then return end
+    dropOverlay()
+    if cur then removeHides() end
 end)
 
 -- Dev.
@@ -796,6 +873,9 @@ exports('devActivities', function()
     out.mapFound = {}
     for name, m in pairs(cur.mapFound or {}) do out.mapFound[name] = m.pos and { m.pos.x, m.pos.y, m.pos.z } or true end
     out.drunk = Drunk.state()
+    out.overlay = overlay and { full = overlay.full, alpha = GetEntityAlpha(overlay.glass), restarts = overlay.restarts,
+        phase = ('%.2f'):format(GetEntityAnimCurrentTime(overlay.obj, NEW_DICT, NEW_EMPTY)),
+        attached = IsEntityAttachedToEntity(overlay.obj, overlay.glass) } or false
     out.mess = {}
     for name in pairs(allMessSets(cur.entry)) do
         if cur.messInterior and IsInteriorEntitySetActive(cur.messInterior, name) then out.mess[#out.mess + 1] = name end

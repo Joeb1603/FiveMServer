@@ -1,0 +1,15 @@
+{
+  "start": {
+    "x": -779.76,
+    "y": 340.2,
+    "z": 207.62,
+    "h": 90.0
+  },
+  "points": [
+    {"name": "hall", "x": -780.9, "y": 338.3, "radius": 0.5, "pace": "walk"},
+    {"name": "lounge", "x": -783.4, "y": 337.7, "radius": 0.5, "pace": "walk"},
+    {"name": "steps", "x": -788.1, "y": 336.85, "radius": 0.4, "pace": "walk"},
+    {"name": "window", "x": -794.1, "y": 335.63, "radius": 0.4, "pace": "walk"},
+    {"name": "whisky", "x": -795.6, "y": 336.6, "radius": 0.3, "pace": "walk", "then": ["wait:1000"]}
+  ]
+}

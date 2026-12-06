@@ -21,9 +21,9 @@
 --   * resetScope: hood, helmet and mask back, the sounds stopped, the camera off, EXIT_FRONT, control and weapon
 --     back.
 -- The phone stays away from the walk in to the exit (cellphone_controller hides it while bUsingTelescope).
--- Not ported, unreachable here: REMOVE_MP_HEIST_GEAR's hair re-applied from their stats and its head blend reset
--- (the heist night-vision goggles are sold nowhere here); their public telescopes (coin-op, observatory) aren't in
--- any property.
+-- REMOVE_MP_HEIST_GEAR in full (Joe, 2026-12-06: "do the gear step for future proofing"), though nothing here sells
+-- the heist night-vision goggles yet: their stats' stored hairdo and head are the character's saved appearance.
+-- Not ported: their public telescopes (coin-op, observatory) aren't in any property.
 
 local MODEL = GetHashKey('prop_t_telescope_01b')
 local RANGE = 4.0                                          -- their brain's activation range
@@ -112,18 +112,60 @@ local function wearingHelmet(ped)
     return hasTag(u(GetHashNameForProp(ped, 0, d, GetPedPropTextureIndex(ped, 0))), 'HELMET', SHOP_PED_PROP)
 end
 
---- REMOVE_MP_HEIST_GEAR(HEIST_GEAR_NIGHTVISION): the goggles' mask and hair items off, night vision off.
+--- Their hair re-applied from MP_STAT_CHAR_FM_STORED_HAIRDO: here the character's saved hair (illenium's saved
+--- appearance, what the barber last sold), asked of the server in its own thread so no frame is missed.
+local function reapplyHair(ped)
+    CreateThread(function()
+        local ok, look = pcall(lib.callback.await, 'illenium-appearance:server:getAppearance', false)
+        if not ok or type(look) ~= 'table' or not DoesEntityExist(ped) then return end
+        for _, c in ipairs(look.components or {}) do
+            if c.component_id == 2 and c.drawable and c.drawable >= 0 then
+                SetPedComponentVariation(ped, 2, c.drawable, c.texture or 0, 0)
+            end
+        end
+    end)
+end
+
+--- RESET_PLAYER_HEAD_BLEND_TO_NORM: the saved head blend put back if the head isn't it (their stats: here the
+--- saved appearance's headBlend). Reached only when the goggles' mask was still on, which the telescope's own
+--- BERD_FMM_0_0 before it rules out; ported for whoever calls it next.
+local function resetHeadBlend(ped)
+    CreateThread(function()
+        local ok, look = pcall(lib.callback.await, 'illenium-appearance:server:getAppearance', false)
+        local b = ok and type(look) == 'table' and look.headBlend
+        if not b or not DoesEntityExist(ped) then return end
+        local cur = exports['illenium-appearance']:getPedHeadBlend(ped)
+        local same = true
+        for _, k in ipairs({ 'shapeFirst', 'shapeSecond', 'shapeThird', 'skinFirst', 'skinSecond', 'skinThird' }) do
+            if (cur[k] or 0) ~= (b[k] or 0) then same = false end
+        end
+        for _, k in ipairs({ 'shapeMix', 'skinMix', 'thirdMix' }) do
+            if math.abs((cur[k] or 0) - (b[k] or 0)) > 0.001 then same = false end
+        end
+        if same then return end                                    -- "Head already set to normal"
+        SetPedHeadBlendData(ped, b.shapeFirst or 0, b.shapeSecond or 0, b.shapeThird or 0, b.skinFirst or 0,
+            b.skinSecond or 0, b.skinThird or 0, (b.shapeMix or 0) + 0.0, (b.skinMix or 0) + 0.0,
+            (b.thirdMix or 0) + 0.0, false)
+    end)
+end
+
+--- REMOVE_MP_HEIST_GEAR(HEIST_GEAR_NIGHTVISION): the goggles' mask and hair items off (the hair item gives the
+--- character's own hair back, the mask the head blend), then ENABLE_NIGHTVISION(VISUALAID_OFF): night vision
+--- and thermal off, silently.
 local function removeNightVision(ped)
     local sex = isMale(ped) and 'M' or 'F'
-    local berd = false
+    local hair, berd = false, false
     for comp, name in pairs({ [1] = ('DLC_MP_HEIST_%s_BERD_0_0'):format(sex), [2] = ('DLC_MP_HEIST_%s_HAIR_0_0'):format(sex) }) do
         local d, t = shopItem(GetHashKey(name))
         if d and d >= 0 and GetPedDrawableVariation(ped, comp) == d and GetPedTextureVariation(ped, comp) == t then
+            if comp == 1 then berd = true else hair = true end
             SetPedComponentVariation(ped, comp, 0, 0, 0)
-            if comp == 1 then berd = true end
         end
     end
-    if berd then SetNightvision(false) end
+    if hair then reapplyHair(ped) end
+    if berd then resetHeadBlend(ped) end
+    if truthy(GetRequestingnightvision()) or truthy(GetUsingnightvision()) then SetNightvision(false) end
+    if truthy(GetUsingseethrough()) then SetSeethrough(false) end
 end
 
 --- SWAP_CHEM_SUIT_HOOD_FOR_ALTERNATE: a hazmat hood up goes down, down goes up. True if it swapped.
@@ -275,7 +317,11 @@ local function mouseJustMoved()
     return false
 end
 
-local function play(id, name) PlaySoundFromEntity(id, name, T.scope, SOUNDSET, false, 0) end
+local function play(id, name)
+    PlaySoundFromEntity(id, name, T.scope, SOUNDSET, false, 0)
+    T.plays = T.plays or {}
+    T.plays[name] = (T.plays[name] or 0) + 1                   -- dev: devTelescope().plays
+end
 local function finished(id) return truthy(HasSoundFinished(id)) end
 
 --- GET_CONTROL_VALUE_OF_ANALOGUE_STICKS_UNBOUND: -127..127 (the disabled value: player control is off).
@@ -637,6 +683,8 @@ exports('devTelescope', function(what)
         stage = T.stage, using = T.using == true, scope = T.scope ~= nil, changeX = T.changeX, changeY = T.changeY,
         zoom = T.zoom, fov = cam and GetCamFov(cam) or nil, interactionBlocked = Prop.noInteractionMenu,
         control = truthy(IsPlayerControlOn(PlayerId())), helmet = T.helmet, mask = T.mask,
-        snd = T.snd and { turnVert = finished(T.snd.turnVert), turnHori = finished(T.snd.turnHori), zoom = finished(T.snd.zoom) },
+        snd = T.snd and { turnVert = finished(T.snd.turnVert), turnHori = finished(T.snd.turnHori), zoom = finished(T.snd.zoom),
+            turnLimit = finished(T.snd.turnLimit), zoomLimit = finished(T.snd.zoomLimit) },
+        plays = T.plays,
     }
 end)
