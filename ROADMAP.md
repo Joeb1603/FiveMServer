@@ -154,7 +154,7 @@ Joe: copy GTA Online exactly; nothing gets left out without his OK. From the doc
 ---
 
 ## Done
-- **World and HUD batch** (Joe's play-test list, 2026-11-28; built and tested 2026-12-06):
+- **World and HUD batch** (Joe's play-test list, 2026-11-28; built and tested 2026-12-06 in c45b78e):
   - **Z makes the minimap bigger** ("shouldn't z make the minimap bigger"): Online's multiplayer info key ported from freemode (`pd_core/client/money.lua`): first press cash and bank, second press the big minimap too, third off; 10 s after the last press it goes off (logged: 10.0 s); not with the phone or a menu up. Tested with the real Z key, screenshot of the big map.
   - **Property blips** ("Minimap shouldn't show [the house] regardless of how far you are from it. only maybe vehicle should do that"): owned and friends' property blips are short range now (`pd_property/client/exterior.lua`); the personal vehicle's stays long range. Read back: off the minimap at 1.6 km.
   - **Carjack** ("taking car at gunpoint is wrong, should use the singleplayer animation"): our pistol hold-up (`pd_core/client/carjack.lua`) is gone; GTA's own jack runs with a gun, which is story mode's (the player pulls the driver out and gets in; a random driver jacked by an armed player runs: `ForceFleeAfterJack` in the game's TaskExitVehicle.cpp). Tested with real F on real traffic: a Vigero's driver was pulled out and ran, the player in with the pistol. A script-made test driver fights back instead (not a real case).
