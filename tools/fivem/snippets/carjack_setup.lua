@@ -1,7 +1,10 @@
 -- Client: a stopped car (CAR, default 'police') with an NPC driver (DRIVER, default 's_m_y_cop_01') on the road by
 -- Mission Row, the player on foot at its driver door with a pistol out. Then press F (tools/fivem/input.py f:300)
--- and read CARJACK_LOG a few seconds later: pd_core's hold-up makes the player aim at the driver and the driver put
--- their hands up; GTA's own jack has the player open the door (CTaskEnterVehicle, 160). OFF=true removes them.
+-- and read CARJACK_LOG a few seconds later (or run carjack_log.lua first): GTA's own jack has the player open the door
+-- (CTaskEnterVehicle, 160) and pull the driver out. The driver is a script ped (mission population), which fights
+-- back; only a random ped flees an armed jacker (ForceFleeAfterJack, TaskExitVehicle.cpp), so for the real thing
+-- SetPedAsNoLongerNeeded(CARJACK_ENTS[2]) and TaskVehicleTempAction(driver, car, 6, 20000) first (population 5,
+-- random ambient). OFF=true removes them (a separate call: `OFF=true return true`, then this file).
 if OFF then
     OFF = nil
     for _, e in ipairs(CARJACK_ENTS or {}) do

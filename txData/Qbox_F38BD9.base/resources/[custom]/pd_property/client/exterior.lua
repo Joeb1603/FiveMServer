@@ -1,7 +1,9 @@
 -- Outside the buildings, as AM_MP_PROPERTY_EXT (run by GTA Online for every building within 120 m of its
 -- world point) and the blips of net_realty_new.sch MAINTAIN_MP_PROPERTY_BLIPS:
 --   * blips on each entrance of a property you own (house: safehouse sprite, "Owned Apartment"; garage:
---     garage sprite, "Owned Garage"; white) and, short range and blue, of other players' ("Friend's ...");
+--     garage sprite, "Owned Garage"; white) and, blue, of other players' ("Friend's ..."). All short range,
+--     ours: theirs keep your own on the minimap's edge however far away (Joe, 2026-11-28: the minimap
+--     shouldn't show the house regardless of how far you are from it; only the personal vehicle, pv.lua);
 --   * within 30 m of an entrance of a building where you (or anyone in the game) own a property, the blue
 --     buzzer marker (DRAW_BUZZER_LOCATE); standing in it (IS_PLAYER_IN_BUZZER_LOCATION: 1 x 1 x 2 m, some
 --     buildings larger) you go in when you own the only property you own there and nobody else does, or get
@@ -51,9 +53,9 @@ function Prop.refreshBlips()
             local pos = Prop.vec(p.vbliplocation and p.vbliplocation[tostring(i - 1)])
             if Prop.isZero(p.vbliplocation and p.vbliplocation[tostring(i - 1)]) then pos = Prop.vec(ent.ventrancemarkerloc) end
             if ent.itype == Prop.ENTRANCE_TYPE_GARAGE then
-                addBlip(pos, RADAR_TRACE_GARAGE, mine and 'MP_PROP_OWN0' or 'MP_PROP_OWN3', mine and BLIP_COLOUR_WHITE or BLIP_COLOUR_BLUE, not mine)
+                addBlip(pos, RADAR_TRACE_GARAGE, mine and 'MP_PROP_OWN0' or 'MP_PROP_OWN3', mine and BLIP_COLOUR_WHITE or BLIP_COLOUR_BLUE, true)
             else
-                addBlip(pos, RADAR_TRACE_SAFEHOUSE, mine and 'MP_PROP_OWN1' or 'MP_PROP_OWN2', mine and BLIP_COLOUR_WHITE or BLIP_COLOUR_BLUE, not mine)
+                addBlip(pos, RADAR_TRACE_SAFEHOUSE, mine and 'MP_PROP_OWN1' or 'MP_PROP_OWN2', mine and BLIP_COLOUR_WHITE or BLIP_COLOUR_BLUE, true)
             end
         end
     end

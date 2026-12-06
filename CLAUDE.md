@@ -11,7 +11,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 - GTA Online's apartments and garages (`pd_property`): bought at the building's For Sale sign or on Dynasty 8, walked into through their door cutscene, each owner's copy in its own routing bucket; garages store any street car driven in (or bought on a car website) and give it back as your personal vehicle. There is no car dealer: cars come from the street and the websites, as in Online. Ours on top: properties can be sold (half what was paid) from the Interaction Menu inside or on Dynasty 8, and cars with no garage spot wait in vehicle storage.
 - GTA Online's Interaction Menu on M (`pd_interaction`), cut down: Apartment Style, Invite to Apartment, Style (Accessories, Outfit, Helmet Visor, Hood, Jacket) and Kill Yourself; plus ours: Sell Property and Vehicle Storage.
 - Dying respawns you at the PD instantly: no downed state, no hospital, nothing lost.
-- Vanilla-feeling gameplay: no vehicle keys or hotwiring, no fuel, no bleeding or injuries, no hunger, thirst or stress, no paychecks, the normal weapon wheel and weapon pickups, GTA's own HUD and minimap (cash and bank while Z is held, as in Online). Only the core stock resources run: see "Stock resources" below (vMenu went on 2026-11-16, the rest of the stock features on 2026-11-18).
+- Vanilla-feeling gameplay: no vehicle keys or hotwiring, no fuel, no bleeding or injuries, no hunger, thirst or stress, no paychecks, the normal weapon wheel and weapon pickups, GTA's own HUD and minimap (Z as in Online: cash and bank, then the big minimap). Only the core stock resources run: see "Stock resources" below (vMenu went on 2026-11-16, the rest of the stock features on 2026-11-18).
 
 ## Layout
 
@@ -53,7 +53,7 @@ Each feature's full notes (its files, data pipeline, dev drivers, what was found
 
 | Feature | Doc |
 |---|---|
-| `pd_core`: join, spawn, death, wanted, police, carjack, money, the test menu | `txData/Qbox_F38BD9.base/resources/[custom]/pd_core/CLAUDE.md` |
+| `pd_core`: join, spawn, death, wanted, police, money and the Z key, the test menu | `txData/Qbox_F38BD9.base/resources/[custom]/pd_core/CLAUDE.md` |
 | `CharacterCreator` | `src/CharacterCreator/CLAUDE.md` |
 | `pd_clothing` (and the shared interpreter, `tools/clothing/rscript.py`) | `tools/clothing/CLAUDE.md` |
 | `pd_guns` | `tools/guns/CLAUDE.md` |
@@ -130,7 +130,7 @@ When a feature's doc changes (new files, a new pipeline step, something found th
   - Look at the frames across the switch: record it with `record.py` and pull frames at the log's moments (or take two or three screenshots, which lag: time them from the log, not by eye).
 - After a reconnect the player's server id goes up (1, 2, 3...): server-side snippets should take `GetPlayers()[1]`, not `GetPlayer(1)`.
 - The bridge waits 30 s for a client snippet. A longer one starts a thread, leaves its result in a global and is read by a second call (`snippets/barber_buy_refusals.lua`).
-- The bridge has no ox_lib. `snippets/oxcb.lua` calls any ox_lib server callback the way `lib.callback.await` sends it (set `OXCB_EVENT='pd_carmod:repair' OXCB_ARGS={ 5000, 5000 }` in one call, run the file in the next): refusal tests for callbacks with no dev hook. Other snippets from the 2026-11-18 review: `storage_sale_limit.lua` (server: throwaway stored cars, the LSC sale clock), `garage_forged_parts.lua` (a street car by property 1's garage with parts fitted on the client only), `carjack_setup.lua` (a stopped car with an NPC driver at the player's hand, F with a pistol).
+- The bridge has no ox_lib. `snippets/oxcb.lua` calls any ox_lib server callback the way `lib.callback.await` sends it (set `OXCB_EVENT='pd_carmod:repair' OXCB_ARGS={ 5000, 5000 }` in one call, run the file in the next): refusal tests for callbacks with no dev hook. Other snippets from the 2026-11-18 review: `storage_sale_limit.lua` (server: throwaway stored cars, the LSC sale clock), `garage_forged_parts.lua` (a street car by property 1's garage with parts fitted on the client only), `carjack_setup.lua` (a stopped car with an NPC driver at the player's hand, F with a pistol; `carjack_traffic.lua` puts the player at a real stopped traffic car, `carjack_log.lua` logs the jack).
 - **Not every Rockstar call is a native.** Many of their all-caps names are their own script procs (`SUPPRESS_CONTEXT_BUTTON_ACTIONS_THIS_FRAME` only sets a flag of theirs): `where.py NAME` says PROC or NATIVE. Lint doesn't know native names, so a wrong one only fails live (a nil call that killed Kill Yourself's thread with control off, 2026-12-05): check new ones with `devexec 'return type(NameHere)'` before the first run.
 - Game natives answer `1`, not `true`, in this runtime (and `false` for false): test them for truth, never `== true`.
 - **A Lua integer passed to a native's float parameter arrives as ~0** (its bits are read as a float). Numbers read from our TSVs come out as integers when they are whole (`45`, `3`, `50`): pass them as `x + 0.0`. `IsPedFacingPed(ped, clerk, R.aimAngle)` was facing within 0°, the 3 m radius of `IsBulletInArea` was 0, and the LSC outro camera's field of view (50) was 1°.
