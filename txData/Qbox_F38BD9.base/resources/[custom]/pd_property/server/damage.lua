@@ -48,8 +48,8 @@ function Damage.clean(s)
         return v
     end)
     -- The hits that rebuild the dents on a clean car (client/damage.lua Damage.recipe): x, y, z (cm), force * 100
-    -- (at most 20), round.
-    out.recipe = list(s.recipe, 400, function(h)
+    -- (at most 20), round; rv its version (client/damage.lua RECIPE_V; none before 2026-12-07).
+    out.recipe = list(s.recipe, 800, function(h)
         if type(h) ~= 'table' then return nil end
         local x, y, z, f, r = int(h[1], -1500, 1500), int(h[2], -1500, 1500), int(h[3], -800, 800), int(h[4], 1, 2000), int(h[5], 0, 100)
         if x and y and z and f and r then return { x, y, z, f, r } end
@@ -67,6 +67,7 @@ function Damage.clean(s)
     out.windows = list(s.windows, 8, function(i) return int(i, 0, 7) end)
     out.cracked = list(s.cracked, 2, function(i) return int(i, 6, 7) end)
     out.enveff = int(s.enveff, 0, 100)
+    out.rv = int(s.rv, 0, 100)
     out.lights = {}
     if type(s.lights) == 'table' then
         out.lights.l = s.lights.l == true or nil

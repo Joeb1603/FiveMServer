@@ -26,6 +26,12 @@ local MIN_DENT = 0.005       -- metres: less is no dent
 local MAX_POINTS = 600
 local ROUNDS, ROUND_MS = 16, 90
 local FIRST_F, MAX_F, DAMP, SEP, TOL = 2.0, 20.0, 0.7, 0.6, 0.01
+-- restoreDents' model of a hit: depth = gain * (force - F0) (see there). Dev: devDamage('tune', nil, { F0 = 1.5 }).
+local TUNE = { F0 = 2.0 }
+-- pdDamage.rv, the recipe's version: none, made in leaps and replayed in one frame; 2, made with each point's force
+-- at most doubling and replayed round by round (2026-12-07, an hour); 3, made by the F0 model, round by round,
+-- but the six of a garage made at once (see dentWork); 4, the same one car at a time.
+local RECIPE_V = 4
 local MAX_HOLES = 60
 local MAX_SCRAPES = 40
 local REPORT_MS = 2000
@@ -191,7 +197,10 @@ function Damage.liveCover(vehs, ms)
     end)
     Wait(0)
     DoScreenFadeIn(0)
-    local t = GetGameTimer() + (ms or 4000)
+    -- Each car's replay takes its rounds and waits for the one before (see replay): the cover lasts as long.
+    local long = ms or 4000
+    for _, v in ipairs(vehs) do if type(pendingLive[v]) == 'number' then long = long + pendingLive[v] end end
+    local t = GetGameTimer() + long
     while GetGameTimer() < t do
         local busy = false
         for _, v in ipairs(vehs) do if pendingLive[v] and DoesEntityExist(v) then busy = true end end
@@ -343,7 +352,7 @@ local function restoreDents(veh, dents)
         for n, l in pairs(last) do
             local got = depth(n) - l.before
             if got > 0.0005 then
-                gain[n] = got / l.f
+                gain[n] = got / math.max(0.5, l.f - TUNE.F0)
                 if got < 0.002 and l.f >= 8 then stuck[n] = true end    -- saturated: deeper won't go
             elseif l.f >= MAX_F then
                 stuck[n] = true
@@ -361,7 +370,9 @@ local function restoreDents(veh, dents)
                 if miss > worst then worst = miss end
                 if not stuck[n] and miss > TOL then todo[#todo + 1] = { n = n, miss = miss, cur = cur } end
             end
-            trace.rounds[#trace.rounds + 1] = ('%d todo %d worst %.0fmm'):format(GetGameTimer() - trace.t0, #todo, worst * 1000)
+            local nStuck = 0
+            for _ in pairs(stuck) do nStuck = nStuck + 1 end
+            trace.rounds[#trace.rounds + 1] = ('%d todo %d worst %.0fmm stuck %d'):format(GetGameTimer() - trace.t0, #todo, worst * 1000, nStuck)
             if #todo == 0 then return worst, made end
             table.sort(todo, function(a, b) return a.miss > b.miss end)
             local hit = {}
@@ -370,7 +381,12 @@ local function restoreDents(veh, dents)
                 local clear = true
                 for _, h in ipairs(hit) do if #(h - o) < SEP then clear = false break end end
                 if clear then
-                    local f = gain[t.n] and math.min(MAX_F, math.max(0.5, t.miss / gain[t.n] * DAMP)) or force[t.n] or FIRST_F
+                    -- A hit dents about gain * (force - F0): force 2 dented a Sultan's front 5 mm, force 6 40 mm.
+                    -- Taken as proportional to force, the gain learned from a weak hit asked for force 20 at once and
+                    -- the recipe came out twice as deep as the car; capping each point's force at double its last
+                    -- left a crashed Sultan 45 mm short on average after all 16 rounds (2026-12-07,
+                    -- snippets/dent_overshoot.lua and dent_trial.lua: F0 2.0 came out best, 8-17 mm on Joe's cars).
+                    local f = gain[t.n] and math.min(MAX_F, TUNE.F0 + math.max(0.5, t.miss / gain[t.n] * DAMP)) or force[t.n] or FIRST_F
                     SetVehicleDamage(veh, o.x, o.y, o.z, f, 1000.0, true)
                     made[#made + 1] = { cm(o.x), cm(o.y), cm(o.z), math.floor(f * 100 + 0.5), rounds }
                     last[t.n] = { before = t.cur, f = f }
@@ -416,6 +432,21 @@ local function waitLive(ms)
     return not IsScreenFadedOut()
 end
 
+-- Dent work (a recipe made on its copy, a replay, a steered restore) one car at a time, REPLAY_GAP_MS after the
+-- last: hits on different cars in the same frames interfere. The garage's cars all replayed in one frame and one or
+-- two got nothing (2026-12-05); six cars making their recipes at once made recipes that came out 50-100 mm deep
+-- replayed alone, where each made alone came out 8-16 mm (2026-12-07).
+local REPLAY_GAP_MS = 250
+local dentBusy, dentFreeAt = false, 0
+local function dentWork(fn, ...)
+    while dentBusy or GetGameTimer() < dentFreeAt do Wait(0) end
+    dentBusy = true
+    local ok, a, b = pcall(fn, ...)
+    dentBusy, dentFreeAt = false, GetGameTimer() + REPLAY_GAP_MS
+    if not ok then error(a) end
+    return a, b
+end
+
 --- The hits that rebuild `dents` on a clean car like `veh` (its model and parts): { { x, y, z, f, round } } or
 --- nil (no dents, or the screen stayed faded). About a second and a half.
 function Damage.recipe(veh, dents, props)
@@ -434,7 +465,7 @@ function Damage.recipe(veh, dents, props)
     waitMods(copy)
     Wait(ROUND_MS)
     fx(copy, 'recipe-copy', ('start at %.0f,%.0f,%.0f for %s'):format(p.x, p.y, p.z + Damage.COPY_UP, tostring(Entity(veh).state.vehicleid)))
-    local _, made = restoreDents(copy, dents)
+    local _, made = dentWork(restoreDents, copy, dents)
     local broke = {}
     for i = 0, 7 do if windowExists(copy, i) and not IsVehicleWindowIntact(copy, i) then broke[#broke + 1] = i end end
     fx(copy, 'recipe-copy', ('done hits %d glass broken [%s]'):format(#made, table.concat(broke, ',')))
@@ -442,34 +473,50 @@ function Damage.recipe(veh, dents, props)
     return made
 end
 
---- Replay a recipe on a clean car (no reading: works under a fade). Every hit in one frame: under a fade only
---- the last frame's hits land (a 71-hit recipe replayed round by round came out 3.8 cm deep of 24; all in one
---- frame, the whole of it, 2026-12-03), and with the screen live one frame does the same as the rounds.
-local replayAt = 0
-local REPLAY_GAP_MS = 250
-local function replay(veh, recipe)
+--- Replay a recipe on a clean car (no reading), round by round with the screen live. Under a fade only the last
+--- frame's hits land (a 71-hit recipe replayed round by round came out 3.8 cm deep of 24, 2026-12-03); all in one
+--- frame lost depth wherever a recipe hits one point more than once (2026-12-07): see the loop below.
+local ROUND_GAP_MS = 50      -- between a replay's rounds
+local function roundsOf(recipe)
+    local n, last = 0, nil
+    for _, h in ipairs(recipe) do if h[5] ~= last then n = n + 1 last = h[5] end end
+    return n
+end
+--- How long replaying a recipe takes (ms), for a cover that waits for it.
+function Damage.replayMs(recipe) return type(recipe) == 'table' and roundsOf(recipe) * ROUND_GAP_MS or 0 end
+local function replay(veh, recipe, oneFrame)
     if not DoesEntityExist(veh) then return end
-    -- One car at a time: the garage's cars all replayed in the same frame (up to about 390 hits), and one or two
-    -- of them got nothing, a different one each walk-in; the same recipe replayed alone landed whole at once
-    -- (2026-12-05). So each waits its turn, REPLAY_GAP_MS after the one before.
-    local now = GetGameTimer()
-    if replayAt > now then
-        local at = replayAt
-        replayAt = at + REPLAY_GAP_MS
-        while GetGameTimer() < at do Wait(0) end
+    -- A recipe saved before RECIPE_V: the old way, every hit in one frame, as its record's dents were read after
+    -- (see Damage.apply).
+    if oneFrame then
+        local flat = {}
+        for i, h in ipairs(recipe) do flat[i] = { h[1], h[2], h[3], h[4], 0 } end
+        recipe = flat
+    end
+    -- One car at a time (dentWork).
+    dentWork(function()
         if not DoesEntityExist(veh) then return end
-    else
-        replayAt = now + REPLAY_GAP_MS
-    end
-    Damage.replays[#Damage.replays + 1] = ('%d %s hits%d fade%s fading%s vis%s ctl%s frozen%s'):format(GetGameTimer(),
-        tostring(Entity(veh).state.vehicleid), #recipe, tostring(IsScreenFadedOut()), tostring(IsScreenFadingIn()),
-        tostring(IsEntityVisible(veh)), tostring(NetworkHasControlOfEntity(veh)), tostring(IsEntityPositionFrozen(veh)))
-    while #Damage.replays > 40 do table.remove(Damage.replays, 1) end
-    fx(veh, 'dents', ('replay %d hits%s'):format(#recipe, Damage.skip.dents and ' SKIPPED' or ''))
-    if Damage.skip.dents then return end
-    for _, h in ipairs(recipe) do
-        SetVehicleDamage(veh, h[1] / 100, h[2] / 100, h[3] / 100, h[4] / 100, 1000.0, true)
-    end
+        Damage.replays[#Damage.replays + 1] = ('%d %s hits%d fade%s fading%s vis%s ctl%s frozen%s'):format(GetGameTimer(),
+            tostring(Entity(veh).state.vehicleid), #recipe, tostring(IsScreenFadedOut()), tostring(IsScreenFadingIn()),
+            tostring(IsEntityVisible(veh)), tostring(NetworkHasControlOfEntity(veh)), tostring(IsEntityPositionFrozen(veh)))
+        while #Damage.replays > 40 do table.remove(Damage.replays, 1) end
+        fx(veh, 'dents', ('replay %d hits%s'):format(#recipe, Damage.skip.dents and ' SKIPPED' or ''))
+        if Damage.skip.dents then return end
+        -- Round by round, ROUND_GAP_MS apart, as the recipe was made: hits near each other within a frame or two
+        -- don't add up. A 92-hit recipe all in one frame came out at half its copy's depth, one round a frame 12%
+        -- short; with 33 ms or more between rounds the same every time (2026-12-07, snippets/dent_overshoot.lua).
+        -- Needs a live screen: every caller replays with the world drawn (under a fade only the last frame's hits
+        -- land, see Damage.liveCover).
+        local last
+        for _, h in ipairs(recipe) do
+            if last ~= nil and h[5] ~= last then
+                Wait(ROUND_GAP_MS)
+                if not DoesEntityExist(veh) then return end
+            end
+            last = h[5]
+            SetVehicleDamage(veh, h[1] / 100, h[2] / 100, h[3] / 100, h[4] / 100, 1000.0, true)
+        end
+    end)
 end
 
 local function restoreLights(veh, lights)
@@ -551,23 +598,30 @@ function Damage.apply(veh, props)
         if type(s.enveff) == 'number' then SetVehicleEnveffScale(veh, s.enveff / 100) end
         loadPistol()
         waitMods(veh)
-        -- Under a fade the recipe waits for the fade to start lifting, then all of it goes in one frame (the
-        -- first frames of a fade-in are near black). Hits made under a fade are only kept a short while: a
+        -- Under a fade the recipe waits for a live screen (Damage.liveCover), then goes on round by round (see
+        -- replay). Hits made under a fade are only kept a short while: a
         -- garage's first car, rebuilt a second or two before the fade lifted, came out flat while the last one
         -- kept its dents, which car changing walk-in to walk-in (2026-12-04).
         local lateReplay = false
+        -- A recipe from before RECIPE_V is replayed as it was made to be (one from before version 2 in one frame:
+        -- it lands deeper in rounds, and its record's dents were read after one-frame replays), then a new recipe
+        -- is made and reported (below).
+        local rv = tonumber(s.rv) or 0
+        local remake = type(s.recipe) == 'table' and #s.recipe > 0 and rv < RECIPE_V
+        local oldRecipe = remake and rv < 2
         if type(s.recipe) == 'table' and #s.recipe > 0 then
             if IsScreenFadedOut() or IsScreenFadingOut() then
                 lateReplay = true
-                pendingLive[veh] = true          -- Damage.liveCover lifts the fade under a black cover for it
+                -- Damage.liveCover lifts the fade under a black cover for it, for as long as its replay takes
+                pendingLive[veh] = Damage.replayMs(s.recipe) + REPLAY_GAP_MS
             else
-                replay(veh, s.recipe)
+                replay(veh, s.recipe, oldRecipe)
             end
         elseif type(s.dents) == 'table' and #s.dents > 0 then
             -- An older record (no recipe): steered by the reading, which needs the screen live.
             waitLive()
             fx(veh, 'dents', 'steered ' .. #s.dents)
-            restoreDents(veh, s.dents)
+            dentWork(restoreDents, veh, s.dents)
         end
         -- A restore comes out a little shallower than saved here and there: reported as read, the dents would
         -- fade away over a few garage visits. The saved ones are a floor until the car is repaired.
@@ -617,7 +671,7 @@ function Damage.apply(veh, props)
             end
             local before = DoesEntityExist(veh) and total() or 0
             local replayed = lateReplay and DoesEntityExist(veh)
-            if replayed then replay(veh, s.recipe) end
+            if replayed then replay(veh, s.recipe, oldRecipe) end
             -- With the screen live the reading shows whether the replay landed (it reads within about 0.6 s). Only
             -- logged: putting more on a car that read short (a top-up steered by the reading, then the recipe
             -- again) overshot, as the reading can lag and late hits pile up (a Premier 40 mm over its record on
@@ -655,7 +709,19 @@ function Damage.apply(veh, props)
             if NetworkGetEntityIsNetworked(veh) then
                 local now = Damage.read(veh)
                 sent[veh] = { sig = Damage.signature(veh, now), at = GetGameTimer() }
-                if type(s.recipe) == 'table' then recipeOf[veh] = { key = dentKey(now.dents), recipe = s.recipe } end
+                if type(s.recipe) == 'table' and not remake then
+                    recipeOf[veh] = { key = dentKey(now.dents), recipe = s.recipe }
+                elseif remake and mine[veh] then
+                    -- Reports wait for a live screen (the garage's fade-in comes after this).
+                    CreateThread(function()
+                        Wait(500)
+                        waitLive()
+                        while IsScreenFadingIn() do Wait(50) end
+                        if not DoesEntityExist(veh) then return end
+                        fx(veh, 'dents', 'old recipe: a new one reported')
+                        Damage.report(veh, true, s.dents)
+                    end)
+                end
             end
         end)
     end
@@ -934,7 +1000,9 @@ end
 Damage.signature = signature
 
 --- Send this car's damage now if it changed (force: even if it didn't).
-function Damage.report(veh, force)
+--- dents: report these instead of the car's reading (a recipe remade for a record's own dents, Damage.apply:
+--- the reading after a replay differs a little, and saving it drifted records, 2026-12-07).
+function Damage.report(veh, force, dents)
     if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return end
     -- Nothing reads true while the screen is faded (dents don't update): never report then.
     if IsScreenFadedOut() or IsScreenFadingOut() or IsScreenFadingIn() then return end
@@ -954,7 +1022,8 @@ function Damage.report(veh, force)
     local sig = signature(veh, s)
     local last = sent[veh]
     if not force and last and last.sig == sig then return end
-    sent[veh] = { sig = sig, at = GetGameTimer() }
+    sent[veh] = { sig = sig, at = GetGameTimer() }     -- the reading's: next reported when the car really changes
+    if dents then s.dents = dents end
     local p = lib.getVehicleProperties(veh)
     if not Damage.withRecipe(veh, s, p) then
         sent[veh] = nil     -- the screen stayed faded: next time
@@ -971,13 +1040,13 @@ function Damage.withRecipe(veh, s, props)
     local key = dentKey(s.dents)
     local known = recipeOf[veh]
     if known and known.key == key then
-        s.recipe = known.recipe
+        s.recipe, s.rv = known.recipe, RECIPE_V
         return true
     end
     local recipe = Damage.recipe(veh, s.dents, props)
     if not recipe then return false end
     recipeOf[veh] = { key = key, recipe = recipe }
-    s.recipe = recipe
+    s.recipe, s.rv = recipe, RECIPE_V
     return true
 end
 
@@ -1028,6 +1097,8 @@ exports('devDamage', function(cmd, net, snap)
     if cmd == 'fx' then return Damage.fxLog end
     if cmd == 'fxclear' then Damage.fxLog = {} return 'ok' end
     if cmd == 'skip' then Damage.skip = snap or {} return Damage.skip end
+    if cmd == 'tune' then for k, v in pairs(snap or {}) do TUNE[k] = v end return TUNE end
+    if cmd == 'traces' then local t = {} for _, v in pairs(Damage.traces) do t[#t + 1] = v end return t end
     -- net: a network id, or { ent = handle } for a local car
     local veh = type(net) == 'table' and net.ent or net and NetToVeh(net) or GetVehiclePedIsIn(PlayerPedId(), true)
     if veh == 0 or not DoesEntityExist(veh) then return { error = 'no car' } end
@@ -1041,6 +1112,38 @@ exports('devDamage', function(cmd, net, snap)
     if cmd == 'trace' then return Damage.traces[veh] end
     if cmd == 'replays' then return Damage.replays end
     if cmd == 'recipe' then return Damage.recipe(veh, snap) end
+    -- A recipe made for these dents (snap; default the car's own reading), replayed on a clean copy of the car 300 m
+    -- up and scored against them (mm): how well the recipe and its replay rebuild a car (2026-12-07).
+    if cmd == 'trial' then
+        local dents = snap or Damage.read(veh).dents
+        local t0 = GetGameTimer()
+        local recipe = Damage.recipe(veh, dents)
+        if not recipe then return { error = 'faded' } end
+        local made = GetGameTimer() - t0
+        local p = GetEntityCoords(PlayerPedId())
+        local c = CreateVehicle(GetEntityModel(veh), p.x + 8.0, p.y, p.z + Damage.COPY_UP, 0.0, false, false)
+        SetEntityVisible(c, false, false)
+        SetEntityCollision(c, false, false)
+        FreezeEntityPosition(c, true)
+        Damage.dress(c, lib.getVehicleProperties(veh))
+        waitMods(c)
+        Wait(ROUND_MS)
+        replay(c, recipe)
+        Wait(1000)
+        local n, abs, signed, worst, want, got = 0, 0, 0, 0, 0, 0
+        for _, d in ipairs(dents) do
+            local now = #GetVehicleDeformationAtPos(c, d[1] / 100, d[2] / 100, d[3] / 100) * 1000
+            local diff = now - d[4]
+            n, abs, signed = n + 1, abs + math.abs(diff), signed + diff
+            if math.abs(diff) > math.abs(worst) then worst = diff end
+            want, got = want + d[4], got + now
+        end
+        local rounds = recipe[#recipe] and recipe[#recipe][5] or 0
+        DeleteEntity(c)
+        return { points = n, mean = math.floor(abs / math.max(1, n)), bias = math.floor(signed / math.max(1, n)),
+            worst = math.floor(worst), want = math.floor(want), got = math.floor(got), hits = #recipe, rounds = rounds,
+            makeMs = made }
+    end
     if cmd == 'replay' then replay(veh, snap) return 'ok' end
     if cmd == 'scrapes' then Damage.restoreScrapes(veh, snap) return 'ok' end
     return { by = Entity(veh).state.pdDmgBy, id = Entity(veh).state.vehicleid, holes = holes[veh] and #holes[veh] or 0 }
