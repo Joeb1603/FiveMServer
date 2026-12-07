@@ -190,6 +190,17 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'drivein', cat = 'Vehicles', label = 'Driving into a garage (their cutscenes)', needs2p = true,
+        setup = { special = 'apartment', money = { bank = 500000 } },
+        steps = {
+            "Set me up asks for a property: the high-end towers (Eclipse Towers 1-4, 61, 83-85; 3 Alta St 5, 6; Del Perro Heights 7, 34, 62; Weazel Plaza 35-37; 4 Integrity Way 38, 39, 65; Richards Majestic 40, 41, 63; Tinsel Towers 42, 43, 64) and 1115 Blvd Del Perro (23) play Rockstar's real drive-in; every other garage plays their fake one.",
+            'Drive any street car (or one of yours) into the garage entrance. Real: the camera inside the garage, the garage door opens, your car (a copy, with its damage) drives in past it, the door shuts. Fake: the copy slides between two camera shots.',
+            'An APC with a roof part, a Caracara, Half-track, Insurgent Pick-Up Custom, Oppressor Mk II, Patriot Mil-Spec, Slamtruck, Ultralight Youga or Zhaba just fade out (theirs).',
+            'With a second player as a passenger: they see the same scene on their screen and arrive in the garage with you. Someone watching from the street sees the car fade out at the entrance.',
+            'A dented, shot car keeps its damage in the scene and in the garage. Dying mid-scene puts the car back where it was.',
+        },
+    },
+    {
         id = 'carjack', cat = 'Vehicles', label = "Story mode's jacks (gun and unarmed)",
         setup = { pedWeapons = { 'WEAPON_PISTOL', 'WEAPON_CARBINERIFLE' } },
         steps = {

@@ -131,8 +131,9 @@ function Prop.destroyCams()
     cams = {}
 end
 
---- SceneTool_ExecutePan: two cameras, interpolated over the pan's duration, with a hand shake.
-function Prop.pan(pan)
+--- SceneTool_ExecutePan: two cameras, interpolated over the pan's duration, with a hand shake (and a far clip
+--- on both when given: their drive-in's SET_CAM_FAR_CLIP(1000)).
+function Prop.pan(pan, farClip)
     Prop.destroyCams()
     local c0 = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
     local c1 = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
@@ -149,6 +150,10 @@ function Prop.pan(pan)
     SetCamFov(c1, fov(pan.ffov))
     ShakeCam(c0, 'HAND_SHAKE', (pan.fshake or 0) + 0.0)
     ShakeCam(c1, 'HAND_SHAKE', (pan.fshake or 0) + 0.0)
+    if farClip then
+        SetCamFarClip(c0, farClip + 0.0)
+        SetCamFarClip(c1, farClip + 0.0)
+    end
     if (pan.fduration or 0) > 0.1 then
         SetCamActiveWithInterp(c1, c0, math.floor(pan.fduration * 1000 + 0.5), 1, 1)
     else

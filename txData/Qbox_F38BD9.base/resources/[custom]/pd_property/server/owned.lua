@@ -283,6 +283,20 @@ function Owned.grant(src, property, variation)
 end
 exports('devGrant', function(src, property, variation) return Owned.grant(src, property, variation) end)
 
+--- Dev (tools/playtest/drivein_sweep.py): give back one property granted for a test, with nothing paid back; anyone
+--- inside is walked out and its cars go where a sale sends them.
+exports('devRevoke', function(src, property)
+    local citizenid = citizenidOf(src)
+    local slot = citizenid and Owned.slotOf(citizenid, tonumber(property))
+    if not slot then return false end
+    MySQL.query.await('DELETE FROM pd_property_owned WHERE citizenid = ? AND slot = ?', { citizenid, slot })
+    Owned.get(citizenid)[slot] = nil
+    if Instances then Instances.closeFor(citizenid, slot, 'sold') end
+    if Garage then Garage.sold(citizenid, slot) end
+    Owned.publish(src)
+    return true
+end)
+
 --- Dev: remove everything a character owns (cars stay in player_vehicles).
 function Owned.clear(src)
     local citizenid = citizenidOf(src)

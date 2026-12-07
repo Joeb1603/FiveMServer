@@ -1,0 +1,2154 @@
+{
+ "buildings": {
+  "1": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -2050436002,
+      "idoorhash": 178574020,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -778.3578,
+       "y": 313.5395,
+       "z": 86.1433
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 178574020,
+     "i": 0,
+     "model": -2050436002,
+     "pos": {
+      "x": -778.3578,
+      "y": 313.5395,
+      "z": 86.1433
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": 100848840,
+      "idoorhash": 550436632,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -776.1967,
+       "y": 313.5395,
+       "z": 86.1433
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 550436632,
+     "i": 1,
+     "model": 100848840,
+     "pos": {
+      "x": -776.1967,
+      "y": 313.5395,
+      "z": 86.1433
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1573772550,
+      "idoorhash": -284157029,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -796.0818,
+       "y": 313.7807,
+       "z": 86.6735
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": -284157029,
+     "i": 2,
+     "model": -1573772550,
+     "pos": {
+      "x": -796.0818,
+      "y": 313.7807,
+      "z": 86.6735
+     },
+     "rate": 0.4,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.65
+  },
+  "10": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_bh1_44_door_01r",
+      "idoorhash": -1941212943,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": 8.74,
+       "y": 81.31,
+       "z": 78.65
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1941212943,
+     "i": 0,
+     "model": "prop_bh1_44_door_01r",
+     "pos": {
+      "x": 8.74,
+      "y": 81.31,
+      "z": 78.65
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "11": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_sm1_11_doorl",
+      "idoorhash": 1536103730,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -510.42,
+       "y": 108.0,
+       "z": 64.02
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1536103730,
+     "i": 0,
+     "model": "prop_sm1_11_doorl",
+     "pos": {
+      "x": -510.42,
+      "y": 108.0,
+      "z": 64.02
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_sm1_11_doorr",
+      "idoorhash": 1774563743,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -512.84,
+       "y": 107.66,
+       "z": 64.02
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1774563743,
+     "i": 1,
+     "model": "prop_sm1_11_doorr",
+     "pos": {
+      "x": -512.84,
+      "y": 107.66,
+      "z": 64.02
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "12": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_ss1_05_mp_door",
+      "idoorhash": 1220297553,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -197.23,
+       "y": 85.16,
+       "z": 69.9
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1220297553,
+     "i": 0,
+     "model": "prop_ss1_05_mp_door",
+     "pos": {
+      "x": -197.23,
+      "y": 85.16,
+      "z": 69.9
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "13": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_ss1_08_mp_door_l",
+      "idoorhash": -1441279785,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -627.34,
+       "y": 170.87,
+       "z": 61.29
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1441279785,
+     "i": 0,
+     "model": "prop_ss1_08_mp_door_l",
+     "pos": {
+      "x": -627.34,
+      "y": 170.87,
+      "z": 61.29
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_ss1_08_mp_door_r",
+      "idoorhash": -1707069136,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -627.34,
+       "y": 168.53,
+       "z": 61.29
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1707069136,
+     "i": 1,
+     "model": "prop_ss1_08_mp_door_r",
+     "pos": {
+      "x": -627.34,
+      "y": 168.53,
+      "z": 61.29
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "14": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "vb_43_door_l_mp",
+      "idoorhash": 687420006,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -969.36,
+       "y": -1429.98,
+       "z": 7.97
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 687420006,
+     "i": 0,
+     "model": "vb_43_door_l_mp",
+     "pos": {
+      "x": -969.36,
+      "y": -1429.98,
+      "z": 7.97
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "vb_43_door_r_mp",
+      "idoorhash": 1664952045,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -968.6,
+       "y": -1432.04,
+       "z": 6.77
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1664952045,
+     "i": 1,
+     "model": "vb_43_door_r_mp",
+     "pos": {
+      "x": -968.6,
+      "y": -1432.04,
+      "z": 6.77
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "15": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_kt1_10_mpdoor_r",
+      "idoorhash": 261347017,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -830.05,
+       "y": -862.99,
+       "z": 21.09
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 261347017,
+     "i": 0,
+     "model": "prop_kt1_10_mpdoor_r",
+     "pos": {
+      "x": -830.05,
+      "y": -862.99,
+      "z": 21.09
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_kt1_10_mpdoor_l",
+      "idoorhash": 492925540,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -832.81,
+       "y": -862.99,
+       "z": 21.09
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 492925540,
+     "i": 1,
+     "model": "prop_kt1_10_mpdoor_l",
+     "pos": {
+      "x": -832.81,
+      "y": -862.99,
+      "z": 21.09
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "16": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_kt1_06_door_l",
+      "idoorhash": 1321208000,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -763.9,
+       "y": -755.08,
+       "z": 28.19
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1321208000,
+     "i": 0,
+     "model": "prop_kt1_06_door_l",
+     "pos": {
+      "x": -763.9,
+      "y": -755.08,
+      "z": 28.19
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_kt1_06_door_r",
+      "idoorhash": 317952232,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -763.9,
+       "y": -752.49,
+       "z": 28.19
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 317952232,
+     "i": 1,
+     "model": "prop_kt1_06_door_r",
+     "pos": {
+      "x": -763.9,
+      "y": -752.49,
+      "z": 28.19
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "17": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "p_cut_door_01",
+      "idoorhash": -311807419,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -40.19,
+       "y": -58.21,
+       "z": 64.21
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -311807419,
+     "i": 0,
+     "model": "p_cut_door_01",
+     "pos": {
+      "x": -40.19,
+      "y": -58.21,
+      "z": 64.21
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "18": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "p_cut_door_03",
+      "idoorhash": 256520254,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -200.29,
+       "y": 185.598,
+       "z": 80.6614
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 256520254,
+     "i": 0,
+     "model": "p_cut_door_03",
+     "pos": {
+      "x": -200.29,
+      "y": 185.598,
+      "z": 80.6614
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "19": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_kt1_10_mpdoor_l",
+      "idoorhash": -864556538,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -812.83,
+       "y": -979.01,
+       "z": 14.6
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -864556538,
+     "i": 0,
+     "model": "prop_kt1_10_mpdoor_l",
+     "pos": {
+      "x": -812.83,
+      "y": -979.01,
+      "z": 14.6
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_kt1_10_mpdoor_r",
+      "idoorhash": -557871471,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -811.25,
+       "y": -981.27,
+       "z": 14.61
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -557871471,
+     "i": 1,
+     "model": "prop_kt1_10_mpdoor_r",
+     "pos": {
+      "x": -811.25,
+      "y": -981.27,
+      "z": 14.61
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "2": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "hei_prop_dt1_20_mph_door_l",
+      "idoorhash": 2132965345,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -263.46,
+       "y": -970.52,
+       "z": 31.61
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 2132965345,
+     "i": 0,
+     "model": "hei_prop_dt1_20_mph_door_l",
+     "pos": {
+      "x": -263.46,
+      "y": -970.52,
+      "z": 31.61
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_PROP_DT1_20_MPH_DOOR_R",
+      "idoorhash": -1798298816,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -260.66,
+       "y": -969.21,
+       "z": 31.61
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1798298816,
+     "i": 1,
+     "model": "HEI_PROP_DT1_20_MPH_DOOR_R",
+     "pos": {
+      "x": -260.66,
+      "y": -969.21,
+      "z": 31.61
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "hei_prop_dt1_20_mp_gar2",
+      "idoorhash": -1490892827,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -282.55,
+       "y": -995.16,
+       "z": 24.67
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": -1490892827,
+     "i": 2,
+     "model": "hei_prop_dt1_20_mp_gar2",
+     "pos": {
+      "x": -282.55,
+      "y": -995.16,
+      "z": 24.67
+     },
+     "rate": 0.6,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.65
+  },
+  "20": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "kt1_11_mp_door",
+      "idoorhash": -27860332,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -661.87,
+       "y": -854.63,
+       "z": 24.69
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -27860332,
+     "i": 0,
+     "model": "kt1_11_mp_door",
+     "pos": {
+      "x": -661.87,
+      "y": -854.63,
+      "z": 24.69
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "21": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_sm_10_mp_door",
+      "idoorhash": -1074115687,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1533.554,
+       "y": -327.6279,
+       "z": 48.0796
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1074115687,
+     "i": 0,
+     "model": "prop_sm_10_mp_door",
+     "pos": {
+      "x": -1533.554,
+      "y": -327.6279,
+      "z": 48.0796
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "22": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_sm1_11_doorr",
+      "idoorhash": -893365717,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1565.58,
+       "y": -406.92,
+       "z": 42.61
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -893365717,
+     "i": 0,
+     "model": "prop_sm1_11_doorr",
+     "pos": {
+      "x": -1565.58,
+      "y": -406.92,
+      "z": 42.61
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_sm1_11_doorl",
+      "idoorhash": 829038453,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1564.01,
+       "y": -405.04,
+       "z": 42.61
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 829038453,
+     "i": 1,
+     "model": "prop_sm1_11_doorl",
+     "pos": {
+      "x": -1564.01,
+      "y": -405.04,
+      "z": 42.61
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "23": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "PROP_SM1_11_DOORR",
+      "idoorhash": -1662455027,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1605.0138,
+       "y": -431.9617,
+       "z": 40.6384
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1662455027,
+     "i": 0,
+     "model": "PROP_SM1_11_DOORR",
+     "pos": {
+      "x": -1605.0138,
+      "y": -431.9617,
+      "z": 40.6384
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "PROP_SM1_11_DOORL",
+      "idoorhash": 794662904,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1606.5881,
+       "y": -433.838,
+       "z": 40.6384
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 794662904,
+     "i": 1,
+     "model": "PROP_SM1_11_DOORL",
+     "pos": {
+      "x": -1606.5881,
+      "y": -433.838,
+      "z": 40.6384
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_sm1_11_garaged",
+      "idoorhash": -529401366,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1605.26,
+       "y": -447.18,
+       "z": 38.58
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": -529401366,
+     "i": 2,
+     "model": "prop_sm1_11_garaged",
+     "pos": {
+      "x": -1605.26,
+      "y": -447.18,
+      "z": 38.58
+     },
+     "rate": 0.6,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.65
+  },
+  "24": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "25": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "26": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "27": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "28": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "29": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "3": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_PROP_SM_14_MPH_DOOR_L",
+      "idoorhash": 1351975431,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1444.28,
+       "y": -545.01,
+       "z": 34.98
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1351975431,
+     "i": 0,
+     "model": "HEI_PROP_SM_14_MPH_DOOR_L",
+     "pos": {
+      "x": -1444.28,
+      "y": -545.01,
+      "z": 34.98
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_PROP_SM_14_MPH_DOOR_R",
+      "idoorhash": 875022484,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1442.3,
+       "y": -543.63,
+       "z": 34.98
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 875022484,
+     "i": 1,
+     "model": "HEI_PROP_SM_14_MPH_DOOR_R",
+     "pos": {
+      "x": -1442.3,
+      "y": -543.63,
+      "z": 34.98
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "hei_PROP_SM_14_MP_GAR2",
+      "idoorhash": 636365857,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1455.81,
+       "y": -503.98,
+       "z": 32.29
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": 636365857,
+     "i": 2,
+     "model": "hei_PROP_SM_14_MP_GAR2",
+     "pos": {
+      "x": -1455.81,
+      "y": -503.98,
+      "z": 32.29
+     },
+     "rate": 0.6,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.65
+  },
+  "30": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "31": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "32": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "33": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "34": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "35": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "36": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "37": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [
+    [
+     {
+      "x": 2494.2651,
+      "y": 1587.5674,
+      "z": 31.7398
+     },
+     0.02,
+     "PROP_FNCLINK_02GATE3",
+     true
+    ],
+    [
+     {
+      "x": 2484.0889,
+      "y": 1566.9988,
+      "z": 31.7453
+     },
+     0.02,
+     "PROP_FNCLINK_02GATE3",
+     true
+    ]
+   ],
+   "openAt": 0.0
+  },
+  "38": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "39": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "4": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_prop_bh1_09_mph_l",
+      "idoorhash": 1761529472,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -914.06,
+       "y": -453.65,
+       "z": 39.81
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1761529472,
+     "i": 0,
+     "model": "HEI_prop_bh1_09_mph_l",
+     "pos": {
+      "x": -914.06,
+      "y": -453.65,
+      "z": 39.81
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_prop_bh1_09_mph_r",
+      "idoorhash": -1765692923,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -912.91,
+       "y": -455.89,
+       "z": 39.81
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1765692923,
+     "i": 1,
+     "model": "HEI_prop_bh1_09_mph_r",
+     "pos": {
+      "x": -912.91,
+      "y": -455.89,
+      "z": 39.81
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_Prop_BH1_09_MP_Gar2",
+      "idoorhash": 1169950715,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -820.57,
+       "y": -436.81,
+       "z": 37.44
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": 1169950715,
+     "i": 2,
+     "model": "HEI_Prop_BH1_09_MP_Gar2",
+     "pos": {
+      "x": -820.57,
+      "y": -436.81,
+      "z": 37.44
+     },
+     "rate": 0.6,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.65
+  },
+  "40": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "41": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "42": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "43": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "44": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "45": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "46": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "47": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "48": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "49": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "5": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_DT1_03_MPH_DOOR_01",
+      "idoorhash": 212640661,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -47.84,
+       "y": -588.77,
+       "z": 38.36
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 212640661,
+     "i": 0,
+     "model": "HEI_DT1_03_MPH_DOOR_01",
+     "pos": {
+      "x": -47.84,
+      "y": -588.77,
+      "z": 38.36
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_Prop_Com_MP_Gar2",
+      "idoorhash": 1228577968,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -33.79,
+       "y": -621.62,
+       "z": 36.11
+      }
+     },
+     "distance": 15,
+     "garage": true,
+     "hash": 1228577968,
+     "i": 2,
+     "model": "HEI_Prop_Com_MP_Gar2",
+     "pos": {
+      "x": -33.79,
+      "y": -621.62,
+      "z": 36.11
+     },
+     "rate": 0.6,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.5
+  },
+  "50": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "51": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_Prop_sync_door_06",
+      "idoorhash": -871735612,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1605.0138,
+       "y": -431.9617,
+       "z": 40.6384
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -871735612,
+     "i": 0,
+     "model": "HEI_Prop_sync_door_06",
+     "pos": {
+      "x": -1605.0138,
+      "y": -431.9617,
+      "z": 40.6384
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "52": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "53": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "54": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "55": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "56": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "57": {
+   "closedAt": 1.0,
+   "doors": [],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "58": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -833759002,
+      "idoorhash": 1185285433,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -174.2531,
+       "y": 503.1949,
+       "z": 137.5228
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1185285433,
+     "i": 0,
+     "model": -833759002,
+     "pos": {
+      "x": -174.2531,
+      "y": 503.1949,
+      "z": 137.5228
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "59": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1516927114,
+      "idoorhash": 65790415,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": 345.579,
+       "y": 440.7786,
+       "z": 148.2533
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 65790415,
+     "i": 0,
+     "model": -1516927114,
+     "pos": {
+      "x": 345.579,
+      "y": 440.7786,
+      "z": 148.2533
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "6": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "hei_prop_bh1_08_hdoor",
+      "idoorhash": -1881686369,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -933.05,
+       "y": -382.239,
+       "z": 39.151
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": -1881686369,
+     "i": 0,
+     "model": "hei_prop_bh1_08_hdoor",
+     "pos": {
+      "x": -933.05,
+      "y": -382.239,
+      "z": 39.151
+     },
+     "rate": 0.6,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "hei_prop_bh1_08_hdoor",
+      "idoorhash": 2107710002,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -933.5,
+       "y": -382.239,
+       "z": 39.151
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": 2107710002,
+     "i": 1,
+     "model": "hei_prop_bh1_08_hdoor",
+     "pos": {
+      "x": -933.5,
+      "y": -382.239,
+      "z": 39.151
+     },
+     "rate": 0.6,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "HEI_prop_bh1_08_mp_gar2",
+      "idoorhash": 353159427,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -878.02,
+       "y": -359.46,
+       "z": 36.27
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": 353159427,
+     "i": 2,
+     "model": "HEI_prop_bh1_08_mp_gar2",
+     "pos": {
+      "x": -878.02,
+      "y": -359.46,
+      "z": 36.27
+     },
+     "rate": 0.6,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.65
+  },
+  "60": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1248765289,
+      "idoorhash": -43973152,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -754.114,
+       "y": 621.1347,
+       "z": 143.2394
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -43973152,
+     "i": 0,
+     "model": -1248765289,
+     "pos": {
+      "x": -754.114,
+      "y": 621.1347,
+      "z": 143.2394
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": 953540902,
+      "idoorhash": 184983851,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -753.5129,
+       "y": 619.3302,
+       "z": 143.23
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 184983851,
+     "i": 1,
+     "model": 953540902,
+     "pos": {
+      "x": -753.5129,
+      "y": 619.3302,
+      "z": 143.23
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "61": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1516927114,
+      "idoorhash": -2074973244,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -686.0629,
+       "y": 595.3705,
+       "z": 144.2043
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -2074973244,
+     "i": 0,
+     "model": -1516927114,
+     "pos": {
+      "x": -686.0629,
+      "y": 595.3705,
+      "z": 144.2043
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "62": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1278729253,
+      "idoorhash": 1263529887,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": 120.0174,
+       "y": 563.6835,
+       "z": 184.1492
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1263529887,
+     "i": 0,
+     "model": -1278729253,
+     "pos": {
+      "x": 120.0174,
+      "y": 563.6835,
+      "z": 184.1492
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "63": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -738253,
+      "idoorhash": -1164943215,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -559.1312,
+       "y": 663.2863,
+       "z": 145.6409
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1164943215,
+     "i": 0,
+     "model": -738253,
+     "pos": {
+      "x": -559.1312,
+      "y": 663.2863,
+      "z": 145.6409
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "64": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1278729253,
+      "idoorhash": -667609278,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -733.8267,
+       "y": 593.679,
+       "z": 142.6572
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -667609278,
+     "i": 0,
+     "model": -1278729253,
+     "pos": {
+      "x": -733.8267,
+      "y": 593.679,
+      "z": 142.6572
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "65": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1278729253,
+      "idoorhash": 2020345019,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -853.55,
+       "y": 694.739,
+       "z": 149.2
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 2020345019,
+     "i": 0,
+     "model": -1278729253,
+     "pos": {
+      "x": -853.55,
+      "y": 694.739,
+      "z": 149.2
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "66": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -738253,
+      "idoorhash": -1498231520,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -1294.8663,
+       "y": 453.9819,
+       "z": 97.805
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1498231520,
+     "i": 0,
+     "model": -738253,
+     "pos": {
+      "x": -1294.8663,
+      "y": 453.9819,
+      "z": 97.805
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "67": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -833759002,
+      "idoorhash": 2117670169,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": 374.6819,
+       "y": 428.2515,
+       "z": 145.7855
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 2117670169,
+     "i": 0,
+     "model": -833759002,
+     "pos": {
+      "x": 374.6819,
+      "y": 428.2515,
+      "z": 145.7855
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "7": {
+   "closedAt": 0.1,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -2050436002,
+      "idoorhash": -2067737867,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -615.8,
+       "y": 38.37,
+       "z": 44.04
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -2067737867,
+     "i": 0,
+     "model": -2050436002,
+     "pos": {
+      "x": -615.8,
+      "y": 38.37,
+      "z": 44.04
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": 100848840,
+      "idoorhash": -1697382629,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -613.64,
+       "y": 38.37,
+       "z": 44.04
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1697382629,
+     "i": 1,
+     "model": 100848840,
+     "pos": {
+      "x": -613.64,
+      "y": 38.37,
+      "z": 44.04
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": -1573772550,
+      "idoorhash": 690396094,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": -629.91,
+       "y": 56.57,
+       "z": 44.72
+      }
+     },
+     "distance": null,
+     "garage": true,
+     "hash": 690396094,
+     "i": 2,
+     "model": -1573772550,
+     "pos": {
+      "x": -629.91,
+      "y": 56.57,
+      "z": 44.72
+     },
+     "rate": 0.6,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.65
+  },
+  "8": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_bh1_44_door_01l",
+      "idoorhash": -152959479,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": 286.91,
+       "y": -159.22,
+       "z": 64.84
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -152959479,
+     "i": 0,
+     "model": "prop_bh1_44_door_01l",
+     "pos": {
+      "x": 286.91,
+      "y": -159.22,
+      "z": 64.84
+     },
+     "rate": null,
+     "state": 1
+    },
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_bh1_44_door_01r",
+      "idoorhash": 1621088651,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": 285.94,
+       "y": -161.88,
+       "z": 64.84
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": 1621088651,
+     "i": 1,
+     "model": "prop_bh1_44_door_01r",
+     "pos": {
+      "x": 285.94,
+      "y": -161.88,
+      "z": 64.84
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  },
+  "9": {
+   "closedAt": 1.0,
+   "doors": [
+    {
+     "detail": {
+      "busestatesystem": true,
+      "doormodel": "prop_bh1_44_door_01r",
+      "idoorhash": -1843748819,
+      "thedoordefaultstate": 1,
+      "vcoords": {
+       "x": 4.4,
+       "y": 37.32,
+       "z": 71.75
+      }
+     },
+     "distance": null,
+     "garage": false,
+     "hash": -1843748819,
+     "i": 0,
+     "model": "prop_bh1_44_door_01r",
+     "pos": {
+      "x": 4.4,
+      "y": 37.32,
+      "z": 71.75
+     },
+     "rate": null,
+     "state": 1
+    }
+   ],
+   "hides": [],
+   "openAt": 0.0
+  }
+ },
+ "faded": {
+  "apc": "roof",
+  "caracara": "always",
+  "halftrack": "always",
+  "insurgent3": "always",
+  "oppressor2": "always",
+  "patriot2": "always",
+  "slamtruck": "always",
+  "youga3": "always",
+  "zhaba": "always"
+ },
+ "kind": {
+  "1": "real",
+  "10": "fake",
+  "11": "fake",
+  "12": "fake",
+  "13": "fake",
+  "14": "fake",
+  "15": "fake",
+  "16": "fake",
+  "17": "fake",
+  "18": "fake",
+  "19": "fake",
+  "2": "real",
+  "20": "fake",
+  "21": "fake",
+  "22": "fake",
+  "23": "real",
+  "24": "fake",
+  "25": "fake",
+  "26": "fake",
+  "27": "fake",
+  "28": "fake",
+  "29": "fake",
+  "3": "real",
+  "30": "fake",
+  "31": "fake",
+  "32": "fake",
+  "33": "fake",
+  "34": "real",
+  "35": "real",
+  "36": "real",
+  "37": "real",
+  "38": "real",
+  "39": "real",
+  "4": "real",
+  "40": "real",
+  "41": "real",
+  "42": "real",
+  "43": "real",
+  "44": "fake",
+  "45": "fake",
+  "46": "fake",
+  "47": "fake",
+  "48": "fake",
+  "49": "fake",
+  "5": "real",
+  "50": "fake",
+  "51": "fake",
+  "52": "fake",
+  "53": "fake",
+  "54": "fake",
+  "55": "fake",
+  "56": "fake",
+  "57": "fake",
+  "58": "fake",
+  "59": "fake",
+  "6": "real",
+  "60": "fake",
+  "61": "real",
+  "62": "real",
+  "63": "real",
+  "64": "real",
+  "65": "real",
+  "66": "fake",
+  "67": "fake",
+  "68": "fake",
+  "69": "fake",
+  "7": "real",
+  "70": "fake",
+  "71": "fake",
+  "72": "fake",
+  "73": "fake",
+  "74": "fake",
+  "75": "fake",
+  "76": "fake",
+  "77": "fake",
+  "78": "fake",
+  "79": "fake",
+  "8": "fake",
+  "80": "fake",
+  "81": "fake",
+  "82": "fake",
+  "83": "real",
+  "84": "real",
+  "85": "real",
+  "9": "fake"
+ },
+ "real": {
+  "1": {
+   "occlusionOff": false
+  },
+  "2": {
+   "occlusionOff": false
+  },
+  "23": {
+   "occlusionOff": true
+  },
+  "3": {
+   "occlusionOff": false
+  },
+  "34": {
+   "occlusionOff": false
+  },
+  "35": {
+   "occlusionOff": false
+  },
+  "36": {
+   "occlusionOff": false
+  },
+  "37": {
+   "occlusionOff": false
+  },
+  "38": {
+   "occlusionOff": false
+  },
+  "39": {
+   "occlusionOff": false
+  },
+  "4": {
+   "occlusionOff": false
+  },
+  "40": {
+   "cover": {
+    "model": "prop_bh1_08_mp_gar",
+    "pos": {
+     "x": -878.027,
+     "y": -359.452,
+     "z": -36.249
+    },
+    "rot": {
+     "x": 0,
+     "y": 0,
+     "z": 26.88
+    }
+   },
+   "occlusionOff": false
+  },
+  "41": {
+   "cover": {
+    "model": "prop_bh1_08_mp_gar",
+    "pos": {
+     "x": -878.027,
+     "y": -359.452,
+     "z": -36.249
+    },
+    "rot": {
+     "x": 0,
+     "y": 0,
+     "z": 26.88
+    }
+   },
+   "occlusionOff": false
+  },
+  "42": {
+   "occlusionOff": false
+  },
+  "43": {
+   "occlusionOff": false
+  },
+  "5": {
+   "occlusionOff": false
+  },
+  "6": {
+   "occlusionOff": false
+  },
+  "61": {
+   "occlusionOff": false
+  },
+  "62": {
+   "occlusionOff": false
+  },
+  "63": {
+   "occlusionOff": false
+  },
+  "64": {
+   "occlusionOff": false
+  },
+  "65": {
+   "occlusionOff": false
+  },
+  "7": {
+   "occlusionOff": false
+  },
+  "83": {
+   "occlusionOff": false
+  },
+  "84": {
+   "occlusionOff": false
+  },
+  "85": {
+   "occlusionOff": false
+  }
+ },
+ "runner": {
+  "audioScene": "DLC_MPHEIST_DRIVE_INTO_GARAGE_SCENE",
+  "beat": 666,
+  "cloneDown": 20.0,
+  "coverCut": {
+   "pos": [
+    -878.027,
+    -359.452,
+    38.749
+   ],
+   "rot": [
+    0.0,
+    0.0,
+    26.88
+   ]
+  },
+  "driveSpeed": 5.0,
+  "drivingMode": 262144,
+  "facingRange": 30.0,
+  "fadeDelay": 250,
+  "nearA2": 16.0,
+  "nearA2Models": {
+   "vigilante": 24.0
+  },
+  "pedDown": 10.0,
+  "pedWait": 5000,
+  "revs": [
+   "Engine_Revs",
+   "DLC_HEISTS_GENERIC_SOUNDS"
+  ],
+  "skipLong": 10000,
+  "skipShort": 5000,
+  "straightLine": 100.0,
+  "styleReverse": 2,
+  "styleStraight": 0,
+  "targetRadius": 1.0,
+  "underMap": 10.0,
+  "underMapRange": 50.0
+ }
+}

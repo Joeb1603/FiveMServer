@@ -58,10 +58,17 @@ def main() -> None:
 
     properties = {k: v for k, v in rs["properties"].items() if int(k) in R.SOLD}
     fix_entries(properties)
+    # drivein.py: which drive-in each property plays (their scene 3, the fake one, a fade for some models), the
+    # extras around scene 3, every building's exterior doors, the scene runner's numbers.
+    drive_path = HERE / "rs_drivein.json"
+    drive_in = load("rs_drivein.json") if drive_path.exists() else {}
+    if not drive_in:
+        print("drive-in: no rs_drivein.json (python tools/property/drivein.py)")
     data = {
         "properties": properties,
         "tables": rs["tables"],
         "scenes": scenes,
+        "driveIn": drive_in,
         "rules": {"sold": R.SOLD, "aptSlots": R.APT_SLOTS, "bucketBase": R.BUCKET_BASE,
                   "bucketCount": R.BUCKET_COUNT},
         "labels": labels,

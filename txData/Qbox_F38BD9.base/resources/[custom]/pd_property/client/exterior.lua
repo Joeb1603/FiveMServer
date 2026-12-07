@@ -317,7 +317,10 @@ CreateThread(function()
             near = {}
             local pc = GetEntityCoords(PlayerPedId())
             for id, b in pairs(Prop.buildings) do
-                if #(pc - b.point) <= WORLD_POINT_RANGE then near[#near + 1] = id end
+                if #(pc - b.point) <= WORLD_POINT_RANGE then
+                    near[#near + 1] = id
+                    DriveIn.registerDoors(id)     -- their REGISTER_PROPERTY_DOORS as the exterior script starts
+                end
             end
         end
         if #near > 0 and Prop.me.stage == 'outside' and (Prop.me.buzzerCooldown or 0) < now

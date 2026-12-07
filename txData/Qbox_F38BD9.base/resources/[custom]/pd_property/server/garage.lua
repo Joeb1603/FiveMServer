@@ -315,7 +315,51 @@ end
 
 -- ---- driving in ---------------------------------------------------------------------------------------
 
-local pendingIn = {}    -- src -> { property, slot, display, vehicleId, net, props, model, at }
+-- A drive-in that didn't happen leaves the car faded and frozen 10 m under the street (FORCE_UNDERMAP_FOR_ENTRY,
+-- state pdDriveInFrom = where it was). Whichever game controls it puts it back; the driver's own restore isn't
+-- enough: a driver killed mid-scene lost control of it as they respawned and it stayed under (2026-12-07). So the
+-- server asks the car's owner game until the car has stayed back by its mark for 2 s (control can move to a
+-- passenger's game as it comes back, and that game's copy may still be under), then clears the mark.
+local function bringBack(net)
+    CreateThread(function()
+        local t, back = GetGameTimer() + 20000, 0
+        while GetGameTimer() < t do
+            local veh = NetworkGetEntityFromNetworkId(net)
+            if veh == 0 or not DoesEntityExist(veh) then return end
+            local from = Entity(veh).state.pdDriveInFrom
+            if not from then return end
+            if #(GetEntityCoords(veh) - vector3(from.x, from.y, from.z)) < 3.0 then
+                back = back + 1
+                if back >= 4 then
+                    Entity(veh).state:set('pdDriveInFrom', nil, true)
+                    return
+                end
+            else
+                back = 0
+                local owner = NetworkGetEntityOwner(veh)
+                if owner and owner > 0 then TriggerClientEvent('pd_property:client:restoreCar', owner, net) end
+            end
+            Wait(500)
+        end
+    end)
+end
+
+local pendingIn = {}    -- src -> { property, slot, display, vehicleId, net, props, model, at, citizenid, riders }
+
+--- The players in a car other than `src`: { { src, seat } }.
+local function playersIn(veh, src)
+    local out = {}
+    for seat = -1, 14 do
+        local ped = GetPedInVehicleSeat(veh, seat)
+        if ped ~= 0 then
+            for _, sid in ipairs(GetPlayers()) do
+                sid = tonumber(sid)
+                if sid ~= src and GetPlayerPed(sid) == ped then out[#out + 1] = { src = sid, seat = seat } end
+            end
+        end
+    end
+    return out
+end
 local VEHICLE_CLASS_CYCLE = 13
 
 --- Their MP_SAVE_VEHICLE_GET_EMPTY_DISPLAY_SLOT for one property: the first free car spot (bicycles: the
@@ -395,8 +439,12 @@ lib.callback.register('pd_property:driveIn', function(src, property, entrance, n
     end
     display = display or emptyDisplay(citizenid, slot, property, cycleOf(veh, class))
     if not display then return { ok = false, reason = 'FULL' } end
+    local riders = playersIn(veh, src)
     pendingIn[src] = { property = property, slot = slot, display = display, vehicleId = id, net = netId,
-                       props = type(props) == 'table' and props or {}, model = GetEntityModel(veh), at = GetGameTimer() }
+                       props = type(props) == 'table' and props or {}, model = GetEntityModel(veh), at = GetGameTimer(),
+                       citizenid = citizenid, riders = riders }
+    -- Every player in the car plays the drive-in on their own game too (theirs runs it per player in the car).
+    for _, r in ipairs(riders) do TriggerClientEvent('pd_property:client:driveInScene', r.src, property, entrance, netId) end
     return { ok = true, display = display }
 end)
 
@@ -437,23 +485,15 @@ function Garage.streetProps(veh, reported)
     return Garage.wear(veh, props, reported)
 end
 
---- The drive-in scene is over: save the car in its spot, take the car's players inside, sit the driver in it.
-lib.callback.register('pd_property:arriveByCar', function(src)
-    local p = pendingIn[src]
-    pendingIn[src] = nil
-    if not p or GetGameTimer() - p.at > 30000 then return { ok = false, reason = 'NOT_SAFE' } end
-    local citizenid = Owned.citizenidOf(src)
-    local entry = citizenid and Owned.get(citizenid)[p.slot]
-    if not entry or entry.property ~= p.property then return { ok = false, reason = 'NOT_OWNER' } end
-    local veh = NetworkGetEntityFromNetworkId(p.net)
-    if veh == 0 or not DoesEntityExist(veh) then return { ok = false, reason = 'NOT_SAFE' } end
+--- Save the car of a drive-in (`p`, pendingIn's entry) in its spot. Returns its player_vehicles id, or nil.
+local function storeDrivenIn(p, citizenid, veh)
     local props
     local id = p.vehicleId
     if id then
         -- One of ours: its record holds every part (pd_carmod writes what is bought into it), so only the
         -- wear is taken from the car; a client's report can't add parts or change the plate.
         local row = MySQL.single.await('SELECT mods FROM player_vehicles WHERE id = ? AND citizenid = ?', { id, citizenid })
-        if not row then return { ok = false, reason = 'NOT_SAFE' } end
+        if not row then return nil end
         local okDecode, saved = pcall(json.decode, row.mods or '{}')
         props = Garage.wear(veh, okDecode and type(saved) == 'table' and saved or {}, p.props)
         Damage.drop(id)
@@ -469,22 +509,42 @@ lib.callback.register('pd_property:arriveByCar', function(src)
             okCreate, created = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
                 { model = name, citizenid = citizenid, garage = 'pd_property', props = props })
         end
-        if not okCreate or not created then return { ok = false, reason = 'NOT_SAFE' } end
+        if not okCreate or not created then return nil end
         id = created
         MySQL.query.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { id })
     end
     MySQL.query.await([[INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags) VALUES (?, ?, ?, 0)
         ON DUPLICATE KEY UPDATE display = VALUES(display), flags = flags & ~?]], { id, citizenid, p.display, Garage.FLAG_OUT })
     PV.stored(citizenid, id)
+    return id
+end
+
+--- The drive-in scene is over: save the car in its spot, take the car's players inside, sit the driver in it.
+lib.callback.register('pd_property:arriveByCar', function(src)
+    local p = pendingIn[src]
+    pendingIn[src] = nil
+    local function refuse(reason)
+        if p then for _, r in ipairs(p.riders or {}) do TriggerClientEvent('pd_property:client:driveInAbort', r.src) end end
+        if p then bringBack(p.net) end
+        return { ok = false, reason = reason }
+    end
+    -- Their real scene can take 5 s of streaming, then 5 + 10 + 10 s of door and driving at most.
+    if not p or GetGameTimer() - p.at > 45000 then return refuse('NOT_SAFE') end
+    local citizenid = Owned.citizenidOf(src)
+    local entry = citizenid and Owned.get(citizenid)[p.slot]
+    if not entry or entry.property ~= p.property then return refuse('NOT_OWNER') end
+    local veh = NetworkGetEntityFromNetworkId(p.net)
+    if veh == 0 or not DoesEntityExist(veh) or GetPedInVehicleSeat(veh, -1) ~= GetPlayerPed(src) then return refuse('NOT_SAFE') end
+    local id = storeDrivenIn(p, citizenid, veh)
+    if not id then return refuse('NOT_SAFE') end
     -- Whoever is in it goes in with the car.
-    local riders = {}
-    for seat = -1, 14 do
-        local ped = GetPedInVehicleSeat(veh, seat)
-        if ped ~= 0 then
-            for _, sid in ipairs(GetPlayers()) do
-                if GetPlayerPed(tonumber(sid)) == ped then riders[#riders + 1] = { src = tonumber(sid), seat = seat } end
-            end
-        end
+    local riders = playersIn(veh, src)
+    table.insert(riders, 1, { src = src, seat = -1 })
+    -- A player who was in the car at the start and got out meanwhile won't come in: their scene stops.
+    for _, r in ipairs(p.riders or {}) do
+        local still = false
+        for _, now in ipairs(riders) do if now.src == r.src then still = true end end
+        if not still then TriggerClientEvent('pd_property:client:driveInAbort', r.src) end
     end
     DeleteEntity(veh)
     local inst = Instances.open(citizenid, p.slot, p.property, entry.variation)
@@ -511,4 +571,51 @@ lib.callback.register('pd_property:arriveByCar', function(src)
     return { ok = true, key = inst.key, net = net, at = at, seat = -1 }
 end)
 
-AddEventHandler('playerDropped', function() pendingIn[source] = nil end)
+-- The driver's scene asks its garage door open or shut: the players near the building in the street see it move
+-- (their door system is networked; FiveM's isn't). Only from a driver in a drive-in, for that property's building.
+RegisterNetEvent('pd_property:server:garageDoor', function(building, open)
+    local src = source
+    local p = pendingIn[src]
+    if not p or type(building) ~= 'number' or Prop.building(p.property) ~= building then return end
+    local skip = { [src] = true }
+    for _, r in ipairs(p.riders or {}) do skip[r.src] = true end
+    local at = GetEntityCoords(GetPlayerPed(src))
+    local bucket = GetPlayerRoutingBucket(src)
+    for _, sid in ipairs(GetPlayers()) do
+        sid = tonumber(sid)
+        if not skip[sid] and GetPlayerRoutingBucket(sid) == bucket and #(GetEntityCoords(GetPlayerPed(sid)) - at) < 250.0 then
+            TriggerClientEvent('pd_property:client:garageDoor', sid, building, open == true)
+        end
+    end
+end)
+
+-- The driver's game gave up the drive-in (they died mid-scene, or the scene couldn't start): the passengers' scenes stop.
+RegisterNetEvent('pd_property:server:driveInAbort', function()
+    local src = source
+    local p = pendingIn[src]
+    pendingIn[src] = nil
+    if p then
+        for _, r in ipairs(p.riders or {}) do TriggerClientEvent('pd_property:client:driveInAbort', r.src) end
+        bringBack(p.net)
+    end
+end)
+
+-- The driver left the game mid-scene: the car (faded out under the map by then) is saved in the garage it was going
+-- into, as if it had arrived, and the passengers are put back at the entrance.
+AddEventHandler('playerDropped', function()
+    local src = source
+    local p = pendingIn[src]
+    pendingIn[src] = nil
+    if not p then return end
+    for _, r in ipairs(p.riders or {}) do TriggerClientEvent('pd_property:client:driveInAbort', r.src) end
+    local veh = NetworkGetEntityFromNetworkId(p.net)
+    if veh == 0 or not DoesEntityExist(veh) or not p.citizenid then return end
+    CreateThread(function()
+        if storeDrivenIn(p, p.citizenid, veh) and DoesEntityExist(veh) then
+            -- Passengers out first (their games warp them to the entrance), then the car goes.
+            local t = GetGameTimer() + 3000
+            while #playersIn(veh, nil) > 0 and GetGameTimer() < t do Wait(100) end
+            DeleteEntity(veh)
+        end
+    end)
+end)

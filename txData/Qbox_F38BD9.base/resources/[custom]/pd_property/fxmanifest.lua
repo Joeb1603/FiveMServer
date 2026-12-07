@@ -52,6 +52,7 @@ client_scripts {
     'client/block.lua',
     'client/damage.lua',
     'client/garage.lua',
+    'client/drivein.lua',
     'client/purchase.lua',
     'client/webcar.lua',
     'client/sell.lua',
