@@ -589,6 +589,16 @@ function openMain(index)
         'When on, you put a helmet on when you get on a motorbike.', Helmet.set)
     toggle('Safe Tattoos', SafeTattoos.enabled(),
         'When on, a new tattoo takes off the ones it overlaps (as GTA does). When off, tattoos can overlap.', SafeTattoos.set)
+    -- ours: which jack F does with a gun out (pd_core client/carjack.lua), select or left / right flips it
+    if GetResourceState('pd_core') == 'started' then
+        local story = exports.pd_core:hijackStyle() == 'story'
+        rows[#rows + 1] = { text = 'Hijack Style', right = story and 'Story Mode' or 'GTA Online',
+            desc = story and 'Story Mode: with a gun out you open the door, point it at the driver and pull them out.'
+                or 'GTA Online: you pull the driver out by hand, gun or not.' }
+        local i = #rows
+        actions[i] = function() exports.pd_core:hijackStyle(story and 'online' or 'story') openMain(i) end
+        toggles[i] = true
+    end
     rows[#rows + 1] = { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
         enabled = canKill(), desc = 'Suicide' }
     actions[#actions + 1] = function() if canKill() then CreateThread(killYourself) end end

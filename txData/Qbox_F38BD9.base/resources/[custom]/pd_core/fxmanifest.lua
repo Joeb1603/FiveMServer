@@ -38,6 +38,7 @@ client_scripts {
     'client/killfx.lua',
     'client/gta.lua',
     'client/police.lua',
+    'client/carjack.lua',
     'client/testmenu.lua',
     'client/testdamage.lua',
 }

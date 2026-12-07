@@ -4,7 +4,7 @@
 -- (CTaskEnterVehicle, 160) and pull the driver out. The driver is a script ped (mission population), which fights
 -- back; only a random ped flees an armed jacker (ForceFleeAfterJack, TaskExitVehicle.cpp), so for the real thing
 -- SetPedAsNoLongerNeeded(CARJACK_ENTS[2]) and TaskVehicleTempAction(driver, car, 6, 20000) first (population 5,
--- random ambient). OFF=true removes them (a separate call: `OFF=true return true`, then this file).
+-- random ambient). AT = vec4(...) puts them elsewhere. OFF=true removes them (a separate call: `OFF=true return true`, then this file).
 if OFF then
     OFF = nil
     for _, e in ipairs(CARJACK_ENTS or {}) do
@@ -21,6 +21,7 @@ for _, m in ipairs({ car, driverModel }) do
 end
 local ped = PlayerPedId()
 local x, y, z, h = 404.0, -980.0, 29.3, 0.0
+if AT then x, y, z, h = AT.x, AT.y, AT.z, AT.w AT = nil end
 SetEntityCoords(ped, x - 3.0, y, z, false, false, false, false)
 Wait(1000)
 local veh = CreateVehicle(car, x, y, z, h, true, false)

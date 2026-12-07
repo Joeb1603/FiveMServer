@@ -190,6 +190,17 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'carjack', cat = 'Vehicles', label = "Story mode's gunpoint jack",
+        setup = { pedWeapons = { 'WEAPON_PISTOL', 'WEAPON_CARBINERIFLE' } },
+        steps = {
+            'M > Hijack Style: Story Mode (the default) or GTA Online.',
+            'Story Mode: with a pistol or a rifle out, walk up to a stopped car with a driver (traffic at a red light) on its driver side and press F.',
+            'You walk to the door, pull it open, point the gun at the driver, drag them out and get in; the door shuts. Sedans, sports cars and vans each have their own clips; a car none fits gets GTA\'s own jack.',
+            'The driver runs off (a cop fights). A star only if police are within 25 m or it was a cop\'s car.',
+            'GTA Online style, or unarmed, or from the passenger side: GTA\'s own jack (the driver pulled out by hand).',
+        },
+    },
+    {
         id = 'vehdamage', cat = 'Vehicles', label = 'Vehicle damage that persists',
         steps = {
             'Own a property with a garage (Property > Apartment or garage) and drive a car of yours (or any street car) out.',
