@@ -135,7 +135,7 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 
 Joe: copy GTA Online exactly; nothing gets left out without his OK. From the docs' "left out" / "still to do" / "not done" lines:
 
-**Left out of the drive-in (2026-12-07; none applies here):** the heist-only parts of their scene 3 (the `Heist_Veh_ID` crate checks, the Granger's speech), the office garage's audio scene, their older entry branch without `bUseNewEntryAnims`.
+**Left out of the drive-in (2026-12-07; none applies here; Joe OK'd leaving them out the same day):** the heist-only parts of their scene 3 (the `Heist_Veh_ID` crate checks, the Granger's speech), the office garage's audio scene, their older entry branch without `bUseNewEntryAnims`.
 
 **Not built yet (Rockstar has it, it could be built here):**
 - Property: scene 2, on foot into the garage from the street (a fade); the drive-out's clone; walking out of the 10-car garage's lift when coming in from the street; the garage's big door walks you out as you step in (ours: Press E); the apartment entrance walks you in (ours: Press E, Joe now wants theirs, see section 3); the buzzer answered from inside and guests; exterior model hides; custom apartment style IPLs; the replace-vehicle menu when the garage is full; getting on a bicycle from its bracket; their per-model vehicle table; the text messages after a purchase or a claim (the phone keeps no texts); the Mechanic's and Mors Mutual's cooldowns and their spawn search; the impound's "your vehicle was destroyed" calls; the TV's CCTV / spectate channels and the radio; the shower's singing meter and the bathroom door lock.
