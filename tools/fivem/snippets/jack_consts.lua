@@ -1,6 +1,6 @@
--- Client: the numbers pd_core's gunpoint jack (client/carjack.lua) fits clips with. For each pistol and rifle jack
--- family (std, low, van) and the layouts' open-door clips: a stand-in ped plays the clip in a scene at a known origin
--- with no rotation; prints the jacker's pelvis at phase 1 and the driver's pelvis at phase 0 (scene space, metres),
+-- Client: the numbers pd_core's story jacks (client/carjack.lua) fit clips with. For each jack family (pistol, rifle
+-- and each story character's unarmed set; std, low, van, truck) and the layouts' open-door clips: a stand-in ped
+-- plays the clip in a scene at a known origin with no rotation; prints the jacker's pelvis at phase 1 and the driver's pelvis at phase 0 (scene space, metres),
 -- and the jacker's root position and heading at phase 0 (where to walk to). Slow: a thread, results in JACKCONSTS.
 local SETS = {
     { 'veh@jacking@1h', 'std', 'std_perp_ds', 'std_victim_ds' },
@@ -9,6 +9,17 @@ local SETS = {
     { 'veh@jacking@2h', 'std', 'std_perp_ds_a', 'std_victim_ds_a' },
     { 'veh@jacking@2h', 'low', 'low_perp_ds_a', 'low_victim_ds_a' },
     { 'veh@jacking@2h', 'van', 'van_perp_ds_a', 'van_victim_ds_a' },
+    { 'veh@jacking@1h', 'truck', 'truck_perp_ds_a', 'truck_victim_ds_a' },
+    { 'veh@jacking@2h', 'truck', 'truck_perp_ds_a', 'truck_victim_ds_a' },
+    { 'veh@jacking@0h@p_m_zero@', 'std', 'std_perp_ds', 'std_victim_ds' },
+    { 'veh@jacking@0h@p_m_zero@', 'low', 'low_perp_ds_a', 'low_victim_ds_a' },
+    { 'veh@jacking@0h@p_m_zero@', 'van', 'van_perp_ds_a', 'van_victim_ds_a' },
+    { 'veh@jacking@0h@p_m_one@', 'std', 'std_perp_ds', 'std_victim_ds' },
+    { 'veh@jacking@0h@p_m_one@', 'low', 'low_perp_ds_a', 'low_victim_ds_a' },
+    { 'veh@jacking@0h@p_m_one@', 'van', 'van_perp_ds_a', 'van_victim_ds_a' },
+    { 'veh@jacking@0h@p_m_two@', 'std', 'std_perp_ds', 'std_victim_ds' },
+    { 'veh@jacking@0h@p_m_two@', 'low', 'low_perp_ds_a', 'low_victim_ds_a' },
+    { 'veh@jacking@0h@p_m_two@', 'van', 'van_perp_ds_a', 'van_victim_ds_a' },
     { 'veh@std@ds@enter_exit', 'std', 'd_open_out' },
     { 'veh@low@front_ds@enter_exit', 'low', 'd_open_out' },
     { 'veh@van@ds@enter_exit', 'van', 'd_open_out' },

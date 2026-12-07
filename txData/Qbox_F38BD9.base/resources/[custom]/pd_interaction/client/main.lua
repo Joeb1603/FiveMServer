@@ -578,7 +578,7 @@ function openMain(index)
         end
     end
     -- ours: switches, select or left / right flips them (client/helmet.lua, tattoo.lua)
-    local toggles = {}
+    local toggles, cycles = {}, {}
     local function toggle(text, on, desc, set)
         rows[#rows + 1] = { text = text, right = on and 'On' or 'Off', desc = desc }
         local i = #rows
@@ -598,6 +598,21 @@ function openMain(index)
         local i = #rows
         actions[i] = function() exports.pd_core:hijackStyle(story and 'online' or 'story') openMain(i) end
         toggles[i] = true
+        -- the jack F does with no gun: a story character's, or Online's; left / right steps through them
+        local order = { 'franklin', 'michael', 'trevor', 'online' }
+        local names = { franklin = 'Franklin', michael = 'Michael', trevor = 'Trevor', online = 'GTA Online' }
+        local cur = exports.pd_core:unarmedJack()
+        local at = 1
+        for k, v in ipairs(order) do if v == cur then at = k end end
+        rows[#rows + 1] = { text = 'Unarmed Hijack', right = names[cur],
+            desc = cur == 'online' and 'GTA Online: you pull the driver out by hand.'
+                or ("Story Mode: %s's own jack when you have no gun out."):format(names[cur]) }
+        local u = #rows
+        cycles[u] = function(step)
+            exports.pd_core:unarmedJack(order[(at - 1 + step) % #order + 1])
+            openMain(u)
+        end
+        actions[u] = function() cycles[u](1) end
     end
     rows[#rows + 1] = { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
         enabled = canKill(), desc = 'Suicide' }
@@ -605,7 +620,9 @@ function openMain(index)
     Menu.open('main', GetPlayerName(PlayerId()), rows, {
         select = function(i) if actions[i] then actions[i]() end end,
         back = function() Menu.close() end,
-        lr = function(i) if toggles[i] then actions[i]() end end,
+        lr = function(i, step)
+            if toggles[i] then actions[i]() elseif cycles[i] then cycles[i](step) end
+        end,
     }, index)
 end
 

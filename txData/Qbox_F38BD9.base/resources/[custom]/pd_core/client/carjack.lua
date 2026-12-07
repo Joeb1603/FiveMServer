@@ -24,6 +24,20 @@
 -- FEMALE and the driver's GENERIC_FRIGHTENED_HIGH, answered by JACKED_GENERIC); a random driver jacked by an armed
 -- player runs (ForceFleeAfterJack, TaskExitVehicle.cpp), a cop fights.
 --
+-- Unarmed (Joe, 2026-12-07: "implement the jack styles without a gun from story and make them configurable"): story
+-- mode's own unarmed jacks, one set per character (veh@jacking@0h@p_m_zero@ Michael, p_m_one@ Franklin, p_m_two@
+-- Trevor), which the engine takes from the entry point's clip set map (CF_JackingAnims, by player index:
+-- GetCustomPlayerJackingClipSet, GetAlternateClipInfoForPed). The Interaction Menu's "Unarmed Hijack" picks one of
+-- them or GTA Online (the engine's own; exports.pd_core:unarmedJack()). These clips start with the door already
+-- open (the engine's State_OpenDoor runs first): the layout's d_open_out plays at the entry point, the door
+-- following it, then the jack in a scene at the entry point turned with the car (not -90: measured).
+-- Where each set is used: not in the C++ or the scripts (the only truck reference in the C++ is
+-- clipset@veh@truck@ds@enter_exit, in a be-jacked fix-up in TaskExitVehicle.cpp): the armed sets are the entry
+-- points' jacking variations (CEntryAnimVariations::m_JackingAnims, conditional clip sets chosen by
+-- CVehicleClipRequestHelper::ChooseVariationClipSetFromEntryIndex, TaskHelpers.cpp) and the characters' sets their
+-- clip set maps, both in the game's vehiclelayouts.meta, which the source drop doesn't have. So the family (std,
+-- low, van, truck) is chosen by fit here; truck fits semi and tall cabs (Phantom, Mixer, Towtruck, Packer).
+--
 -- Multiplayer: both scenes are networked synchronised scenes, so other players see it; this client takes network
 -- control of the driver and the car first and leaves the jack to the engine if it can't. A driver who is a player
 -- is always the engine's.
@@ -41,6 +55,19 @@ exports('hijackStyle', function(set)
     return style
 end)
 
+local UNARMED_KVP = 'pd_hijack_unarmed'
+local UNARMED = { online = true, michael = true, franklin = true, trevor = true }
+local unarmed = GetResourceKvpString(UNARMED_KVP)
+if not UNARMED[unarmed] then unarmed = 'franklin' end
+
+exports('unarmedJack', function(set)
+    if set ~= nil and UNARMED[set] then
+        unarmed = set
+        SetResourceKvp(UNARMED_KVP, set)
+    end
+    return unarmed
+end)
+
 local INPUT_ENTER = 23
 local CRIME_STEAL_CAR = 8
 local DETECTION_RANGE = 25.0   -- CrimeInformation.psc's m_ImmediateDetectionRange default
@@ -48,23 +75,43 @@ local REACH = 6.0            -- metres from the driver door's entry point the pl
 local FIT_MAX = 0.5          -- the worst jacker end (metres from the seated driver) a clip family may have
 local WALK_TIMEOUT = 5000
 
--- The jacker's pelvis at the clip's end, in the scene's space (x towards the car's rear, y into the car, z up),
--- and the clip names. jack_consts.lua.
+-- The jacker's pelvis at the clip's end, in the scene's space, and the clip names (jack_consts.lua). turn: the
+-- jacker's scene against the car's heading (-90: facing the car, x towards its rear, y into it; 0: turned with
+-- the car). opensDoor: the clip pulls the door open itself (the armed ones); else d_open_out plays first.
+local function unarmedSet(dict, fins)
+    return {
+        dict = dict, turn = 0.0, opensDoor = false,
+        std = { perp = 'std_perp_ds', victim = 'std_victim_ds', fin = fins[1] },
+        low = { perp = 'low_perp_ds_a', victim = 'low_victim_ds_a', fin = fins[2] },
+        van = { perp = 'van_perp_ds_a', victim = 'van_victim_ds_a', fin = fins[3] },
+    }
+end
 local FAMILIES = {
     ['1h'] = {
-        dict = 'veh@jacking@1h',
+        dict = 'veh@jacking@1h', turn = -90.0, opensDoor = true,
         std = { perp = 'std_perp_ds', victim = 'std_victim_ds', fin = vec3(-0.447, 0.844, -0.455) },
         low = { perp = 'low_perp_ds_a', victim = 'low_victim_ds_a', fin = vec3(-0.765, 0.986, -0.547) },
         van = { perp = 'van_perp_ds_a', victim = 'van_victim_ds_a', fin = vec3(-0.398, 1.246, -0.015) },
+        truck = { perp = 'truck_perp_ds_a', victim = 'truck_victim_ds_a', fin = vec3(-0.334, 1.385, 0.968) },
     },
     ['2h'] = {
-        dict = 'veh@jacking@2h',
+        dict = 'veh@jacking@2h', turn = -90.0, opensDoor = true,
         std = { perp = 'std_perp_ds_a', victim = 'std_victim_ds_a', fin = vec3(-0.450, 0.844, -0.455) },
         low = { perp = 'low_perp_ds_a', victim = 'low_victim_ds_a', fin = vec3(-0.736, 1.018, -0.551) },
         van = { perp = 'van_perp_ds_a', victim = 'van_victim_ds_a', fin = vec3(-0.398, 1.246, -0.015) },
+        truck = { perp = 'truck_perp_ds_a', victim = 'truck_victim_ds_a', fin = vec3(-0.333, 1.385, 0.968) },
     },
+    michael = unarmedSet('veh@jacking@0h@p_m_zero@',
+        { vec3(0.846, 0.523, -0.452), vec3(0.986, 0.765, -0.551), vec3(1.246, 0.398, -0.014) }),
+    franklin = unarmedSet('veh@jacking@0h@p_m_one@',
+        { vec3(0.846, 0.525, -0.452), vec3(0.985, 0.765, -0.552), vec3(1.208, 0.504, -0.014) }),
+    trevor = unarmedSet('veh@jacking@0h@p_m_two@',
+        { vec3(0.844, 0.525, -0.452), vec3(0.985, 0.765, -0.552), vec3(1.246, 0.398, -0.014) }),
 }
-local CLOSE_DICT = { std = 'veh@std@ds@enter_exit', low = 'veh@low@front_ds@enter_exit', van = 'veh@van@ds@enter_exit' }
+local FAMILY_ORDER = { 'std', 'low', 'van', 'truck' }
+-- each layout's enter / exit clips (d_open_out, d_close_in)
+local DOOR_DICT = { std = 'veh@std@ds@enter_exit', low = 'veh@low@front_ds@enter_exit', van = 'veh@van@ds@enter_exit',
+    truck = 'veh@truck@ds@enter_exit' }
 
 -- Synced scene playback flags (commands_task.sch)
 local SS_DONT_INTERRUPT = 4
@@ -84,10 +131,14 @@ local LAW_TYPES = { [6] = true, [27] = true, [29] = true }
 local busy = false
 local last = nil   -- what the last jack did (dev export)
 
---- '1h', '2h' or nil (not a gun this jack is for).
+--- Which set this jack plays for what the player holds: '1h', '2h', a character's unarmed set, or nil (the engine's:
+--- the GTA Online styles, melee, thrown and heavy weapons).
 local function grip(ped)
     local w = GetSelectedPedWeapon(ped)
-    if w == 0 or w == joaat('WEAPON_UNARMED') then return nil end
+    if w == 0 or w == joaat('WEAPON_UNARMED') then
+        return unarmed ~= 'online' and unarmed or nil
+    end
+    if style ~= 'story' then return nil end
     local g = GetWeapontypeGroup(w)
     if g == GROUP_PISTOL or ONE_HANDED[w] then return '1h' end
     if TWO_HANDED_GROUPS[g] then return '2h' end
@@ -108,13 +159,15 @@ local function fit(veh, driver, set)
     local pw = GetPedBoneCoords(driver, 11816, 0.0, 0.0, 0.0)
     local pelvis = GetOffsetFromEntityGivenWorldCoords(veh, pw.x, pw.y, pw.z)
     local best, bestErr
-    for _, name in ipairs({ 'std', 'low', 'van' }) do
-        local f = set[name].fin
-        -- scene space to car space: the scene is turned -90 degrees from the car, so scene x is the car's -y and
-        -- scene y the car's +x
-        local fin = eL + vec3(f.y, -f.x, f.z)
-        local err = #(fin - pelvis)
-        if not bestErr or err < bestErr then best, bestErr = name, err end
+    for _, name in ipairs(FAMILY_ORDER) do
+        local f = set[name] and set[name].fin
+        if f then
+            -- scene space to car space: a scene turned -90 degrees from the car has its x along the car's -y and its y
+            -- along the car's +x; one turned with the car is the car's own
+            local fin = set.turn == 0.0 and eL + f or eL + vec3(f.y, -f.x, f.z)
+            local err = #(fin - pelvis)
+            if not bestErr or err < bestErr then best, bestErr = name, err end
+        end
     end
     return best, bestErr
 end
@@ -230,8 +283,8 @@ local function jack(ped, veh, g)
     local set = FAMILIES[g]
     local fam, err = fit(veh, driver, set)
     last.family, last.err, last.grip = fam, err, g
-    step(('fit %s %.2f'):format(fam, err))
-    if err > FIT_MAX or not loadDict(set.dict) then
+    step(('fit %s %.2f'):format(tostring(fam), err or -1))
+    if not fam or err > FIT_MAX or not loadDict(set.dict) or not loadDict(DOOR_DICT[fam]) then
         step('engine (fit)')
         engineJack(ped, veh)
         busy = false
@@ -263,10 +316,16 @@ local function jack(ped, veh, g)
         end
         Wait(0)
         SetPedCurrentWeaponVisible(ped, true, true, true, true)
-        if IsEntityDead(ped) or IsEntityDead(driver) or GetPedInVehicleSeat(veh, -1) ~= driver
-            or GetEntitySpeed(veh) > 2.0 or IsControlJustPressed(0, 32) or IsControlJustPressed(0, 33) then
+        if IsEntityDead(ped) or IsControlJustPressed(0, 32) or IsControlJustPressed(0, 33) then
             step('walk abandoned')
             ClearPedTasks(ped)
+            busy = false
+            return
+        end
+        -- the car pulled away or its driver changed: the engine's own jack (it chases a moving car)
+        if IsEntityDead(driver) or GetPedInVehicleSeat(veh, -1) ~= driver or GetEntitySpeed(veh) > 2.0 then
+            step('engine (car moved)')
+            engineJack(ped, veh)
             busy = false
             return
         end
@@ -289,10 +348,39 @@ local function jack(ped, veh, g)
     local seat = GetWorldPositionOfEntityBone(veh, GetEntityBoneIndexByName(veh, 'seat_dside_f'))
     entry = GetEntryPositionOfDoor(veh, 0)
     local clips = set[fam]
+    local ratio, spoke = 0.0, false
+    if not set.opensDoor then
+        -- the engine's State_OpenDoor before an unarmed jack: the layout's d_open_out at the entry point, facing the
+        -- car; the handle is pulled over its middle (no Door tags reach a script), and the jacking speech starts
+        local ds = NetworkCreateSynchronisedScene(entry.x, entry.y, entry.z, rot.x, rot.y, rot.z - 90.0, 2, true, false,
+            1.0, 0.0, 1.0)
+        NetworkAddPedToSynchronisedScene(ped, ds, DOOR_DICT[fam], 'd_open_out', 8.0, -8.0,
+            SS_DONT_INTERRUPT | SS_ABORT_ON_DEATH, 0, 1000.0, 0)
+        NetworkStartSynchronisedScene(ds)
+        local localDs, tt = -1, GetGameTimer() + 3000
+        while GetGameTimer() < tt do
+            Wait(0)
+            DisableControlAction(0, INPUT_ENTER, true)
+            if localDs == -1 then localDs = NetworkGetLocalSceneFromNetworkId(ds) end
+            local phase = localDs ~= -1 and IsSynchronizedSceneRunning(localDs) and GetSynchronizedScenePhase(localDs)
+            if phase then
+                ratio = math.max(ratio, math.min(1.0, (phase - 0.2) / 0.6))
+                SetVehicleDoorControl(veh, 0, 1, ratio)
+                if not spoke and ratio > 0.1 then
+                    spoke = true
+                    speech(ped, driver)
+                end
+                if phase >= 0.99 then break end
+            end
+            if IsEntityDead(ped) then break end
+        end
+        step('door open')
+    end
     local vs = NetworkCreateSynchronisedScene(seat.x, seat.y, seat.z, rot.x, rot.y, rot.z, 2, true, false, 1.0, 0.0, 1.0)
     NetworkAddPedToSynchronisedScene(driver, vs, set.dict, clips.victim, 8.0, -8.0,
         SS_DONT_INTERRUPT | SS_ABORT_ON_DEATH | SS_OUT_OF_VEHICLE_AT_START, 0, 1000.0, 0)
-    local ps = NetworkCreateSynchronisedScene(entry.x, entry.y, entry.z, rot.x, rot.y, rot.z - 90.0, 2, true, false, 1.0, 0.0, 1.0)
+    local ps = NetworkCreateSynchronisedScene(entry.x, entry.y, entry.z, rot.x, rot.y, rot.z + set.turn, 2, true, false,
+        1.0, 0.0, 1.0)
     NetworkAddPedToSynchronisedScene(ped, ps, set.dict, clips.perp, 8.0, -8.0, SS_DONT_INTERRUPT | SS_ABORT_ON_DEATH, 0, 1000.0, 0)
     NetworkStartSynchronisedScene(vs)
     NetworkStartSynchronisedScene(ps)
@@ -308,7 +396,7 @@ local function jack(ped, veh, g)
         sign = outPlus < handle0.x and 1.0 or -1.0
         reach = r
     end
-    local ratio, spoke, victimDone = 0.0, false, false
+    local victimDone = false
     local localPs, localVs = -1, -1
     t = GetGameTimer() + 12000
     while GetGameTimer() < t do
@@ -320,7 +408,11 @@ local function jack(ped, veh, g)
         if IsEntityDead(ped) then step('player died') break end
         local phase = localPs ~= -1 and IsSynchronizedSceneRunning(localPs) and GetSynchronizedScenePhase(localPs) or nil
         if phase then
-            ratio = followHand(veh, ped, ratio, phase, hinge, sign, reach)
+            if set.opensDoor then
+                ratio = followHand(veh, ped, ratio, phase, hinge, sign, reach)
+            else
+                ratio = math.min(1.0, ratio + 0.05)
+            end
             SetVehicleDoorControl(veh, 0, 1, ratio)
             if not spoke and ratio > 0.1 then
                 spoke = true
@@ -360,7 +452,7 @@ local function jack(ped, veh, g)
     -- seated: into the car for real, then pull the door shut (the layout's d_close_in, the door following it)
     if GetPedInVehicleSeat(veh, -1) == 0 or GetPedInVehicleSeat(veh, -1) == ped then
         SetPedIntoVehicle(ped, veh, -1)
-        local cd = CLOSE_DICT[fam]
+        local cd = DOOR_DICT[fam]
         if loadDict(cd) then
             TaskPlayAnim(ped, cd, 'd_close_in', 8.0, -8.0, -1, 48, 0.0, false, false, false)
             local dur = GetAnimDuration(cd, 'd_close_in') * 1000
@@ -385,7 +477,7 @@ CreateThread(function()
     while true do
         local sleep = 250
         local ped = PlayerPedId()
-        if style == 'story' and not busy and not IsPedInAnyVehicle(ped, true) and not IsEntityDead(ped)
+        if not busy and not IsPedInAnyVehicle(ped, true) and not IsEntityDead(ped)
             and not IsPedRagdoll(ped) and not LocalPlayer.state.invBusy then
             local g = grip(ped)
             local veh = g and target(ped)
