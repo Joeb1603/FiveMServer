@@ -9,6 +9,9 @@ checkpoint its `then` steps run on the same pad (pad.py's steps: `a`, `a:800`, `
     python tools/fivem/walk.py to X,Y[,RADIUS] [--pace walk|run|sprint] [--record]
     python tools/fivem/walk.py here ROUTE [NAME] [--start] [--radius R] [--pace P] [--then "a wait:1500"]
 
+--target ID reads that player's position (devexec's target; default the lowest player id online): with two game
+copies, the player whose game has the pad (input.py focuses the main copy; --copy=2 the second).
+
 ROUTE is a name in tools/playtest/routes/ (NAME.json) or a path:
 
     {"start": {"x": .., "y": .., "z": .., "h": ..},          optional: where the test begins (teleported)
@@ -34,10 +37,15 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import input as kbm  # noqa: E402
 import pad as padmod  # noqa: E402  (its step runner; importing it needs vgamepad)
-from devexec import devexec  # noqa: E402
+from devexec import devexec as _devexec  # noqa: E402
 from rcon import ROOT  # noqa: E402
 
 ROUTES = ROOT / "tools" / "playtest" / "routes"
+TARGET = "first"        # --target: whose position is read (devexec's target)
+
+
+def devexec(code, **kw):
+    return _devexec(code, target=TARGET, **kw)
 
 # Left-stick magnitude per pace, measured on 2026-11-28: 0.35 and 0.5 only turn the ped on the spot, 0.7 walks
 # (1.5-1.9 m/s), 1.0 runs (about 3 m/s). Sprint taps A as a player does.
@@ -251,6 +259,8 @@ def main(argv):
     if not argv:
         sys.exit(__doc__)
     cmd, args = argv[0], argv[1:]
+    global TARGET
+    TARGET = opt(args, "--target", TARGET)
     if cmd == "here":
         path = route_path(args[0])
         name = args[1] if len(args) > 1 and not args[1].startswith("--") else None

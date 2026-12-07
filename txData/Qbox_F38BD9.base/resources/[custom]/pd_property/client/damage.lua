@@ -1076,19 +1076,24 @@ end)
 -- Other players' games: an owned car's restored bullet holes (state `pdHoles`, set by the server from the
 -- record), drawn once per car as it streams in. The controlling client makes its own in Damage.apply.
 local holesDrawn = {}
+-- Ours: the cars this game rode into (or out of) a garage in, the real car itself (client/garage.lua Prop.carTo): its
+-- decals are its own here, holes included, so none are drawn on it (they would land twice). Per handle: once the
+-- car streams out and back in, this game's copy has lost them and draws them as any other.
+Damage.exact = {}
 CreateThread(function()
     while true do
         Wait(1000)
         local me = GetEntityCoords(PlayerPedId())
         for _, veh in ipairs(GetGamePool('CVehicle')) do
             local list = Entity(veh).state.pdHoles
-            if list and not holesDrawn[veh] and Entity(veh).state.pdDmgBy ~= myId and Entity(veh).state.pdDmgBy ~= -1
+            if list and not holesDrawn[veh] and not Damage.exact[veh] and Entity(veh).state.pdDmgBy ~= myId and Entity(veh).state.pdDmgBy ~= -1
                 and #(GetEntityCoords(veh) - me) < 80.0 then
                 holesDrawn[veh] = true
                 CreateThread(function() Damage.restoreHoles(veh, list) end)
             end
         end
         for veh in pairs(holesDrawn) do if not DoesEntityExist(veh) then holesDrawn[veh] = nil end end
+        for veh in pairs(Damage.exact) do if not DoesEntityExist(veh) then Damage.exact[veh] = nil end end
     end
 end)
 

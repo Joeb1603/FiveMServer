@@ -10,10 +10,11 @@
 --   fake   DO_FAKE_GARAGE_CAR_ENTER_THIS_CUTSCENE (every other garage): the clone moved from their start to end
 --          point between two cameras (GET_MP_FAKE_GARAGE_DRIVE_DATA).
 --   faded  RUN_FADED_OUT_GARAGE_CAR_ENTER (a few armoured models, whatever the garage): a fade, no scene.
--- Then their DO_SCREEN_FADE_OUT(500), PLAY_ENTERING_GARAGE_SOUND, and the car is saved and deleted in bucket 0
--- (server/garage.lua arriveByCar) and its garage copy made with them in it (PLAN.md "Bucket changes never move a
--- seated ped"). Everything here is local to the player: the clone, its peds, the door, the cameras. Passengers who
--- are players play the same scene on their own game (theirs runs it per player in the car).
+-- Then their DO_SCREEN_FADE_OUT(500), PLAY_ENTERING_GARAGE_SOUND, and the car is saved (server/garage.lua
+-- arriveByCar). Ours: the car itself then goes into the garage with everyone in it, the same entity, so it looks
+-- exactly as it did outside (server/garage.lua "the real car"); the car is made from its record instead only when
+-- its spot is taken. Everything here is local to the player: the clone, its peds, the door, the cameras. Passengers
+-- who are players play the same scene on their own game (theirs runs it per player in the car).
 -- Ours: you get out of the car once inside (Joe, 2026-11-17; theirs leaves you sitting in it).
 
 DriveIn = {}
@@ -159,6 +160,30 @@ end
 -- ---- START_MP_CUTSCENE / CLEANUP_MP_CUTSCENE (net_cutscene.sch) ---------------------------------------------
 
 local inCutscene = false
+local playerHidden = false
+
+--- Their SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(FALSE, TRUE): the player unseen on their own screen (others still see
+--- them) for the rest of the scene, here as SET_ENTITY_LOCALLY_INVISIBLE every frame. The native itself, called
+--- inside NETWORK_SET_IN_MP_CUTSCENE, left the player's ped without physics for good in this game (2026-12-07: no
+--- walking, no entering a car, no ragdoll; it lasted through death; only a new ped mended it), and nothing undoes
+--- it. The old drive-in had it too, unnoticed; it showed once the real car kept the player in it (garage.lua).
+---
+--- Their NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) is left out too (Joe's OK asked, ROADMAP.md): on its own it did the
+--- same in this game, a few times out of many and then every time for one game copy (2026-12-07: a drive-in, or the
+--- native on and off with the player seated in any car and then out, left the ped unable to walk or ragdoll,
+--- CAN_PED_RAGDOLL false; the other copy, same build, never). What it gave: other players' peds and cars hidden
+--- from the scene, and the player invincible meanwhile (death mid-scene is handled: DriveIn's localPlayerDied).
+local function hideLocalPlayer()
+    SetEntityLocallyInvisible(PlayerPedId())
+    if playerHidden then return end
+    playerHidden = true
+    CreateThread(function()
+        while playerHidden do
+            SetEntityLocallyInvisible(PlayerPedId())
+            Wait(0)
+        end
+    end)
+end
 
 local function startMpCutscene()
     ClearAllHelpMessages()
@@ -166,19 +191,18 @@ local function startMpCutscene()
     SetWidescreenBorders(true, -1)
     DisplayRadar(false)
     DisplayHud(false)
-    if not NetworkIsInMpCutscene() then NetworkSetInMpCutscene(true, true) end
     inCutscene = true
 end
 
 --- Undo the cutscene state (the drive-in is over, aborted, or the resource stops).
 function DriveIn.endCutscene()
+    playerHidden = false
     if not inCutscene then return end
     inCutscene = false
     SetWidescreenBorders(false, -1)
     DisplayRadar(true)
     DisplayHud(true)
-    if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
-    SetLocalPlayerVisibleInCutscene(true, true)
+    if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end    -- (never set now: see hideLocalPlayer)
 end
 
 -- ---- the clone (CREATE_CUTSCENE_VEHICLE_CLONE) and its peds ------------------------------------------------
@@ -463,8 +487,7 @@ local function realScene(a)
         if extras.occlusionOff then DisableOcclusionThisFrame() end
     end)
     if a.aborted then return end
-    SetLocalPlayerVisibleInCutscene(false, true)
-    NetworkSetInMpCutscene(true, true)
+    hideLocalPlayer()
     -- TRIGGER_CUT
     if DoesEntityExist(veh) and NetworkHasControlOfEntity(veh) then SetEntityCanBeDamaged(veh, false) end
     startMpCutscene()
@@ -776,7 +799,13 @@ function Prop.driveIn(property, entrance, veh)
     end
     finish(a, false)
     SetEntityVisible(PlayerPedId(), true, false)
-    Prop.boardCar(arrived.net, arrived.at, arrived.seat, function() Block.run(property) end)
+    if arrived.real and DoesEntityExist(veh) and IsPedInVehicle(PlayerPedId(), veh, false) then
+        -- Ours: the car itself was moved in with us in it (server/garage.lua "the real car"): park it on its spot.
+        Prop.carTo(veh, arrived.at, false)
+        Block.run(property)
+    else
+        Prop.boardCar(arrived.net, arrived.at, arrived.seat, function() Block.run(property) end)
+    end
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
     Prop.waitGarageDressed()
@@ -840,7 +869,7 @@ RegisterNetEvent('pd_property:client:driveInAbort', function()
 end)
 
 -- The server put the car in the garage: a passenger's game takes them in (after their own scene).
-RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat)
+RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat, real)
     local t = GetGameTimer() + 20000
     while active and not active.waiting and GetGameTimer() < t do Wait(0) end
     local a = active
@@ -851,7 +880,14 @@ RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat)
     Sounds.garageDoor(true, property)
     SetEntityVisible(PlayerPedId(), true, false)
     Block.starting()
-    Prop.boardCar(net, at, seat, function() Block.run(property) end)
+    local veh = real and NetworkDoesEntityExistWithNetworkId(net) and NetToVeh(net) or 0
+    if veh ~= 0 and IsPedInVehicle(PlayerPedId(), veh, false) then
+        -- The car itself, moved in with us in it (server/garage.lua "the real car"): the garage loaded round it.
+        Prop.carTo(veh, at, false)
+        Block.run(property)
+    else
+        Prop.boardCar(net, at, seat, function() Block.run(property) end)
+    end
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
     Prop.waitGarageDressed()
@@ -900,6 +936,29 @@ AddEventHandler('onResourceStop', function(name)
 end)
 
 --- Dev: the last drive-in's timeline ({ ms, what }...), the scene playing, the doors of `building`.
+--- A car leaving the garage by scene 6 (client/garage.lua afterDriveOut): their MP_PROP_INT_REQUEST_EXT_DOOR_OPEN, set
+--- as the scene starts and cleared in its cleanup, which their exterior script turns into REQUEST_GARAGE_DOOR_OPEN /
+--- _CLOSE. The door has been in the door system (locked) since the drive-in came (2026-12-07): before this the
+--- leaving car stopped at the shut door. The driver passes it on to the street, as a drive-in does.
+--- Shutting waits (on its own thread) until `veh` is 6 m clear of the door, 15 s at most: the scene hands the car
+--- back 5 m out, still under the door.
+function DriveIn.exitDoor(building, open, veh)
+    DriveIn.registerDoors(building)
+    if open then requestDoor(building, true, true) return end
+    CreateThread(function()
+        local d = garageDoor(building)
+        local t = GetGameTimer() + 15000
+        while d and veh and DoesEntityExist(veh) and GetGameTimer() < t
+            and #(GetEntityCoords(veh) - Prop.vec(d.pos)) < 6.0 do
+            Wait(100)
+        end
+        requestDoor(building, false, true)
+        told[building] = nil
+    end)
+end
+
+function DriveIn.doorIs(building, open) return doorIs(building, open) end
+
 -- Another player's drive-in moves this building's garage door (pd_property:server:garageDoor): it opens and shuts
 -- here too, with nothing driving through (their clone is theirs alone, as in Online). Shut again after 20 s if the
 -- close never comes (they left the game mid-scene).

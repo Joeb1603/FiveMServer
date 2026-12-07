@@ -198,6 +198,8 @@ PD.testFeatures = {
             'An APC with a roof part, a Caracara, Half-track, Insurgent Pick-Up Custom, Oppressor Mk II, Patriot Mil-Spec, Slamtruck, Ultralight Youga or Zhaba just fade out (theirs).',
             'With a second player as a passenger: they see the same scene on their screen and arrive in the garage with you. Someone watching from the street sees the car fade out at the entrance.',
             'A dented, shot car keeps its damage in the scene and in the garage. Dying mid-scene puts the car back where it was.',
+            'The car you drive in is the car itself (ours): in the garage it has every scrape, crack, torn panel and hanging bumper it had outside. Get out, walk round it, get back in and drive out: the garage door opens, it is still the same car.',
+            'With a passenger: both arrive in it and both walk afterwards. A guest already in the garage sees it fade in on its spot; when the last of you who drove in leaves the garage it is put back from its record (the guest sees it blink for about a second).',
         },
     },
     {

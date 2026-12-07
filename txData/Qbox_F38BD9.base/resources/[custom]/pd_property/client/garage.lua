@@ -32,7 +32,17 @@ CreateThread(function()
                 local veh, st = c.veh, c.st
                 if NetworkHasControlOfEntity(veh) then
                     local key = st.key .. ':' .. st.display
-                    if dressed[veh] ~= key then
+                    if st.real and dressed[veh] ~= key then
+                        -- Ours: the real car driven in (server/garage.lua "the real car") keeps its own look: never
+                        -- dressed from its record. Shown again (the drive-in faded it out for everyone) and let go of.
+                        dressed[veh] = key
+                        if not IsEntityVisible(veh) or GetEntityAlpha(veh) < 255 then NetworkFadeInEntity(veh, true) end
+                        SetEntityVisible(veh, true, false)
+                        SetEntityCanBeDamaged(veh, true)
+                        SetEntityInvincible(veh, false)
+                        SetVehicleDoorsLocked(veh, 1)
+                        SetVehicleEngineOn(veh, false, true, false)
+                    elseif dressed[veh] ~= key then
                         dressed[veh] = key
                         dressing[veh] = true
                         -- Hidden until its dents are back, so nobody sees them appear; but only with the screen
@@ -98,6 +108,44 @@ end
 
 -- ---- driving out ----------------------------------------------------------------------------------
 
+--- Ours: the real car driven in or out (server/garage.lua "the real car") with this player in it. Its game loads
+--- the place round `at` = { x, y, z, h } (the garage's interior, or with `outside` the street, as Prop.warp does for
+--- a ped), and the game that controls it puts it on the spot there, on its wheels and frozen (garage cars are
+--- frozen until someone sits in them; the dresser lets it go). Every rider's game marks it as the car it rode in
+--- with (Damage.exact: its decals are its own, no holes drawn on it).
+function Prop.carTo(veh, at, outside)
+    local pos = vector3(at.x, at.y, at.z)
+    Damage.exact[veh] = true
+    if NetworkHasControlOfEntity(veh) then
+        FreezeEntityPosition(veh, true)
+        SetEntityCoords(veh, pos.x, pos.y, pos.z, false, false, false, false)
+        SetEntityHeading(veh, (at.h or GetEntityHeading(veh)) + 0.0)
+    end
+    if outside then
+        NewLoadSceneStartSphere(pos.x, pos.y, pos.z, 50.0, 0)
+        local t = GetGameTimer() + 10000
+        while not IsNewLoadSceneLoaded() and GetGameTimer() < t do Wait(0) end
+        NewLoadSceneStop()
+    else
+        local interior = GetInteriorAtCoords(pos.x, pos.y, pos.z)
+        if interior ~= 0 then
+            PinInteriorInMemory(interior)
+            local t = GetGameTimer() + 5000
+            while not IsInteriorReady(interior) and GetGameTimer() < t do Wait(0) end
+        end
+    end
+    local t = GetGameTimer() + 8000
+    RequestCollisionAtCoord(pos.x, pos.y, pos.z)
+    while not HasCollisionLoadedAroundEntity(veh) and GetGameTimer() < t do
+        RequestCollisionAtCoord(pos.x, pos.y, pos.z)
+        Wait(0)
+    end
+    if NetworkHasControlOfEntity(veh) then
+        if outside then ClearRoomForEntity(veh) end
+        SetVehicleOnGroundProperly(veh)
+    end
+end
+
 local function waitForEntity(net, ms)
     local t = GetGameTimer() + (ms or 5000)
     while GetGameTimer() < t do
@@ -125,9 +173,23 @@ local function boardCar(net, at, seat, afterWarp)
 end
 Prop.boardCar = boardCar
 
---- After the server made the car outside: get in, dress it, play scene 6, give control back.
-local function afterDriveOut(net, property, props, withScene, at, seat)
-    local veh = boardCar(net, at, seat)
+--- After the server made the car outside: get in, dress it, play scene 6, give control back. real: the car is the
+--- one this player sat in inside (server/garage.lua "the real car"), moved out with them in it: nothing to board or
+--- dress, only the street to load round it.
+local function afterDriveOut(net, property, props, withScene, at, seat, real)
+    local veh
+    if real then
+        veh = waitForEntity(net, 3000)
+        if veh and IsPedInVehicle(PlayerPedId(), veh, false) then
+            Prop.carTo(veh, at, true)
+            props = nil
+            ClearRoomForEntity(PlayerPedId())
+        else
+            veh = boardCar(net, at, seat)
+        end
+    else
+        veh = boardCar(net, at, seat)
+    end
     if veh then
         -- The car was made by the server: until this client has control, the drive-to task below does nothing
         -- (feedback 2026-11-17: the bike sat in the doorway for the whole scene).
@@ -152,7 +214,15 @@ local function afterDriveOut(net, property, props, withScene, at, seat)
         local scene = s6.scene
         local cut = scene.mcuts and scene.mcuts['0']
         if cut then Prop.cut(cut) end
+        local building = Prop.building(property)
+        DriveIn.exitDoor(building, true)
         Prop.fadeIn(1000)
+        -- The door open before the car moves (their WAIT_FOR_OPEN_DOOR, 5 s at most, as the drive-in).
+        local tDoor = GetGameTimer() + 5000
+        while not DriveIn.doorIs(building, true) and GetGameTimer() < tDoor do
+            HideHudAndRadarThisFrame()
+            Wait(0)
+        end
         local driveTo = scene.mplacers and scene.mplacers['1']
         local start = GetEntityCoords(veh)
         if driveTo then
@@ -168,6 +238,7 @@ local function afterDriveOut(net, property, props, withScene, at, seat)
         ClearPedTasks(PlayerPedId())
         RenderScriptCams(false, large, large and 6000 or 0, true, false)
         Prop.destroyCams()
+        DriveIn.exitDoor(building, false, veh)   -- their cleanup's CLEAR_BIT: shuts behind the car
     else
         Prop.fadeIn(500)
     end
@@ -193,7 +264,7 @@ local function driveOut(veh)
     Prop.me.property, Prop.me.part = nil, nil
     Sounds.exitStart()
     Sounds.garageDoor(false)     -- their PLAY_EXITING_GARAGE_SOUND
-    afterDriveOut(r.net, property, r.props, r.scene, r.at, r.seat)
+    afterDriveOut(r.net, property, r.props, r.scene, r.at, r.seat, r.real)
     Prop.me.stage = 'outside'
     Prop.me.buzzerCooldown = GetGameTimer() + 3000
     Prop.me.buzzerHeld = true
@@ -201,14 +272,14 @@ local function driveOut(veh)
 end
 
 -- A passenger of a car someone else drove out.
-RegisterNetEvent('pd_property:client:droveOut', function(net, property, props, _withScene, at, seat)
+RegisterNetEvent('pd_property:client:droveOut', function(net, property, props, _withScene, at, seat, real)
     Menu.close()
     Prop.me.stage = 'busy'
     Prop.me.property, Prop.me.part = nil, nil
     Prop.fadeOut(300)
     Sounds.exitStart()
     Sounds.garageDoor(false)
-    afterDriveOut(net, property, props, false, at, seat)
+    afterDriveOut(net, property, props, false, at, seat, real)
     Prop.me.stage = 'outside'
     Sounds.exitDone()
 end)
