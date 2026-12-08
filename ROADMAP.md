@@ -50,7 +50,7 @@ The plan, what GTA keeps and how it is put back are in `tools/property/CLAUDE.md
 - **Multiplayer:** "this also needs to work smoothly in a multiplayer context, somehow."
 - "Aside from this, anything else you could think of would be good."
 
-### Suggestions (mine, for Joe to pick from; not agreed)
+### Suggestions (mine; Joe, 2026-12-08: "I like your suggestions for police": agreed, the plan to build from)
 - **The model:** a server-side "case" per crime: what happened, where, when, its severity, the suspect description the witness gave (vehicle model, colour, plate if seen, damage, mask, clothes), and who it belongs to (the citizenid). Wanted level, search area and police memory all hang off the case, so several players each have their own cases, and two players in one car share one.
 - **Witnesses:** a crime only counts once a ped that saw it (line of sight, distance, not dead) gets away and "phones it in" after a delay. Killing or scaring the witness before they call stops it. A phone animation on the ped makes it visible and gives the player a chance. Cameras in shops could be witnesses too (pd_robbery already knows the shops).
 - **The search area:** a circle round the last known position that grows with time since the report, the last seen direction biasing it. Units are sent to search points in it (GTA's own search behaviour, or our tasks), not to the player. The area shrinks to the player when a unit actually sees them.
@@ -78,15 +78,8 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 - "would be cool if you see the mechanic get out the vehicle and call a taxi. actually, are taxis implemented? They should be, as an exact clone of singleplayer or multplayer" (taxis: check Rockstar's source for Online's and story mode's taxi; not built here).
 - "Can get rid of quick join and job list and securo serve from phone. add a gps app. minimap only shows up on foot if that app is currently open. have a toggle in f6 menu" (the removal is done, see "Done"; the GPS app, the minimap rule and the F6 toggle are left)
 
-### Heists (pd_mission, pd_heist)
-- "ui for heist screen is weirf and stretched" (the board drawn full screen on the TV console, `pd_heist/client/board.lua` `drawConsole`; it has no cork board behind it, and its aspect is off)
-- "Sometime we need to do a recorded playthrough of the heists you can analyse."
-- "first thing though, why doers lesters blue dot stay when in the car, and why no weaypoint to the abnk" (Scope Out: Lester's blip should go once he is in the car, and the GPS route to the bank should show)
-- "bit buggy taking drivers seat from bot, but works. well until it punched me out the drivers seat"
-- "in a heist mission the world should be as if it was the game world of gta online, no buying houses or stuff or using your phone" (the wall, M3 H1, seals off purchases, but the phone itself still opens on a run)
-- "when you get to the bank on the stakeout the camera is messed up and teh minimap is still there when it shouldn't be" (Scope Out's scripted cutscene at the bank)
-- "When you exit it you are standing on top of your couch" (the return to the apartment after a run puts the player at the sofa seat's spot, ON the couch: `pd_mission/client/wall.lua` restores the coords noted at the start, which is the seat)
-- "stoped playtesting the heist there becasue of how buggy it was."
+### Heists
+- Parked (Joe, 2026-12-08): his reports are in `FUTURE.md`, "Rockstar's console heists".
 
 ### Shops (pd_clothing, pd_guns, pd_tattoo, pd_barber, pd_robbery)
 - (batch done 2026-11-29, see "Done")
@@ -147,14 +140,12 @@ Joe: copy GTA Online exactly; nothing gets left out without his OK. From the doc
 - Barber: the penthouse station and the waiting sofa.
 - Phone: the Eyefind email inbox, Maze Bank's balance pages, yacht naming, Snapmatic quick launch (second Up), the long press for the latest text, the mouse wheel on the home screen; real prices for the newer website cars.
 - Clothing: the clothes newer than build 3258 (FUTURE.md); masks, one-piece suits and mission gear.
-- Heists: in progress; what isn't built is in `tools/heist/coverage.md` (protect, minigames as theirs, crowd control, spectating, the aggro rules, the Casco mocap...).
+- Heists (parked 2026-12-08, `FUTURE.md`): what isn't built is in `tools/heist/coverage.md` (protect, minigames as theirs, crowd control, spectating, the aggro rules, the Casco mocap...).
 
 **Left out because it has no home here (Joe's design, or the place doesn't exist):** rank / award / story unlocks, sales and discounts (everything is for sale from the start); crews (colours, emblems); the tattoo parlour in the LS Car Meet; mod shops in offices, hangars, bunkers, the Arena, the Avenger; aircraft and boats at LSC; Mk II weapons (a bunker workshop), the shooting range, parachute bags and smoke trails; Online's key-fob hydraulics (Interaction Menu > Vehicles); custom plate text (needs their moderation service); the Interaction Menu cut down to Joe's rows; the Eclipse Blvd Garage (their source is unfinished); the stock-market sites (blocked in Online too).
 
-## 5. The heists: what's left of M3 (`tools/heist/PLAN.md`)
-- H1 (the wall), H2 (back to the apartment) and H3 (the TV console) are done; the two-player test passed (commit c49765f).
-- H4: the docs are mostly done. Still to do: a finale's pay into the heist money; the owner disconnecting mid-run (the guest should go to the building's front door); the board's look (section 3).
-- Then M2's leftovers, then the later heists. Joe wants a recorded full play-through first (section 3).
+## 5. The heists: parked (Joe, 2026-12-08)
+- "I think I got ahead of myself, they're further down the line if I even keep working on that at all." What was left is in `FUTURE.md`, "Rockstar's console heists".
 
 ---
 

@@ -34,6 +34,25 @@ Ideas Joe has parked for later. None of them is a next step: don't start one unl
   - (b) Run the newer code itself (an interpreter for the decompiled code or for the bytecode), so every answer comes from the new build.
 - The newest files are probably already on Joe's PC: the GTA V install keeps itself up to date, and FiveM keeps its own copy of the build the server asks for. Not checked.
 
+## Rockstar's console heists (parked 2026-12-08)
+
+Joe, 2026-12-08: "with the heists I think I got ahead of myself, they're further down the line if I even keep working on that at all." What was built stays (`pd_mission`, `pd_heist`, `tools/heist/`; the wall, the return to the apartment, the TV console, every mid-mission mocap). What was left when they were parked, moved here from `ROADMAP.md`:
+
+### What was left of M3 (`tools/heist/PLAN.md`)
+- H1 (the wall), H2 (back to the apartment) and H3 (the TV console) are done; the two-player test passed (commit c49765f).
+- H4: the docs are mostly done. Still to do: a finale's pay into the heist money; the owner disconnecting mid-run (the guest should go to the building's front door); the board's look (below).
+- Then M2's leftovers, then the later heists. Joe wants a recorded full play-through first (below).
+
+### Joe's play-test reports (2026-11-28), not fixed
+- "ui for heist screen is weirf and stretched" (the board drawn full screen on the TV console, `pd_heist/client/board.lua` `drawConsole`; it has no cork board behind it, and its aspect is off)
+- "Sometime we need to do a recorded playthrough of the heists you can analyse."
+- "first thing though, why doers lesters blue dot stay when in the car, and why no weaypoint to the abnk" (Scope Out: Lester's blip should go once he is in the car, and the GPS route to the bank should show)
+- "bit buggy taking drivers seat from bot, but works. well until it punched me out the drivers seat"
+- "in a heist mission the world should be as if it was the game world of gta online, no buying houses or stuff or using your phone" (the wall, M3 H1, seals off purchases, but the phone itself still opens on a run)
+- "when you get to the bank on the stakeout the camera is messed up and teh minimap is still there when it shouldn't be" (Scope Out's scripted cutscene at the bank)
+- "When you exit it you are standing on top of your couch" (the return to the apartment after a run puts the player at the sofa seat's spot, ON the couch: `pd_mission/client/wall.lua` restores the coords noted at the start, which is the seat)
+- "stoped playtesting the heist there becasue of how buggy it was."
+
 ## Instinct mode (noted 2026-11-28, parked 2026-12-06)
 
 Joe's idea: hold Left Alt and police (cars and on foot) are highlighted in blue, enemies aggro'd on you red, others orange, civilians green. Parked by Joe ("don't worry that feature doesn't really matter"). Found when asked: Left Alt is pma-voice's radio push-to-talk (unused here: no radio channel is joined) and GTA's character wheel key; the game's outline natives (`SET_ENTITY_DRAW_OUTLINE`) take one colour for all outlined entities at once, so several colours need markers or icons instead.
