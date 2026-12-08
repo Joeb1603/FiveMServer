@@ -135,7 +135,7 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 
 Joe: copy GTA Online exactly; nothing gets left out without his OK. From the docs' "left out" / "still to do" / "not done" lines:
 
-**Put back (2026-12-08):** the drive-in's `NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE)` and `SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(FALSE, TRUE)` and the same `NETWORK_SET_IN_MP_CUTSCENE` in pd_mission's mocaps (their `RUN_MOCAP_CUTSCENE`, left out 2026-11-24 for the same freeze; see Done). **Changed, needs your OK:** the mocaps' `SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE` is `(FALSE, TRUE)`, theirs `(TRUE, FALSE)` (local: ours plays a copy of the player; remote: theirs left the player invisible to everyone else for good in FiveM, and nothing clears it). The run's members still hide each other's real peds during it.
+**Put back (2026-12-08):** the drive-in's `NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE)` and `SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(FALSE, TRUE)` and the same `NETWORK_SET_IN_MP_CUTSCENE` in pd_mission's mocaps (their `RUN_MOCAP_CUTSCENE`, left out 2026-11-24 for the same freeze; see Done). **Changed (Joe OK'd 2026-12-08: "If you think it's fine then it's fine"):** the mocaps' `SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE` is `(FALSE, TRUE)`, theirs `(TRUE, FALSE)` (local: ours plays a copy of the player; remote: theirs left the player invisible to everyone else for good in FiveM, and nothing clears it). The run's members still hide each other's real peds during it.
 
 **Left out of the drive-in (2026-12-07; none applies here; Joe OK'd leaving them out the same day):** the heist-only parts of their scene 3 (the `Heist_Veh_ID` crate checks, the Granger's speech), the office garage's audio scene, their older entry branch without `bUseNewEntryAnims`.
 
