@@ -119,7 +119,6 @@ end
 --- server said go; stillOn(): is the run still on (cut short if it closes meanwhile: a dev end, the last member
 --- leaving).
 local function perform(name, entities, cast, ready, go, stillOn)
-    local me = PlayerPedId()
     fade(true)
     RequestCutscene(name, 8)
     local t = GetGameTimer()
@@ -140,8 +139,16 @@ local function perform(name, entities, cast, ready, go, stillOn)
         -- Their RUN_MOCAP_CUTSCENE: NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) (the player invincible and hidden; the
         -- other players are hidden below too). Left out 2026-11-24 to 2026-12-08: in FiveM leaving it left the
         -- player's ped fixed for good (no walking, no gravity); pd_core's client/mpcutscene.lua now unfixes them.
-        -- (Not their SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(TRUE, FALSE): they register the real local ped, ours plays
-        -- a copy of it, so the real one stays hidden.)
+        -- Not their SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(TRUE, FALSE) but (FALSE, TRUE), set before it, as the
+        -- drive-in's: locally, they register the real local ped and ours plays a copy of it, so the real one stays
+        -- hidden; remotely, "not visible" makes the game hide the player from everyone else with an override
+        -- (CNetObjPlayer::HideForCutscene) that only its after-cutscene pass clears, which in FiveM never reaches
+        -- the local player: everyone else lost sight of them for good (2026-12-08, two players in the Station's
+        -- MCS1). The run's members hide each other's real peds below anyway. And the real ped is not hidden by
+        -- script (the cutscene hides it on this screen every frame): hidden by script during it, the game sets a
+        -- "visible" override instead (CNetObjEntity::HideForCutscene), as stuck, and later hiding the player by
+        -- script never reached the others.
+        SetLocalPlayerVisibleInCutscene(false, true)
         if not NetworkIsInMpCutscene() then NetworkSetInMpCutscene(true, true) end
         for _, e in ipairs(entities or {}) do
             local kind = e.type == 1 and 'vehicles' or e.type == 0 and 'peds' or e.type == 2 and 'objects'
@@ -161,7 +168,6 @@ local function perform(name, entities, cast, ready, go, stillOn)
                 RegisterEntityForCutscene(0, 'MP_' .. slot, DONT_ANIMATE, 0, PED_OPTIONS)
             end
         end
-        SetEntityVisible(me, false, false)
         -- Everyone starts together: loaded, tell the server, and wait (still black) for its go to every member.
         ready()
         t = GetGameTimer()
