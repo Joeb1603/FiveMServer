@@ -11,6 +11,9 @@ Exec "exports.pd_mission:devEnd(tonumber(GetPlayers()[1])) return true" server |
 Start-Sleep 4
 Exec "local src = tonumber(GetPlayers()[1]) return exports.pd_mission:start('QS6WYcjJFk2YxqYDMN8mjQ', { src }, { teams = { [src] = 1 }, bots = 'fill', difficulty = 'normal' })" server | Out-Null
 Start-Sleep 14
+# (two skips: rule 0 -> 1 is "Go to the container", 1 -> 2 the lock; 2026-12-08)
+Exec "exports.pd_mission:devSkip(tonumber(GetPlayers()[1])) return true" server | Out-Null
+Start-Sleep 3
 Exec "exports.pd_mission:devSkip(tonumber(GetPlayers()[1])) return true" server | Out-Null
 Start-Sleep 3
 python tools/fivem/devexec.py --file tools/fivem/snippets/mission_crew_proof.lua | Out-Null

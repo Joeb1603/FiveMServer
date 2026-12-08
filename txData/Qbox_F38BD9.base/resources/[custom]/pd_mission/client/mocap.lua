@@ -137,10 +137,12 @@ local function perform(name, entities, cast, ready, go, stillOn)
     last.flagged = flagged
     local clones = {}
     if HasCutsceneLoaded() then
-        -- (not NETWORK_SET_IN_MP_CUTSCENE, as their START_MP_CUTSCENE: found 2026-11-24, in FiveM the local player's
-        -- ped is never simulated again after it, no walking, no gravity, until the game restarts; tried with the
-        -- cutscene alone, with a clone, with both. Its invincibility is set here, the other players hidden below.)
-        SetPlayerInvincible(PlayerId(), true)
+        -- Their RUN_MOCAP_CUTSCENE: NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) (the player invincible and hidden; the
+        -- other players are hidden below too). Left out 2026-11-24 to 2026-12-08: in FiveM leaving it left the
+        -- player's ped fixed for good (no walking, no gravity); pd_core's client/mpcutscene.lua now unfixes them.
+        -- (Not their SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(TRUE, FALSE): they register the real local ped, ours plays
+        -- a copy of it, so the real one stays hidden.)
+        if not NetworkIsInMpCutscene() then NetworkSetInMpCutscene(true, true) end
         for _, e in ipairs(entities or {}) do
             local kind = e.type == 1 and 'vehicles' or e.type == 0 and 'peds' or e.type == 2 and 'objects'
             local entity = kind and M.entity(kind, e.index)
@@ -192,7 +194,10 @@ local function perform(name, entities, cast, ready, go, stillOn)
         last.ran, last.fadingAt = GetGameTimer() - t0, fadingAt
         fade(true)
         if IsCutscenePlaying() then StopCutsceneImmediately() end
-        SetPlayerInvincible(PlayerId(), false)
+        -- Their CLEANUP_MP_CUTSCENE. pd_core's unfix then parks a player on foot 180 m down for two frames
+        -- (NETWORK_CONCEAL_PLAYER), which would undo the end warp done meanwhile: a few frames under the black.
+        if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
+        for _ = 1, 5 do Wait(0) end
     else
         last.state = 'not loaded'
         ready()                                                 -- (so the others aren't held waiting for this one)
@@ -480,6 +485,7 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     if IsCutscenePlaying() then StopCutsceneImmediately() end
+    if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
     if DoesEntityExist(PlayerPedId()) then SetEntityVisible(PlayerPedId(), true, false) end
     if IsScreenFadedOut() then DoScreenFadeIn(0) end
 end)
