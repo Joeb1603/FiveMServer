@@ -12,7 +12,8 @@
 -- Contacts come from the resources that answer them (pd_property: the Mechanic and Mors Mutual):
 --   pd_phone:client:addContact (id, { label, picture, alpha })       who is in the phone book
 --   pd_phone:client:callConnected (contactId, callId)               the call was answered (to the owner)
---   pd_phone:client:callSay (callId, { block, root, speaker, voice }) a line (pd_phone:client:callSaid after)
+--   pd_phone:client:callSay (callId, { block, root, speaker, voice }) a line (pd_phone:client:callSpeaking
+--                                                                    (callId, root) as it starts, callSaid after)
 --   pd_phone:client:callHold (callId, held)                          their menu is up: End Call is off
 --   pd_phone:client:callEnd (callId)                                 the contact is done: hang up after the line
 --   pd_phone:client:callEnded (callId, why)                          the call is over ('done', 'player', 'phone')
@@ -255,6 +256,9 @@ local function callFrame(s)
         local line = table.remove(call.lines, 1)
         if speak(line) then
             call.speaking, call.speakAt, call.started = line, now, false
+            -- Their dialogue handler sets CONV_STATE_PLAYING as it calls START_SCRIPT_CONVERSATION, and their
+            -- contact requests show the menu on it (AM_CONTACT_REQUESTS: CR_BS_CALL_CONNECTED).
+            TriggerEvent('pd_phone:client:callSpeaking', call.id, line.root)
         else
             TriggerEvent('pd_phone:client:callSaid', call.id, line.root)
         end

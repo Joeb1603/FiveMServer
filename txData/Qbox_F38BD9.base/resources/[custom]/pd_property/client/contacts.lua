@@ -47,12 +47,22 @@ CreateThread(function() Wait(1000) sendContacts() end)
 
 -- ---- the call ------------------------------------------------------------------------------------------
 
-local active        -- { id, contact, onSaid = fn(root) }
+local active        -- { id, contact, started = { [root] = fn }, said = { [root] = fn } }
 
-local function say(root, after)
-    active.onSaid = after
+--- A line of the contact's. `onStart` runs as it starts playing (their menus come up then: their contact
+--- requests show the menu once the conversation is CONV_STATE_PLAYING, while the line goes on), `after` once
+--- it has been said. A line that can't play runs both.
+local function say(root, after, onStart)
+    active.said[root] = after
+    active.started[root] = onStart
     local c = CONTACTS[active.contact]
     TriggerEvent('pd_phone:client:callSay', active.id, { block = BLOCK, root = root, speaker = c.speaker, voice = c.voice })
+end
+
+local function run(list, root)
+    local fn = list[root]
+    list[root] = nil
+    if fn then fn(root) end
 end
 
 local function endCall(root)
@@ -68,11 +78,14 @@ end
 
 local function hold(on) TriggerEvent('pd_phone:client:callHold', active.id, on) end
 
+AddEventHandler('pd_phone:client:callSpeaking', function(id, root)
+    if active and active.id == id then run(active.started, root) end
+end)
+
 AddEventHandler('pd_phone:client:callSaid', function(id, root)
-    if active and active.id == id and active.onSaid then
-        local fn = active.onSaid
-        active.onSaid = nil
-        fn(root)
+    if active and active.id == id then
+        run(active.started, root)   -- it never started (no audio): its menu still comes up
+        if active and active.id == id then run(active.said, root) end
     end
 end)
 
@@ -161,15 +174,16 @@ end
 
 local function mechanic()
     local garages = lib.callback.await('pd_property:mechanicGarages', false) or {}
+    if not active then return end   -- hung up while asking
     local root, available = 'MPCT_10', true
     local anyOk = false
     for _, g in ipairs(garages) do if g.ok then anyOk = true end end
     if #garages == 0 then root, available = 'MPCT_MCGEN2', false
     elseif not anyOk then root, available = 'MPCT_NoVeh', false
     elseif not canDropHere() then root, available = 'MPCT_11', false end
-    say(root, function()
-        if not available then endCall() return end
-        hold(true)
+    if not available then say(root, function() endCall() end) return end
+    say(root, nil, function()
+        hold(true)   -- their menu owns the keys from here
         local function garageMenu(index)
             local rows = {}
             for i, g in ipairs(garages) do
@@ -217,9 +231,10 @@ local function claim(id, rows, index, reopen)
 end
 
 local function mors()
-    say('MPCT_INS0', function()
-        local garages = lib.callback.await('pd_property:morsClaims', false) or {}
-        if #garages == 0 then endCall() return end
+    local garages = lib.callback.await('pd_property:morsClaims', false) or {}
+    if not active then return end   -- hung up while asking
+    if #garages == 0 then say('MPCT_INS0', function() endCall() end) return end
+    say('MPCT_INS0', nil, function()
         hold(true)
         local garageMenu
         local function carMenu(g, gIndex)
@@ -261,7 +276,7 @@ end
 
 AddEventHandler('pd_phone:client:callConnected', function(contact, id)
     if not CONTACTS[contact] then return end
-    active = { id = id, contact = contact }
+    active = { id = id, contact = contact, started = {}, said = {} }
     CreateThread(function()
         if contact == 'mechanic' then mechanic() else mors() end
     end)
