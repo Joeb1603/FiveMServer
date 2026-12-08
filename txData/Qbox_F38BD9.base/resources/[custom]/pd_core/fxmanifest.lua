@@ -35,6 +35,7 @@ client_scripts {
     'client/wanted.lua',
     'client/money.lua',
     'client/death.lua',
+    'client/mpcutscene.lua',
     'client/killfx.lua',
     'client/gta.lua',
     'client/police.lua',

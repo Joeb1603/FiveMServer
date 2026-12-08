@@ -160,30 +160,9 @@ end
 -- ---- START_MP_CUTSCENE / CLEANUP_MP_CUTSCENE (net_cutscene.sch) ---------------------------------------------
 
 local inCutscene = false
-local playerHidden = false
-
---- Their SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(FALSE, TRUE): the player unseen on their own screen (others still see
---- them) for the rest of the scene, here as SET_ENTITY_LOCALLY_INVISIBLE every frame. The native itself, called
---- inside NETWORK_SET_IN_MP_CUTSCENE, left the player's ped without physics for good in this game (2026-12-07: no
---- walking, no entering a car, no ragdoll; it lasted through death; only a new ped mended it), and nothing undoes
---- it. The old drive-in had it too, unnoticed; it showed once the real car kept the player in it (garage.lua).
----
---- Their NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) is left out too (Joe's OK asked, ROADMAP.md): on its own it did the
---- same in this game, a few times out of many and then every time for one game copy (2026-12-07: a drive-in, or the
---- native on and off with the player seated in any car and then out, left the ped unable to walk or ragdoll,
---- CAN_PED_RAGDOLL false; the other copy, same build, never). What it gave: other players' peds and cars hidden
---- from the scene, and the player invincible meanwhile (death mid-scene is handled: DriveIn's localPlayerDied).
-local function hideLocalPlayer()
-    SetEntityLocallyInvisible(PlayerPedId())
-    if playerHidden then return end
-    playerHidden = true
-    CreateThread(function()
-        while playerHidden do
-            SetEntityLocallyInvisible(PlayerPedId())
-            Wait(0)
-        end
-    end)
-end
+-- Their NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) and SET_LOCAL_PLAYER_VISIBLE_IN_CUTSCENE(FALSE, TRUE). In this game
+-- leaving the cutscene left the player's ped fixed for good (no walking, no ragdoll; 2026-12-07): pd_core's
+-- client/mpcutscene.lua now unfixes the player whenever an MP cutscene ends (2026-12-08).
 
 local function startMpCutscene()
     ClearAllHelpMessages()
@@ -191,18 +170,19 @@ local function startMpCutscene()
     SetWidescreenBorders(true, -1)
     DisplayRadar(false)
     DisplayHud(false)
+    if not NetworkIsInMpCutscene() then NetworkSetInMpCutscene(true, true) end
     inCutscene = true
 end
 
 --- Undo the cutscene state (the drive-in is over, aborted, or the resource stops).
 function DriveIn.endCutscene()
-    playerHidden = false
     if not inCutscene then return end
     inCutscene = false
     SetWidescreenBorders(false, -1)
     DisplayRadar(true)
     DisplayHud(true)
-    if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end    -- (never set now: see hideLocalPlayer)
+    if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
+    SetLocalPlayerVisibleInCutscene(true, true)
 end
 
 -- ---- the clone (CREATE_CUTSCENE_VEHICLE_CLONE) and its peds ------------------------------------------------
@@ -487,7 +467,8 @@ local function realScene(a)
         if extras.occlusionOff then DisableOcclusionThisFrame() end
     end)
     if a.aborted then return end
-    hideLocalPlayer()
+    SetLocalPlayerVisibleInCutscene(false, true)
+    NetworkSetInMpCutscene(true, true)
     -- TRIGGER_CUT
     if DoesEntityExist(veh) and NetworkHasControlOfEntity(veh) then SetEntityCanBeDamaged(veh, false) end
     startMpCutscene()
