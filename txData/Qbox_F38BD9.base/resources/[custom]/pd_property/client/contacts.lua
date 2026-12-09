@@ -143,7 +143,8 @@ local function deliver(delay)
             EndTextCommandDisplayHelp(0, false, true, -1)
             return
         end
-        lib.callback.await('pd_property:mechanicDeliver', false, { x = spot.x, y = spot.y, z = spot.z }, heading)
+        local net = lib.callback.await('pd_property:mechanicDeliver', false, { x = spot.x, y = spot.y, z = spot.z }, heading)
+        if net then Delivery.start(net) end   -- ours: the mechanic drives it over and leaves in a cab
     end)
 end
 

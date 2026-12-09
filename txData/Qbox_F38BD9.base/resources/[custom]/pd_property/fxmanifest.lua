@@ -56,6 +56,7 @@ client_scripts {
     'client/purchase.lua',
     'client/webcar.lua',
     'client/sell.lua',
+    'client/delivery.lua',
     'client/contacts.lua',
     'client/pv.lua',
     'client/impound.lua',

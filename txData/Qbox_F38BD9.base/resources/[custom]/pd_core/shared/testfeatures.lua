@@ -190,6 +190,15 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'mechanic', cat = 'Vehicles', label = 'Mechanic delivery: he leaves in a cab (ours)',
+        steps = {
+            'Own a property with a car in its garage (Property > Apartment or garage), stand by a road outside.',
+            'Phone > Contacts > Mechanic, pick the garage and a car: about 5 s later he drives it over from out of sight and parks at the kerb nearby.',
+            'He gets out, steps onto the pavement and phones for a cab; a Downtown Cab Co. taxi comes, he gets in the back and it drives off.',
+            'Point a gun at him or hit him: he drops the phone and runs, and the cab drives off without him. The car is locked while he drives it.',
+        },
+    },
+    {
         id = 'drivein', cat = 'Vehicles', label = 'Driving into a garage (their cutscenes)', needs2p = true,
         setup = { special = 'apartment', money = { bank = 500000 } },
         steps = {
@@ -336,9 +345,9 @@ PD.testFeatures = {
         tp = vec4(215.9, -810.2, 30.7, 160.0),
         steps = {
             'Phone > Contacts > Downtown Cab Co.: the dispatcher answers and a cab comes (40-120 m away); it honks and waits, blipped, once it has pulled over.',
-            'No cash, in a cab or moving fast: nobody picks up (BUSY). Wanted, or calling from inside the PD: the dispatcher says why not.',
+            'In a cab or moving fast: nobody picks up (BUSY). Wanted: the dispatcher says why not. Calling from the PD lobby is allowed (as theirs).',
             'Hold F by the cab to get in the back (a tap is GTA\'s own entry). E by a passing cab that has dropped someone off hails it.',
-            'Inside: the meter camera. Left/right (or the wheel) picks a blip, Enter goes. Backspace stops and starts, Space hurries ($1.80 instead of $1.20).',
+            'Inside: the meter camera. A / D change the destination (the first press shows the meter), Enter goes. Backspace stops and starts, Space hurries ($1.80 instead of $1.20). The phone works; Snapmatic is greyed out.',
             'Arrived: the fare comes out of the bank, then cash. Jumping out of a moving cab or with no money: 2 stars and the driver flees.',
             'A long ride to one of the ten skip spots (LSIA, the pier, Sandy Shores...): Enter skips it for $1000 + fare (once per 48 min; gen9 only in Rockstar\'s).',
         },

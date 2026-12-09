@@ -340,7 +340,10 @@ end
 --- Move3dPhoneDownScreen_Then_Terminate. instant = HANG_UP_AND_PUT_AWAY_PHONE(TRUE).
 function P.putAway(instant)
     if state ~= 'up' then return end
-    if s.app and s.app.close then s.app.close(true) end
+    -- The open app closes with it (a call ends: their HANG_UP). s.app is the app's state; its code is P.apps[key]
+    -- (until 2026-12-09 this asked the state for close, so a forced put-away left a call going with the phone away).
+    local app = s.app and P.apps[s.app.key]
+    if app and app.close then app.close(true, s.app) end
     s.app = nil
     state = 'down'
     local start = hdPositions()
