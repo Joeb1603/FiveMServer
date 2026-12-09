@@ -17,6 +17,11 @@
 --   pd_phone:client:callHold (callId, held)                          their menu is up: End Call is off
 --   pd_phone:client:callEnd (callId)                                 the contact is done: hang up after the line
 --   pd_phone:client:callEnded (callId, why)                          the call is over ('done', 'player', 'phone')
+--   pd_phone:client:callDialling (contactId, callId)                 the player is calling (their IS_CALLING_CONTACT:
+--                                                                    the owner decides now)
+--   pd_phone:client:callEngaged (callId)                             the owner won't take it: their engaged call (no
+--                                                                    answerphone: 4 s of silence, then "BUSY" and the
+--                                                                    engaged tone until the player hangs up)
 --   * being called (their CHAR_CALL_PLAYER_CELLPHONE and ..._FORCE_ANSWER): pd_phone:client:incomingCall
 --     (contactId, { forced, sheet }). Once the phone may come out it does, by itself, on their call screen
 --     ("INCOMING CALL", the caller's picture) with the player's ringtone. A forced call is answered for the
@@ -31,6 +36,7 @@ local RING_AFTER = 1700           -- their #1543287: the remote ring starts 1.7 
 local FORCED_ANSWER_AFTER = 2500  -- ours: how long a forced call rings before it is answered for the player
 local RING_OFF_AFTER = 15000      -- ours: an unanswered call gives up
 local ANSWER_AFTER = 3500         -- ours: their connection pause before the contact picks up
+local ENGAGED_AFTER = 4000        -- their Connection_EngagedPauseLength
 
 P.contacts = P.contacts or {}
 
@@ -163,6 +169,7 @@ local function startCall(app, s, contact)
     P.call(s.movie, 'DISPLAY_VIEW', 4, 0)
     P.softKeys(false, 1, true, 6, false, 1)
     toEar(true)
+    TriggerEvent('pd_phone:client:callDialling', contact.id, call.id)
 end
 
 -- ---- being called ----------------------------------------------------------------------------------------
@@ -232,7 +239,19 @@ local function callFrame(s)
         end
         return
     end
-    if call.stage == 'dialling' then
+    if call.stage == 'dialling' and call.engaged then
+        -- CC_CONNECTION_PAUSE with the engaged pause (no remote ring), then CC_ENGAGED
+        if not call.busy and now - call.at > ENGAGED_AFTER then
+            call.busy = true
+            P.call(s.movie, 'SET_DATA_SLOT_EMPTY', 4)
+            P.call(s.movie, 'SET_DATA_SLOT', 4, 0, 5, call.contact.label, call.contact.picture, 'CELL_220', call.contact.label)
+            P.call(s.movie, 'DISPLAY_VIEW', 4, 0)
+        end
+        if call.busy and (not call.ring or HasSoundFinished(call.ring)) then
+            if not call.ring then call.ring = GetSoundId() end
+            PlaySoundFrontend(call.ring, 'Remote_Engaged', P.SOUNDSET, true)
+        end
+    elseif call.stage == 'dialling' then
         if now - call.at > RING_AFTER and (not call.ring or HasSoundFinished(call.ring)) then
             if not call.ring then call.ring = GetSoundId() end
             PlaySoundFrontend(call.ring, 'Remote_Ring', P.SOUNDSET, true)
@@ -271,6 +290,9 @@ end
 
 AddEventHandler('pd_phone:client:callSay', function(id, line)
     if call and call.id == id and type(line) == 'table' then call.lines[#call.lines + 1] = line end
+end)
+AddEventHandler('pd_phone:client:callEngaged', function(id)
+    if call and call.id == id and call.stage == 'dialling' then call.engaged = true end
 end)
 AddEventHandler('pd_phone:client:callHold', function(id, held)
     if call and call.id == id then
@@ -336,6 +358,6 @@ P.apps.contacts = {
 -- Dev: the call in progress.
 P.callState = function()
     if not call then return pending and { pending = pending.contact.id } or nil end
-    return call and { id = call.id, contact = call.contact.id, stage = call.stage, held = call.held, incoming = call.incoming,
+    return call and { id = call.id, contact = call.contact.id, stage = call.stage, held = call.held, engaged = call.engaged, busy = call.busy, incoming = call.incoming,
                       speaking = call.speaking and call.speaking.root or nil, queued = #call.lines } or nil
 end

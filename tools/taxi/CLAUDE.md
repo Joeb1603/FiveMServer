@@ -1,0 +1,111 @@
+# Taxis: Downtown Cab Co. (`pd_taxi`)
+
+GTA Online's taxi (`AM_TAXI.sc`), ported to Lua (Joe chose Online's over story mode's, 2026-12-09; the survey of both is `PLAN.md`):
+
+- Call Downtown Cab Co. from the phone's Contacts. The dispatcher answers (`MPTXI_P1`) or turns you down (`MPTXI_N1-4`), or nobody picks up (the engaged call). If no spawn point is found within 30 s, the dispatcher calls back (`MPTXI_E1`).
+- A `TAXI` with an `A_M_Y_StLat_01` driver drives over, pulls over, sounds the horn and flashes its blip.
+- Hold F for the back seat (`TXM_H02` help). Tapping F jacks the driver, as the engine does.
+- Hail with E (no prompt, as theirs) any of our cabs that is wandering after a drop-off, within 20 m. Traffic taxis can't be hailed, as in Online.
+- The meter prop, its `taxi_display` screen and the interior camera on it:
+  - the destination list (the waypoint first, then the map's blips);
+  - the button bar: Pause, Choose / Change Destination (A D), Exit (F), and in the ride Hurry, Stop / Start, Skip.
+- The fare is $1.20 every 10 s and every 50 m, ×1.5 when hurrying, at most $5,000.
+  - Paid when you get out or arrive.
+  - Jumping out above 5 m/s, or not having the money, gives 2 stars, and the driver flees (`MPTXI_RA` / `MPTXI_NM`).
+- The skip (theirs is gen9 only; we keep it, Joe's call):
+  - 10 fixed points (sprite-162 rows on the meter), $1,000 plus the fare, one every 48 minutes per character;
+  - an 800 ms fade, the cab moved via 30 m under the road to the point's first free node, 8 s in the dark, the fade in, the driver's arrive line, out of the cab.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `[custom]/pd_taxi/shared/config.lua` | Their numbers: models, distances, speeds, drive modes, the fare, the meter and camera offsets, the line labels, the skip's points and nodes |
+| `[custom]/pd_taxi/shared/areas.lua` | Their area tests as data (no natives, so the server can use them too): the restricted areas (no call), the special drop-off areas, dead-end-safe zones, the fixed creation points (`NET_TAXI.sch`), the unhailable area |
+| `[custom]/pd_taxi/server/main.lua` | The host: 8 slots (`T`), the players (`P`), reservations, `CONTROL_TAXI_BRAIN`'s state machine, the participant checks, the fare and payment, the skip's charge and cooldown (resource KVP `warp:<citizenid>`, the server's clock), the line relay. Publishes `GlobalState.pdTaxis` |
+| `[custom]/pd_taxi/client/main.lua` | Shared client state, the driver's lines (`PLAY_FM_TAXI_DIALOGUE`, block `MPTXIAU` loaded in slot 14), the client loop |
+| `[custom]/pd_taxi/client/body.lua` | `CONTROL_TAXI_BODY` for the cabs this machine owns: the driver's tasks per state, the spawn search and creation (by the caller's machine, networked), the pick-up, pull-over and drop-off spots, `facts` sent to the server |
+| `[custom]/pd_taxi/client/ride.lua` | The nearest cab for the local player: getting in, hailing, inside the cab, payment, the blip |
+| `[custom]/pd_taxi/client/meter.lua` | The meter, its screen, the destination list, the camera, the buttons, the in-cab controls |
+| `[custom]/pd_taxi/client/call.lua` | The phone call (`IS_PLAYER_ABLE_TO_MAKE_CALL`'s answers 0 / 9 / n), via pd_phone's contact calls |
+| `[custom]/pd_taxi/client/warp.lua` | The skip |
+| `[custom]/pd_taxi/client/dev.lua` | `exports.pd_taxi:devState()` (client: `taxis`, `L`, `M` the meter with its `list` and each row's `dist`, `W` the skip stage and cooldown); the server has its own `devState` |
+| `tools/taxi/call.py` | Calls Downtown Cab Co. with real keys (Up, Contacts, the row) and reads the phone's cursor between steps |
+| `tools/taxi/spec_*.md` | **Local only, gitignored.** The working specs of `AM_TAXI.sc` the port was written from. They quote Rockstar's source, so they are never committed. Look anything up with `tools/clothing/where.py` instead |
+| `tools/fivem/snippets/taxi_watch.lua` | A per-250 ms log of every cab and the local ride in `TAXI_LOG` (read with `return table.concat(TAXI_LOG, '\n')`) |
+| `tools/fivem/snippets/taxi_clean.lua` | Deletes every cab and driver within 300 m |
+| `tools/fivem/snippets/taxi_natives.lua` | Checks that every native name pd_taxi calls exists in this runtime |
+
+Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Legion Square, the steps).
+
+## How it is split (multiplayer)
+
+- **The server is their script host.** It holds `serverBD`'s taxi data and runs the brain. Clients read the cabs from `GlobalState.pdTaxis` and send what they did as events (`pd_taxi:server:set`, `spot`, `call`, `line`).
+- **The machine that owns the cab and driver runs the body.** That is the player it is reserved for, then the player in charge. It reports what only it can see (task states, `IS_VEHICLE_STOPPED`, at the lights) in `facts`.
+- **The calling player's machine finds the spawn spot and creates the cab and driver** (their host creates them where the caller's machine found room). The server takes them on `pd_taxi:server:created`.
+  - It waits up to 3 s for the entities to reach it.
+  - If the server never takes them, the client deletes them after 6 s.
+- **The fare runs on the server**, from the in-charge player's own position (theirs runs on that passenger's machine), and so does the money.
+- **Their staggered host loop is kept.** One pass runs the participant checks and publishes; 250 ms later another runs the brains (then sets far / can-wander) and publishes. Without the gap, a state set by the participant checks (`FLEE_IN_TAXI` on a run-off) was moved on by the brain's far check before any client saw it.
+
+## Found the hard way
+
+- **Natives missing in FiveM or renamed** (Rockstar's hashes for these differ from FiveM's; check new names with `snippets/taxi_natives.lua`):
+
+  | Their name | Here |
+  |---|---|
+  | `REQUEST_PATH_NODES_IN_AREA_THIS_FRAME` | `RequestPathsPreferAccurateBoundingstruct` |
+  | `GET_POSITION_BY_SIDE_OF_ROAD` | `GetPointOnRoadSide` |
+  | `GENERATE_VEHICLE_CREATION_POS_FROM_PATHS` | None. Replaced: a random 8th-80th closest node at least the minimum distance out (`creationPosFromPaths`) |
+  | `FORCE_CAMERA_RELATIVE_HEADING_AND_PITCH` | `SetGameplayCamRelativeHeading(0)` and `SetGameplayCamRelativePitch(0, 1.0)` |
+  | `SET_VEHICLE_WILL_FORCE_OTHER_VEHICLES_TO_STOP` | None: left out |
+  | `SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION` | None: left out |
+  | `SET_CLEAR_FREEZE_WAITING_ON_COLLISION_ONCE_PLAYER_ENTERS` | None: left out |
+  | `SET_VEHICLE_RESPECTS_LOCKS_WHEN_HAS_DRIVER` | None: left out (the skip relies on the lock alone) |
+  | `SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER` | None: left out |
+
+- **Facts must be booleans.** Natives answer `1`, and the server compared `== true`, so the cab sat in `PULL_OVER` for good. The client sends `x and true or false`.
+- **The brain must not clear a reservation while its cab is being made.** A slot in `CLEANUP` with no cab yet returned early and dropped the reservation, so the created cab was never taken.
+- **The enter help timer starts with the script** (their line 3618). Started at the first approach, the help took 20 s to show.
+- **The phone in the cab:** theirs calls `DISABLE_CELLPHONE_CAMERA_APP_THIS_FRAME_ONLY` every frame of the ride. That is pd_phone's `disableCameraThisFrame` export (Snapmatic greyed out, its launch voided, an open camera put away), not `disableThisFrame`, which kept the whole phone away.
+- **Street names on the meter come from `GET_STREET_NAME_AT_COORD` at the blip, as theirs.** A far destination can show a street the engine has loaded nearby (Paleto Bay's skip point showed "Lake Vinewood Est" from Mission Row). That is the engine's answer, not ours.
+- **input.py can drop the first key after refocusing the game:** send a whole sequence in one call, starting with `wait:300`.
+
+## Faithful, though they may look like bugs
+
+- Calling from the PD lobby is allowed: their `AC_DOWNTOWN_POLICE` areas don't cover it.
+- D goes backwards through the destination list: their `NEXT_DESTINATION` takes one off the highlight.
+- The first A/D press only switches to the meter camera; later presses step. Enter chooses, and the choice times out after 5 s.
+- Payment needs the fare in **cash** (`GET_PLAYER_CASH`), but takes it from the bank first, then the wallet (their PC transaction). With the bank full and no cash it is "no money": 2 stars.
+- After a drop-off or a run-off the cab wanders. Once nobody is within 300 m it goes to `CLEANUP` and is released to the world.
+
+## Not as theirs
+
+- **The skip's labels** (`TXS_*`) aren't in the PC game's text: English fallbacks are used ("Skip ($1000)", the insufficient-funds and cooldown help).
+- **The skip's cooldown** uses the server's clock and a resource KVP per character (theirs is the cloud time and a character stat).
+- **The `MPTXI_E1` call-back:** theirs happens once per session and then keeps the reservation for good. Ours drops the reservation every time, with the call only the first time.
+- Their passengers' peds are tasked out of the cab by the host. In FiveM only a ped's own machine can task it, so each player gets themself out.
+
+## Checked in game (2026-12-09, real keys, recorded)
+
+- The call, the cab spawning, driving in, pulling over, the blip.
+- The enter help, holding F into the back.
+- The meter camera and screen, the button bar.
+- Hurry (runs lights, faster fare), Stop / Start, Change Destination.
+- Arriving: paid from the bank, out, cab released.
+- A run-off: 2 stars, the driver flees.
+- The wanted refusal line.
+- Calling from inside the cab: engaged ("BUSY" after 4 s).
+- The phone in the cab: Snapmatic greyed out and its launch voided.
+- The skip to Paleto Bay: fades, 8 s in the dark, $1,003 charged, the 48-minute cooldown, the cab wandering off.
+- Hailing a wandering cab with E: the hail animation, the cab reserved and stopped.
+
+## Known issues (not checked)
+
+- Two players: sharing a cab, the in-charge passenger, a second player hailing or calling while a cab is busy, ownership migrating mid-ride.
+- The driver's lines were seen to play but not listened to.
+- The no-money payment.
+- `TXM_H03` (no cash when calling).
+- The `MPTXI_E1` call-back.
+- A cab stuck on the way.
+- The flee on foot after damage to the driver or cab.

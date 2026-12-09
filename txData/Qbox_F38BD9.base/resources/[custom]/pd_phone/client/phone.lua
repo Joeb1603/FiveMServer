@@ -140,6 +140,29 @@ local disabledAt = -10
 exports('disableThisFrame', function() disabledAt = GetFrameCount() end)
 local function disabledNow() return GetFrameCount() - disabledAt <= 1 end
 
+--- Their DISABLE_CELLPHONE_CAMERA_APP_THIS_FRAME_ONLY for other resources (pd_taxi during a ride), the same
+--- two-frame hold: Snapmatic's icon greyed out on the home screen (cellphone_private's i_HomescreenIcon_GreyedOut),
+--- its launch voided (no sound, nothing opens), and an open camera put away (appCamera's abort).
+local cameraDisabledAt = -10
+exports('disableCameraThisFrame', function() cameraDisabledAt = GetFrameCount() end)
+function P.cameraDisabled() return GetFrameCount() - cameraDisabledAt <= 1 end
+local CAMERA_SLOT, ICON_GREYED = 4, 42   -- recorded alpha is their i_HomescreenIcon_FullAlpha (255)
+
+--- The home screen's recorded calls, with the camera icon's alpha set as their Scaleform_Place_Items_on_Homescreen.
+local function placeHome(movie)
+    local greyed = P.cameraDisabled()
+    s.cameraGreyed = greyed
+    P.replay(movie, P.data.home, {
+        SET_DATA_SLOT = function(params)
+            if params[2][2] ~= CAMERA_SLOT or not greyed then return true end
+            local out = {}
+            for n, v in ipairs(params) do out[n] = v end
+            out[#out] = { 'i', ICON_GREYED }
+            return out
+        end,
+    })
+end
+
 --- Check_For_Takeout_Only / Check_User_Altering_PhoneDisplayStatus / the controller's gate, plus ours:
 --- not in a shop (invBusy), not in a menu, not browsing, logged in.
 local function mayTakeOut()
@@ -267,7 +290,7 @@ end
 --- The home screen (Update_Scaleform_VSE): their app sheet, the cursor, the soft keys.
 function P.showHome()
     P.call(s.movie, 'SET_DATA_SLOT_EMPTY', 1)
-    P.replay(s.movie, P.data.home)
+    placeHome(s.movie)
     P.call(s.movie, 'DISPLAY_VIEW', 1, s.cursor)
     softKeys(true, 2, true, 4, false, 1)
 end
@@ -365,7 +388,7 @@ local function takeOut()
     P.call(movie, 'SET_SLEEP_MODE', 0)
     P.applyLook()
     P.call(movie, 'SET_DATA_SLOT_EMPTY', 1)
-    P.replay(movie, P.data.home)
+    placeHome(movie)
     P.sound('Pull_Out')
     state = 'up'
     s.hidden = firstPersonHidden()
@@ -391,6 +414,7 @@ local function launch()
     for _, a in ipairs(P.data.apps) do
         if a.slot == slot then entry = a end
     end
+    if entry and entry.app == 'camera' and P.cameraDisabled() then return end   -- b_AppLaunchVoided
     local app = entry and P.apps[entry.app]
     if not app then
         P.sound('Menu_Back')
@@ -534,12 +558,16 @@ CreateThread(function()
                         P.putAway(true)
                     else
                         followFirstPerson()
-                        if s.app then
+                        if s.app and s.app.key == 'camera' and P.cameraDisabled() then
+                            P.putAway()                -- appCamera: aborting due to disable camera app this frame
+                        elseif s.app then
                             local app = P.apps[s.app.key]
                             if app and app.frame then app.frame(s.app, s) end
                         elseif P.incomingPending and P.incomingPending() and not (P.browserOpen and P.browserOpen()) then
                             P.openApp('contacts')      -- called while the phone is on its home screen
                         elseif s.threeQuarters then
+                            -- their dynamic update of the camera icon on the home screen (cellphone_flashhand 9179)
+                            if (s.cameraGreyed == true) ~= P.cameraDisabled() then P.showHome() end
                             homeInput()
                         end
                     end

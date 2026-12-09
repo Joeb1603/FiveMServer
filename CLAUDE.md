@@ -9,6 +9,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 - GTA Online's barber shops (`pd_barber`), whose barbers can be held up too.
 - GTA Online's phone and internet (`pd_phone`): the iFruit on the Up key, held in the hand as in story mode; every website as in Online. Dynasty 8's apartments and garages and the car websites' cars can really be bought (`pd_property`); buying anything else ends on that site's "Purchase Failed" page. Ours on top: a GPS app, and on foot the minimap shows only while it is open (`pd_core/client/minimap.lua`; F6 switch).
 - GTA Online's apartments and garages (`pd_property`): bought at the building's For Sale sign or on Dynasty 8, walked into through their door cutscene, each owner's copy in its own routing bucket; garages store any street car driven in (or bought on a car website) and give it back as your personal vehicle. There is no car dealer: cars come from the street and the websites, as in Online. Ours on top: properties can be sold (half what was paid) from the Interaction Menu inside or on Dynasty 8, and cars with no garage spot wait in vehicle storage.
+- GTA Online's taxis (`pd_taxi`): Downtown Cab Co. on the phone, hailing, the meter, the fare and the console version's skip.
 - GTA Online's Interaction Menu on M (`pd_interaction`), cut down: Apartment Style, Invite to Apartment, Style (Accessories, Outfit, Helmet Visor, Hood, Jacket) and Kill Yourself; plus ours: Sell Property, Vehicle Storage and Hijack Style (story mode's gunpoint jack and Michael's, Franklin's or Trevor's unarmed one, `pd_core`, or Online's).
 - Dying respawns you at the PD instantly: no downed state, no hospital, nothing lost.
 - Vanilla-feeling gameplay: no vehicle keys or hotwiring, no fuel, no bleeding or injuries, no hunger, thirst or stress, no paychecks, the normal weapon wheel and weapon pickups, GTA's own HUD and minimap (Z as in Online: cash and bank, then the big minimap). Only the core stock resources run: see "Stock resources" below (vMenu went on 2026-11-16, the rest of the stock features on 2026-11-18).
@@ -20,7 +21,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `UltimateQBX/` | FXServer binaries (`FXServer.exe` starts txAdmin) |
 | `txData/default/` | txAdmin profile; logs in `txData/default/logs/` (`fxserver.log` = server console) |
 | `txData/Qbox_F38BD9.base/` | **The live server data**: `server.cfg`, `ox.cfg`, `resources/` |
-| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `pd_clothing`, `pd_guns`, `pd_robbery`, `pd_carmod`, `pd_tattoo`, `pd_barber`, `pd_phone`, `pd_property`, `pd_interaction`, `pd_mission` and `pd_heist` (heists, in progress), `pd_devbridge` (dev only) |
+| `txData/Qbox_F38BD9.base/resources/[custom]/` | Our resources: `pd_core`, `CharacterCreator`, `pd_clothing`, `pd_guns`, `pd_robbery`, `pd_carmod`, `pd_tattoo`, `pd_barber`, `pd_phone`, `pd_property`, `pd_interaction`, `pd_taxi`, `pd_mission` and `pd_heist` (heists, in progress), `pd_devbridge` (dev only) |
 | `tools/fivem/` | Dev tooling: RCON, devexec, log readers, lint (see "Live testing") |
 | `tools/clothing/` | Clothing-shop data tooling: raw game dump, the interpreter that runs Rockstar's shop rules, in-game photo measurements, catalogue builder, report, and the plan (`PLAN.md`) |
 | `src/CharacterCreator/` | C# source for the creator (built DLL is copied into `[custom]/CharacterCreator`) |
@@ -37,6 +38,7 @@ A Qbox (QBX) FiveM server turned into a single-player-style GTA sandbox with a p
 | `src/PropertyMenu/` | C# source of the generic script menu (one NativeUI menu the Lua fills; its events are named after the resource it runs in; the built DLL is copied into `[custom]/pd_property`, `[custom]/pd_interaction` and `[custom]/pd_heist`) |
 | `tools/phone/` | Phone and browser data tooling: what Rockstar's phone and internet scripts send the game's movies (recorded), the game's DLC vehicle list, our rules, the builder, the drive script, report and plan (`PLAN.md`) |
 | `tools/heist/` | GTA Online's 2015 heists (in progress; the engine core `[custom]/pd_mission` runs the setups' basic rules): the M0 probes, Rockstar's 33 heist mission files from their cloud (`cloud.py`, `raw/cloud/`), their own loader and saver run on them (`fmmc.py`, `missions/`, `report.md`), the heist data their code holds (`rockstar.py`, `rs_heists.json`: order, Lester's calls, fees, payouts), the builder of `pd_mission`'s and `pd_heist`'s data (`build.py`), what the missions use against what is built (`coverage.py`, `coverage.md`), and the plan (`PLAN.md`) |
+| `tools/taxi/` | Taxi tooling: the survey of both versions (`PLAN.md`), the real-key phone call (`call.py`); the working specs of `AM_TAXI.sc` stay local (gitignored: they quote Rockstar's source) |
 | `tools/playtest/` | End-to-end play-testing with real input: how it's done (`README.md`), what each pass found (`FINDINGS.md`), and the sweeps over every robbery post, property entrance, apartment activity and car mod shop |
 | `src/BarberShop/` | C# source for the barber's menu, colour bar and browse camera (built DLL is copied into `[custom]/pd_barber`) |
 | `backups/pre-pd-changes/` | Untouched originals of every stock file we edited that still runs (same relative paths). Originals of removed resources' files are in `deprecated/pre-pd-changes/` |
@@ -64,6 +66,7 @@ Each feature's full notes (its files, data pipeline, dev drivers, what was found
 | `pd_phone` | `tools/phone/CLAUDE.md` |
 | `pd_property` | `tools/property/CLAUDE.md` |
 | `pd_interaction` | `txData/Qbox_F38BD9.base/resources/[custom]/pd_interaction/CLAUDE.md` |
+| `pd_taxi` | `tools/taxi/CLAUDE.md` |
 | Heists (`pd_mission`, `pd_heist`; in progress) | `tools/heist/CLAUDE.md` |
 | Edits to stock Qbox and ox files, removed resources, vMenu | `STOCK.md` |
 

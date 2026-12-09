@@ -330,6 +330,19 @@ PD.testFeatures = {
             'Main page switch "Minimap on foot only with the GPS app" turns the rule off (the minimap always shows); remembered per player.',
         },
     },
+    {
+        id = 'taxi', cat = 'Vehicles', label = 'Taxi: Downtown Cab Co. (GTA Online)',
+        setup = { money = { cash = 2000, bank = 2000 } },
+        tp = vec4(215.9, -810.2, 30.7, 160.0),
+        steps = {
+            'Phone > Contacts > Downtown Cab Co.: the dispatcher answers and a cab comes (40-120 m away); it honks and waits, blipped, once it has pulled over.',
+            'No cash, in a cab or moving fast: nobody picks up (BUSY). Wanted, or calling from inside the PD: the dispatcher says why not.',
+            'Hold F by the cab to get in the back (a tap is GTA\'s own entry). E by a passing cab that has dropped someone off hails it.',
+            'Inside: the meter camera. Left/right (or the wheel) picks a blip, Enter goes. Backspace stops and starts, Space hurries ($1.80 instead of $1.20).',
+            'Arrived: the fare comes out of the bank, then cash. Jumping out of a moving cab or with no money: 2 stars and the driver flees.',
+            'A long ride to one of the ten skip spots (LSIA, the pier, Sandy Shores...): Enter skips it for $1000 + fare (once per 48 min; gen9 only in Rockstar\'s).',
+        },
+    },
 }
 
 PD.testFeatureById = {}
