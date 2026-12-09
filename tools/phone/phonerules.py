@@ -11,6 +11,12 @@ APP_KEYS = {
 # phone"). The ones left keep their order and move up into the freed slots, as their sheet fills slots in order.
 REMOVED_APPS = {"quickjob", "joblist", "boss"}
 
+# Apps of ours put on the home screen after theirs, in the next free slots, as their sheet fills it
+# (SET_DATA_SLOT 1: slot, icon, 0, label, alpha 255). The GPS (Joe, 2026-11-28: "add a gps app. minimap only shows
+# up on foot if that app is currently open"; 2026-12-09 he picked story mode's Trackify icon, 42, and the name GPS):
+# its label is ours (PD_GPS, AddTextEntry in pd_phone's client/gps.lua).
+EXTRA_APPS = [{"app": "gps", "icon": 42, "label": "PD_GPS"}]
+
 # Settings row (their SETTING_ index) -> the field kept per character in qbx metadata `pd_phone`. In
 # Online these are the MP_STAT_FM_CELLPHONE_* stats; Profile is the Snapmatic quick-launch row there.
 SETTING_KEYS = {"0": "quicklaunch", "1": "ringtone", "2": "theme", "3": "vibrate", "4": "wallpaper", "5": "invite"}

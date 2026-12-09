@@ -319,6 +319,17 @@ PD.testFeatures = {
             'The phone won\'t come out while dead, underwater, aiming, or in a shop.',
         },
     },
+    {
+        id = 'gps', cat = 'Economy & misc', label = 'GPS app and the minimap on foot (ours)',
+        steps = {
+            'On foot the minimap is hidden. Up arrow, then the GPS app (bottom row, the radar icon): the minimap shows while it is open.',
+            'Its list: None, your properties, your personal vehicle, then the nearest shop of each kind. Enter sets a GPS route (the tick moves to it); None removes it.',
+            'Close the app or put the phone away: the minimap hides again, the route stays (it shows once you get in a vehicle).',
+            'In any vehicle the minimap shows as normal; getting out hides it.',
+            'Z on foot: cash and bank on and off, no big map. Z in a vehicle: cash, then the big map, then off.',
+            'Main page switch "Minimap on foot only with the GPS app" turns the rule off (the minimap always shows); remembered per player.',
+        },
+    },
 }
 
 PD.testFeatureById = {}

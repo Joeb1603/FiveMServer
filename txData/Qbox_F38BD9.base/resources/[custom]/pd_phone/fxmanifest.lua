@@ -26,6 +26,7 @@ client_scripts {
     'client/calls.lua',
     'client/camera.lua',
     'client/browser.lua',
+    'client/gps.lua',
     'client/dev.lua',
 }
 

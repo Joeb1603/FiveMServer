@@ -38,3 +38,12 @@ exports('devState', function()
     for id in pairs(P.contacts or {}) do out.contacts[#out.contacts + 1] = id end
     return out
 end)
+
+--- Dev: a method call on the phone's movie while it is up (arguments as Phone.call takes them), e.g. trying
+--- the movie's home-screen icons: devMovie('SET_DATA_SLOT', 1, 0, 42, 0, 'CELL_28').
+exports('devMovie', function(method, ...)
+    local _, s = P.session()
+    if not s or not s.movie then return false end
+    P.call(s.movie, method, ...)
+    return true
+end)

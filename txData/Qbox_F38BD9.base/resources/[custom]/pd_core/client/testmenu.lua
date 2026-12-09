@@ -296,13 +296,14 @@ local function spawnT20()
 end
 
 -- The main page: quick switches and actions first, then Tools and the feature categories.
-local QUICK = 6 -- rows before the categories: the quick ones, then Tools
+local QUICK = 7 -- rows before the categories: the quick ones, then Tools
 
 openMain = function()
     local options = {
         { label = 'Clear my wanted level', icon = 'shield-halved' },
         { label = 'Show wanted stars and police blips', icon = 'star', checked = PD.debugHud.showWanted, close = false, description = 'Only for you, until you reconnect' },
         { label = 'Show shop floor circles', icon = 'circle-dot', checked = PD.shopCircles(), close = false, description = 'The blue circles at the clothes and gun shop counters. Only for you; remembered' },
+        { label = 'Minimap on foot only with the GPS app', icon = 'map', checked = PD.gpsMinimapRule(), close = false, description = 'On foot the minimap shows only while the phone GPS app is open; in a vehicle always. Only for you; remembered' },
         { label = 'Give me money and guns', icon = 'sack-dollar', description = '$100,000 cash and bank, and a pistol, SMG, carbine, shotgun, sniper rifle, knife and grenades with full ammo' },
         { label = 'Teleport to waypoint', icon = 'location-dot', description = 'The waypoint set on the map; takes your car along when you drive' },
         { label = 'Spawn a T20', icon = 'car', description = 'Where you stand, with you in the driver seat' },
@@ -322,13 +323,14 @@ openMain = function()
         onClose = backOnBackspace(nil),
         onCheck = function(selected, checked)
             if selected == 2 then PD.setShowWanted(checked)
-            elseif selected == 3 then PD.setShopCircles(checked) end
+            elseif selected == 3 then PD.setShopCircles(checked)
+            elseif selected == 4 then PD.setGpsMinimapRule(checked) end
         end,
     }, function(selected)
         if selected == 1 then clearWanted(); openMain()
-        elseif selected == 4 then giveLoadout(); openMain()
-        elseif selected == 5 then teleportToWaypoint()
-        elseif selected == 6 then spawnT20()
+        elseif selected == 5 then giveLoadout(); openMain()
+        elseif selected == 6 then teleportToWaypoint()
+        elseif selected == 7 then spawnT20()
         elseif selected == QUICK + 1 then openTools()
         else openCategory(PD.testCategories[selected - QUICK - 1]) end
     end)

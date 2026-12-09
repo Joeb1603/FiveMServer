@@ -67,6 +67,12 @@ def build_phone(rs: dict, report: list) -> dict:
             kept[new_slot] = dict(a, slot=new_slot)
             params = [params[0], ["i", new_slot], *params[2:]]
         home_calls.append([name, params])
+    # Ours: our apps in the next free slots (their home screen calls are only the slots).
+    for extra in phonerules.EXTRA_APPS:
+        new_slot = len(kept)
+        kept[new_slot] = {"slot": new_slot, "icon": extra["icon"], "label": extra["label"], "app": extra["app"], "script": ""}
+        home_calls.append(["SET_DATA_SLOT", [["i", 1], ["i", new_slot], ["i", extra["icon"]], ["i", 0],
+                                             ["l", extra["label"], []], ["i", 255]]])
     home_apps = kept
     report.append("## Phone\n")
     report.append("| Slot | App | Label | Icon | Their script |\n|---|---|---|---|---|")

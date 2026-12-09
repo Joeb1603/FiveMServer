@@ -79,6 +79,9 @@ CreateThread(function()
             if state ~= NONE and now - pressedAt > DPAD_DOWN_DISPLAY_TIME then state = NONE end
             if IsControlJustPressed(FRONTEND_CONTROL, MULTIPLAYER_INFO) then
                 state = (state + 1) % 3
+                -- Ours: on foot with the minimap hidden (minimap.lua's GPS rule) there is no big map to show:
+                -- the cash and bank go on and off (Joe, 2026-12-09: "cash only").
+                if state == SECOND and PD.minimapHidden and PD.minimapHidden() then state = NONE end
                 pressedAt = now
             end
         end

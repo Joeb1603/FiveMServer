@@ -34,6 +34,7 @@ client_scripts {
     'client/creator_bridge.lua',
     'client/wanted.lua',
     'client/money.lua',
+    'client/minimap.lua',
     'client/death.lua',
     'client/mpcutscene.lua',
     'client/killfx.lua',
