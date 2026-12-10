@@ -10,7 +10,7 @@ GTA Online's taxi (`AM_TAXI.sc`), ported to Lua (Joe chose Online's over story m
   - the destination list (the waypoint first, then the map's blips);
   - the button bar: Pause, Choose / Change Destination (A D), Exit (F), and in the ride Hurry, Stop / Start, Skip.
 - The fare is $1.20 every 10 s and every 50 m, ×1.5 when hurrying, at most $5,000.
-  - Paid when you get out or arrive.
+  - Paid when you get out or arrive: from cash first, then the bank for the rest (ours, Joe 2026-12-10).
   - Jumping out above 5 m/s, or not having the money, gives 2 stars, and the driver flees (`MPTXI_RA` / `MPTXI_NM`).
 - The skip (theirs is gen9 only; we keep it, Joe's call):
   - 10 fixed points (sprite-162 rows on the meter), $1,000 plus the fare, one every 48 minutes per character;
@@ -35,6 +35,7 @@ GTA Online's taxi (`AM_TAXI.sc`), ported to Lua (Joe chose Online's over story m
 | `tools/fivem/snippets/taxi_watch.lua` | A per-250 ms log of every cab and the local ride in `TAXI_LOG` (read with `return table.concat(TAXI_LOG, '\n')`) |
 | `tools/fivem/snippets/taxi_clean.lua` | Deletes every cab and driver within 300 m |
 | `tools/fivem/snippets/taxi_natives.lua` | Checks that every native name pd_taxi calls exists in this runtime |
+| `tools/fivem/snippets/taxi_gen_probe.lua` | Calls `GENERATE_VEHICLE_CREATION_POS_FROM_PATHS` from the node nearest the player, five times, and reports each spot (distance, lane offset, seen, a car there) |
 
 Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Legion Square, the steps).
 
@@ -50,19 +51,19 @@ Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Le
 
 ## Found the hard way
 
-- **Natives missing in FiveM or renamed** (Rockstar's hashes for these differ from FiveM's; check new names with `snippets/taxi_natives.lua`):
+- **Natives under another name or only a hash in FiveM** (Rockstar's source gives newer hashes than the PC game's; check new names with `snippets/taxi_natives.lua`). Until 2026-12-10 six of these were thought missing and left out: they are in the game under their PC hash, which FiveM lists only as `N_0x...`. alloc8or's native database (`gta5-nativedb-data`, `natives.json`) gives each Rockstar name its PC hash. `body.lua`'s `TX.N` holds them, called with `Citizen.InvokeNative`:
 
   | Their name | Here |
   |---|---|
   | `REQUEST_PATH_NODES_IN_AREA_THIS_FRAME` | `RequestPathsPreferAccurateBoundingstruct` |
   | `GET_POSITION_BY_SIDE_OF_ROAD` | `GetPointOnRoadSide` |
-  | `GENERATE_VEHICLE_CREATION_POS_FROM_PATHS` | None. Replaced: a random 8th-80th closest node at least the minimum distance out (`creationPosFromPaths`) |
+  | `GENERATE_VEHICLE_CREATION_POS_FROM_PATHS` | `0xA4822F1CF23F4810`. Its search point is read through a pointer, which FiveM's wrapper only treats as output: it is passed as a string holding a script vector (x, y, z at 8-byte steps, more than 40 bytes so Lua doesn't share it), and the result and lane direction are read back from two more such strings. Checked 2026-12-10: spots 51-59 m out, 1.5-2.4 m off the node (in a lane), out of sight. If the call ever errors, the old stand-in (a random 8th-80th closest node) takes over and prints so |
   | `FORCE_CAMERA_RELATIVE_HEADING_AND_PITCH` | `SetGameplayCamRelativeHeading(0)` and `SetGameplayCamRelativePitch(0, 1.0)` |
-  | `SET_VEHICLE_WILL_FORCE_OTHER_VEHICLES_TO_STOP` | None: left out |
-  | `SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION` | None: left out |
-  | `SET_CLEAR_FREEZE_WAITING_ON_COLLISION_ONCE_PLAYER_ENTERS` | None: left out |
-  | `SET_VEHICLE_RESPECTS_LOCKS_WHEN_HAS_DRIVER` | None: left out (the skip relies on the lock alone) |
-  | `SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER` | None: left out |
+  | `SET_VEHICLE_WILL_FORCE_OTHER_VEHICLES_TO_STOP` | `0xBE5C1255A1830FF5` |
+  | `SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION` | `0x3910051CCECDB00C` (FiveM's `SetEntityCleanupByEngine`, a wrong guess at its name) |
+  | `SET_CLEAR_FREEZE_WAITING_ON_COLLISION_ONCE_PLAYER_ENTERS` | `0xB2E0C0D6922D31F2` |
+  | `SET_VEHICLE_RESPECTS_LOCKS_WHEN_HAS_DRIVER` | `0x2311DD7159F00582` |
+  | `SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER` | `0xDBC631F109350B8C` |
 
 - **Facts must be booleans.** Natives answer `1`, and the server compared `== true`, so the cab sat in `PULL_OVER` for good. The client sends `x and true or false`.
 - **The brain must not clear a reservation while its cab is being made.** A slot in `CLEANUP` with no cab yet returned early and dropped the reservation, so the created cab was never taken.
@@ -76,11 +77,11 @@ Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Le
 - Calling from the PD lobby is allowed: their `AC_DOWNTOWN_POLICE` areas don't cover it.
 - D goes backwards through the destination list: their `NEXT_DESTINATION` takes one off the highlight.
 - The first A/D press only switches to the meter camera; later presses step. Enter chooses, and the choice times out after 5 s.
-- Payment needs the fare in **cash** (`GET_PLAYER_CASH`), but takes it from the bank first, then the wallet (their PC transaction). With the bank full and no cash it is "no money": 2 stars.
 - After a drop-off or a run-off the cab wanders. Once nobody is within 300 m it goes to `CLEANUP` and is released to the world.
 
 ## Not as theirs
 
+- **Payment** (Joe, 2026-12-10): cash first, then the bank for the rest, and the two together must cover it (the call's `TXM_H03` and the skip count both). Theirs needs the fare in cash alone (`GET_PLAYER_CASH`) and then takes it from the bank first. Checked: a $42 fare with $5 cash and $2,000 in the bank took the $5, then $37 from the bank; the skip took $1,000 from cash.
 - **The skip's labels** (`TXS_*`) aren't in the PC game's text: English fallbacks are used ("Skip ($1000)", the insufficient-funds and cooldown help).
 - **The skip's cooldown** uses the server's clock and a resource KVP per character (theirs is the cloud time and a character stat).
 - **The `MPTXI_E1` call-back:** theirs happens once per session and then keeps the reservation for good. Ours drops the reservation every time, with the call only the first time.

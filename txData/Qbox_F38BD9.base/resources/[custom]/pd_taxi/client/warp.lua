@@ -74,9 +74,10 @@ end
 
 -- ---- GET_TAXI_SERVICE_WARP_AVAILABILITY (1048) --------------------------------------------------------------
 
-local function cash()
+local function cash()   -- theirs: the wallet alone; ours pays from cash, then the bank
     local d = exports.qbx_core:GetPlayerData()
-    return d and d.money and d.money.cash or 0
+    local m = d and d.money or {}
+    return (m.cash or 0) + (m.bank or 0)
 end
 
 local function availability(t)
@@ -173,8 +174,8 @@ local function ownerWarp(i, t)
     local s = t.ws
     local mine = W.done[i] or {}
     if s == 'LOCK_DOORS' and not mine.locked then
-        -- (SET_VEHICLE_RESPECTS_LOCKS_WHEN_HAS_DRIVER and SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER
-        -- aren't in FiveM's native list: the lock alone)
+        Citizen.InvokeNative(TX.N.SET_VEHICLE_RESPECTS_LOCKS_WHEN_HAS_DRIVER, veh, true)
+        Citizen.InvokeNative(TX.N.SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER, veh, true)
         SetVehicleDoorsLocked(veh, 2)
         done(i, 'locked')
     elseif s == 'WARP_UNDERGROUND' and not mine.underground then

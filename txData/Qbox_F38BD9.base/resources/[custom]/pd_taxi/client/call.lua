@@ -43,8 +43,8 @@ end
 function TX.ableToCall()
     local ped = PlayerPedId()
     local data = exports.qbx_core:GetPlayerData()
-    local cash = data and data.money and data.money.cash or 0
-    if cash <= Taxi.INITIAL_PRICE * 1.5 then
+    local money = data and data.money or {}
+    if (money.cash or 0) + (money.bank or 0) <= Taxi.INITIAL_PRICE * 1.5 then   -- theirs: cash alone (ours pays from both)
         if not IsHelpMessageBeingDisplayed() then TX.help('TXM_H03') end
         return 9
     end

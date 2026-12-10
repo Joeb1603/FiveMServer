@@ -196,23 +196,20 @@ RegisterNetEvent('pd_taxi:server:fareStart', function(i)
     fareStep(src, p, t)
 end)
 
-local function payFrom(src, amount, reason)   -- PAY_TAXI_FARE (3103): their PC transaction is bank, then wallet
+--- PAY_TAXI_FARE (3103). Theirs takes the bank, then the wallet, and only if the wallet alone covers it
+--- (GET_PLAYER_CASH). Ours (Joe, 2026-12-10): cash first, the bank for the rest, and either can pay.
+local function payFrom(src, amount, reason)
     local pl = exports.qbx_core:GetPlayer(src)
     if not pl then return false end
     local bank, cash = pl.PlayerData.money.bank or 0, pl.PlayerData.money.cash or 0
     if bank + cash < amount then return false end
-    local fromBank = math.min(bank, amount)
-    if fromBank > 0 and not pl.Functions.RemoveMoney('bank', fromBank, reason) then return false end
-    if amount - fromBank > 0 and not pl.Functions.RemoveMoney('cash', amount - fromBank, reason) then
-        pl.Functions.AddMoney('bank', fromBank, reason .. '-refund')
+    local fromCash = math.min(cash, amount)
+    if fromCash > 0 and not pl.Functions.RemoveMoney('cash', fromCash, reason) then return false end
+    if amount - fromCash > 0 and not pl.Functions.RemoveMoney('bank', amount - fromCash, reason) then
+        pl.Functions.AddMoney('cash', fromCash, reason .. '-refund')
         return false
     end
     return true
-end
-
-local function cashOf(src)    -- GET_PLAYER_CASH: the wallet
-    local pl = exports.qbx_core:GetPlayer(src)
-    return pl and pl.PlayerData.money.cash or 0
 end
 
 local function resetFare(p)
@@ -236,7 +233,7 @@ lib.callback.register('pd_taxi:pay', function(src, i, beingJacked)
         result = 'ran'
         if price > Taxi.INITIAL_PRICE and not beingJacked then p.flee[t.i] = true end
     elseif price > 0 then
-        if cashOf(src) >= price and payFrom(src, price, 'pd-taxi-fare') then
+        if payFrom(src, price, 'pd-taxi-fare') then
             result = p.ride.state == S.ARRIVED and 'arrived' or 'early'
         else
             result = 'nomoney'
@@ -410,7 +407,7 @@ lib.callback.register('pd_taxi:warp', function(src, i, destIndex)
     end
     if cooldownLeft(src) > 0 then return { ok = false, reason = 3 } end
     local amount = p.fare.price + Taxi.WARP_PRICE
-    if cashOf(src) < amount or not payFrom(src, amount, 'pd-taxi-skip') then return { ok = false, reason = 1 } end
+    if not payFrom(src, amount, 'pd-taxi-skip') then return { ok = false, reason = 1 } end
     p.warpRequest = destIndex
     if p.ride then p.ride.paid = true end
     resetFare(p)

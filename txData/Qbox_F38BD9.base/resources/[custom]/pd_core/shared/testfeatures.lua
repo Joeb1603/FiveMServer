@@ -348,7 +348,7 @@ PD.testFeatures = {
             'In a cab or moving fast: nobody picks up (BUSY). Wanted: the dispatcher says why not. Calling from the PD lobby is allowed (as theirs).',
             'Hold F by the cab to get in the back (a tap is GTA\'s own entry). E by a passing cab that has dropped someone off hails it.',
             'Inside: the meter camera. A / D change the destination (the first press shows the meter), Enter goes. Backspace stops and starts, Space hurries ($1.80 instead of $1.20). The phone works; Snapmatic is greyed out.',
-            'Arrived: the fare comes out of the bank, then cash. Jumping out of a moving cab or with no money: 2 stars and the driver flees.',
+            'Arrived: the fare comes out of cash, then the bank for the rest. Jumping out of a moving cab or with no money: 2 stars and the driver flees.',
             'A long ride to one of the ten skip spots (LSIA, the pier, Sandy Shores...): Enter skips it for $1000 + fare (once per 48 min; gen9 only in Rockstar\'s).',
         },
     },
