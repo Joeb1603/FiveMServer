@@ -140,7 +140,7 @@ Joe: copy GTA Online exactly; nothing gets left out without his OK. From the doc
 - Clothing: the clothes newer than build 3258 (FUTURE.md); masks, one-piece suits and mission gear.
 - Heists (parked 2026-12-08, `FUTURE.md`): what isn't built is in `tools/heist/coverage.md` (protect, minigames as theirs, crowd control, spectating, the aggro rules, the Casco mocap...).
 
-**Left out of the taxi (Joe to OK):** the skip's `TXS_*` text isn't in the PC game: English stand-ins. (The six natives thought missing on 2026-12-09 were found under their PC hashes and put in on 2026-12-10, see "Done".) `tools/taxi/CLAUDE.md`, "Not as theirs".
+**Left out of the taxi (Joe to OK):** the skip's `TXS_*` text isn't in the game FiveM runs (build 3889; checked live 2026-12-10): English stand-ins. It is very likely in GTA V Enhanced on this PC, encrypted inside its archives: reading it needs an archive tool (`FUTURE.md`). (The six natives thought missing on 2026-12-09 were found under their PC hashes and put in on 2026-12-10, see "Done".) `tools/taxi/CLAUDE.md`, "Not as theirs".
 
 **Left out because it has no home here (Joe's design, or the place doesn't exist):** rank / award / story unlocks, sales and discounts (everything is for sale from the start); crews (colours, emblems); the tattoo parlour in the LS Car Meet; mod shops in offices, hangars, bunkers, the Arena, the Avenger; aircraft and boats at LSC; Mk II weapons (a bunker workshop), the shooting range, parachute bags and smoke trails; Online's key-fob hydraulics (Interaction Menu > Vehicles); custom plate text (needs their moderation service); the Interaction Menu cut down to Joe's rows; the Eclipse Blvd Garage (their source is unfinished); the stock-market sites (blocked in Online too).
 

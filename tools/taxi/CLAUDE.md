@@ -35,6 +35,7 @@ GTA Online's taxi (`AM_TAXI.sc`), ported to Lua (Joe chose Online's over story m
 | `tools/fivem/snippets/taxi_watch.lua` | A per-250 ms log of every cab and the local ride in `TAXI_LOG` (read with `return table.concat(TAXI_LOG, '\n')`) |
 | `tools/fivem/snippets/taxi_clean.lua` | Deletes every cab and driver within 300 m |
 | `tools/fivem/snippets/taxi_natives.lua` | Checks that every native name pd_taxi calls exists in this runtime |
+| `tools/fivem/snippets/label_probe.lua` | Asks the game whether text labels exist (`LABELS={...}`, default the skip's), also with extra text blocks loaded (`BLOCKS={...}`) |
 | `tools/fivem/snippets/taxi_gen_probe.lua` | Calls `GENERATE_VEHICLE_CREATION_POS_FROM_PATHS` from the node nearest the player, five times, and reports each spot (distance, lane offset, seen, a car there) |
 
 Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Legion Square, the steps).
@@ -82,7 +83,7 @@ Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Le
 ## Not as theirs
 
 - **Payment** (Joe, 2026-12-10): cash first, then the bank for the rest, and the two together must cover it (the call's `TXM_H03` and the skip count both). Theirs needs the fare in cash alone (`GET_PLAYER_CASH`) and then takes it from the bank first. Checked: a $42 fare with $5 cash and $2,000 in the bank took the $5, then $37 from the bank; the skip took $1,000 from cash.
-- **The skip's labels** (`TXS_*`) aren't in the PC game's text: English fallbacks are used ("Skip ($1000)", the insufficient-funds and cooldown help).
+- **The skip's labels** (`TXS_IB_SKIP`, `TXS_HT_SKIP_IF(M)`, `TXS_HT_SKIP_CD(M)`) aren't in the text of the game FiveM runs (Legacy, build 3889): checked live 2026-12-10 with `snippets/label_probe.lua`, all five absent while the taxi's `TXM_*` labels answer. Theirs loads no extra text block for them, so on gen9 they are in the main text. They are very likely in GTA V Enhanced (installed on this PC, `H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced`), but its text files are compressed and encrypted inside its archives (a raw byte scan of `update.rpf` / `update2.rpf` found no readable copy; only a few small Chinese and Korean patch files are plain). Reading them needs an archive tool such as CodeWalker (`FUTURE.md`, "Read Rockstar's newer game files"). Until then English stand-ins are used ("Skip ($1000)", the insufficient-funds and cooldown help).
 - **The skip's cooldown** uses the server's clock and a resource KVP per character (theirs is the cloud time and a character stat).
 - **The `MPTXI_E1` call-back:** theirs happens once per session and then keeps the reservation for good. Ours drops the reservation every time, with the call only the first time.
 - Their passengers' peds are tasked out of the cab by the host. In FiveM only a ped's own machine can task it, so each player gets themself out.
