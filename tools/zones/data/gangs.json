@@ -1,0 +1,7582 @@
+{
+ "zone_sched": {
+  "Z_RMAN1": {
+   "spName": "RICH_MAN",
+   "mpName": "NET_RICH_MAN"
+  },
+  "Z_RMAN2": {
+   "spName": "RICH_MAN",
+   "mpName": "NET_RICH_MAN"
+  },
+  "Z_RMAN3": {
+   "spName": "RICH_MAN",
+   "mpName": "NET_RICH_MAN"
+  },
+  "Z_RMAN4": {
+   "spName": "RICH_MAN",
+   "mpName": "NET_RICH_MAN"
+  },
+  "Z_RMAN5": {
+   "spName": "RICH_MAN",
+   "mpName": "NET_RICH_MAN"
+  },
+  "Z_RMAN6": {
+   "spName": "RICH_MAN",
+   "mpName": "NET_RICH_MAN"
+  },
+  "Z_RMAN7": {
+   "spName": "RICH_MAN",
+   "mpName": "NET_RICH_MAN"
+  },
+  "Z_GOLF1": {
+   "spName": "GOLF_COURSE",
+   "mpName": "NET_GOLF_COURSE"
+  },
+  "Z_GOLF4": {
+   "spName": "GOLF_COURSE",
+   "mpName": "NET_GOLF_COURSE"
+  },
+  "Z_GOLF3": {
+   "spName": "GOLF_COURSE",
+   "mpName": "NET_GOLF_COURSE"
+  },
+  "Z_GOLF2": {
+   "spName": "GOLF_COURSE",
+   "mpName": "NET_GOLF_COURSE"
+  },
+  "Z_RHL1": {
+   "spName": "ROCKFORD_HILLS_RESIDENTIAL",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "Z_RHL3": {
+   "spName": "ROCKFORD_HILLS_RESIDENTIAL",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "Z_RHL4": {
+   "spName": "ROCKFORD_HILLS_RESIDENTIAL",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "Z_RHL0": {
+   "spName": "ROCKFORD_HILLS_SHOPPING",
+   "mpName": "NET_ROCKFORD_HILLS_SHOPPING"
+  },
+  "Z_RHL9": {
+   "spName": "ROCKFORD_HILLS_SHOPPING",
+   "mpName": "NET_ROCKFORD_HILLS_SHOPPING"
+  },
+  "Z_RHL11": {
+   "spName": "ROCKFORD_HILLS_SHOPPING",
+   "mpName": "NET_ROCKFORD_HILLS_SHOPPING"
+  },
+  "Z_RHL8": {
+   "spName": "MORNING_WOOD",
+   "mpName": "NET_MORNING_WOOD"
+  },
+  "Z_RHL7": {
+   "spName": "ROCKFORD_HILLS_SHOPPING",
+   "mpName": "NET_ROCKFORD_HILLS_SHOPPING"
+  },
+  "Z_RHL10": {
+   "spName": "ROCKFORD_HILLS_RESIDENTIAL",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "Z_RHL6": {
+   "spName": "ROCKFORD_HILLS_RESIDENTIAL",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "Z_RHL2": {
+   "spName": "ROCKFORD_HILLS_RESIDENTIAL",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "Z_RHL5": {
+   "spName": "ROCKFORD_HILLS_RESIDENTIAL",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "Z_RHL13": {
+   "spName": "ROCKFORD_HILLS_SHOPPING",
+   "mpName": "NET_ROCKFORD_HILLS_SHOPPING"
+  },
+  "Z_RHL12": {
+   "spName": "ROCKFORD_HILLS_SHOPPING",
+   "mpName": "NET_ROCKFORD_HILLS_SHOPPING"
+  },
+  "Z_MWOD1": {
+   "spName": "MORNING_WOOD",
+   "mpName": "NET_MORNING_WOOD"
+  },
+  "Z_MWOD2": {
+   "spName": "MORNING_WOOD",
+   "mpName": "NET_MORNING_WOOD"
+  },
+  "Z_DTWN1": {
+   "spName": "DOWN_TOWN",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "Z_MVS2": {
+   "spName": "BACKLOT_CITY",
+   "mpName": "NET_BACKLOT_CITY"
+  },
+  "Z_MVS3": {
+   "spName": "BACKLOT_CITY",
+   "mpName": "NET_BACKLOT_CITY"
+  },
+  "Z_MVS4": {
+   "spName": "BACKLOT_CITY",
+   "mpName": "NET_BACKLOT_CITY"
+  },
+  "Z_MVS5": {
+   "spName": "BACKLOT_CITY",
+   "mpName": "NET_BACKLOT_CITY"
+  },
+  "Z_MVS6": {
+   "spName": "BACKLOT_CITY",
+   "mpName": "NET_BACKLOT_CITY"
+  },
+  "Z_MVS1": {
+   "spName": "BACKLOT_CITY",
+   "mpName": "NET_BACKLOT_CITY"
+  },
+  "Z_KORT5": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT4": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT3": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT6": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT7": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT8": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT1": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT2": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_KORT9": {
+   "spName": "LITTLE_SEOUL",
+   "mpName": "NET_LITTLE_SEOUL"
+  },
+  "Z_STAD1": {
+   "spName": "STADIUM",
+   "mpName": "NET_STADIUM"
+  },
+  "Z_STAD2": {
+   "spName": "STADIUM",
+   "mpName": "NET_STADIUM"
+  },
+  "Z_STAD3": {
+   "spName": "STADIUM",
+   "mpName": "NET_STADIUM"
+  },
+  "Z_LP1": {
+   "spName": "LOS_PUERTA",
+   "mpName": "NET_LOS_PUERTA"
+  },
+  "Z_LP2": {
+   "spName": "LOS_PUERTA",
+   "mpName": "NET_LOS_PUERTA"
+  },
+  "Z_LP3": {
+   "spName": "LOS_PUERTA",
+   "mpName": "NET_LOS_PUERTA"
+  },
+  "Z_LP4": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "ZTERM": {
+   "spName": "TERMINAL",
+   "mpName": "NET_TERMINAL"
+  },
+  "ZBANN": {
+   "spName": "BANNING",
+   "mpName": "BANNING"
+  },
+  "ZELYS": {
+   "spName": "ELYSIAN_ISLAND",
+   "mpName": "NET_PORT_OF_LOS_SANTOS"
+  },
+  "ZELYS1": {
+   "spName": "ELYSIAN_ISLAND",
+   "mpName": "NET_PORT_OF_LOS_SANTOS"
+  },
+  "ZELYS2": {
+   "spName": "ELYSIAN_ISLAND",
+   "mpName": "NET_PORT_OF_LOS_SANTOS"
+  },
+  "ZELYS3": {
+   "spName": "ELYSIAN_ISLAND",
+   "mpName": "NET_PORT_OF_LOS_SANTOS"
+  },
+  "ZBANN1": {
+   "spName": "BANNING",
+   "mpName": "BANNING"
+  },
+  "Z_VES1": {
+   "spName": "VESPUCCI",
+   "mpName": "NET_VESPUCCI"
+  },
+  "Z_VES2": {
+   "spName": "VESPUCCI",
+   "mpName": "NET_VESPUCCI"
+  },
+  "Z_VES3": {
+   "spName": "VESPUCCI",
+   "mpName": "NET_VESPUCCI"
+  },
+  "Z_VES4": {
+   "spName": "VESPUCCI",
+   "mpName": "NET_VESPUCCI"
+  },
+  "Z_VES5": {
+   "spName": "VESPUCCI",
+   "mpName": "NET_VESPUCCI"
+  },
+  "Z_DELPA": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPB": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPC": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPD": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPE": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPF": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPG": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPH": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPI": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPJ": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPK": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPL": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPM": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPN": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPO": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPP": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPQ": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPR": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "Z_DELPS": {
+   "spName": "DEL_PERRO",
+   "mpName": "NET_DEL_PERRO"
+  },
+  "ZPCBF": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFB": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFC": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFD": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFE": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFF": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFG": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFH": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFI": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFK": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFL": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFM": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFN": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFO": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZPCBFP": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "PB_BEA": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEC": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BED": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEE": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEG": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEH": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEI": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEJ": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEK": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEL": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "PB_BEM": {
+   "spName": "Pacific_Bluffs_Beach",
+   "mpName": "NET_PACIFIC_BLUFFS_BEACH"
+  },
+  "Z_AIR2": {
+   "spName": "LOS_SANTOS_INTERNATIONAL",
+   "mpName": "NET_LOS_SANTOS_INTERNATIONAL"
+  },
+  "Z_AIR1": {
+   "spName": "LOS_SANTOS_INTERNATIONAL",
+   "mpName": "NET_LOS_SANTOS_INTERNATIONAL"
+  },
+  "Z_SAND1": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS009": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS010": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS011": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS012": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS013": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS014": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS015": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS016": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS017": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS018": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS019": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS020": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS021": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS022": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS023": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS024": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS025": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "Z_CHI1": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST10": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST11": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_CHI2": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_FREEWAY"
+  },
+  "RDUST5": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST14": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_CHI5": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST4": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST6": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST7": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST8": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST9": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_CHI6": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_CHI4": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_CHI3": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_CHU": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU1": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU2": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU3": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU4": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU6": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU7": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU8": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "Z_CHU9": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "FRW1": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW2": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW3": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW4": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW5": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW6": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW7": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW8": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW9": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW10": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW11": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW12": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW13": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW14": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW15": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW16": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW17": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW18": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW19": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "NOSE1": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "NOSE2": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW20": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW21": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW22": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW23": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW24": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW25": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW26": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW27": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW28": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW29": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW30": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW31": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW32": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW33": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW34": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW35": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW36": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW37": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW38": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW39": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW40": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW41": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW42": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW43": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW44": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW45": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW46": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW47": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW48": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW49": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW50": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT11": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW51": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT04": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT10": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW52": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW53": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW54": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW55": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT142": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT143": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW56": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT129": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT130": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT131": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW57": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT123": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW58": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT122": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW59": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT121": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW60": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW61": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW62": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW63": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW64": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW65": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW66": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT29": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT34": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT35": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT36": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT37": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT38": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT39": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT40": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT88": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT89": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FXT144": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW67": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW68": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW69": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW70": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW71": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW72": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW73": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW74": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW75": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW76": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW77": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW78": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW79": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW80": {
+   "spName": "FREEWAY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW81": {
+   "spName": "FREEWAY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW82": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW83": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW84": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW85": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW86": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW87": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW88": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW89": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW90": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW91": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW92": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_SOUTH_LOS_SANTOS"
+  },
+  "FRW93": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW94": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW95": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW96": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW97": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW98": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW100": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW101": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW102": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FRW103": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW104": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW105": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW106": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW107": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW108": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW109": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW110": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW111": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW112": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW113": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW114": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW115": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW116": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW117": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW118": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW119": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW120": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW121": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW122": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "FRW123": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "PRLOG": {
+   "spName": "prologue",
+   "mpName": null
+  },
+  "RANC1": {
+   "spName": "RANCHO",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "RANC2": {
+   "spName": "RANCHO",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "RANC3": {
+   "spName": "RANCHO",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "RANC4": {
+   "spName": "RANCHO",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "RANC5": {
+   "spName": "RANCHO",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "RANC6": {
+   "spName": "RANCHO",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCBALL1": {
+   "spName": "DAVIS",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCBALL2": {
+   "spName": "DAVIS",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCBALL3": {
+   "spName": "DAVIS",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCBALL4": {
+   "spName": "DAVIS",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCBALL5": {
+   "spName": "DAVIS",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCBALL6": {
+   "spName": "DAVIS",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "STRAW1": {
+   "spName": "STRAWBERRY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "STRAW2": {
+   "spName": "STRAWBERRY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCCHA1": {
+   "spName": "Chamberlain",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SCCHA2": {
+   "spName": "Chamberlain",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "FASH": {
+   "spName": "TEXTILE_CITY",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "SKID": {
+   "spName": "MISSION_ROW",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "PBOX1": {
+   "spName": "PILLBOX",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "PBOX2": {
+   "spName": "PILLBOX",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "PBOX3": {
+   "spName": "PILLBOX",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "PBOX4": {
+   "spName": "PILLBOX",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "LEGS1": {
+   "spName": "PILLBOX",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "LEGS2": {
+   "spName": "PILLBOX",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "LEGS3": {
+   "spName": "PILLBOX",
+   "mpName": "NET_DOWN_TOWN"
+  },
+  "VESBE1": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE2": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE3": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE4": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "VESPUCCI_BEACH_PROM"
+  },
+  "VESBE5": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE6": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE7": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE8": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE9": {
+   "spName": "VESPUCCI",
+   "mpName": "NET_VESPUCCI"
+  },
+  "VESBE11": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE12": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE13": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE14": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE15": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE17": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE18": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE19": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE20": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE21": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE22": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE23": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE24": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE25": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE27": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE28": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE29": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE30": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE31": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE32": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE33": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE34": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE35": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE36": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "VESBE37": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE38": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE39": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE40": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE41": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE42": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE43": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE44": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "VESBE45": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "ZJAIL1": {
+   "spName": "PRISON",
+   "mpName": "NET_PRISON"
+  },
+  "ZJAIL2": {
+   "spName": "PRISON",
+   "mpName": "NET_PRISON"
+  },
+  "ZJAIL3": {
+   "spName": "PRISON",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "ZJAIL4": {
+   "spName": "PRISON",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "G_FAM": {
+   "spName": null,
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "G_VAGOS": {
+   "spName": null,
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "Z_HOR1": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "Z_HOR2": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "Z_HOR3": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_HOR4": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_HOR5": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_HOR6": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_HOR7": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_HOR8": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_HOR9": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_HOR10": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "ZBTREE": {
+   "spName": "BAYTREE_CANYON",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "ZBTREE1": {
+   "spName": "BAYTREE_CANYON",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_GAL": {
+   "spName": "GALILEO_PARK",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "Z_MARL": {
+   "spName": "OBSERVATORY",
+   "mpName": "NET_OBSERVATORY"
+  },
+  "Z_ALTA1": {
+   "spName": "ALTA",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "Z_ALTA2": {
+   "spName": "ALTA",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "Z_ALTA3": {
+   "spName": "ALTA",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "Z_ALTA4": {
+   "spName": "ALTA",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "Z_ALTA5": {
+   "spName": "ALTA",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZBUR1": {
+   "spName": "BURTON",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZBUR2": {
+   "spName": "BURTON",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZBUR3": {
+   "spName": "BURTON",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZBUR4": {
+   "spName": "BURTON",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZDTVINE": {
+   "spName": "Downtown_Vinewood",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZWVIN": {
+   "spName": "WEST_VINEWOOD",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZWVIN1": {
+   "spName": "WEST_VINEWOOD",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZHWK1": {
+   "spName": "HAWICK",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZHWK2": {
+   "spName": "HAWICK",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZHWK3": {
+   "spName": "HAWICK",
+   "mpName": "NET_VINE_WOOD"
+  },
+  "ZRGLN": {
+   "spName": "RICHMAN_GLEN",
+   "mpName": "NET_ROCKFORD_HILLS_RESIDENTIAL"
+  },
+  "ZECLP": {
+   "spName": "ECLIPSE",
+   "mpName": "NET_ECLIPSE"
+  },
+  "ZECLP1": {
+   "spName": "ECLIPSE",
+   "mpName": "NET_ECLIPSE"
+  },
+  "ZVCAN": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN1": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN2": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN3": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN4": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN5": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN6": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN7": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN8": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN9": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZVCAN10": {
+   "spName": "VESPUCCI_CANALS",
+   "mpName": "NET_VESPUCCI_CANALS"
+  },
+  "ZPDSO": {
+   "spName": "PUERTO_DEL_SOL",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "ZPDSO1": {
+   "spName": "PUERTO_DEL_SOL",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "ZPDSO2": {
+   "spName": "PUERTO_DEL_SOL",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "ZPDSO3": {
+   "spName": "PUERTO_DEL_SOL",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "ZPDSO4": {
+   "spName": "PUERTO_DEL_SOL",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "ZPDSO5": {
+   "spName": "PUERTO_DEL_SOL",
+   "mpName": "NET_PUERTO_DEL_SOL"
+  },
+  "ZPDSO6": {
+   "spName": "VESPUCCI_BEACH_PROM",
+   "mpName": "NET_VESPUCCI_BEACH_PROM"
+  },
+  "ZPORT3": {
+   "spName": "PORT_OF_LOS_SANTOS",
+   "mpName": "NET_PORT_OF_LOS_SANTOS"
+  },
+  "ZPORT4": {
+   "spName": "PORT_OF_LOS_SANTOS",
+   "mpName": "NET_PORT_OF_LOS_SANTOS"
+  },
+  "ZPBAY": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY1": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY2": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY3": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY4": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY5": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY6": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY7": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY8": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY9": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAY0": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYA": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYB": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYC": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYD": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYE": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYF": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYG": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYI": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYJ": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYK": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYL": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYM": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYN": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYO": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYP": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYU": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "ZPBAYV": {
+   "spName": "PALETO_BAY",
+   "mpName": "NET_PALETO_BAY"
+  },
+  "BTUN": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN1": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN2": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN3": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN4": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN5": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN6": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN7": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN8": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN9": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN10": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN11": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN12": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN13": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN14": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "BTUN15": {
+   "spName": "FREEWAY",
+   "mpName": "NET_FREEWAY"
+  },
+  "GRAPE": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT118": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "MJOS": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT17": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT19": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT24": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT90": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ASEA": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "ASEA1": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS028": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS029": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS030": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS031": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "ASEA2": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS026": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS027": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "ASEA3": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS001": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS002": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS003": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS004": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS005": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS006": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS007": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS008": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS032": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS033": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS034": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS035": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS036": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS037": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS038": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT106": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT106A": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT107": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "ASEA4": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS039": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS040": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS041": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS042": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS043": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS044": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS045": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "LMIS046": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "ASEA5": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "CALAB": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "ELBUR": {
+   "spName": "EL_BURRO",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ELBUR1": {
+   "spName": "EL_BURRO",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ELBUR2": {
+   "spName": "EL_BURRO",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ELBUR3": {
+   "spName": "EL_BURRO",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ELBUR4": {
+   "spName": "EL_BURRO",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ELBUR5": {
+   "spName": "EL_BURRO",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "CYPR": {
+   "spName": "CYPRESS_FLATS",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "CYPR1": {
+   "spName": "CYPRESS_FLATS",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ZMESA": {
+   "spName": "FREEWAY_CITY",
+   "mpName": "NET_FREEWAY"
+  },
+  "ZMESA1": {
+   "spName": "LA_MESA",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ZMESA2": {
+   "spName": "LA_MESA",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ZMURRI": {
+   "spName": "MURRIETA_HEIGHTS",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ZMURRI1": {
+   "spName": "MURRIETA_HEIGHTS",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ZMURRI2": {
+   "spName": "MURRIETA_HEIGHTS",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ZMURRI3": {
+   "spName": "MURRIETA_HEIGHTS",
+   "mpName": "NET_EAST_LOS_SANTOS"
+  },
+  "ARMY": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "ARMY1": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT32": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT41": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT49": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT50": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT51": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT52": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT53": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT54": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT55": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT56": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT57": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT58": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT59": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "ARMY2": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT66": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "ARMY3": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT67": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "ARMY4": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "FXT65": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "ARMY5": {
+   "spName": "ARMY",
+   "mpName": "NET_ARMY"
+  },
+  "RCANY": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD6": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD7": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD8": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD9": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD10": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD11": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "HARMON": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT30": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT31": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT69": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT46": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT47": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD6": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD7": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT75": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT76": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT77": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT78": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT79": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT80": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT81": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT82": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT83": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT84": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT85": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT86": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT87": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD8": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD9": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WETLD0": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "REDTRK": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "RDUST15": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "RDUST16": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT6": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT7": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT8": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT9": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT10": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT11": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT12": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT13": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT14": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT15": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DSUT16": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZDBEA": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEB": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEC": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBED": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEE": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEF": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEG": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEH": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEI": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEK": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEL": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "ZDBEQ": {
+   "spName": "VESPUCCI",
+   "mpName": "NET_VESPUCCI"
+  },
+  "ZDBEM": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEN": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEO": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBEP": {
+   "spName": "VESPUCCI_PIER",
+   "mpName": "NET_VESPUCCI_PIER"
+  },
+  "ZDBEPA": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "ZDBEPB": {
+   "spName": "DEL_PERRO_PROM",
+   "mpName": "NET_DEL_PERRO_PROM"
+  },
+  "ZDBEPC": {
+   "spName": "DEL_PERRO_PROM",
+   "mpName": "NET_DEL_PERRO_PROM"
+  },
+  "ZDBEPD": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "ZDBES": {
+   "spName": "VESPUCCI_PIER",
+   "mpName": "NET_VESPUCCI_PIER"
+  },
+  "ZDBESB": {
+   "spName": "VESPUCCI_PIER",
+   "mpName": "NET_VESPUCCI_PIER"
+  },
+  "ZDBESC": {
+   "spName": "VESPUCCI_PIER",
+   "mpName": "NET_VESPUCCI_PIER"
+  },
+  "ZDBESD": {
+   "spName": "VESPUCCI_PIER",
+   "mpName": "NET_VESPUCCI_PIER"
+  },
+  "ZDBESE": {
+   "spName": "VESPUCCI_BEACH_BEACH",
+   "mpName": "NET_VESPUCCI_BEACH_BEACH"
+  },
+  "ZDBETA": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETB": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETC": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETD": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETE": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETF": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETG": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETH": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETI": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBETJ": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETK": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBETL": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBETM": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBETN": {
+   "spName": "Del_Perro_Beach",
+   "mpName": "NET_DEL_PERRO_BEACH"
+  },
+  "ZDBETO": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETP": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZDBETQ": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "LSTMC1": {
+   "spName": null,
+   "mpName": "NET_LOST_GANG"
+  },
+  "LSTMC2": {
+   "spName": null,
+   "mpName": "NET_LOST_GANG"
+  },
+  "Z_EVI": {
+   "spName": "EAST_VINEWOOD",
+   "mpName": "NET_EAST_VINEWOOD"
+  },
+  "Z_EVI2": {
+   "spName": "EAST_VINEWOOD",
+   "mpName": "NET_EAST_VINEWOOD"
+  },
+  "Z_EVI3": {
+   "spName": "EAST_VINEWOOD",
+   "mpName": "NET_EAST_VINEWOOD"
+  },
+  "Z_EVI4": {
+   "spName": "EAST_VINEWOOD",
+   "mpName": "NET_EAST_VINEWOOD"
+  },
+  "Z_EVI5": {
+   "spName": "EAST_VINEWOOD",
+   "mpName": "NET_EAST_VINEWOOD"
+  },
+  "Z_MIRR": {
+   "spName": "MIRROR_PARK",
+   "mpName": "NET_EAST_VINEWOOD"
+  },
+  "SLAB1": {
+   "spName": "SLAB",
+   "mpName": "NET_SLAB"
+  },
+  "LMIS047": {
+   "spName": "SLAB",
+   "mpName": "NET_SLAB"
+  },
+  "LMIS048": {
+   "spName": "SLAB",
+   "mpName": "NET_SLAB"
+  },
+  "LMIS049": {
+   "spName": "SLAB",
+   "mpName": "NET_SLAB"
+  },
+  "LMIS050": {
+   "spName": "SLAB",
+   "mpName": "NET_SLAB"
+  },
+  "LMIS051": {
+   "spName": "SLAB",
+   "mpName": "NET_SLAB"
+  },
+  "SLAB2": {
+   "spName": "SLAB",
+   "mpName": "NET_SLAB"
+  },
+  "ZNCU1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT60": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT61": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT62": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT64": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU6": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU7": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU8": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU9": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU10": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU11": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU12": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU13": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU14": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU15": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU16": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU17": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU18": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU19": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU20": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU21": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU22": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU23": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU24": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU25": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU26": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNCU27": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND6": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND7": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND8": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND9": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "WIND10": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT116": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT117": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT91": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT92": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT93": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT94": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT95": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT96": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT97": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT98": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT99": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT100": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT101": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT102": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT103": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT104": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT105": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT132": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT133": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT134": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT135": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT136": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT138": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT138A": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT140": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNFLY3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE6": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT119": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE7": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT120": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE8": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT124": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT125": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT126": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT127": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT128": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE9": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE10": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNFLY2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE11": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT01": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZNFLY1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE12": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT02": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE13": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT03": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE14": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT05": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT06": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT07": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT08": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT13": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT14": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE15": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT09": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT12": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT15": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT16": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT18": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT22": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE16": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE17": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT20": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT27": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT28": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE18": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE19": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE20": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT21": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT23": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT25": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT26": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE21": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE22": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE23": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE24": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE25": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE26": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE27": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE28": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE29": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE30": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE31": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE32": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE33": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE34": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE35": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE36": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE37": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE38": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE39": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE40": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE41": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE42": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE43": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE44": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE45": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE46": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE47": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE48": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE49": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE50": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE51": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE52": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE53": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE54": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE55": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE56": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE57": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE58": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE59": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "CIDE60": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST1": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "CIDE61": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST2": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST3": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST12": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "RDUST13": {
+   "spName": "VINEWOOD_HILLS",
+   "mpName": "NET_VINEWOOD_HILLS"
+  },
+  "CIDE62": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE64": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE65": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE66": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE67": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE68": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE69": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE70": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE71": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE72": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE73": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE74": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE75": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE76": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT108": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT109": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT110": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT111": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT112": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT113": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT114": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "FXT115": {
+   "spName": "SANDY_SHORES",
+   "mpName": "NET_SANDY_SHORES"
+  },
+  "CIDE77": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "CIDE78": {
+   "spName": "CHUMASH",
+   "mpName": "NET_CHUMASH"
+  },
+  "CIDE79": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE80": {
+   "spName": "NET_OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "CIDE81": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE82": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE83": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE84": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE86": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE87": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE88": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE89": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE90": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE91": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE92": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE93": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE94": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE95": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE96": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE97": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE98": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE99": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE100": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE101": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE102": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE103": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE104": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE105": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE106": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE107": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE108": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE109": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE110": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE111": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE112": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE113": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE114": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE115": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE116": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE117": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE118": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE119": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE120": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE121": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE122": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE123": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE124": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE125": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE126": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE127": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE128": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE129": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE130": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE131": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE132": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE133": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE134": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE135": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE136": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE137": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE140": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE141": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE142": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE143": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE144": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE145": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE146": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE147": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE148": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE149": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE150": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE151": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE153": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE154": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE155": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE156": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE157": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE158": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE159": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE160": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE161": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE162": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE163": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE164": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE165": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE166": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE167": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE168": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE169": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE170": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE171": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE172": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE173": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE174": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE175": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE176": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE177": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE178": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE179": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE180": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE181": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE182": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE183": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE184": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE185": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE186": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE187": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE188": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE189": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE190": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE191": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE192": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE193": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE194": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE195": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE196": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE197": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE198": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE199": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE200": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE201": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE202": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE203": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE204": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE63": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE139": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE205": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE206": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE207": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE208": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE209": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE210": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE211": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE212": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE213": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE214": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE215": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE216": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CIDE217": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "KAPOW1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "KAPOW2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "KAPOW4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "LARES": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "LADAM": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI6": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI7": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "SANCHI8": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "QUA1": {
+   "spName": "QUARRY",
+   "mpName": "NET_QUARRY"
+  },
+  "QUA2": {
+   "spName": "QUARRY",
+   "mpName": "NET_QUARRY"
+  },
+  "QUA3": {
+   "spName": "QUARRY",
+   "mpName": "NET_QUARRY"
+  },
+  "ZOCE1": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE2": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE4": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE5": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE6": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE7": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE8": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE9": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE10": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE11": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE12": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE13": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE14": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE16": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE17": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE18": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE19": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE20": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE21": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE22": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE23": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE24": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE25": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE26": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE27": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE28": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE30": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE31": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE32": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE33": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE34": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE36": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE37": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE38": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE39": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE40": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE41": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE42": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE43": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE44": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE45": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE46": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE47": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE48": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE49": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE50": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE51": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE52": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE53": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE54": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE55": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE56": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE57": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE58": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "ZOCE59": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE60": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE61": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE62": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE63": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE64": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE65": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE66": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE67": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE68": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE70": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE71": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE72": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE73": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE74": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE75": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE76": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE77": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE78": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE79": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE80": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE81": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE82": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE84": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE85": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE86": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE87": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE88": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE89": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE90": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE91": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE92": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE93": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE94": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE95": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE96": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE97": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE98": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE99": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE100": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE101": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE102": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE103": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE104": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE105": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE106": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE107": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE108": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE109": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE110": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE111": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE112": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE113": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE114": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE115": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE116": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE117": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE118": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE119": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE120": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE121": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE122": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE123": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE124": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE125": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE126": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE127": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE128": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE129": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE130": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE131": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE132": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE133": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE134": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE135": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE136": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE137": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE138": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE139": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE140": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE142": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE143": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE145": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE146": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE147": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE148": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE149": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE150": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE151": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE152": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE153": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE154": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE155": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE156": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE157": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE158": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE159": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE160": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE161": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE162": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE164": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE165": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE166": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE167": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE168": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE169": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE170": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE171": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE172": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE173": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE174": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE175": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE176": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE177": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE178": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE179": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE180": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE181": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE182": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE183": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE184": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE185": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE186": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE187": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE188": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE189": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE190": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE191": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE192": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE193": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE194": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE195": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE196": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE197": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE198": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE199": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE200": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE201": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE202": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE203": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE204": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE205": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE207": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE208": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE209": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE210": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE211": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE212": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE213": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE214": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE215": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "ZOCE217": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE219": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE220": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE221": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE222": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE223": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE224": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE225": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE226": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE227": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE228": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE229": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE230": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE231": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE232": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE233": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE234": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE235": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE236": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE237": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE238": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE239": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE240": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE241": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE242": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE243": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE244": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE245": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE246": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE247": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE248": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE249": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE250": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE253": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE255": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE257": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE258": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE260": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE263": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE264": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE265": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE266": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE267": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE268": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE269": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE272": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE273": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE274": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE275": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE276": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE277": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE278": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE279": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE280": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE281": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE282": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE283": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE284": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE285": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE286": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE287": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZOCE288": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "LHOUS": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "HIPP01": {
+   "spName": "Hippy",
+   "mpName": "NET_HIPPY"
+  },
+  "HIPP02": {
+   "spName": "Hippy",
+   "mpName": "NET_HIPPY"
+  },
+  "CULT1": {
+   "spName": "CULT",
+   "mpName": "NET_CULT"
+  },
+  "CULT2": {
+   "spName": "CULT",
+   "mpName": "NET_CULT"
+  },
+  "CULT3": {
+   "spName": "CULT",
+   "mpName": "NET_CULT"
+  },
+  "ZPROC1": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ZPROC2": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "C_CRE1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "CNWD0": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "C_CRE2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "C_CRE3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "C_CRE4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "C_CRE5": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "TONGV": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "TONH1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "TONH2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DEVHS1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "TONH3": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT44": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT45": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "FXT48": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "TONH4": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "BANH1": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "DEVHS2": {
+   "spName": "COUNTRYSIDE",
+   "mpName": "NET_COUNTRYSIDE"
+  },
+  "BANH2": {
+   "spName": "PACIFIC_BLUFFS",
+   "mpName": "NET_PACIFIC_BLUFFS"
+  },
+  "PALCO1": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "PALCO2": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "PALCO3": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "PALCO4": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "PALCO5": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "PALCO6": {
+   "spName": "OCEAN",
+   "mpName": "NET_OCEAN"
+  },
+  "ISHEIST": {
+   "spName": null,
+   "mpName": "NET_ISLAND_HEIST"
+  }
+ },
+ "sched_gangs": {
+  "ALTA": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "ARMY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "BACKLOT_CITY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "BANNING": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "BAYTREE_CANYON": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "BURTON": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "Chamberlain": {
+   "avg": 25.833333333333332,
+   "max": 50.0,
+   "min": 10.0,
+   "slots": [
+    50.0,
+    50.0,
+    50.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    40.0,
+    50.0
+   ],
+   "groups": {
+    "Chamberlain_Gang": 25.8
+   }
+  },
+  "CHUMASH": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "COUNTRYSIDE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "CULT": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "CYPRESS_FLATS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "DAVIS": {
+   "avg": 25.833333333333332,
+   "max": 50.0,
+   "min": 10.0,
+   "slots": [
+    50.0,
+    50.0,
+    50.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    40.0,
+    50.0
+   ],
+   "groups": {
+    "Davis_Gang": 25.8
+   }
+  },
+  "EAST_LOS_SANTOS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "EL_BURRO": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "ELYSIAN_ISLAND": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "DEL_PERRO": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "Del_Perro_Beach": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "DEL_PERRO_PROM": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "DOWN_TOWN": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "Downtown_Vinewood": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "EAST_VINEWOOD": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "ECLIPSE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "FREEWAY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "FREEWAY_CITY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "GALILEO_PARK": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "GOLF_COURSE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "HAWICK": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "Hippy": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "LITTLE_SEOUL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "LA_MESA": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "LOS_PUERTA": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "LOS_SANTOS_INTERNATIONAL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "MARLOWE_DRIVE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "MIRROR_PARK": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "MISSION_ROW": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "MORNING_WOOD": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "MURRIETA_HEIGHTS": {
+   "avg": 12.5,
+   "max": 30.0,
+   "min": 0.0,
+   "slots": [
+    30.0,
+    30.0,
+    30.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    30.0,
+    30.0
+   ],
+   "groups": {
+    "Murrieta_Gang": 12.5
+   }
+  },
+  "OBSERVATORY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "OCEAN": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "PACIFIC_BLUFFS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "Pacific_Bluffs_Beach": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "PALETO_BAY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "PILLBOX": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "PORT_OF_LOS_SANTOS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "PRISON": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "prologue": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "PUERTO_DEL_SOL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "QUARRY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "RACECOURSE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "RANCHO": {
+   "avg": 25.833333333333332,
+   "max": 50.0,
+   "min": 10.0,
+   "slots": [
+    50.0,
+    50.0,
+    50.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    40.0,
+    50.0
+   ],
+   "groups": {
+    "Rancho_Gang": 25.8
+   }
+  },
+  "RICHMAN_GLEN": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "ROCKFORD_HILLS_SHOPPING": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "ROCKFORD_HILLS_RESIDENTIAL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "RICH_MAN": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "SANDY_SHORES": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "SLAB": {
+   "avg": 30.0,
+   "max": 30.0,
+   "min": 30.0,
+   "slots": [
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0
+   ],
+   "groups": {
+    "GANG_BIKER": 30.0
+   }
+  },
+  "SOUTH_LOS_SANTOS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "STADIUM": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "STRAWBERRY": {
+   "avg": 25.833333333333332,
+   "max": 50.0,
+   "min": 10.0,
+   "slots": [
+    50.0,
+    50.0,
+    50.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    40.0,
+    50.0
+   ],
+   "groups": {
+    "Strawberry_Gang": 25.8
+   }
+  },
+  "TERMINAL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "TEXTILE_CITY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "VESPUCCI": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "VESPUCCI_BEACH_PROM": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "VESPUCCI_PIER": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "VESPUCCI_BEACH_BEACH": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "VESPUCCI_CANALS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "VINE_WOOD": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "VINEWOOD_HILLS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "WEST_VINEWOOD": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_ARMY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_BACKLOT_CITY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_CHUMASH": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_COUNTRYSIDE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_CULT": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_DEL_PERRO": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_DEL_PERRO_BEACH": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_DEL_PERRO_PROM": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_DOWN_TOWN": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_EAST_LOS_SANTOS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_EAST_VINEWOOD": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_ECLIPSE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_FREEWAY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_GOLF_COURSE": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_HIPPY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_LITTLE_SEOUL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_LOS_PUERTA": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_LOS_SANTOS_INTERNATIONAL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_MORNING_WOOD": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_OBSERVATORY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_OCEAN": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_PACIFIC_BLUFFS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_PACIFIC_BLUFFS_BEACH": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_PALETO_BAY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_PORT_OF_LOS_SANTOS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_PRISON": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_PUERTO_DEL_SOL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_QUARRY": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_RICH_MAN": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_ROCKFORD_HILLS_RESIDENTIAL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_ROCKFORD_HILLS_SHOPPING": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_SANDY_SHORES": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_SLAB": {
+   "avg": 40.0,
+   "max": 40.0,
+   "min": 40.0,
+   "slots": [
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0,
+    40.0
+   ],
+   "groups": {
+    "GANG_BIKER": 40.0
+   }
+  },
+  "NET_SOUTH_LOS_SANTOS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_STADIUM": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_TERMINAL": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_VESPUCCI": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_VESPUCCI_BEACH_PROM": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_VESPUCCI_PIER": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_VESPUCCI_BEACH_BEACH": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_VESPUCCI_CANALS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_VINE_WOOD": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_VINEWOOD_HILLS": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  },
+  "NET_LOST_GANG": {
+   "avg": 54.166666666666664,
+   "max": 60.0,
+   "min": 50.0,
+   "slots": [
+    60.0,
+    60.0,
+    60.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    60.0,
+    60.0
+   ],
+   "groups": {
+    "GANG_BIKER": 54.2
+   }
+  },
+  "NET_VAGOS_GANG": {
+   "avg": 54.166666666666664,
+   "max": 60.0,
+   "min": 50.0,
+   "slots": [
+    60.0,
+    60.0,
+    60.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    60.0,
+    60.0
+   ],
+   "groups": {
+    "GANG_VAGOS": 54.2
+   }
+  },
+  "NET_FAMILIES_GANG": {
+   "avg": 54.166666666666664,
+   "max": 60.0,
+   "min": 50.0,
+   "slots": [
+    60.0,
+    60.0,
+    60.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    50.0,
+    60.0,
+    60.0
+   ],
+   "groups": {
+    "GANG_FAMILY": 54.2
+   }
+  },
+  "NET_ISLAND_HEIST": {
+   "avg": 0.0,
+   "max": 0.0,
+   "min": 0.0,
+   "slots": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "groups": {}
+  }
+ }
+}

@@ -96,3 +96,7 @@ tools/fivem/frames/
 # Taxi: the working specs of AM_TAXI.sc quote Rockstar's source (never committed)
 /tools/taxi/spec_*.md
 /tools/fivem/.codewalker/
+
+# Game files pulled by tools/zones/fetch.ps1 and tools/stash/fetch.ps1 (Rockstar's files, rebuilt from the game)
+/tools/zones/raw/
+/tools/stash/raw/

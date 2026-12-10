@@ -6,6 +6,14 @@ Ideas Joe has parked for later. None of them is a next step: don't start one unl
 
 **Why.** Joe's direction for the game outside the heists. With the heists sealed behind the apartment TV console (`tools/heist/PLAN.md`, M3), the real world can become more realistic without breaking them. The theme is that actions have consequences. Nothing is designed yet: what "realistic" changes (police, money, death, injuries, an inventory...) is Joe's to decide when he picks it up.
 
+## A living world (noted 2026-12-10)
+
+**Why.** Joe asked whether something like the RDR2 mod enRAGE (https://www.nexusmods.com/reddeadredemption2/mods/10967) is feasible here: a world that reacts and remembers, in the gritty theme above. It needs the zone layer first (`ROADMAP.md` section 2, "The zone layer"): who owns which streets, how rich an area is, who the police send. Gang turf that changes hands would sit on the game's own population schedules (`OVERRIDE_POPSCHEDULE_GROUPS`) and gang hangout points (`tools/zones/CLAUDE.md`). Nothing is designed.
+
+## Stash houses (noted 2026-12-10)
+
+**Why.** Joe: "do you have info on the gta online stash houses? Would be good to implement some stuff from that, assets and what bits." Los Santos Drug Wars' daily stash house: one of 25 doors a day leads to one shared basement with 5 gang guards, a safe opened with a code found inside, then ambush waves while you get away; $30,000. Surveyed, not built: the flow, the 25 houses decoded from the game's own placement files, the assets (all present in build 3889) and a port plan with Joe's decisions (the police cap, the reward, decompiling the newer shipped script) are in `tools/stash/PLAN.md`.
+
 ## An inventory overhaul (noted 2026-11-28)
 
 **Why.** Joe: "at somepoint I'm going to overhaul the inventory system, make it nice." Today ox_inventory runs underneath (guns are plain ped weapons on the wheel; cash is an item). Nothing is designed; it may tie in with the gritty-world inventory above.
@@ -26,7 +34,7 @@ Ideas Joe has parked for later. None of them is a next step: don't start one unl
 
 ## Read Rockstar's newer game files (noted 2026-11-16)
 
-**A way in (2026-12-10):** CodeWalker 30_dev48 (`stuff-for-claude/CodeWalker30_dev48.zip`, from CodeWalker's Discord) opens both installs on this PC from a script: its library loads the keys and every archive's index in about 10 s (Enhanced: 5,407 archives, 397,448 files). `tools/fivem/gametext.ps1` uses it for text labels; the same `RpfManager.GetFileData` / `GetFile<T>` reach the meta files and the `.ysc` scripts below. GTA V Enhanced is at `H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced`, Legacy at `G:\Steam\steamapps\common\Grand Theft Auto V`.
+**A way in (2026-12-10):** CodeWalker 30_dev48 (`stuff-for-claude/CodeWalker30_dev48.zip`, from CodeWalker's Discord) opens both installs on this PC from a script: its library loads the keys and every archive's index in about 10 s (Enhanced: 5,407 archives, 397,448 files). `tools/fivem/gametext.ps1` uses it for text labels and `tools/fivem/gamefile.ps1` lists or extracts any file (`-Xml` converts meta and resources; used for `tools/zones` and `tools/stash` on 2026-12-10); the same `RpfManager.GetFileData` / `GetFile<T>` reach the meta files and the `.ysc` scripts below. GTA V Enhanced is at `H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced`, Legacy at `G:\Steam\steamapps\common\Grand Theft Auto V`.
 
 **Why.** Our rules come from Rockstar's script source, which stops around 2022: items newer than that are judged by the old tag rules plus our photos. The newer rules are in the game itself. This helps on 3258 as well as after a build change.
 
