@@ -8,7 +8,34 @@ Ideas Joe has parked for later. None of them is a next step: don't start one unl
 
 ## A living world (noted 2026-12-10)
 
-**Why.** Joe asked whether something like the RDR2 mod enRAGE (https://www.nexusmods.com/reddeadredemption2/mods/10967) is feasible here: a world that reacts and remembers, in the gritty theme above. It needs the zone layer first (`ROADMAP.md` section 2, "The zone layer"): who owns which streets, how rich an area is, who the police send. Gang turf that changes hands would sit on the game's own population schedules (`OVERRIDE_POPSCHEDULE_GROUPS`) and gang hangout points (`tools/zones/CLAUDE.md`). Nothing is designed.
+**Why.** Joe, 2026-12-10: "Is something like this feasible for a future feature: https://www.nexusmods.com/reddeadredemption2/mods/10967". That is enRAGE, a living world and nemesis system for RDR2's story mode, in the gritty theme above. My answer: feasible, a large feature built in stages. Nothing is designed.
+
+**What the mod does** (from its Nexus page, read 2026-12-10):
+- **Nemeses:** people you wrong (rob, beat, insult, shoot their horse, kill their friends) keep a hidden score. Past a breaking point they become your nemesis: named, with a temper, traits and a life story. Hate climbs from fists to a knife to wanting you dead. Kindness lowers the score.
+- **Masks:** a man who never saw your face can't hold a grudge, but taking the mask off in front of a witness gives you away.
+- **Lasting harm:** a shot nemesis may survive scarred, crippled or angrier. Kill a man and his kin and friends hear of it within hours or days.
+- **Gangs:** eight gangs run their own affairs (leaders, ranks, camps, money, supplies, wars and truces) whether you are watching or not.
+- **The rest:** interrogation, officers with weekly routines, funerals, town reputation (good deeds raise it where they happen), telegrams (make peace, threaten, pay off, pen pals) and a newspaper reporting what happened.
+- **How it's made:** a script mod on game natives, like ours. Its code isn't public (compiled DLLs), so ours would be our own design inspired by it, with no Rockstar source to follow: Joe decides how each part behaves.
+
+**Why it carries over:**
+- RDR2 and GTA V share an engine, so the natives are nearly the same.
+- **Gangs:** Los Santos has ready-made factions (Ballas, Families, Vagos, Lost MC, Marabunta, Aztecas, Armenians, plus the police, army and Merryweather), with their areas and hangout points in the game data (`tools/zones/CLAUDE.md`).
+- **Remembering a face:** we already save and rebuild a ped's look (clothing shops, the creator), so the same person can come back later.
+- **Grudges:** they hang off events we already catch: hold-ups (pd_robbery), carjacks, damage, kills.
+- **News and telegrams:** they map onto our phone (pd_phone): news on a website, threats, pay-offs and pen pals as texts and calls.
+- **Interrogation:** it maps onto hands up, holding a gun on someone, and cuffs.
+
+**Multiplayer helps.** The world simulation (gang strength, wars, grudges, history) runs on the server, saved in the database, so "it happens whether you're watching or not" comes naturally. Each player's nemeses follow that player's character, and encounters are created near the player they belong to.
+
+**Hard parts:** making ambushes, gang fights and road encounters feel natural rather than scripted (GTA's ped behaviour needs a lot of tuning); simulating a whole gang world without spawning hundreds of peds; tying it into the police rework, since police and gangs interact.
+
+**A sensible order:**
+1. Named strangers who remember you.
+2. Grudges and nemesis encounters.
+3. Gangs as real factions with strength and turf, on the zone layer (`ROADMAP.md` section 2, "The zone layer"). Turf that changes hands could also move who walks the streets (`OVERRIDE_POPSCHEDULE_GROUPS` on the game's population schedules).
+4. Wars between gangs.
+5. Interrogation, routines, funerals and the news.
 
 ## Stash houses (noted 2026-12-10)
 
