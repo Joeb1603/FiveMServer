@@ -95,3 +95,4 @@ tools/fivem/frames/
 /tools/heist/botrun/
 # Taxi: the working specs of AM_TAXI.sc quote Rockstar's source (never committed)
 /tools/taxi/spec_*.md
+/tools/fivem/.codewalker/

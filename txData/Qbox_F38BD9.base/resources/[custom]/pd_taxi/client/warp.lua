@@ -100,15 +100,25 @@ function TX.warpButton(_, t)
     if a == 0 or a == 1 or a == 3 then return Taxi.WARP_PRICE end
 end
 
-local function helpOrText(label, text)
-    if DoesTextLabelExist(label) then
-        TX.help(label)
-    else
-        BeginTextCommandDisplayHelp('STRING')
-        AddTextComponentSubstringPlayerName(text)
-        EndTextCommandDisplayHelp(0, false, true, -1)
-    end
+-- The skip's text isn't in build 3889 (the skip is gen9 only): Enhanced's own lines, from its global.gxt2
+-- (update2.rpf, x64/data/lang/american_rel.rpf; read with CodeWalker 30_dev48, 2026-12-10), added under their labels.
+local SKIP_TEXT = {
+    TXS_IB_SKIP = 'Skip ($~1~)',
+    TXS_HT_SKIP_IF = 'You have insufficient funds to skip to destination. GTA+ Members can use this feature for free.',
+    TXS_HT_SKIP_IFM = 'You have insufficient funds to skip to destination.',
+    TXS_HT_SKIP_CD = 'There is a short cooldown before you can skip to your destination again. GTA+ Members can use this '
+        .. 'feature more frequently.',
+    TXS_HT_SKIP_CDM = 'There is a short cooldown before you can skip to your destination again.',
+}
+for label, text in pairs(SKIP_TEXT) do
+    if not DoesTextLabelExist(label) then AddTextEntry(label, text) end
 end
+
+-- GET_TAXI_SERVICE_WARP_INSUFFICIENT_FUNDS_HELP_TEXT_LABEL / _COOLDOWN_: the M labels while GTA+ content is enabled,
+-- as it is on Enhanced PC, so Online shows the lines without the GTA+ advert.
+local MEMBERSHIP_CONTENT = true
+local function fundsLabel() return MEMBERSHIP_CONTENT and 'TXS_HT_SKIP_IFM' or 'TXS_HT_SKIP_IF' end
+local function cooldownLabel() return MEMBERSHIP_CONTENT and 'TXS_HT_SKIP_CDM' or 'TXS_HT_SKIP_CD' end
 
 local lastAvail
 function TX.warpControls(i, t)
@@ -128,15 +138,15 @@ function TX.warpControls(i, t)
             else
                 W.stage = 'INIT'
                 if r and r.reason == 1 and not IsHelpMessageBeingDisplayed() then
-                    helpOrText('TXS_HT_SKIP_IF', "You don't have enough money to skip this trip.")
+                    TX.help(fundsLabel())
                 end
             end
             M.refresh = true
         end)
     elseif a == 1 then
-        if not IsHelpMessageBeingDisplayed() then helpOrText('TXS_HT_SKIP_IF', "You don't have enough money to skip this trip.") end
+        if not IsHelpMessageBeingDisplayed() then TX.help(fundsLabel()) end
     elseif a == 3 then
-        if not IsHelpMessageBeingDisplayed() then helpOrText('TXS_HT_SKIP_CD', 'The skip trip option is not available yet.') end
+        if not IsHelpMessageBeingDisplayed() then TX.help(cooldownLabel()) end
     end
 end
 

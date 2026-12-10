@@ -26,6 +26,8 @@ Ideas Joe has parked for later. None of them is a next step: don't start one unl
 
 ## Read Rockstar's newer game files (noted 2026-11-16)
 
+**A way in (2026-12-10):** CodeWalker 30_dev48 (`stuff-for-claude/CodeWalker30_dev48.zip`, from CodeWalker's Discord) opens both installs on this PC from a script: its library loads the keys and every archive's index in about 10 s (Enhanced: 5,407 archives, 397,448 files). `tools/fivem/gametext.ps1` uses it for text labels; the same `RpfManager.GetFileData` / `GetFile<T>` reach the meta files and the `.ysc` scripts below. GTA V Enhanced is at `H:\SteamLibrary\steamapps\common\Grand Theft Auto V Enhanced`, Legacy at `G:\Steam\steamapps\common\Grand Theft Auto V`.
+
 **Why.** Our rules come from Rockstar's script source, which stops around 2022: items newer than that are judged by the old tag rules plus our photos. The newer rules are in the game itself. This helps on 3258 as well as after a build change.
 
 - **Data:** the DLC packs' clothing meta files list every item's restriction tags (as hashes), forced components and alternate versions. Reading them directly (CodeWalker, OpenIV) gives every tag on every item. Their scripts name each tag they test (`HASH("SHRINK_HAIR")`), so the hash is enough, and the dump's tag-name problem goes away (it only finds tags it asks for by name, and 119 were missing). This works on 3258 as well.

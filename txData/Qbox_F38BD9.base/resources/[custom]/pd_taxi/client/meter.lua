@@ -791,14 +791,9 @@ function TX.buttons(i, t)
             BeginScaleformMovieMethod(mv, 'SET_DATA_SLOT')
             ScaleformMovieMethodAddParamInt(n - 1)
             ScaleformMovieMethodAddParamPlayerNameString(r[1])
-            if r[3] then
-                if DoesTextLabelExist(r[2]) then
-                    BeginTextCommandScaleformString(r[2])
-                    AddTextComponentInteger(r[3])
-                else
-                    BeginTextCommandScaleformString('STRING')
-                    AddTextComponentSubstringPlayerName(('Skip ($%d)'):format(r[3]))
-                end
+            if r[3] then   -- ADD_SCALEFORM_INSTRUCTIONAL_INPUT_WITH_INT (TXS_IB_SKIP: warp.lua adds its text)
+                BeginTextCommandScaleformString(r[2])
+                AddTextComponentInteger(r[3])
             else
                 BeginTextCommandScaleformString(r[2])
             end
