@@ -75,6 +75,16 @@ Driven in with real W from 12 m out, backed out of the first page with real Back
 - **OK (one screenshot each):** the Ammu-Nation wall, the tattoo parlour's list and the barber's beard list: no text overlapping or outside its box.
 - A shop refused a player teleported in from far away until its clerk had been created (dev teleports only; walking in, the clerk exists long before the door).
 
+## Taxi (`pd_taxi`): the wrong things, on purpose (2026-12-11)
+
+`taxi_wrong.py`, real keys throughout, the game checked back to normal after every case (`normal.py`).
+
+- **Fixed: F at the called cab's driver door jacked the driver** (Joe's report). pd_core's carjack ignored the driver's can't-be-dragged-out flag. Found by measuring each jack condition at the cab (`snippets/jack_conditions.lua`), reproduced (`devCarjack`: Franklin's jack, the player at the wheel), then from 3.4 m after the fix: the engine walks the player into the back, the driver stays.
+- **Fixed: the meter camera stuck after a change of destination** (Joe's report). Only in first person, after V back into it (the first choice switches to third): reproduced, and checked after the fix (`change_fp`).
+- **Fixed, found by this pass: a first-person ride left the next one in first person.** The meter's stored view outlived the ride (theirs starts over with each launch of their script). The pass caught it as a view still changed after the ride.
+- **OK:** an ordinary NPC car still jacked by Franklin's unarmed jack after the carjack fix (`carjack_setup.lua`, real F); a change in third person, a change left to time out, V / M / Up / E / G / Tab in the back.
+- **Found on the way, kept as theirs:** a tapped F from 20 m walks the player to the cab and into the back (the engine picks a free seat when the driver can't be moved); the first choice puts a first-person player in third person.
+
 ## Not covered
 
 Anything needing a second player; the phone and browser (unchanged since their own check on 2026-11-17); gun, tattoo and barber purchases (only their menus were looked at); Benny's upgrade; garage drive-in and drive-out with a car (only on foot); the radio's heist-room unit.

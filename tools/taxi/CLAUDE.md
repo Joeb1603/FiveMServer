@@ -71,6 +71,9 @@ Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Le
 - **The enter help timer starts with the script** (their line 3618). Started at the first approach, the help took 20 s to show.
 - **The phone in the cab:** theirs calls `DISABLE_CELLPHONE_CAMERA_APP_THIS_FRAME_ONLY` every frame of the ride. That is pd_phone's `disableCameraThisFrame` export (Snapmatic greyed out, its launch voided, an open camera put away), not `disableThisFrame`, which kept the whole phone away.
 - **Street names on the meter come from `GET_STREET_NAME_AT_COORD` at the blip, as theirs.** A far destination can show a street the engine has loaded nearby (Paleto Bay's skip point showed "Lake Vinewood Est" from Mission Row). That is the engine's answer, not ours.
+- **F at the driver's door jacked the driver** (Joe, 2026-12-10). Their driver is made undraggable (`SET_PED_CAN_BE_DRAGGED_OUT` FALSE, ours too), which the engine respects (`CanDisplacePed`: tapped F then walks the player round into a back seat). But pd_core's own carjack (Hijack Style: Franklin's unarmed jack by default, the gunpoint jack with a gun) took F at any NPC driver and never checked it, so it threw him out. It now skips a driver with `CPED_CONFIG_FLAG_DontDragMeOutCar` (26) or `PlayersDontDragMeOutOfCar` (398) unless injured, as the engine does, and our driver carries the entity state `noJack` for other players' machines (the flag is the owner's). Checked with real keys from 3.4 m: no jack, the player in the back, the driver at the wheel (`tools/playtest/taxi_wrong.py jack`).
+- **The meter camera stuck after a change of destination in first person** (Joe, 2026-12-10: "stuck in that camera until you click v"). Theirs keeps the camera while the vehicle view is 4 (`VEHICLE_ZOOM_LEVEL_BONNET`, written before first person; first person is 4 now) and on leaving it puts back the view it stored when the change began. The first choice puts back 1 (the stored default, theirs too), so a player who presses V back into first person and then changes destination stores 4, gets 4 "restored", and the camera stays until V. Rockstar's own flaw. Ours (`meter.lua`, `interiorCam`): with a stored 4 the camera stays only while a change is being chosen. Checked with real keys: the camera shows while choosing and hands back to first person on Enter and on the 5 s time-out (`taxi_wrong.py change_fp`).
+- **A first-person ride left the next ride in first person** (found by `taxi_wrong.py`, 2026-12-11). Their stored view is a script local that starts over with each launch of AM_TAXI; ours stays loaded, so a 4 from one ride made the next ride's first choice switch to first person. `TX.meterRelease` (the end of each ride's clear) now puts it back to 1. Checked: a third-person ride straight after a first-person one stays in third.
 - **input.py can drop the first key after refocusing the game:** send a whole sequence in one call, starting with `wait:300`.
 
 ## Faithful, though they may look like bugs
@@ -103,6 +106,8 @@ Test menu: Vehicles > "Taxi: Downtown Cab Co. (GTA Online)" (money, a spot in Le
 - Hailing a wandering cab with E: the hail animation, the cab reserved and stopped.
 
 ## Known issues (not checked)
+
+- The first choice of destination puts a first-person player in third person (theirs: the stored view starts at `VEHICLE_ZOOM_LEVEL_MEDIUM`). Left as theirs.
 
 - Two players: sharing a cab, the in-charge passenger, a second player hailing or calling while a cab is busy, ownership migrating mid-ride.
 - The driver's lines were seen to play but not listened to.

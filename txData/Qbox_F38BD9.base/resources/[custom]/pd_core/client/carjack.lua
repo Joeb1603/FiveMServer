@@ -172,6 +172,16 @@ local function fit(veh, driver, set)
     return best, bestErr
 end
 
+--- Can a player drag this driver out? The engine's own rule (CTaskVehicleBase CanDisplacePed): not if he has
+--- CPED_CONFIG_FLAG_DontDragMeOutCar (26, what SET_PED_CAN_BE_DRAGGED_OUT FALSE sets: GTA Online's taxi driver,
+--- pd_taxi) or PlayersDontDragMeOutOfCar (398), unless he is injured. Without it F at a called cab's driver door
+--- threw the driver out (Joe, 2026-12-10). The flags are the owner's; another player's machine reads the state bag
+--- `noJack` the owner sets as well.
+local function draggable(driver)
+    if IsPedInjured(driver) then return true end
+    return not (GetPedConfigFlag(driver, 26, true) or GetPedConfigFlag(driver, 398, true) or Entity(driver).state.noJack)
+end
+
 --- The car this jack would take: the nearest one with an NPC driver whose driver door the player is near and on
 --- the driver's side of. nil when the engine should have F.
 local function target(ped)
@@ -181,7 +191,7 @@ local function target(ped)
         local d = #(GetEntityCoords(veh) - pos)
         if d < REACH + 4.0 and IsThisModelACar(GetEntityModel(veh)) then
             local driver = GetPedInVehicleSeat(veh, -1)
-            if driver ~= 0 and not IsPedAPlayer(driver) and not IsEntityDead(driver)
+            if driver ~= 0 and not IsPedAPlayer(driver) and not IsEntityDead(driver) and draggable(driver)
                 and not Entity(driver).state.pdBot and GetEntitySpeed(veh) < 1.5
                 and GetVehicleDoorLockStatus(veh) <= 1 and GetEntryPositionOfDoor(veh, 0) ~= vec3(0, 0, 0) then
                 local entry = GetEntryPositionOfDoor(veh, 0)

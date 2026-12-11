@@ -91,6 +91,9 @@ function TX.meterRelease()
     M.obj, M.rt = nil, nil
     if M.cam then TX.destroyCam() end
     M.regenerate = true
+    -- Theirs is a script local that starts over (VEHICLE_ZOOM_LEVEL_MEDIUM) with each launch of AM_TAXI; ours
+    -- stays loaded, and a first-person ride's 4 put the next ride's first choice in first person (2026-12-11).
+    M.storedCamSubMode = 1
 end
 
 RegisterNetEvent('pd_taxi:client:price', function(price)   -- UPDATE_THE_FARE's SET_TAXI_PRICE
@@ -495,7 +498,11 @@ local function interiorCam(t, veh)
             camPositioning(veh)
             M.refresh, M.switchToBonnet = true, false
         end
-        if GetFollowVehicleCamZoomLevel() == 4 and not IsControlJustPressed(2, 23) and t.s ~= S.ARRIVED then
+        -- Theirs keeps the meter camera while the view is 4 (VEHICLE_ZOOM_LEVEL_BONNET, from before first person
+        -- existed; now first person is 4). A change started in first person stores 4, "restores" 4, and the
+        -- camera stayed until V (Joe, 2026-12-10). Ours: a stored 4 keeps the camera only while choosing.
+        local keep = GetFollowVehicleCamZoomLevel() == 4 and (M.storedCamSubMode ~= 4 or M.selectingAnother)
+        if keep and not IsControlJustPressed(2, 23) and t.s ~= S.ARRIVED then
             if IsCamActive(M.cam) then camPositioning(veh) end
         elseif IsCamActive(M.cam) then
             SetCamActive(M.cam, false)
