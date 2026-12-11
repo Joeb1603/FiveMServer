@@ -100,3 +100,4 @@ tools/fivem/frames/
 # Game files pulled by tools/zones/fetch.ps1 and tools/stash/fetch.ps1 (Rockstar's files, rebuilt from the game)
 /tools/zones/raw/
 /tools/stash/raw/
+/tools/police/raw/
