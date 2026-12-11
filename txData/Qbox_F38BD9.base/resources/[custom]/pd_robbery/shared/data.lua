@@ -146,14 +146,18 @@ Rob.MAX_TILLS = 4       -- the most other tills one robbery can empty by hand (t
 Rob.DRAWER_PHASE = 0.48 -- by this point of their till scene its drawer is open (client/tills.lua)
 
 --- The area a post's tills are looked for in: their store box, its extra area and the back room for the stores;
---- for the other shops 5 m round the till, within 1.5 m of its height and (on the client) in its interior.
+--- for the other shops 13 m round the till, within 1.5 m of its height and (on the client) in its interior.
 function Rob.region(post)
     if post.region then return post.region end
     local boxes = {}
     for _, name in ipairs({ 'store', 'extra', 'back' }) do
         if post.boxes[name] then boxes[#boxes + 1] = post.boxes[name] end
     end
-    local region = { anchor = post.till.xyz, sameInterior = true, spheres = { Regions.sphere(post.till.xyz, 5.0, 1.5) } }
+    -- 13 m round the till, in its interior: every Ammu-Nation has a second till 6 m off (Pillbox Hill's and Cypress
+    -- Flats' range counters a third at 12 m) and every Discount Store a third 5.2 m off, all outside the 5 m this
+    -- was until 2026-12-11 (Joe found a checkout that couldn't be robbed; tools/playtest/till_audit.py). The
+    -- interior keeps the shop next door out (Chumash's parlour 10 m from its Ammu-Nation's tills).
+    local region = { anchor = post.till.xyz, sameInterior = true, spheres = { Regions.sphere(post.till.xyz, 13.0, 1.5) } }
     if #boxes > 0 then region.boxes, region.spheres = boxes, { Regions.sphere(post.till.xyz, 1.0, 1.0) } end
     post.region = region
     return region

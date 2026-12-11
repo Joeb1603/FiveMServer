@@ -4,6 +4,8 @@ Real keyboard input (`tools/fivem/input.py`) for walking, driving and menus; sta
 
 ## Shop robberies (`pd_robbery`): all 59 posts
 
+- **2026-12-11 (Joe's two reports):** `till_audit.py` (every till-like object of any game model within 30 m of each post, against what the post finds): about 20 checkouts no post found, every Ammu-Nation's second (third at Pillbox Hill and Cypress Flats) and every Discount Store's third, all just past the 5 m the posts looked in; now 13 m. `rob_scenecheck.py` (all 59 posts, the scene logged every frame): before the fix the clerk left his scene at the throw wherever we turn it, and could fill the bag again; after it, none. Played: Pillbox Hill's second till with the pad and E. OBS opened on its crash dialog, so that visit has screenshots, not video.
+
 ### 2026-11-29, evening: what the shops batch's checks missed (Joe played it)
 
 Joe found three things every check of the batch had passed; all three were plain to see on a recording read for polish rather than for "does it work":

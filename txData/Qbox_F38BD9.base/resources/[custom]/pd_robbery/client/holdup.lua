@@ -10,6 +10,10 @@ local SCENE_ANIM = 'holdup_victim_20s'
 -- stops the scene when it aborts and keeps its velocity (so the bag drops where it was let go).
 local PED_SCENE_FLAGS = 4 | 1 | 8 | 128 | 16
 local PROP_SCENE_FLAGS = 1 | 8 | 128
+-- Ours: the bag where its throw may be turned (every shop but the stores, throwBag). Theirs has
+-- SYNCED_SCENE_ON_ABORT_STOP_SCENE (8), so taking the bag into its own scene for the turn stopped the clerk's
+-- scene at the throw: he froze at 0.86, and a moment later the fill started again from 0 (Joe, 2026-12-11).
+local TURNED_BAG_FLAGS = 1 | 128
 local RBF_PLAYER_IMPACT = 16
 local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY = 1, 16, 32
 local AF_EXIT_AFTER_INTERRUPTED, AF_USE_KINEMATIC_PHYSICS = 8192, 262144
@@ -63,11 +67,18 @@ end
 
 --- The local handle of the post's till scene, or nil when it isn't running here. `which` = 2: the till's own
 --- scene, where the till's counter isn't at a store's height (see placement).
+--- Network scene ids are used again once a scene ends: the drawer held open (Rob.holdDrawer) or the bag's turned
+--- throw can take the id the clerk's scene had, so his is only the one he plays their anim in (2026-12-11: a held
+--- drawer passed for his scene, and its rate was set).
 local function runningScene(state, which)
     local net = which == 2 and state.scene2 or state.scene
     if not net then return nil end
     local scene = NetworkGetLocalSceneFromNetworkId(net)
     if scene == -1 or not IsSynchronizedSceneRunning(scene) then return nil end
+    if which ~= 2 then
+        local ped = state.net and NetworkGetEntityFromNetworkId(state.net) or 0
+        if ped == 0 or not IsEntityPlayingAnim(ped, DICT, SCENE_ANIM, 3) then return nil end
+    end
     return scene
 end
 
@@ -275,7 +286,9 @@ end
 -- (21.6 s of 24.1): a scene with the bag alone counts its phase on the bag's clip, so it starts at the scene's
 -- phase over that share.
 local THROW_FROM = 0.86
+local BAG_GONE = 0.85     -- he lets go of the bag here (their anim)
 local thrown = {}       -- post id -> true once this client has watched for the throw
+local reached = {}      -- post id -> the furthest phase this client saw the clerk's scene at
 
 local function bagShare()
     return GetAnimDuration(DICT, SCENE_ANIM .. '_bag') / GetAnimDuration(DICT, SCENE_ANIM)
@@ -351,7 +364,7 @@ local function throwBag(post, scene)
     end)
 end
 
-local function startScene(ped, post, state)
+local function startScene(ped, post, state, phase)
     if not loadDict(DICT) then return end
     local at, tillAt = placement(post)
     if not Rob.hasScene(post) and not atSceneStart(ped, post, at) then return end
@@ -362,13 +375,14 @@ local function startScene(ped, post, state)
     ClearPedSecondaryTask(ped)
     TaskLookAtEntity(ped, robberPed(state), 30000, 2048, 3)
     SetFacialIdleAnimOverride(ped, 'mood_stressed_1', 0)
-    local scene = NetworkCreateSynchronisedScene(at.x, at.y, at.z, 0.0, 0.0, at.w, 2, true, false, 1.0, 0.0, 1.0)
+    local scene = NetworkCreateSynchronisedScene(at.x, at.y, at.z, 0.0, 0.0, at.w, 2, true, false, 1.0, (phase or 0.0) + 0.0, 1.0)
     NetworkAddPedToSynchronisedScene(ped, scene, DICT, SCENE_ANIM, 4.0, -1.5, PED_SCENE_FLAGS, RBF_PLAYER_IMPACT, 1000.0, 0)
     SetEntityDynamic(bag, true)
-    NetworkAddEntityToSynchronisedScene(bag, scene, DICT, SCENE_ANIM .. '_bag', 4.0, -4.0, PROP_SCENE_FLAGS)
+    NetworkAddEntityToSynchronisedScene(bag, scene, DICT, SCENE_ANIM .. '_bag', 4.0, -4.0,
+        Rob.hasScene(post) and PROP_SCENE_FLAGS or TURNED_BAG_FLAGS)
     local scene2
     if tillAt then
-        scene2 = NetworkCreateSynchronisedScene(tillAt.x, tillAt.y, tillAt.z, 0.0, 0.0, tillAt.w, 2, true, false, 1.0, 0.0, 1.0)
+        scene2 = NetworkCreateSynchronisedScene(tillAt.x, tillAt.y, tillAt.z, 0.0, 0.0, tillAt.w, 2, true, false, 1.0, (phase or 0.0) + 0.0, 1.0)
         NetworkAddEntityToSynchronisedScene(till, scene2, DICT, SCENE_ANIM .. '_till', 4.0, -4.0, PROP_SCENE_FLAGS)
     else
         NetworkAddEntityToSynchronisedScene(till, scene, DICT, SCENE_ANIM .. '_till', 4.0, -4.0, PROP_SCENE_FLAGS)
@@ -591,6 +605,7 @@ function behaviours.emptying(ped, post, state)
     if not Rob.scened(post) then return simpleEmptying(ped, post) end
     local scene = runningScene(state)
     if scene then
+        reached[post.id] = math.max(reached[post.id] or 0.0, GetSynchronizedScenePhase(scene))
         setRate(state, state.rate or R.rateMin)
         throwBag(post, scene)
         local bag = Rob.prop(post, 'bag')
@@ -603,7 +618,11 @@ function behaviours.emptying(ped, post, state)
     -- Not running here. Started a moment ago (by us or the client before us)? Then wait for it to show up.
     if IsEntityPlayingAnim(ped, DICT, SCENE_ANIM, 3) then return end
     if starting[post.id] and GetGameTimer() - starting[post.id] < 3000 then return end
-    if not IsPedRagdoll(ped) then startScene(ped, post, state) end
+    -- Never the fill again from the start (Joe, 2026-12-11): a scene lost half way goes on where it was, and once
+    -- the bag has left his hands he waits for the server's hands up.
+    local was = reached[post.id]
+    if was and was >= BAG_GONE then return end
+    if not IsPedRagdoll(ped) then startScene(ped, post, state, was) end
 end
 
 --- The register is done: hands up, facing whoever robbed him.
@@ -723,7 +742,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         end
         if lastState[id] ~= 'idle' then
             said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
-            thrown[id] = nil
+            thrown[id], reached[id] = nil, nil
             RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end
     end

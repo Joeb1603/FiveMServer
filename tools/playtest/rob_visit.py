@@ -24,6 +24,11 @@ VISITS = {
     "247": {"post": 9, "start": (29.1, -1351.6, 29.5, 0.0), "in": [(29.1, -1348.0), (26.7, -1345.4)],
             "tills": [[(26.0, -1343.3), (25.0, -1343.2), (24.2, -1343.7), (24.3, -1347.3)]],
             "out": [(24.2, -1343.7), (25.0, -1343.2), (26.2, -1343.4), (29.1, -1348.5), (29.1, -1352.0)]},
+    # Pillbox Hill Ammu-Nation: the second till, on the side counter 6 m from the clerk's, that no robbery found
+    # until 2026-12-11 (Joe: a checkout that couldn't be robbed).
+    "guns": {"post": 35, "start": (21.0, -1111.5, 29.8, 340.0), "in": [(21.7, -1107.6)],
+             "tills": [[(19.5, -1107.4), (17.6, -1107.3), (17.62, -1108.35)]],
+             "out": [(17.6, -1107.3), (19.5, -1107.4), (21.7, -1108.5), (21.0, -1111.5)]},
 }
 
 TIMELINE = []
@@ -209,9 +214,20 @@ def main():
     for i, path in enumerate(v.get("tills", []), start=1):
         mark(f"walk to till {i}")
         walk(path)
-        mark(f"E at till {i}")
+        cash = lua("return exports.qbx_core:GetPlayerData().money.cash")
+        mark(f"E at till {i} (cash {cash})")
         pad("right:300")
-        time.sleep(8.0)
+        # Without OBS: screenshots through the grab (they lag up to a second: the times are when they were asked for).
+        for gap in (1.5, 2.5, 3.0) if not record else ():     # at 1.5, 4 and 7 s
+            time.sleep(gap)
+            shot = subprocess.run([sys.executable, str(ROOT / "tools/fivem/screenshot.py")], capture_output=True, text=True)
+            mark(f"screenshot {shot.stdout.strip().splitlines()[-1] if shot.stdout.strip() else shot.stderr[-200:]}")
+        if record:
+            time.sleep(8.0)
+        else:
+            time.sleep(1.0)
+        g = lua(f"local g = GlobalState['pdRob:{post}'] return {{ tills = g and g.tills, cash = exports.qbx_core:GetPlayerData().money.cash }}")
+        mark(f"after till {i}: {json.dumps(g)}")
     mark("walk out")
     walk(v["out"])
     time.sleep(2.0)
