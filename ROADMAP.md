@@ -151,6 +151,8 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 - No way to equip armour (is there one in Online's gun shop flow, or the Interaction Menu?).
 - Labels clip when looking at guns after buying something.
 
+**Apartment radio:** options to change its volume (Joe, 2026-12-12).
+
 **Death:** the black screen should last longer, then fade in slowly from black at the respawn.
 
 **Phone:** open on the last app used; Joe doesn't like the heart on the GPS icon.
