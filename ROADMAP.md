@@ -153,6 +153,38 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 
 **Apartment radio:** options to change its volume (Joe, 2026-12-12).
 
+**Apartment and garage (Joe, 2026-12-12, later):**
+- The green juice is gone from the apartment.
+- The telescope's circle only shows close up.
+- The apartment TV is broken ("you've somehow broken the apartment tv").
+- The whiskey is clunky and doesn't fill the glass like it should.
+- Smashing sounds going from the apartment to the garage, and walking in from the street to the garage (glass smashing).
+- The garage door's roll-up sound is out of sync with its animation. The car should drive further out of the garage, as in Online ("surely this is in the code"). Joe didn't move the car, the garage door came down, and he was stuck.
+
+**Buying a Comet on Legendary Motorsport froze the player (2026-12-12):** the page sat on "Purchase pending..." with the phone up; no garage-choice menu open and no script errors. Joe hadn't picked a garage yet, so it was waiting in the garage pick (`client/webcar.lua` `pickSpot`), but that menu wasn't on screen (the browser over it, or never drawn; `devState().menu` read false) and nothing told him to choose. Escape closed the phone and freed him. Likely the same thing as the earlier flicker when switching between the car and the property: make the garage choice show above the browser every time. Joe's later lead: earlier he had started buying a car and backed out (no room in his garages); after restarting the game the purchase worked. So backing out may leave the garage pick in a state where its menu never comes up again until a restart.
+
+**More (Joe, 2026-12-12, later):**
+- Websites: scrolling straight away loads the images slowly.
+- Taxi: Start and Stop on the meter aren't clear.
+- Carjack with a pistol in first person: the pistol is still visible for a second once the hand is on the steering wheel.
+- Carjack with a pistol: the camera was a bit weird.
+- The smashing sound glitches while standing in the garage too (not only on the way in).
+- Joe couldn't put an Infernus in his garage: checked, it costs $440,000 and he had about $107,000 (cash and bank); Eclipse Towers' 10 spaces were full, property 73 had room. Check the refusal says which it was ("not enough money" vs "no space").
+
+**Benny's and the car mod shops (Joe, 2026-12-12):**
+- The camera angle was low driving the Comet into Benny's.
+- No first-person view of the interior in Benny's.
+- Remove Plate should remove the whole plate, not just the text; and it can't be bought at Benny's ("not sold here").
+- Secondary colour: add a "Copy Primary" item in the colour groups menu.
+- Is Trim Colour listed twice in Benny's?
+- Benny's shows "Tyre Design: Free" and it does nothing.
+- Tyres are broken all round: buying bulletproof or standard tyres is weird, and so is tyre smoke.
+- Leaving Benny's briefly goes into first person before the leaving animation plays.
+
+**Other:**
+- The camera goes weird robbing the second till at one location (which shop not said; likely one of the new second tills from 2026-12-11).
+- "Press E to access boot" shows on random cars.
+
 **Death:** the black screen should last longer, then fade in slowly from black at the respawn.
 
 **Phone:** open on the last app used; Joe doesn't like the heart on the GPS icon.
