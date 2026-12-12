@@ -44,7 +44,7 @@ AddEventHandler('pd_core:requestName', function(currentFirst, currentLast)
                 return
             end
 
-            exports.qbx_core:Notify("Names can only use letters, spaces, - and ' (max 30).", 'error', 6000)
+            PDNotice(false, "Names can only use letters, spaces, - and ' (max 30).")
             currentFirst, currentLast = first, last
         end
     end)
@@ -71,7 +71,7 @@ AddEventHandler('CharacterCreator:finished', function(firstname, lastname, gende
 
     if not newData then
         -- Server refused (bad name etc). Put them back in the creator.
-        exports.qbx_core:Notify('Could not create that character, try a different name.', 'error', 7000)
+        PDNotice(false, 'Could not create that character, try a different name.')
         finishing = false
         PD.fadeIn(250)
         TriggerEvent('OpenCharacterCreator')

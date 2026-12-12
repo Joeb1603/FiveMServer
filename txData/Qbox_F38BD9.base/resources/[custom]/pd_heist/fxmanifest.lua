@@ -18,6 +18,7 @@ server_scripts {
 }
 
 client_scripts {
+    '@pd_core/shared/notice.lua', -- PDNotice: messages in the menu's description, or help text
     'client/menu.lua',
     'client/board.lua',
     'client/main.lua',

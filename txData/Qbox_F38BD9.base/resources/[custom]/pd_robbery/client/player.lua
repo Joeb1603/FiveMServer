@@ -142,10 +142,8 @@ local function takeBag(post)
     CreateThread(function()
         local amount = lib.callback.await('pd_robbery:takeBag', false, post.id)
         if amount and amount > 0 then
+            -- the game pops the cash up with the change ("+$120"), as in Online (pd_core/client/money.lua)
             PlaySoundFrontend(-1, 'ROBBERY_MONEY_TOTAL', 'HUD_FRONTEND_CUSTOM_SOUNDSET', true)
-            lib.notify({ id = 'pd_robbery_cash', type = 'success', description = ('You took $%d.'):format(amount) })
-        elseif amount == 0 then
-            lib.notify({ id = 'pd_robbery_cash', type = 'inform', description = 'The bag is empty.' })
         end
         busy = false
     end)
@@ -278,7 +276,6 @@ local function grabTill(post, till)
                         else amount = lib.callback.await('pd_robbery:tillsGrab', false, post.id, key) end
                         if amount and amount > 0 then
                             PlaySoundFrontend(-1, 'ROBBERY_MONEY_TOTAL', 'HUD_FRONTEND_CUSTOM_SOUNDSET', true)
-                            lib.notify({ id = 'pd_robbery_cash', type = 'success', description = ('You grabbed $%d.'):format(amount) })
                         end
                         grabbing = false
                     end)

@@ -47,6 +47,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ScriptMenu.cs" />
+    <Compile Include="..\Shared\MenuNotice.cs">
+      <Link>MenuNotice.cs</Link>
+    </Compile>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

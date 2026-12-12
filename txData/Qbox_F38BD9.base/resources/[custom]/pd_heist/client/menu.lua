@@ -56,7 +56,9 @@ end)
 
 -- Dev: drive the open menu ('down', 'up', 'select', 'back', or a row number to highlight).
 exports('devMenu', function(what)
-    TriggerEvent('pd_heist:cs:dev', tostring(what))
+    -- On a thread of this resource, not inside the caller's export call (the C# event from there crashed the
+    -- game: poppedRuntime == runtime; pd_property's menu.lua).
+    CreateThread(function() TriggerEvent('pd_heist:cs:dev', tostring(what)) end)
     Wait(300)
     local m = Menu.current
     if not m then return { open = false } end

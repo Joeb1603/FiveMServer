@@ -10,8 +10,8 @@ local MENU_MAIN, MENU_CAT, MENU_FEAT, MENU_TOOLS = 'pd_test_main', 'pd_test_cat'
 -- Dynasty 8's apartments and garages (pd_property): their names are the game's MP_PROP_n labels.
 local PROPERTY_COUNT = 85
 
-local function notify(msg, kind)
-    exports.qbx_core:Notify(msg, kind or 'inform')
+local function notify(msg)
+    PDNotice(false, msg)
 end
 
 ---------------------------------------------------------------- progress

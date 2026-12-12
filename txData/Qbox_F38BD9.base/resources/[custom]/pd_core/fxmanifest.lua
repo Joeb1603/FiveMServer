@@ -29,6 +29,7 @@ server_scripts {
 }
 
 client_scripts {
+    'shared/notice.lua',              -- PDNotice: the creator's refusals, the test menu's messages
     'client/spawn.lua',
     'client/join.lua',
     'client/creator_bridge.lua',

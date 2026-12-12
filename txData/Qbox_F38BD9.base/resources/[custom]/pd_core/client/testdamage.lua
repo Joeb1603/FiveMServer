@@ -5,7 +5,7 @@
 
 local MENU = 'pd_test_damage'
 
-local function notify(msg, kind) exports.qbx_core:Notify(msg, kind or 'inform') end
+local function notify(msg) PDNotice(false, msg) end
 
 local function target()
     local ped = PlayerPedId()

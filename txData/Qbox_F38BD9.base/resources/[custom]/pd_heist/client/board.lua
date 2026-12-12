@@ -725,7 +725,7 @@ local function launch()
     local ok, why = lib.callback.await('pd_heist:launch', false, root, DIFFICULTIES[view.difficulty], view.bots)
     if not ok then
         DoScreenFadeIn(500)
-        lib.notify({ type = 'error', description = why or 'The heist could not start.' })
+        PDNotice(false, why or 'The heist could not start.')
     end
     -- started: pd_mission moves everyone and fades back in
 end

@@ -42,7 +42,7 @@ local function openInvite(back, index)
     Menu.open('invite', GetLabelText('PIM_INVAP'), rows, {
         select = function(i)
             if targets[i] and exports.pd_property:invite(targets[i]) then
-                lib.notify({ description = 'Invite sent.', type = 'success' })
+                PDNotice(true, 'Invite sent.')
             end
             openInvite(back, i)
         end,
@@ -95,7 +95,7 @@ openHeists = function(index)
             if not c.heists[i] or not c.heists[i].open then return end
             local ok, call = lib.callback.await('pd_heist:pick', false, i)
             if not ok then
-                lib.notify({ type = 'error', description = call or 'That heist is not open yet.' })
+                PDNotice(true, call or 'That heist is not open yet.')
                 return
             end
             if call then Lester.say(call) end

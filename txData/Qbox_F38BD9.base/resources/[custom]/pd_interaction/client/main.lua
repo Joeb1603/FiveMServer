@@ -205,7 +205,7 @@ function openAccessories(index)
             if not g then return end
             local pick = g.choices[I.acc[g.name]]
             local ok, message = exports.pd_clothing:wearAccessory(pick.key)
-            if not ok and message and message ~= '' then lib.notify({ description = message, type = 'error' }) end
+            if not ok and message and message ~= '' then PDNotice(true, message) end
             I.groups = nil
             openAccessories(i)
         end,
@@ -301,9 +301,9 @@ function openStyles(index, confirming)
             else
                 local ok, result = p:styleBuy(r.variation)
                 if ok then
-                    lib.notify({ description = ('Bought %s for $%s.'):format(r.name, result), type = 'success' })
+                    PDNotice(true, ('Bought %s for $%s.'):format(r.name, result))
                 elseif result == 'NO_MONEY' then
-                    lib.notify({ description = "You don't have enough money for this style.", type = 'error' })
+                    PDNotice(true, "You don't have enough money for this style.")
                 end
                 openStyles(i)
             end
@@ -335,7 +335,7 @@ local function openInvite(index)
     Menu.open('invite', label('PIM_INVAP', 'Invite to Apartment'), rows, {
         select = function(i)
             if targets[i] and p:invite(targets[i]) then
-                lib.notify({ description = 'Invite sent.', type = 'success' })
+                PDNotice(true, 'Invite sent.')
             end
             openInvite(i)
         end,
@@ -373,11 +373,11 @@ local function openSpots(car, g, gIndex, carIndex)
             if not sp or sp.out then return end
             local ok, why = property():storageSwap(car.id, g.slot, sp.display)
             if ok then
-                lib.notify({ description = ('Your %s moved into %s.'):format(car.name, g.name), type = 'success' })
+                PDNotice(true, ('Your %s moved into %s.'):format(car.name, g.name))
                 openStorage(1)
             else
-                lib.notify({ description = why == 'OCCUPIED' and 'Someone is in that garage right now.'
-                    or "That vehicle can't be moved there.", type = 'error' })
+                PDNotice(true, why == 'OCCUPIED' and 'Someone is in that garage right now.'
+                    or "That vehicle can't be moved there.")
                 openSpots(car, g, gIndex, carIndex)
             end
         end,
@@ -419,12 +419,12 @@ local function openCar(car, carIndex, s, confirming)
                 if not confirming then openCar(car, carIndex, s, true) return end
                 local ok, value = property():storageSell(car.id)
                 if ok then
-                    lib.notify({ description = ('Sold your %s for %s.'):format(car.name, money(value)), type = 'success' })
+                    PDNotice(true, ('Sold your %s for %s.'):format(car.name, money(value)))
                     openStorage(1)
                 else
                     if value == 'CMOD_NOSELL3' then
                         car.blocked = value
-                        lib.notify({ description = SELL_LIMIT, type = 'error' })
+                        PDNotice(true, SELL_LIMIT)
                     end
                     openCar(car, carIndex, s)
                 end

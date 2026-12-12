@@ -14,6 +14,8 @@ namespace PropertyMenu
     /// HANDLE_* procedures); this only draws and reports the player's keys.
     ///
     /// Events: Lua -> C#  <resource>:cs:menu (id, title, rows, index)  <resource>:cs:close  <resource>:cs:dev
+    ///                    <resource>:cs:notice (text: the highlighted row's description for 4 s, as the shops'
+    ///                    PDNotice; help text with no menu up)
     ///         C# -> Lua  <resource>:lua:menu (id, action, index)  action: select / back / hover
     /// </summary>
     public class ScriptMenu : BaseScript
@@ -33,6 +35,7 @@ namespace PropertyMenu
             EventHandlers[Res + ":cs:menu"] += new Action<dynamic, dynamic, dynamic, dynamic, dynamic>(OnMenu);
             EventHandlers[Res + ":cs:close"] += new Action(Close);
             EventHandlers[Res + ":cs:dev"] += new Action<dynamic>(OnDev);
+            EventHandlers[Res + ":cs:notice"] += new Action<dynamic>(t => PdShared.MenuNotice.Show(open ? pool : null, t as string));
             Exports.Add("menuState", new Func<string>(() => open && menu != null
                 ? $"{id} {menu.CurrentSelection}/{menu.MenuItems.Count}" : "closed"));
         }
@@ -87,6 +90,7 @@ namespace PropertyMenu
             if (!open) return;
             open = false;
             Tick -= OnTick;
+            PdShared.MenuNotice.Restore();
             var old = menu;
             menu = null;
             if (old != null) old.Visible = false;
@@ -96,6 +100,7 @@ namespace PropertyMenu
         {
             if (!open || menu == null) return;
             pool.ProcessMenus();
+            PdShared.MenuNotice.Tick();
             if (menu != null && menu.Visible && menu.CurrentSelection != lastIndex)
             {
                 lastIndex = menu.CurrentSelection;
