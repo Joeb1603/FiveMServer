@@ -125,6 +125,47 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 - **The clerk freezing at the throw and filling the bag again** (Joe: "the teller not dropping the bag properly and then doing the fill animation a second time"). Reproduced at Davis' barber with the scene logged every frame (`snippets/rob_scenelog.lua`): where our code turns the bag's throw (every shop but the 20 stores, when their landing is out of reach), taking the bag into its own scene stopped the clerk's scene (the bag had their `ON_ABORT_STOP_SCENE`) at 0.86, before the server's 0.92; then either the held drawer took the scene's network id and passed for his scene, or nothing did and the fill started from 0 (Joe's case). Fixed in `client/holdup.lua`: that bag without the flag, his scene only the one he plays their anim in, and no fill ever started from 0 again. `tools/playtest/rob_scenecheck.py` held up all 59 posts with the scene logged every frame: none leaves his scene before his hands up or goes back (it fails the log from before the fix).
 - **Why the sweeps missed both:** they checked where things ended (money, drawer, the bag in reach) and the tills of our own list. Now the list is checked against the map, and the scene against every frame.
 
+### More from Joe (2026-12-12): play-test list, recorded to discuss first ("Dont do anything yet, but record these and discuss them with me")
+
+**A guided test menu** (Joe: "ideally i need a testing menu that makes it easy for me to test everything"):
+- In F6, a "Start / continue tests" button: sets the player up and teleports to the next test, every location and every scenario of every feature (each robbery post and its scenarios, e.g. "point a gun at the cashier, have them empty the till in front of them, then rob the other by hand" or "kill the cashier and rob both by hand"; every garage and apartment for animations and the rest; every mod shop).
+- Each test shows what to do and the expected behaviour. On-screen keys: pass, fail, skip (Joe skips any he thinks unneeded); pass and skip go to the next test.
+- Fail takes the player somewhere safe, offers ticks for the common failure kinds (any number) and a free-text box.
+- Results saved for me to read.
+
+**Mechanic (Mors / the mechanic's car delivery):**
+- He waits by the car for his taxi: walk him away first, further (Joe: "this time mechanic walked further from car, maybe make it even further").
+- He sprinted away when Joe walked near. Does he actually get a taxi? If a taxi comes at all, make it quicker.
+
+**Clothes, tattoo, barber:**
+- Mask categorisation isn't very good.
+- Tattoo parlour: zooming in on the head goes above the head.
+- Barber: moving the camera is glitchy; a cash register disappeared.
+
+**Robbery:**
+- Cash sometimes falls behind the register.
+- Robbing one register glitched visually for a moment.
+- An Ammu-Nation clerk went to get a gun out a couple of times, then stopped, when robbed.
+
+**Guns:**
+- No way to equip armour (is there one in Online's gun shop flow, or the Interaction Menu?).
+- Labels clip when looking at guns after buying something.
+
+**Death:** the black screen should last longer, then fade in slowly from black at the respawn.
+
+**Phone:** open on the last app used; Joe doesn't like the heart on the GPS icon.
+
+**Websites and cars:**
+- Why can't the Elegy be bought?
+- Benny's website doesn't let you buy cars.
+- Going back a page should keep the scroll position.
+- Buying a car and choosing the property: switching between the two flickers the top text (a visual glitch as it refreshes).
+
+**Garages:**
+- Driving into a garage takes a while: does it start loading while the cutscene plays?
+- Drove in, got out of the car and couldn't move; teleported out and still couldn't; Kill Yourself was greyed out. Seen live: the player was fixed by the network (`CAN_PED_RAGDOLL` false), pd_core's watcher had last run while seated (`devMpCutscene`: `last = "seated"`, which does nothing else), and pd_property's state still said inside the garage after the teleport out. Freed by hand with `exports.pd_core:unfixPlayer()`. Then Joe couldn't enter his apartment: the teleport out had skipped the exit, so the server still had him in the garage's routing bucket (20000) with `pdProperty` set, and the client's stage was still `inside`. Put right by hand: the `pd_property:leave` callback (`snippets/oxcb.lua`), then the client's `pd_property:client:handOff`. To fix: a player who ends up far outside their property (any teleport, the test menu's included) should be taken out properly; and the unfix after a seated drive-in must hold once they get out.
+- A car was on fire when going into the garage (Joe found it funny; check whether a damaged car's engine fire carries in).
+
 ### Joe's questions, to answer when work resumes
 - **Vehicle damage, after Joe's own test (2026-12-04: "I will test it in game sometime first and come back to you").** Offered, not started, in this order: (1) the streaming gap: a personal vehicle that streams out (driven far away) and back in gets a new local handle, so the game that restored it stops reporting it (`mine` in `pd_property/client/damage.lua`) and its scrape / hole log and dent floor are lost until it next goes through a garage (unverified); (2) sharper dents (sampling every 15 cm, more and harder recipe rounds); (3) crash-cracked windscreens (log a hard front hit at windscreen height, crack it on restore with a harmless bullet); (4) scrapes tuned to their logged strength. Not possible: the torn paint and bonnet peel of a hard hit, a hanging or missing bumper, the exact crumple. Joe declined keeping the same car entity through the garage (2026-12-04).
 - **Vehicle scrapes and scuffs (2026-12-03):** answered: option 3 (log each collision, make a scrape there again). Done, see "Done".
