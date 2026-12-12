@@ -183,7 +183,6 @@ local function hit(kind, cap)
     -- Read_Drunk_Notice_Hit_*: the level now.
     ped.level = levelFor()
     if ped.level then startWalk(ped.level) end
-    TriggerEvent('pd_property:client:drunkHit', kind, ped.alcohol, ped.weed)
 end
 
 --- Player_Takes_Alcohol_Hit.
@@ -204,7 +203,6 @@ end
 function Drunk.sober()
     if cam.active then quitCamera() end
     cleanup()
-    TriggerEvent('pd_property:client:drunkHit', 'sober', 0, 0)
 end
 
 -- Maintain_Drunk_Camera.
@@ -353,7 +351,6 @@ CreateThread(function()
                 Drunk.sober()
             elseif now > ped.overall then
                 cleanup()                                   -- Drunk_Cleanup (the camera finishes by itself)
-                TriggerEvent('pd_property:client:drunkHit', 'sober', 0, 0)
             elseif IsPedInAnyVehicle(p, false) then
                 if ped.alcohol >= PASS_OUT_ALCOHOL then ped.alcohol = PASS_OUT_ALCOHOL - 1 end
                 steering(p)

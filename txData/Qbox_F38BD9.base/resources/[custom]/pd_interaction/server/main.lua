@@ -11,10 +11,6 @@ local function citizenidOf(src)
     return player and player.PlayerData and player.PlayerData.citizenid
 end
 
-lib.callback.register('pd_interaction:cash', function(src)
-    return exports.qbx_core:GetMoney(src, 'cash') or 0
-end)
-
 lib.callback.register('pd_interaction:killYourself', function(src)
     local citizenid = citizenidOf(src)
     if not citizenid then return false end

@@ -89,7 +89,7 @@ When a feature's doc changes (new files, a new pipeline step, something found th
 - **Gitignored, never commit:**
   - `txData/Qbox_F38BD9.base/server.cfg` (licence key + DB string), `server.cfg.bkp` and `backups/pre-pd-changes/server.cfg`. `server.cfg.example` is the redacted copy: when you change `server.cfg`, mirror the change there.
   - `txData/admins.json` and `txData/default/` (txAdmin accounts and logs).
-  - `backups/db/`, `UltimateQBX/`, `stuff-for-claude/`, server `cache/`/`db/`, and C# `bin/obj/.vs/packages`.
+  - `backups/db/`, `UltimateQBX/`, `stuff-for-claude/`, server `cache/`/`db/`, and C# `bin/obj/.vs` (the creator's NuGet `packages/` is committed, so a clone builds).
 - `src/CharacterCreator` used to be its own repo (uni GitLab "menu-project"). That history was dropped, and it's now plain files in this repo.
 
 ## Running and testing

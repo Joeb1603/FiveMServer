@@ -457,17 +457,6 @@ namespace ClothingShop
 
         // ---- Rockstar's equip check (accessories) --------------------------------------------------------
 
-        /// <summary>
-        /// What can't stay on when this part goes on: the refusals listed for it (each a slot and the parts
-        /// in it that refuse). Empty for a pair their check allows.
-        /// </summary>
-        public List<MixRefusal> Refusals(bool prop, int slot, int drawable, int texture)
-        {
-            List<MixRefusal> list;
-            return mixRefused.TryGetValue(PartKey(prop, slot, drawable, texture), out list) ? list : noRefusals;
-        }
-        private static readonly List<MixRefusal> noRefusals = new List<MixRefusal>();
-
         /// <summary>The drawable and texture to put on for an item: as sold, or its second version.</summary>
         public int[] Part(Item item, bool second)
         {

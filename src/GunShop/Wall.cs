@@ -137,12 +137,6 @@ namespace GunShop
         public int CreatedCount => displays.Count(d => d.Created);
         public int Count => displays.Count;
 
-        public Vector3 PositionOf(Slot slot)
-        {
-            Display d;
-            return byId.TryGetValue(slot.Id, out d) ? d.Pos : slot.Pos;
-        }
-
         private static uint FinishModel(Display d)
         {
             foreach (var p in d.Wanted)

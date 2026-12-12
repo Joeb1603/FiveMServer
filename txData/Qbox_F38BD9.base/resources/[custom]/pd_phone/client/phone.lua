@@ -593,7 +593,6 @@ AddEventHandler('onResourceStop', function(resource)
     end
 end)
 
-P.isOut = function() return state ~= 'away' end
 P.state = function() return state end
 
 -- Their IS_PHONE_ONSCREEN for other resources (pd_property's impound window, context prompts).

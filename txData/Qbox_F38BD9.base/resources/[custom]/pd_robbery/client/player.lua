@@ -36,7 +36,6 @@ Rob.frame = {}
 
 --- Is a request to the server on its way, or a scene of the player's running? Prompts wait while it is.
 function Rob.busy() return busy end
-function Rob.setBusy(value) busy = value end
 Rob.help = function(label)
     BeginTextCommandDisplayHelp(label)
     EndTextCommandDisplayHelp(0, false, true, -1)

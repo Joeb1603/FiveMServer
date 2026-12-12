@@ -10,7 +10,6 @@ Guns.tints = {}      -- weapon key -> { [index] = tint }
 Guns.labels = {}     -- text label -> English text (fallback when the game doesn't have the label)
 
 Guns.SERVER_ENTER_RANGE = 9.0 -- the server's distance check from the wall on entering (allows for lag)
-Guns.KINDS_WITH_PARTS = { gun = true, melee = true }
 
 local function fields(line)
     local f = {}
@@ -105,14 +104,4 @@ end
 
 for f in rows('labels') do
     Guns.labels[f[2]] = f[3]
-end
-
---- The component of a weapon that is on when nothing else of its type is (the standard magazine).
-function Guns.defaultOfType(weaponKey, modType)
-    local set = Guns.components[weaponKey]
-    if not set then return nil end
-    for _, comp in ipairs(set.list) do
-        if comp.default and comp.modType == modType then return comp end
-    end
-    return nil
 end

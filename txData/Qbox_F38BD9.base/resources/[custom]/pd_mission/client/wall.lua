@@ -106,7 +106,7 @@ end)
 exports('kit', function() return lib.callback.await('pd_mission:kit', false) end)
 exports('useKit', function(what, i) TriggerServerEvent('pd_mission:server:useKit', what, i) return true end)
 
-RegisterNetEvent('pd_mission:client:kitUsed', function(what, worth, kit)
+RegisterNetEvent('pd_mission:client:kitUsed', function(what, worth)
     local ped = PlayerPedId()
     if IsEntityDead(ped) then return end
     if what == 'armour' then
@@ -114,8 +114,6 @@ RegisterNetEvent('pd_mission:client:kitUsed', function(what, worth, kit)
     elseif what == 'food' then
         SetEntityHealth(ped, math.min(GetEntityMaxHealth(ped), GetEntityHealth(ped) + worth))
     end
-    M.kit = kit
-    TriggerEvent('pd_mission:client:kitChanged', kit)
 end)
 
 exports('devWall', function()

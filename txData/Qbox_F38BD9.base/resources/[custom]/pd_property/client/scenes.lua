@@ -40,7 +40,6 @@ local function buildingDoor(building, i)
     if Prop.isZero(det.vcoords) then return nil end
     return { coords = Prop.vec(det.vcoords), model = det.doormodel and joaat(det.doormodel) or 0, loc = d[1] }
 end
-Scenes.buildingDoor = buildingDoor
 
 --- Their propertyDoors[1] if it is set, else [0] (the door the cutscene animates and hides).
 local function animatedDoor(building)

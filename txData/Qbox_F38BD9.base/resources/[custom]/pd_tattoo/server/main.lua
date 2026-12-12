@@ -16,7 +16,6 @@ RegisterNetEvent('pd_tattoo:server:safe', function(on)
     local player = exports.qbx_core:GetPlayer(source)
     if player and type(on) == 'boolean' then player.Functions.SetMetaData('pd_safe_tattoos', on) end
 end)
-exports('safeTattoos', function(src) return safeTattoos(src) end)
 
 local BUY_COOLDOWN_MS = 150
 

@@ -220,23 +220,6 @@ namespace ClothingShop
 
         private static readonly string[] PropWords = { "hat", "glasses", "earrings", "", "", "", "watch", "bracelet" };
 
-        /// <summary>A word for what is in a slot, for "takes off your ..." and "doesn't go with your ...".</summary>
-        public string SlotWord(bool isProp, int slot, Catalog c)
-        {
-            if (isProp) return slot < PropWords.Length ? PropWords[slot] : "accessory";
-            switch (slot)
-            {
-                case 3: return Gloved(c) ? "gloves" : "top";
-                case 4: return "trousers";
-                case 6: return "shoes";
-                case 7: return NeckWord(c) != "" ? NeckWord(c) : "neckwear";
-                case 8: return "shirt";
-                default: return "top";
-            }
-        }
-
-        private static bool IsAccessory(bool isProp, int slot) => isProp || slot == 7;
-
         public bool Wears(Item item, Catalog c)
         {
             if (item.IsProp) return prop[item.Slot, 0] == item.Drawable && prop[item.Slot, 1] == item.Texture;

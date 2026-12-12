@@ -24,7 +24,6 @@ local function setFlag(id, flag, on)
         MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags & ~? WHERE vehicle_id = ?', { flag, id })
     end
 end
-PV.setFlag = setFlag
 
 local function occupied(veh)
     for seat = -1, 6 do

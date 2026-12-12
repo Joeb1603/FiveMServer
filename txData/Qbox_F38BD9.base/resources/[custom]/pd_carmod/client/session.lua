@@ -237,8 +237,6 @@ local function finish(how)
     if DoesEntityExist(s.veh) then holdCar(s.veh, false) end
     LocalPlayer.state:set('invBusy', false, true)   -- replicated: the other shops' servers refuse a customer who is busy
     if how ~= 'stop' then DoScreenFadeIn(FADE_MS) else DoScreenFadeIn(0) end
-    s.leftAt = GetGameTimer()
-    Carmod.lastVisit = s
 end
 
 -- What their halt switches off: accelerate, brake, handbrake, duck, steer, lean, exit, cinematic camera,

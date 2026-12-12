@@ -30,12 +30,6 @@ namespace GunShop
         public int Price, AmmoPrice, AmmoCount, GivenAmmo, MaxAmmo, Armour, Damage, Speed, Accuracy, Range;
         public readonly List<Part> Parts = new List<Part>();
         public readonly List<Tint> Tints = new List<Tint>();
-
-        public Part DefaultOf(string modType)
-        {
-            foreach (var p in Parts) if (p.Default && p.ModType == modType) return p;
-            return null;
-        }
     }
 
     /// <summary>One hook on a shop's wall: where the item hangs, where it moves to when picked, the

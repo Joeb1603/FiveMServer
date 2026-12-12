@@ -59,7 +59,6 @@ namespace TattooShop
         private string notice = "";
 
         private static int Int(dynamic v) => Convert.ToInt32(v, CultureInfo.InvariantCulture);
-        private static string Money(int v) => "$" + v.ToString("N0", CultureInfo.InvariantCulture);
 
         public ShopMenu()
         {

@@ -17,12 +17,6 @@ function Clerks.postAt(coords, range)
     return best
 end
 
---- Is the post with this id serving? Unknown ids count as serving (nothing of ours to say otherwise).
-exports('canServe', function(id)
-    local post = Clerks.posts[id]
-    return not post or serving(post)
-end)
-
 --- Is the counter nearest this point serving?
 exports('canServeAt', function(coords, range)
     local post = Clerks.postAt(coords, range or SHOP_RANGE)

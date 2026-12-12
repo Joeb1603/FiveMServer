@@ -114,47 +114,6 @@ return false""")
     return False
 
 
-def to_door(veh_bone):
-    """Walk (the pad, walk.py) to a door of the cab: veh_bone is the door's bone name."""
-    spot = lua(f"""
-local s = exports.pd_taxi:devState()
-for _, t in pairs(s.taxis or {{}}) do if (t.r == s.me or t.c == s.me) and t.t and NetworkDoesNetworkIdExist(t.t) then
-  local v = NetworkGetEntityFromNetworkId(t.t) local b = GetEntityBoneIndexByName(v, '{veh_bone}')
-  local c = GetWorldPositionOfEntityBone(v, b) local side = GetOffsetFromEntityGivenWorldCoords(v, c.x, c.y, c.z)
-  local out = GetOffsetFromEntityInWorldCoords(v, side.x + (side.x < 0 and -0.9 or 0.9), side.y, 0.0)
-  return {{ out.x, out.y, GetEntityHeading(v) }} end end
-return false""")
-    if not spot:
-        return False
-    spot = [spot[k] for k in sorted(spot, key=int)] if isinstance(spot, dict) else spot
-    for _ in range(2):                       # the pad sometimes isn't taken on the first try
-        r = subprocess.run([str(ROOT / ".venv/Scripts/python.exe"), str(ROOT / "tools/fivem/walk.py"), "to", f"{spot[0]},{spot[1]},0.4",
-                            "--pace", "walk"], capture_output=True, text=True, timeout=90)
-        if r.returncode == 0:
-            break
-    if r.returncode != 0:
-        print("  walk:", (r.stdout + r.stderr).strip()[-400:])
-    return r.returncode == 0
-
-
-JACKLOG = """
-JACK_LOG = {} local t0 = GetGameTimer()
-CreateThread(function()
-  local veh, drv, ped = VEH, DRV, PlayerPedId()
-  while GetGameTimer() - t0 < 10000 do
-    local seat = GetPedInVehicleSeat(veh, -1)
-    local who = seat == ped and 'ME' or (seat == drv and 'driver' or (seat == 0 and 'empty' or 'other'))
-    local dc = GetEntityCoords(drv) local vc = GetOffsetFromEntityGivenWorldCoords(veh, dc.x, dc.y, dc.z)
-    JACK_LOG[#JACK_LOG + 1] = string.format('%5d seat=%s jacking=%s beingJacked=%s enterTask=%s driverHP=%d driverOff=%.1f,%.1f owner=%s locks=%d',
-      GetGameTimer() - t0, who, tostring(IsPedJacking(ped)), tostring(IsPedBeingJacked(drv)), tostring(GetIsTaskActive(ped, 160)),
-      GetEntityHealth(drv), vc.x, vc.y, tostring(NetworkHasControlOfEntity(drv)), GetVehicleDoorLockStatus(veh))
-    Wait(100)
-  end
-end)
-return true
-"""
-
-
 def dedupe(lines):
     out, last = [], None
     for ln in lines:

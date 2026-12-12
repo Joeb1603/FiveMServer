@@ -64,7 +64,6 @@ end
 local function setDisplay(id, display)
     MySQL.query.await('UPDATE pd_property_vehicles SET display = ? WHERE vehicle_id = ?', { display, id })
 end
-Storage.setDisplay = setDisplay
 
 --- Anyone in that garage sees cars that just moved in.
 local function respawn(citizenid, slot)
@@ -90,14 +89,6 @@ function Storage.fill(citizenid, src)
     end
     return moved
 end
-
-local function srcOf(citizenid)
-    for _, id in ipairs(GetPlayers()) do
-        local src = tonumber(id)
-        if citizenidOf(src) == citizenid then return src end
-    end
-end
-Storage.srcOf = srcOf
 
 --- The menu's list: name data for each car, its sale value (and why it can't be sold right now), and the
 --- garages it could go to.

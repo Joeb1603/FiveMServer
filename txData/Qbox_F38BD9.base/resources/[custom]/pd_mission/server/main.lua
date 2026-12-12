@@ -179,7 +179,7 @@ RegisterNetEvent('pd_mission:server:useKit', function(what, i)
     if ped == 0 or GetEntityHealth(ped) <= 0 then return end
     s.kitAt[src] = now + KIT_EVERY_MS
     kit[what][i] = kit[what][i] - 1
-    TriggerClientEvent('pd_mission:client:kitUsed', src, what, Bots.KIT[what][i][1], kit)
+    TriggerClientEvent('pd_mission:client:kitUsed', src, what, Bots.KIT[what][i][1])
 end)
 
 RegisterNetEvent('pd_mission:server:work', function(i, what, kind)

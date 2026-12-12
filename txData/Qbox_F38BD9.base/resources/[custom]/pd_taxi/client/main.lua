@@ -48,11 +48,6 @@ function TX.driveable(t)
     return v ~= 0 and not IsEntityDead(v) and IsVehicleDriveable(v, false)
 end
 
-function TX.owns(t)
-    local v, d = TX.veh(t), TX.driver(t)
-    return v ~= 0 and d ~= 0 and NetworkHasControlOfEntity(v) and NetworkHasControlOfEntity(d)
-end
-
 --- IS_NET_PLAYER_OK(PLAYER_ID())
 function TX.playerOk()
     return LocalPlayer.state.isLoggedIn == true and not IsPedInjured(PlayerPedId()) and IsPlayerPlaying(PlayerId())

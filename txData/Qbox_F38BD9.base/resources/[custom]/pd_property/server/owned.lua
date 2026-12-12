@@ -81,18 +81,6 @@ function Owned.publish(src)
     Player(src).state:set('pdOwned', out, true)
 end
 
---- Every player (source) owning `property`, and for which slot.
-function Owned.ownersOf(property)
-    local out = {}
-    for _, id in ipairs(GetPlayers()) do
-        local src = tonumber(id)
-        for _, e in ipairs(Player(src).state.pdOwned or {}) do
-            if e.p == property then out[#out + 1] = { src = src, slot = e.s } end
-        end
-    end
-    return out
-end
-
 local function variationOk(property, variation)
     local max = Prop.t('GET_MAX_INTERIOR_VARIATIONS_FOR_PROPERTY', property) or 0
     if max == 0 then return variation == 0 end

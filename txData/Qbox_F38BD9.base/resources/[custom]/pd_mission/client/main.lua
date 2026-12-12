@@ -15,7 +15,7 @@ RegisterNetEvent('pd_mission:client:state', function(state)
 end)
 
 --- The start: under a black screen, to the team's start, ground loaded, then the picture back.
-RegisterNetEvent('pd_mission:client:begin', function(sid, at)
+RegisterNetEvent('pd_mission:client:begin', function(_, at)
     CreateThread(function()
         DoScreenFadeOut(FADE_MS)
         while not IsScreenFadedOut() do Wait(0) end
@@ -37,7 +37,6 @@ RegisterNetEvent('pd_mission:client:begin', function(sid, at)
         while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 5000 do Wait(0) end
         Wait(300)
         DoScreenFadeIn(FADE_MS)
-        M.begunSid = sid
     end)
 end)
 

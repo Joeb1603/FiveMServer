@@ -88,27 +88,6 @@ function Barber.restore(ped, look)
     SetPedEyeColor(ped, look.eyes)
 end
 
---- Is this row, with these colours and opacity, what the look already has? (Their IS_NGMP_ITEM_AND_TINTS_CURRENT:
---- Enter on it is "already have", not a purchase.)
-function Barber.isCurrent(look, row, tint1, tint2, opacity)
-    if row.kind == 'hair' then
-        local h = look.hair
-        if h[1] ~= row.a or h[2] ~= row.b then return false end
-        if row.colour == 0 then return true end
-        return h[3] == tint1 and (row.colour < 2 or h[4] == tint2)
-    elseif row.kind == 'overlay' then
-        local o = look.overlays[row.a]
-        if not o or o[1] ~= row.b then return false end
-        if row.b < 0 then return true end
-        if row.colour > 0 and o[3] ~= tint1 then return false end
-        if row.opacity and math.abs((o[2] or 1.0) - (opacity or 1.0)) > 0.01 then return false end
-        return true
-    elseif row.kind == 'eyes' then
-        return look.eyes == row.a
-    end
-    return false
-end
-
 -- Their REMOVE_PED_CHEST_CLOTHES: in the chest hair menu the (male) clone takes off its top, arms,
 -- under-layer, armour, decal, bag and neck item so the chest shows; leaving the menu puts the player's back.
 local CHEST_BARE = { { 11, 15 }, { 3, 15 }, { 8, 15 }, { 9, 0 }, { 10, 0 }, { 5, 0 }, { 7, 0 } }

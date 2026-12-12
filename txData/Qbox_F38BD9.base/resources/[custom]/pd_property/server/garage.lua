@@ -82,7 +82,6 @@ local function spotOf(property, slot, display)
     if not loc or Prop.isZero(loc) then return nil end
     return Prop.vec(loc), (g.fcarheading and g.fcarheading[tostring(i)]) or 0.0, i
 end
-Garage.spotOf = spotOf
 Garage.BIKE_INDEX = 10        -- MP_PROP_BIKE_INDEX_1: the brackets are display slots start+10 .. start+12
 
 --- The display slots of an owned slot's garage, as their DOES_DISPLAY_SLOT_EXIST_IN_PROPERTY counts them:

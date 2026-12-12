@@ -153,13 +153,6 @@ namespace CarModShop
             return false;
         }
 
-        public static Dictionary<string, int[]> Snapshot(int veh, IEnumerable<string> keys)
-        {
-            var state = new Dictionary<string, int[]>();
-            foreach (var key in keys) state[key] = Read(veh, key);
-            return state;
-        }
-
         public static void Apply(int veh, Dictionary<string, int[]> effect)
         {
             SetVehicleModKit(veh, 0);

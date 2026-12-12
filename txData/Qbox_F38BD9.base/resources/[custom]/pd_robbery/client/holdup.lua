@@ -416,11 +416,6 @@ function Rob.endScene(post, state)
     if runningScene(state) or starting[post.id] then stopScene(post, state) end
 end
 
---- Is the till scene still running on this client?
-function Rob.sceneRunning(state)
-    return runningScene(state) ~= nil
-end
-
 -- ---- shops without the till scene (clothes and gun shops) -----------------------------------------------------
 
 local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
