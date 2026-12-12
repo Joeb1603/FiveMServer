@@ -227,6 +227,19 @@ Most of Joe's list comes from tests that checked state instead of play. Fix that
 
 ---
 
+### The plan from 2026-12-12 (Joe: "I don't want to have to spend hours testing every little thing")
+
+Why his ~45 reports got past me: the tests did the intended path from a clean start, checked where things ended, never chained features, and called features tested that were only checked against Rockstar's code. The aim now: the machine finds most of it; Joe judges only what needs a person, in minutes. In this order:
+
+1. **A watchdog** (dev only, in every test and while Joe plays): every few frames, flags what should never happen and logs what led up to it: fixed by the network on foot (`CAN_PED_RAGDOLL` false), in a property's routing bucket or `stage = inside` while on the street, a flow waiting on a menu that isn't on screen, a script camera on with nothing owning it, `invBusy` stuck, a purchase pending over 10 s. Today it would have caught the garage freeze, the rogue property state and the stuck Comet purchase.
+2. **Clips saved automatically** (Joe: "Could the 30 second clip thing be triggered by a test failure or something maybe when I manually review"): OBS's replay buffer keeps the last 30-60 s and is saved, with the watchdog's state, whenever (a) the watchdog flags something, (b) an automated test check fails, (c) Joe presses Fail in the guided test menu (the clip is what he just saw, attached to his ticks and text), or (d) Joe presses a "something's off" key while playing. The game can't reach OBS itself: a small watcher on the PC picks up the game's request (through the dev bridge's files) and calls OBS's WebSocket (`StartReplayBuffer` / `SaveReplayBuffer`, as `record.py` already drives OBS). Needs OBS open and the monitor on (a window capture records black with it off).
+3. **Long unattended random sessions:** a bot plays with real input (pad, keys), chaining features at random: buy and back out, drive into a garage, teleport, die mid-way, change its mind, first and third person. The watchdog flags anything stuck. Finds the bugs that need something else first.
+4. **Glitch detectors in every test, not a few:** per-frame camera log (jumps, a first-person flash, a low angle), objects vanishing for a frame or showing when they shouldn't (the register, the pistol), cash landing out of sight or reach.
+5. **Our menus and behaviour checked against Rockstar's own lists, feature by feature:** what Benny's offers (Trim Colour twice, Tyre Design doing nothing), how far a car drives out of a garage, when the door sound plays.
+6. **The guided test menu** (above), kept short: only sound, feel and "clunky".
+- Already built: the wrong-things pass and the back-to-normal check (`tools/playtest/taxi_wrong.py`, `normal.py`), the till audit against the map. They go on every feature.
+- Weak spot: sound. Timing against an animation can be measured from a recording (as the horns were); a wrong sound (glass smashing) needs a person, or a detector for objects breaking or colliding.
+
 ## 4b. Rockstar pieces left out (audit of every feature doc, 2026-12-04; Joe to pick)
 
 Joe: copy GTA Online exactly; nothing gets left out without his OK. From the docs' "left out" / "still to do" / "not done" lines:
