@@ -1,4 +1,4 @@
--- DEV: a damaged street car for the drive-in test (tools/property/CLAUDE.md, the drive-in): the player sits in a
+-- DEV: a damaged street car for the drive-in test (tools/property/VEHICLES.md, the drive-in): the player sits in a
 -- Sultan at Eclipse Towers' garage approach with its front dented, the front right window smashed, the front left
 -- tyre burst, the boot off and two bullet holes in the driver door, then returns pd_property's reading of it.
 --   python tools/fivem/devexec.py --file tools/fivem/snippets/drivein_damage_car.lua --timeout 30
