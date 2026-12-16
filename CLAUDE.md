@@ -86,7 +86,7 @@ When a feature's doc changes (new files, a new pipeline step, something found th
 ## Git
 
 - Repo: https://github.com/Joeb1603/FiveMServer (private), branch `main`. The whole project folder is one repo.
-- **Every change goes through a pull request (Joe, 2026-12-16):** never commit straight to `main`. Branch at the start of a task, open the PR with `gh` (`C:\Program Files\GitHub CLI\gh.exe`, signed in). Codex reviews it on open (👀 within ~30 s, then comments, or a 👍 if it has none). Fix the real findings, reply on the PR to any you disagree with (saying why), push, comment `@codex review`, and repeat until it gives a 👍 or no new findings. Then tell Joe the PR is ready: he merges, not you.
+- **Every change goes through a pull request (Joe, 2026-12-16):** never commit straight to `main`. Branch at the start of a task. Before opening the PR, run Claude Code's own review on the branch (the `code-review` skill, `medium` unless Joe asks for more) and fix what it finds. Open the PR with `gh` (`C:\Program Files\GitHub CLI\gh.exe`, signed in). Codex reviews it on open (👀 within ~30 s, then comments, or a 👍 if it has none). Fix the real findings, reply on the PR to any you disagree with (saying why), push, comment `@codex review`, and repeat until it gives a 👍 or no new findings. Then tell Joe the PR is ready: he merges, not you.
 - **Gitignored, never commit:**
   - `txData/Qbox_F38BD9.base/server.cfg` (licence key + DB string), `server.cfg.bkp` and `backups/pre-pd-changes/server.cfg`. `server.cfg.example` is the redacted copy: when you change `server.cfg`, mirror the change there.
   - `txData/admins.json` and `txData/default/` (txAdmin accounts and logs).
