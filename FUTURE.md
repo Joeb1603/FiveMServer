@@ -94,6 +94,12 @@ Joe, 2026-12-08: "with the heists I think I got ahead of myself, they're further
 
 Joe's idea: hold Left Alt and police (cars and on foot) are highlighted in blue, enemies aggro'd on you red, others orange, civilians green. Parked by Joe ("don't worry that feature doesn't really matter"). Found when asked: Left Alt is pma-voice's radio push-to-talk (unused here: no radio channel is joined) and GTA's character wheel key; the game's outline natives (`SET_ENTITY_DRAW_OUTLINE`) take one colour for all outlined entities at once, so several colours need markers or icons instead.
 
+## Anti-cheat: client mods and client-side logic (noted 2026-12-20)
+
+**Now.** `sv_pureLevel` is unset (commented out in `misc.cfg`), so players' own file mods in `FiveM.app\mods` load: graphics mods like NaturalVision, but also see-through or no-foliage textures, bright player models and edited metas. Joe chose to leave it that way for now.
+
+**The options.** `set sv_pureLevel 1` in `misc.cfg` blocks most file mods but still allows some graphics and audio ones; level 2 blocks nearly all (Joe's own visual mods too). File mods run no code: cheat menus come from injectors, which FiveM's anti-cheat catches only in part. Against those, the server must stay in charge of what matters: money, items and DB writes already go through it (CLAUDE.md), but much gameplay runs on the client (robbery clerks, wanted level, death), and an injector could fake some of it. Matters little while the server feels single-player; more if strangers join.
+
 ## The Eclipse Blvd Garage (noted 2026-11-16)
 
 **Why.** It is GTA Online's 50-car garage (property 129, `SIMPLE_INTERIOR_MULTISTOREY_GARAGE`) and the one Dynasty 8 property `pd_property` doesn't have (M12 in `tools/property/PLAN.md`).
