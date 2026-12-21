@@ -14,6 +14,8 @@ The plan, what GTA keeps and how it is put back are in `tools/property/VEHICLES.
 
 ## 2. A reworked police system (Joe, 2026-11-28; he will elaborate more later): not started
 
+**Comes after section 4c** (Joe, 2026-12-21: the shop robbery ideas "should be done before police rework").
+
 **Goal:** more realistic police, in the "actions have consequences" spirit, but still a bit cinematic in a chase. It must work smoothly with several players on the server. Joe's words are kept below; my suggestions are marked as such and are Joe's to accept or not.
 
 ### What the game does now (the starting point)
@@ -262,12 +264,12 @@ Joe: copy GTA Online exactly; nothing gets left out without his OK. From the doc
 
 ## 4c. Shop robberies, the next level (Joe, 2026-12-21): ideas, once the robberies as they are now are known to be rock solid
 
-Not started, and not to start before the robbery reports in section 3 are fixed and checked. Joe's ideas, grouped (his words, lightly tidied):
+Not started. The order: the robbery reports in section 3 fixed and checked, then this, then the police rework (section 2) (Joe, 2026-12-21: "these should be done before police rework"). So the alarm and the "police will be called" warning work on today's wanted level, and the police rework later moves them onto its dispatch. Joe will settle the details (my suggestions of 2026-12-21: memory that fades, prompts, subtitles, talking the clerk down) when the work starts. Joe's ideas, grouped (his words, lightly tidied):
 
 **The clerk talks.** More dialogue from the shopkeeper. For now as text: above their head, and maybe in the chat window or a box on screen (Joe: "idk", to decide).
 
 **The clerk reacts to how you walk in:**
-- Wearing a mask or helmet: they warn you to take it off or the police get called.
+- Wearing a mask or helmet: they warn you to take it off or the police get called. Every time you walk in masked (Joe, 2026-12-21: "fair").
 - A gun out: the same warning. If long-arm holstering comes back, a long gun on the back counts too.
 - Masked, then pulling a gun: they may already have a hand on a silent alarm and trigger it.
 - Walking in already aiming: no time to reach the alarm.
@@ -279,7 +281,7 @@ Not started, and not to start before the robbery reports in section 3 are fixed 
 **Any ped at gunpoint:** while aiming at an NPC, a key to make them get on the ground, or to rob them. Maybe a way to send them to a chosen spot. The same for the shopkeeper once they're out from behind the counter.
 
 **Notes (mine, for when it starts):**
-- It overlaps the police rework (section 2): the silent alarm and the "police will be called" warning are a report with a delay, like its witnesses. Build them on its dispatch, not as a separate wanted-level poke.
+- It overlaps the police rework (section 2): the silent alarm and the "police will be called" warning are a report with a delay, like its witnesses. Since this comes first, keep the alarm's "report the crime" step in one place, so the rework can swap the wanted level for its dispatch there.
 - "Robbed often" needs per-shop memory on the server (robbery count and when), so every player sees the same clerk.
 - Section 4b's "a clerk who can be robbed or shoots back" (the Ammu-Nation clerk) belongs here too.
 - Long-arm holstering isn't in the game now: it would be its own item first.
