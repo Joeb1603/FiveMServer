@@ -94,6 +94,10 @@ Joe, 2026-12-08: "with the heists I think I got ahead of myself, they're further
 
 Joe's idea: hold Left Alt and police (cars and on foot) are highlighted in blue, enemies aggro'd on you red, others orange, civilians green. Parked by Joe ("don't worry that feature doesn't really matter"). Found when asked: Left Alt is pma-voice's radio push-to-talk (unused here: no radio channel is joined) and GTA's character wheel key; the game's outline natives (`SET_ENTITY_DRAW_OUTLINE`) take one colour for all outlined entities at once, so several colours need markers or icons instead.
 
+## Talking to NPCs out loud, with an AI (noted 2026-12-21)
+
+Joe: eventually an AI behind an API, so the player speaks to a shopkeeper (or any NPC held up) and they answer out loud, with the voice generated locally. Grows from the text dialogue in `ROADMAP.md` section 4c. The pieces: speech to text from the player's mic (pma-voice already captures it), an AI that answers in character and picks the clerk's action (comply, alarm, shoot), and local text to speech played from the ped. To keep the game's rules in our code, the AI should choose from the actions we allow, never run them itself.
+
 ## Anti-cheat: client mods and client-side logic (noted 2026-12-20)
 
 **Now.** `sv_pureLevel` is unset (commented out in `misc.cfg`), so players' own file mods in `FiveM.app\mods` load: graphics mods like NaturalVision, but also see-through or no-foliage textures, bright player models and edited metas. Joe chose to leave it that way for now.

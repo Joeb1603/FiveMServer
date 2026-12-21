@@ -260,6 +260,33 @@ Joe: copy GTA Online exactly; nothing gets left out without his OK. From the doc
 
 **Left out because it has no home here (Joe's design, or the place doesn't exist):** rank / award / story unlocks, sales and discounts (everything is for sale from the start); crews (colours, emblems); the tattoo parlour in the LS Car Meet; mod shops in offices, hangars, bunkers, the Arena, the Avenger; aircraft and boats at LSC; Mk II weapons (a bunker workshop), the shooting range, parachute bags and smoke trails; Online's key-fob hydraulics (Interaction Menu > Vehicles); custom plate text (needs their moderation service); the Interaction Menu cut down to Joe's rows; the Eclipse Blvd Garage (their source is unfinished); the stock-market sites (blocked in Online too).
 
+## 4c. Shop robberies, the next level (Joe, 2026-12-21): ideas, once the robberies as they are now are known to be rock solid
+
+Not started, and not to start before the robbery reports in section 3 are fixed and checked. Joe's ideas, grouped (his words, lightly tidied):
+
+**The clerk talks.** More dialogue from the shopkeeper. For now as text: above their head, and maybe in the chat window or a box on screen (Joe: "idk", to decide).
+
+**The clerk reacts to how you walk in:**
+- Wearing a mask or helmet: they warn you to take it off or the police get called.
+- A gun out: the same warning. If long-arm holstering comes back, a long gun on the back counts too.
+- Masked, then pulling a gun: they may already have a hand on a silent alarm and trigger it.
+- Walking in already aiming: no time to reach the alarm.
+
+**Shops remember being robbed:** a shop robbed often gets more aggressive and more likely to have a gun. With a mask on, its clerk might pull a gun and warn you; pull yours and they start shooting.
+
+**How you rob (Joe is 50/50):** keep it as now (aim and the clerk reacts, as in Online), or aim at the clerk and press E to rob ("Press E to rob" while aiming). Maybe another key to make them walk slowly away from the register into open space.
+
+**Any ped at gunpoint:** while aiming at an NPC, a key to make them get on the ground, or to rob them. Maybe a way to send them to a chosen spot. The same for the shopkeeper once they're out from behind the counter.
+
+**Notes (mine, for when it starts):**
+- It overlaps the police rework (section 2): the silent alarm and the "police will be called" warning are a report with a delay, like its witnesses. Build them on its dispatch, not as a separate wanted-level poke.
+- "Robbed often" needs per-shop memory on the server (robbery count and when), so every player sees the same clerk.
+- Section 4b's "a clerk who can be robbed or shoots back" (the Ammu-Nation clerk) belongs here too.
+- Long-arm holstering isn't in the game now: it would be its own item first.
+- The later, voiced version (talking to them out loud with an AI) is in `FUTURE.md`.
+
+---
+
 ## 5. The heists: parked (Joe, 2026-12-08)
 - "I think I got ahead of myself, they're further down the line if I even keep working on that at all." What was left is in `FUTURE.md`, "Rockstar's console heists".
 
