@@ -24,13 +24,29 @@ function Menu.live()
     return not c or (c.epoch == epoch and c.drawn == drawn)
 end
 
+local acting = 0            -- the player's own chains under way (not a page's background refresh)
+
+--- Is something the player chose still waiting to draw? A refresh then leaves the page alone, or it would end that chain.
+function Menu.acting() return acting > 0 end
+
 local function guarded(fn, ...)
     begin()
+    acting = acting + 1
     local ok, err = pcall(fn, ...)
+    acting = acting - 1
     if not ok then
         print(('^1[pd_interaction] %s^7'):format(tostring(err)))
         Menu.close()
     end
+end
+
+--- A page's own refresh from the server, as a chain that doesn't count as the player's.
+function Menu.background(fn)
+    CreateThread(function()
+        begin()
+        local ok, err = pcall(fn)
+        if not ok then print(('^1[pd_interaction] %s^7'):format(tostring(err))) end
+    end)
 end
 
 --- Runs `fn` as a chain on a thread of its own; an error closes the menu, no more.

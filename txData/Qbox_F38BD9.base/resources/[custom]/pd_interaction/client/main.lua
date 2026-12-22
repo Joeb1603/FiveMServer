@@ -556,7 +556,7 @@ local function refreshMain()
     local at = sale and state.property or nil
     local same = stored == (I.stored or 0) and at == I.saleAt and (sale and sale.price) == (I.sale and I.sale.price)
     I.stored, I.sale, I.saleAt = stored, sale, at
-    if same or not Menu.isOpen('main') or not Menu.live() then return end
+    if same or not Menu.isOpen('main') or not Menu.live() or Menu.acting() then return end
     local row = Menu.current.rows[Menu.current.index]
     openMain(1, row and row.text)
 end
@@ -658,7 +658,7 @@ function openMain(index, keep)
             if toggles[i] then actions[i]() elseif cycles[i] then cycles[i](step) end
         end,
     }, index)
-    if not keep and p then Menu.run(refreshMain) end
+    if not keep and p then Menu.background(refreshMain) end
 end
 
 -- ---- GPS (ours) ----------------------------------------------------------------------------------------
