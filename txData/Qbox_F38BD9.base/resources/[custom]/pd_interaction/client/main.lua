@@ -307,7 +307,7 @@ function openStyles(index, confirming)
             if info.preview ~= r.variation then
                 Menu.hide()
                 p:stylePreview(r.variation)                   -- INITIATE_APT_INTERIOR_CHANGE
-                if not Menu.live() then dropPreview() return end
+                if not Menu.live() then CreateThread(dropPreview) return end
                 openStyles(i)
             elseif confirming ~= r.variation then
                 openStyles(i, r.variation)                    -- bAwaitingConfirmPurchase
