@@ -68,15 +68,21 @@ local function guarded(src, kind, work)
     return false, bill.paid and 'Something went wrong. You were not charged.' or 'Something went wrong.'
 end
 
+local function same(a, b)
+    if type(a) ~= 'table' or type(b) ~= 'table' then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
 --- Writes what changed between two versions of a saved car's properties, field by field, so whatever another
 --- resource saved in the meantime (pd_property: its damage) stays. True when a record was there to change.
 local function saveProps(vehicleId, before, after)
     local set, args, gone = {}, {}, {}
     for key, value in pairs(after) do
-        local text = json.encode(value)
-        if type(key) == 'string' and key:match('^%w+$') and (before[key] == nil or json.encode(before[key]) ~= text) then
+        if type(key) == 'string' and key:match('^%w+$') and not same(before[key], value) then
             set[#set + 1] = ("'$.%s', JSON_EXTRACT(?, '$')"):format(key)
-            args[#args + 1] = text
+            args[#args + 1] = json.encode(value)
         end
     end
     for key in pairs(before) do
@@ -612,7 +618,12 @@ lib.callback.register('pd_carmod:repair', function(src, cost, price)
         if s.vehicleId then
             -- Its record is a whole car again, dents and bullet holes too (pd_property keeps those, and may still have
             -- a report waiting to be written).
-            if GetResourceState('pd_property') == 'started' then exports.pd_property:repaired(s.vehicleId) end
+            if GetResourceState('pd_property') == 'started' then
+                exports.pd_property:repaired(s.vehicleId)
+            else
+                saveProps(s.vehicleId, {}, { bodyHealth = 1000.0, engineHealth = 1000.0, tankHealth = 1000.0, dirtLevel = 0.0,
+                    windows = {}, doors = {}, tyres = {} })
+            end
         end
         bill.paid = nil
         local cash, bank = money(src)
