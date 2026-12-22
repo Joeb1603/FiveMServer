@@ -37,18 +37,18 @@ local times = {}         -- citizenid -> times impounded this session (MPGlobals
 
 local function publish(citizenid)
     local imp = impounds[citizenid]
-    if not imp then return end
+    if not imp or not GetPlayerName(imp.src) then return end
     Player(imp.src).state:set('pdImpound', { since = imp.since, paid = imp.paid, warp = imp.warp,
         times = times[citizenid] or 0, fee = FEE }, true)
 end
 
 local function setImpounded(id, on)
     if on then
-        MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags | ?, impound_minutes = 0 WHERE vehicle_id = ?',
-            { Garage.FLAG_IMPOUNDED, id })
+        MySQL.query.await('UPDATE pd_property_vehicles SET flags = (flags & ~?) | ?, impound_minutes = 0 WHERE vehicle_id = ?',
+            { Garage.FLAG_IMPOUND_PAID, Garage.FLAG_IMPOUNDED, id })
     else
         MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags & ~?, impound_minutes = NULL WHERE vehicle_id = ?',
-            { Garage.FLAG_IMPOUNDED, id })
+            { Garage.FLAG_IMPOUNDED + Garage.FLAG_IMPOUND_PAID, id })
     end
 end
 
@@ -80,10 +80,15 @@ local function clear(citizenid, how)
     if not imp then return end
     impounds[citizenid] = nil
     setImpounded(imp.id, false)
-    if imp.src then
+    if imp.src and GetPlayerName(imp.src) then
         Player(imp.src).state:set('pdImpound', nil, true)
         if how then TriggerClientEvent('pd_property:client:impoundRetrieved', imp.src, how, imp.paid == true) end
     end
+end
+
+--- The impounded car is no more (replaced by a website purchase).
+function Impound.drop(citizenid, id)
+    if impounds[citizenid] and impounds[citizenid].id == id then clear(citizenid, nil) end
 end
 
 --- IMPOUND_PV_ON_KILL_YOURSELF: the player, wanted, in their personal vehicle. True when it was impounded.
@@ -111,10 +116,11 @@ local function toYard(citizenid, imp)
         return
     end
     local car = Services.allCars(citizenid)[imp.id]
-    if not car then impounds[citizenid] = nil return end
+    if impounds[citizenid] ~= imp then return end
+    if not car then clear(citizenid, nil) return end         -- sold or gone
     local spot = SPOTS[slot]
-    local veh = Services.bringOut(imp.src, citizenid, car, spot[1], spot[2])
-    if not veh then return end
+    local veh = Services.bringOut(imp.src, citizenid, car, spot[1], spot[2], true)   -- a body in it goes with it
+    if not veh or impounds[citizenid] ~= imp then return end
     imp.slot, imp.entity, imp.warp = slot, veh, false
     Entity(veh).state:set('pdImpounded', true, true)
     publish(citizenid)
@@ -131,19 +137,32 @@ local function scrap(citizenid, imp)
     local row = MySQL.single.await('SELECT flags FROM pd_property_vehicles WHERE vehicle_id = ?', { imp.id })
     if row and has(row.flags, Garage.FLAG_INSURED) then
         MySQL.query.await([[UPDATE pd_property_vehicles SET flags = (flags & ~?) | ?, impound_minutes = NULL
-            WHERE vehicle_id = ?]], { Garage.FLAG_OUT + Garage.FLAG_IMPOUNDED + Garage.FLAG_MUST_PAY, Garage.FLAG_DESTROYED, imp.id })
+            WHERE vehicle_id = ?]], { Garage.FLAG_OUT + Garage.FLAG_IMPOUNDED + Garage.FLAG_IMPOUND_PAID + Garage.FLAG_MUST_PAY, Garage.FLAG_DESTROYED, imp.id })
         MySQL.query.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { imp.id })
     else
         MySQL.query.await('DELETE FROM player_vehicles WHERE id = ? AND citizenid = ?', { imp.id, citizenid })
     end
-    if imp.src then Player(imp.src).state:set('pdImpound', nil, true) end
+    if imp.src and GetPlayerName(imp.src) then Player(imp.src).state:set('pdImpound', nil, true) end
+end
+
+--- fn(citizenid, imp) for each impounded car, one failing not stopping the rest. Over a copy: each may wait on
+--- the database while others are impounded or collected.
+local function each(fn)
+    local list = {}
+    for citizenid, imp in pairs(impounds) do list[#list + 1] = { citizenid, imp } end
+    for _, e in ipairs(list) do
+        if impounds[e[1]] == e[2] then
+            local ok, err = pcall(fn, e[1], e[2])
+            if not ok then print(('^1[pd_property] impound of %s: %s^7'):format(e[1], tostring(err))) end
+        end
+    end
 end
 
 -- Every second: MAINTAIN_PV_IMPOUND's warp and recovery, UPDATE_CHECK_IMPOUND_VEHICLE_IS_STILL_IN_IMPOUND.
 CreateThread(function()
     while true do
         Wait(1000)
-        for citizenid, imp in pairs(impounds) do
+        each(function(citizenid, imp)
             local pv = PV.of(citizenid)
             local mine = pv and pv.id == imp.id and DoesEntityExist(pv.entity) and pv.entity or nil
             if imp.warp then
@@ -170,7 +189,7 @@ CreateThread(function()
                     clear(citizenid, 'towed')
                 end
             end
-        end
+        end)
     end
 end)
 
@@ -178,7 +197,7 @@ end)
 CreateThread(function()
     while true do
         Wait(60000)
-        for citizenid, imp in pairs(impounds) do
+        each(function(citizenid, imp)
             MySQL.query.await('UPDATE pd_property_vehicles SET impound_minutes = impound_minutes + 1 WHERE vehicle_id = ?', { imp.id })
             local row = MySQL.single.await('SELECT impound_minutes FROM pd_property_vehicles WHERE vehicle_id = ?', { imp.id })
             local minutes = row and row.impound_minutes or 0
@@ -187,7 +206,7 @@ CreateThread(function()
                     or #(GetEntityCoords(imp.entity) - GetEntityCoords(GetPlayerPed(imp.src))) > SCRAP_RANGE
                 if far then scrap(citizenid, imp) end
             end
-        end
+        end)
     end
 end)
 
@@ -212,6 +231,7 @@ lib.callback.register('pd_property:impoundPay', function(src)
     end
     imp.paid = true
     publish(citizenid)
+    MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags | ? WHERE vehicle_id = ?', { Garage.FLAG_IMPOUND_PAID, imp.id })
     return { ok = true, label = 'MP_IMPOUND_OK' }
 end)
 
@@ -219,10 +239,10 @@ end)
 local function load(src)
     local citizenid = Owned.citizenidOf(src)
     if not citizenid or impounds[citizenid] then return end
-    local row = MySQL.single.await([[SELECT vehicle_id FROM pd_property_vehicles WHERE citizenid = ? AND flags & ? <> 0
+    local row = MySQL.single.await([[SELECT vehicle_id, flags FROM pd_property_vehicles WHERE citizenid = ? AND flags & ? <> 0
         AND flags & ? = 0 LIMIT 1]], { citizenid, Garage.FLAG_IMPOUNDED, Garage.FLAG_DESTROYED })
-    if not row then return end
-    impounds[citizenid] = { id = row.vehicle_id, src = src, since = os.time(), warp = true, paid = false, startedAt = GetGameTimer() }
+    if not row or impounds[citizenid] or not GetPlayerName(src) then return end
+    impounds[citizenid] = { id = row.vehicle_id, src = src, since = os.time(), warp = true, paid = has(row.flags, Garage.FLAG_IMPOUND_PAID), startedAt = GetGameTimer() }
     publish(citizenid)
 end
 

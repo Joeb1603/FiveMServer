@@ -15,6 +15,7 @@ Garage.FLAG_OUT = 1           -- out of the garage (the personal vehicle, or lef
 Garage.FLAG_DESTROYED = 2     -- destroyed; Mors Mutual can replace it when insured
 Garage.FLAG_IMPOUNDED = 4     -- in the police impound
 Garage.FLAG_INSURED = 8       -- insured (their tracker and insurance)
+Garage.FLAG_IMPOUND_PAID = 32 -- ours: impounded, and its fee is paid (kept, so it isn't asked for again after a crash)
 
 local function bit(n, f) return (n // f) % 2 == 1 end
 Garage.has = bit
@@ -133,6 +134,9 @@ function Garage.spawnFor(inst, again)
     inst.cars = inst.cars or {}
     inst.making = (inst.making or 0) + 1
     CreateThread(function()
+        -- The copy that just closed is still writing its cars' damage: read after it.
+        local t = GetGameTimer() + 5000
+        while Instances.closing(inst.key) and GetGameTimer() < t do Wait(0) end
         for _, car in ipairs(Garage.vehiclesOf(inst.owner, inst.slot)) do
             if not bit(car.flags, Garage.FLAG_OUT) and not bit(car.flags, Garage.FLAG_DESTROYED)
                 and not bit(car.flags, Garage.FLAG_IMPOUNDED) and not inst.cars[car.display] then
@@ -213,6 +217,20 @@ function Garage.instanceClosed(inst)
     inst.carsMade = false
 end
 
+--- A saved car is leaving its garage some other way than driven out (the Mechanic brings it, it was replaced):
+--- the one parked in an open garage goes.
+function Garage.removeParked(id)
+    for _, inst in pairs(Instances.all()) do
+        for display, c in pairs(inst.cars or {}) do
+            if c.id == id then
+                if c.entity and DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
+                inst.cars[display] = nil
+                if inst.realCar and inst.realCar.display == display then inst.realCar = nil end
+            end
+        end
+    end
+end
+
 --- A car of this instance's garage, by entity: its display slot and record.
 function Garage.carOf(inst, veh)
     for display, c in pairs(inst.cars or {}) do
@@ -227,7 +245,7 @@ CreateThread(function()
         Wait(10000)
         for _, veh in ipairs(GetAllVehicles()) do
             local st = Entity(veh).state.pdGarageCar
-            if st then
+            if st and not Instances.closing(st.key) then
                 local inst = Instances.get(st.key)
                 local c = inst and not inst.closed and inst.cars and inst.cars[st.display]
                 if not c or (c.entity and c.entity ~= veh) then
@@ -276,15 +294,19 @@ lib.callback.register('pd_property:driveOut', function(src, netId)
     if Owned.citizenidOf(src) ~= inst.owner then return { ok = false, reason = 'NOT_OWNER' } end
     local pos, heading, scene = exitSpot(inst.property)
     if not pos then return { ok = false, reason = 'BLOCKED' } end
+    if car.leaving then return { ok = false, reason = 'NOT_SAFE' } end
     -- Who is in it: they come out with the car.
-    local riders = {}
-    for seat = -1, 14 do
-        local ped = GetPedInVehicleSeat(veh, seat)
-        if ped ~= 0 then
-            for _, id in ipairs(GetPlayers()) do
-                if GetPlayerPed(tonumber(id)) == ped then riders[#riders + 1] = { src = tonumber(id), seat = seat } end
+    local function ridersOf()
+        local riders = {}
+        for seat = -1, 14 do
+            local ped = GetPedInVehicleSeat(veh, seat)
+            if ped ~= 0 then
+                for _, id in ipairs(GetPlayers()) do
+                    if GetPlayerPed(tonumber(id)) == ped then riders[#riders + 1] = { src = tonumber(id), seat = seat } end
+                end
             end
         end
+        return riders
     end
     Damage.flush(veh)       -- shot or dented in the garage: the record first
     local record
@@ -292,7 +314,14 @@ lib.callback.register('pd_property:driveOut', function(src, netId)
         if c.id == car.id then record = c end
     end
     if not record then return { ok = false, reason = 'NOT_SAFE' } end
+    -- Still so after the waits above?
+    local function ready()
+        return not inst.closed and inst.cars and inst.cars[display] == car and DoesEntityExist(veh)
+            and Instances.of(src) == inst and GetPedInVehicleSeat(veh, -1) == GetPlayerPed(src)
+    end
+    if not ready() then return { ok = false, reason = 'NOT_SAFE' } end
     if car.real then
+        local riders = ridersOf()
         -- Ours: the real car (driven in, never remade) goes back out as itself. The car and everyone in it move to
         -- bucket 0 in one go (a seated player moved alone leaves the car behind), then onto the exit spot; each
         -- rider's game loads the street round it (client/garage.lua Prop.carTo). The spot stays taken until the
@@ -314,18 +343,27 @@ lib.callback.register('pd_property:driveOut', function(src, netId)
         end
         return { ok = true, net = net, scene = scene, property = inst.property, at = at, seat = -1, real = true }
     end
-    -- The garage car goes first: a seated player changing bucket leaves the car behind (M0).
-    inst.cars[display] = nil
-    DeleteEntity(veh)
-    for _, r in ipairs(riders) do Instances.leave(r.src, 'drive') end
+    -- The car outside first: when it can't be made, everyone is still in their garage.
+    car.leaving = true
     local out = makeCar(record.hash ~= 0 and record.hash or record.model, pos, heading, 0)
-    if not out then return { ok = false, reason = 'NOT_SAFE' } end
+    if not out or not ready() then
+        car.leaving = nil
+        if out then DeleteEntity(out) end
+        return { ok = false, reason = 'NOT_SAFE' }
+    end
+    local riders = ridersOf()
+    -- Then the garage car goes, before anyone in it moves: a seated player changing bucket leaves the car behind
+    -- (M0). Its spot stays taken until the record says it is out.
+    inst.cars[display] = { pending = true, id = car.id }
+    DeleteEntity(veh)
     SetVehicleNumberPlateText(out, record.plate)
     Entity(out).state:set('vehicleid', record.id, true)
     Damage.made(out, record.props)
     -- The server can't seat a player in a car their client doesn't have yet (a kilometre away): each rider's
     -- client warps itself beside it and into its seat (client/garage.lua afterDriveOut).
     if PV then PV.taken(src, inst.owner, record, out) end
+    if inst.cars[display] and inst.cars[display].pending then inst.cars[display] = nil end
+    for _, r in ipairs(riders) do Instances.leave(r.src, 'drive') end
     local outNet = NetworkGetNetworkIdFromEntity(out)
     local at = { x = pos.x, y = pos.y, z = pos.z, h = heading }
     for _, r in ipairs(riders) do
@@ -580,6 +618,14 @@ local function storeDrivenIn(p, citizenid, veh)
     return id, props
 end
 
+--- A car saved in its garage whose driver isn't going in with it: whoever sits in it out first (their games warp
+--- them to the entrance), then it goes.
+function Garage.storedAway(veh)
+    local t = GetGameTimer() + 3000
+    while DoesEntityExist(veh) and #playersIn(veh, nil) > 0 and GetGameTimer() < t do Wait(100) end
+    if DoesEntityExist(veh) then DeleteEntity(veh) end
+end
+
 --- The drive-in scene is over: save the car in its spot, take the car's players inside. Ours: the car itself goes
 --- in with them in it ("the real car" above); a car made from the record (the way before) only if its spot is taken
 --- or the car is gone.
@@ -605,8 +651,13 @@ lib.callback.register('pd_property:arriveByCar', function(src)
     local at = spot and { x = spot.x, y = spot.y, z = spot.z, h = spotHeading } or nil
     -- The spot is held while the record is written (its OUT flag goes): a guest walking into the garage meanwhile
     -- doesn't get the car made from its record as well.
-    local real = spot ~= nil and not inst.cars[p.display]
-    if real then inst.cars[p.display] = { pending = true, real = true } end
+    local real
+    local function hold()
+        inst.cars = inst.cars or {}
+        real = spot ~= nil and not inst.cars[p.display]
+        if real then inst.cars[p.display] = { pending = true, real = true } end
+    end
+    hold()
     local function release()
         if real and inst.cars[p.display] and inst.cars[p.display].pending then inst.cars[p.display] = nil end
         real = false
@@ -617,6 +668,24 @@ lib.callback.register('pd_property:arriveByCar', function(src)
         if next(inst.members) == nil then Instances.closeFor(citizenid, p.slot, 'empty') end
         return refuse('NOT_SAFE')
     end
+    -- Saving waited: the instance may have closed (its last guest left), the property gone, or the driver left the
+    -- game. The car is in its garage either way.
+    local now = Owned.get(citizenid)[p.slot]
+    local there = GetPlayerName(src) ~= nil and now ~= nil and now.property == p.property
+    if there and inst.closed then
+        inst = Instances.open(citizenid, p.slot, p.property, now.variation)
+        there = inst ~= nil
+        if there then hold() end
+    end
+    if not there then
+        if inst and not inst.closed then
+            release()
+            if next(inst.members) == nil then Instances.closeFor(citizenid, p.slot, 'empty') end
+        end
+        for _, r in ipairs(p.riders or {}) do TriggerClientEvent('pd_property:client:driveInAbort', r.src) end
+        CreateThread(function() Garage.storedAway(veh) end)
+        return { ok = false, reason = 'NOT_SAFE' }
+    end
     if not DoesEntityExist(veh) then release() end
     -- Whoever is in it goes in with the car.
     local riders = DoesEntityExist(veh) and playersIn(veh, src) or {}
@@ -624,7 +693,7 @@ lib.callback.register('pd_property:arriveByCar', function(src)
     -- A player who was in the car at the start and got out meanwhile won't come in: their scene stops.
     for _, r in ipairs(p.riders or {}) do
         local still = false
-        for _, now in ipairs(riders) do if now.src == r.src then still = true end end
+        for _, rider in ipairs(riders) do if rider.src == r.src then still = true end end
         if not still then TriggerClientEvent('pd_property:client:driveInAbort', r.src) end
     end
     if real then
@@ -715,11 +784,6 @@ AddEventHandler('playerDropped', function()
     local veh = NetworkGetEntityFromNetworkId(p.net)
     if veh == 0 or not DoesEntityExist(veh) or not p.citizenid then return end
     CreateThread(function()
-        if storeDrivenIn(p, p.citizenid, veh) and DoesEntityExist(veh) then
-            -- Passengers out first (their games warp them to the entrance), then the car goes.
-            local t = GetGameTimer() + 3000
-            while #playersIn(veh, nil) > 0 and GetGameTimer() < t do Wait(100) end
-            DeleteEntity(veh)
-        end
+        if storeDrivenIn(p, p.citizenid, veh) then Garage.storedAway(veh) end
     end)
 end)

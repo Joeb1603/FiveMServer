@@ -741,7 +741,7 @@ local function backOutside(a)
     Prop.me.stage = 'outside'
 end
 
-function Prop.driveIn(property, entrance, veh)
+local function driveIn(property, entrance, veh)
     if Prop.me.stage ~= 'outside' then return end
     if REFUSED_CLASSES[GetVehicleClass(veh)] then
         Prop.help('MP_PROP_IVD_VEH')
@@ -771,14 +771,18 @@ function Prop.driveIn(property, entrance, veh)
         backOutside(nil)
         return
     end
-    local a = active
+    local a, visit = active, Prop.me.visit
     local arrived = lib.callback.await('pd_property:arriveByCar', false)
     if not arrived or not arrived.ok then
         TriggerServerEvent('pd_property:server:driveInAbort')
         backOutside(a)
         return
     end
+    if Prop.me.visit == visit or Prop.me.over == 'kicked' then
+        Prop.me.property, Prop.me.part = property, 'garage'     -- known from here on: `kicked` walks them out of it
+    end
     finish(a, false)
+    if Prop.me.visit ~= visit then return end
     SetEntityVisible(PlayerPedId(), true, false)
     if arrived.real and DoesEntityExist(veh) and IsPedInVehicle(PlayerPedId(), veh, false) then
         -- Ours: the car itself was moved in with us in it (server/garage.lua "the real car"): park it on its spot.
@@ -787,16 +791,20 @@ function Prop.driveIn(property, entrance, veh)
     else
         Prop.boardCar(arrived.net, arrived.at, arrived.seat, function() Block.run(property) end)
     end
+    if Prop.me.visit ~= visit then return end         -- died, or thrown out, meanwhile
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
     Prop.waitGarageDressed()
+    if Prop.me.visit ~= visit then return end
     Scenes.cleanup()
     Prop.me.exitCooldown = GetGameTimer() + 4000
     SetGameplayCamRelativeHeading(0.0)
     Wait(500)
+    if Prop.me.visit ~= visit then return end
     Prop.fadeIn(500)
     getOut()
 end
+function Prop.driveIn(...) return Prop.run(driveIn, ...) end
 
 -- A player in the car someone else is driving in: the same scene on this game (theirs runs it for each player in
 -- the car), then the fade, then server/garage.lua seats them in the garage copy (pd_property:client:droveIn).
@@ -850,14 +858,17 @@ RegisterNetEvent('pd_property:client:driveInAbort', function()
 end)
 
 -- The server put the car in the garage: a passenger's game takes them in (after their own scene).
-RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat, real)
+local function droveIn(property, net, at, seat, real)
     local t = GetGameTimer() + 20000
     while active and not active.waiting and GetGameTimer() < t do Wait(0) end
     local a = active
     Menu.close()
     Prop.me.stage = 'busy'
+    local visit = Prop.me.visit
+    Prop.me.property, Prop.me.part = property, 'garage'
     Prop.fadeOut(300)
     finish(a, false)
+    if Prop.me.visit ~= visit then return end
     Sounds.garageDoor(true, property)
     SetEntityVisible(PlayerPedId(), true, false)
     Block.starting()
@@ -869,14 +880,17 @@ RegisterNetEvent('pd_property:client:droveIn', function(property, net, at, seat,
     else
         Prop.boardCar(net, at, seat, function() Block.run(property) end)
     end
+    if Prop.me.visit ~= visit then return end
     Prop.me.stage = 'inside'
     Prop.me.property, Prop.me.part = property, 'garage'
     Prop.waitGarageDressed()
+    if Prop.me.visit ~= visit then return end
     Scenes.cleanup()
     Prop.me.exitCooldown = GetGameTimer() + 4000
     Prop.fadeIn(500)
     getOut()
-end)
+end
+RegisterNetEvent('pd_property:client:droveIn', function(...) Prop.run(droveIn, ...) end)
 
 -- Another player's car that stayed outside after a drive-in that didn't happen (its driver left): whoever controls
 -- it now puts it back.

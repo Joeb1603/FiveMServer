@@ -101,6 +101,24 @@ AddStateBagChangeHandler('pdOwned', nil, function()
     SetTimeout(200, Prop.refreshBlips)
 end)
 
+-- Players join, leave and come into range without their pdOwned changing: checked every 5 s.
+CreateThread(function()
+    local before
+    while true do
+        Wait(5000)
+        local list = {}
+        for _, player in ipairs(GetActivePlayers()) do
+            for _, e in ipairs(Player(GetPlayerServerId(player)).state.pdOwned or {}) do
+                list[#list + 1] = GetPlayerServerId(player) .. ':' .. e.p
+            end
+        end
+        table.sort(list)
+        local now = table.concat(list, ',')
+        if before and now ~= before then Prop.refreshBlips() end
+        before = now
+    end
+end)
+
 -- ---- buildings ---------------------------------------------------------------------------------------
 
 --- The building's properties you own: { property, ... } in their building order.
@@ -240,7 +258,9 @@ local function loopEntrances(building)
                 if Prop.wanted() then
                     wantedHelp(ent)
                 else
-                    Prop.driveIn(mine[1], entIndex, veh)
+                    -- Several here: which garage is asked (theirs too), with the car stopped at the door.
+                    if #mine > 1 then Prop.buzzerMenu(building, first, entIndex, veh)
+                    else Prop.driveIn(mine[1], entIndex, veh) end
                     return
                 end
             end
@@ -250,7 +270,8 @@ local function loopEntrances(building)
             if Prop.wanted() then
                 wantedHelp(ent)
             elseif pressToEnter(ent) then
-                Prop.enter(mine[1], entIndex, ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'garage' or 'house')
+                if #mine > 1 then Prop.buzzerMenu(building, first, entIndex)
+                else Prop.enter(mine[1], entIndex, ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'garage' or 'house') end
                 return
             end
         end
@@ -260,17 +281,25 @@ end
 
 -- ---- the building's menu (their MENU_TYPE_BUZZER) ------------------------------------------------------
 
-function Prop.buzzerMenu(building, first, entIndex)
+--- veh: the car being driven in, whose garage is asked (nobody to buzz then).
+function Prop.buzzerMenu(building, first, entIndex, veh)
     if Prop.me.stage ~= 'outside' then return end
     Prop.me.stage = 'busy'
+    if veh then BringVehicleToHalt(veh, 1.0, 1, false) end
     local ent = Prop.entrances(first)[entIndex + 1]
     local garage = ent and ent.itype == Prop.ENTRANCE_TYPE_GARAGE
     local rows, actions = {}, {}
     for _, property in ipairs(ownedHere(building)) do
         rows[#rows + 1] = { text = GetLabelText(Prop.nameLabel(property)) }
-        actions[#actions + 1] = function() Prop.enter(property, entIndex, garage and 'garage' or 'house', true) end
+        actions[#actions + 1] = function()
+            if veh then
+                if DoesEntityExist(veh) and GetPedInVehicleSeat(veh, -1) == PlayerPedId() then Prop.driveIn(property, entIndex, veh) end
+            else
+                Prop.enter(property, entIndex, garage and 'garage' or 'house', true)
+            end
+        end
     end
-    for _, o in ipairs(Prop.otherOwners(building)) do
+    for _, o in ipairs(veh and {} or Prop.otherOwners(building)) do
         local inside = Player(o.serverId).state.pdProperty
         if inside and inside.property == o.property then
             rows[#rows + 1] = { text = Prop.text('MP_PROP_MENU1', GetPlayerName(o.player)) }
@@ -295,12 +324,7 @@ function Prop.buzzerMenu(building, first, entIndex)
             Prop.me.buzzerHeld = true
         end,
     })
-    Menu.closeWhenAway(1.5)
-end
-
---- Buzzing another player's apartment (their entry request; answered from inside: interior.lua).
-function Prop.buzz(serverId, property, entIndex)
-    TriggerServerEvent('pd_property:server:buzz', serverId, property, entIndex)
+    Menu.closeWhenAway(veh and 5.0 or 1.5)
 end
 
 -- ---- the loop ----------------------------------------------------------------------------------------

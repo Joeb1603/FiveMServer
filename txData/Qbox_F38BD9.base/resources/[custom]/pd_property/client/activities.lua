@@ -188,12 +188,25 @@ local function removeHides()
 end
 
 --- Make every prop as their host does, and report them.
-local function makeProps(entry)
+local function makeProps(entry, mine)
     local made = {}
-    local key = cur.key
+    local key = mine.key
+    -- Marked as soon as it has a network id, so the server's clean-up knows it whatever happens next.
+    local function note(name, obj)
+        made[name] = obj
+        if NetworkGetEntityIsNetworked(obj) then Entity(obj).state:set('pdActProp', key, true) end
+    end
+    -- The player left meanwhile: whoever is asked next makes the set.
+    local function left()
+        if cur == mine then return false end
+        for _, obj in pairs(made) do if DoesEntityExist(obj) then DeleteEntity(obj) end end
+        return true
+    end
     for _, o in ipairs(entry.objects or {}) do
         local hash = GetHashKey(o.model)
-        if o.name and loadModel(hash) then
+        local loaded = o.name and loadModel(hash)
+        if left() then return end
+        if loaded then
             local p = resolve(o.pos)
             local obj = CreateObjectNoOffset(hash, p.x, p.y, p.z, true, false, false)
             if o.rot then
@@ -202,22 +215,25 @@ local function makeProps(entry)
             end
             FreezeEntityPosition(obj, true)
             SetEntityVisible(obj, o.visible ~= false, false)
+            note(o.name, obj)
             if o.anim then
                 loadDict(o.anim[1])
+                if left() then return end
                 PlayEntityAnim(obj, o.anim[2], o.anim[1], INSTANT_BLEND_IN, false, true, false, 0.0, 0)
             end
             SetModelAsNoLongerNeeded(hash)
-            made[o.name] = obj
         end
     end
-    for name, m in pairs(cur.mapFound or {}) do
+    for name, m in pairs(mine.mapFound or {}) do
         local hash = GetHashKey(m.model)
-        if m.pos and loadModel(hash) then
+        local loaded = m.pos and loadModel(hash)
+        if left() then return end
+        if loaded then
             local obj = CreateObjectNoOffset(hash, m.pos.x, m.pos.y, m.pos.z, true, false, false)
             SetEntityRotation(obj, m.rot.x, m.rot.y, m.rot.z, 2, true)
             FreezeEntityPosition(obj, true)
             SetModelAsNoLongerNeeded(hash)
-            made[name] = obj
+            note(name, obj)
         end
     end
     -- A new object has no network id for a moment; reading it at once gave 0 for some of them, and those
@@ -225,7 +241,8 @@ local function makeProps(entry)
     local t = GetGameTimer() + 3000
     local nets = {}
     for name, obj in pairs(made) do
-        while not NetworkGetEntityIsNetworked(obj) and GetGameTimer() < t do Wait(0) end
+        while not NetworkGetEntityIsNetworked(obj) and GetGameTimer() < t and cur == mine do Wait(0) end
+        if left() then return end
         if NetworkGetEntityIsNetworked(obj) then
             Entity(obj).state:set('pdActProp', key, true)    -- the server deletes any it doesn't list
             nets[name] = NetworkGetNetworkIdFromEntity(obj)
@@ -253,7 +270,7 @@ end
 
 local TIER_DRINK, TIER_SMOKE = { 1, 3, 6 }, { 1, 4, 7 }  -- TIER_1..3_DRINKING / _SMOKING
 
-local function applyMess(entry, mess)
+local function applyMess(entry, mess, mine)
     if not entry.mess then return true end
     -- Just after the warp the ped may not be in the interior yet: the one at its position, else try again later.
     -- The interior at the property's own inside spot (known under the entry fade), else the ped's.
@@ -276,7 +293,7 @@ local function applyMess(entry, mess)
         end
         if interior == 0 then Wait(250) end
     end
-    if interior == 0 or not cur then return false end
+    if interior == 0 or cur ~= mine then return false end
     local function tiers(count, limits, sets)
         local on = 0
         for i, limit in ipairs(limits) do if count > limit then on = i end end
@@ -294,12 +311,12 @@ local function applyMess(entry, mess)
         if not on and want[name] then ActivateInteriorEntitySet(interior, name) changed = true end
     end
     if changed then RefreshInterior(interior) end
-    cur.messInterior = interior
+    mine.messInterior = interior
     return true
 end
 
 local function enter(state, entry)
-    cur = { key = state.key, entry = entry, helpShown = {} }
+    cur = { key = state.key, variation = state.variation or 0, entry = entry, helpShown = {} }
     applyHides(entry)
     CreateThread(function()
         local mine = cur
@@ -308,12 +325,13 @@ local function enter(state, entry)
             local r = lib.callback.await('pd_property:actProps', false)
             if cur ~= mine then return end
             if r and r.mess and not mine.messApplied then
-                mine.messApplied = applyMess(entry, r.mess)
+                mine.messApplied = applyMess(entry, r.mess, mine)
+                if cur ~= mine then return end
             end
             if r and r.props then
                 mine.props = r.props
             elseif r and r.create then
-                makeProps(entry)
+                makeProps(entry, mine)
                 Wait(2000)
             else
                 Wait(1000)

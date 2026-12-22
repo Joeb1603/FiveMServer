@@ -54,8 +54,9 @@ lib.callback.register('pd_property:arrive', function(src)
     if p.guestKey then                                    -- an accepted invite (server/invites.lua)
         local inst = Instances.get(p.guestKey)
         if not inst then return refuse('CLOSED') end
-        Instances.join(src, inst, 'house', true)
-        return { ok = true, key = inst.key, part = 'house', variation = inst.variation, property = inst.property }
+        local part = Prop.isGarageOnly(inst.property) and 'garage' or 'house'      -- a garage can be buzzed too
+        Instances.join(src, inst, part, true)
+        return { ok = true, key = inst.key, part = part, variation = inst.variation, property = inst.property }
     end
     local citizenid = Owned.citizenidOf(src)
     local entry = citizenid and Owned.get(citizenid)[p.slot]
@@ -214,6 +215,14 @@ exports('devJoin', function(src, ownerSrc)
     local inst = Instances.of(ownerSrc)
     if not inst then return false end
     Instances.join(src, inst, 'house', true)
+    return true
+end)
+
+-- Dev: throw everyone out of the instance a player is in, as a trade-in or the owner leaving does.
+exports('devKick', function(src)
+    local inst = Instances.of(src)
+    if not inst then return false end
+    Instances.closeFor(inst.owner, inst.slot, 'owner_left')
     return true
 end)
 

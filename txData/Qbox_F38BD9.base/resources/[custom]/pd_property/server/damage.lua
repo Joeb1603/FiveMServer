@@ -107,14 +107,16 @@ function Damage.health(veh)
     }
 end
 
-local function write(id)
+--- leaving: the resource is stopping, and a wait for the database would never come back.
+local function write(id, leaving)
     local p = pending[id]
     if not p then return end
     pending[id] = nil
     lastWrite[id] = GetGameTimer()
     local h = p.health
     -- JSON_SET keeps every other key of the record (pd_carmod's parts, the plate...).
-    MySQL.query.await([[UPDATE player_vehicles SET mods = JSON_SET(COALESCE(NULLIF(mods, ''), '{}'),
+    local run = leaving and MySQL.query or MySQL.query.await
+    run([[UPDATE player_vehicles SET mods = JSON_SET(COALESCE(NULLIF(mods, ''), '{}'),
         '$.pdDamage', JSON_EXTRACT(?, '$'), '$.windows', JSON_EXTRACT(?, '$'), '$.doors', JSON_EXTRACT(?, '$'),
         '$.tyres', JSON_EXTRACT(?, '$'), '$.bodyHealth', ?, '$.engineHealth', ?, '$.tankHealth', ?, '$.dirtLevel', ?)
         WHERE id = ?]], {
@@ -130,16 +132,17 @@ function Damage.note(id, snap, parts, health, now)
 end
 
 --- The car is leaving the world (deleted): write what is known now, with its health as the server sees it.
-function Damage.flush(veh)
+function Damage.flush(veh, leaving)
     if not veh or not DoesEntityExist(veh) then return end
     local id = Entity(veh).state.vehicleid
     if not id then return end
     local h = Damage.health(veh)
     if pending[id] then
         pending[id].health = h
-        write(id)
+        write(id, leaving)
     elseif Entity(veh).state.pdDmgBy ~= -1 then
-        MySQL.query.await([[UPDATE player_vehicles SET mods = JSON_SET(COALESCE(NULLIF(mods, ''), '{}'), '$.bodyHealth', ?,
+        local run = leaving and MySQL.query or MySQL.query.await
+        run([[UPDATE player_vehicles SET mods = JSON_SET(COALESCE(NULLIF(mods, ''), '{}'), '$.bodyHealth', ?,
             '$.engineHealth', ?, '$.tankHealth', ?, '$.dirtLevel', ?) WHERE id = ?]],
             { h.bodyHealth, h.engineHealth, h.tankHealth, h.dirtLevel, id })
     end
@@ -149,8 +152,13 @@ CreateThread(function()
     while true do
         Wait(500)
         local now = GetGameTimer()
+        local due = {}      -- a copy: write() waits, and reports come in meanwhile
         for id in pairs(pending) do
-            if now - (lastWrite[id] or 0) >= WRITE_MS then write(id) end
+            if now - (lastWrite[id] or 0) >= WRITE_MS then due[#due + 1] = id end
+        end
+        for _, id in ipairs(due) do
+            local ok, err = pcall(write, id)
+            if not ok then print(('^1[pd_property] damage of vehicle %s not saved: %s^7'):format(id, tostring(err))) end
         end
     end
 end)
@@ -167,6 +175,32 @@ RegisterNetEvent('pd_property:server:damage', function(net, snap, reported)
     local s = Damage.clean(snap)
     if not s then return end
     Damage.note(id, s, Damage.cleanParts(reported), Damage.health(veh))
+end)
+
+--- Another player's game has the car now and takes over reporting its damage: what is saved of it, which that
+--- game keeps as the least the car has (its own copy shows the network's few damage levels). nil: not theirs.
+lib.callback.register('pd_property:takeDamage', function(src, net)
+    local veh = NetworkGetEntityFromNetworkId(tonumber(net) or 0)
+    if veh == 0 or not DoesEntityExist(veh) or NetworkGetEntityOwner(veh) ~= src then return nil end
+    local st = Entity(veh).state
+    local id = st.vehicleid
+    if not id or st.pdDmgBy == -1 then return nil end
+    if pending[id] then write(id) end
+    local row = MySQL.single.await('SELECT mods FROM player_vehicles WHERE id = ?', { id })
+    if not row or not DoesEntityExist(veh) or NetworkGetEntityOwner(veh) ~= src or st.pdDmgBy == -1 then return nil end
+    local ok, props = pcall(json.decode, row.mods or '{}')
+    props = ok and type(props) == 'table' and props or {}
+    st:set('pdDmgBy', src, true)
+    return { pdDamage = props.pdDamage or {}, windows = props.windows, doors = props.doors, tyres = props.tyres,
+             bodyHealth = props.bodyHealth, engineHealth = props.engineHealth, tankHealth = props.tankHealth }
+end)
+
+-- A delivered car (state pdDress) is dressed once: the look goes from it when its first dresser is done, or the
+-- next player to control it would put it back to how it was delivered.
+AddStateBagChangeHandler('pdDmgBy', '', function(bagName, _, value)
+    if type(value) ~= 'number' or value == -1 then return end
+    local veh = GetEntityFromStateBagName(bagName)
+    if veh ~= 0 and DoesEntityExist(veh) and Entity(veh).state.pdDress then Entity(veh).state:set('pdDress', nil, true) end
 end)
 
 --- The record was just written whole (driven into a garage): an older report must not land on it after.
@@ -195,5 +229,5 @@ exports('repaired', function(id) if tonumber(id) then Damage.clear(tonumber(id))
 
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
-    for id in pairs(pending) do write(id) end
+    for id in pairs(pending) do write(id, true) end
 end)

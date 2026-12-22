@@ -310,6 +310,7 @@ end
 --- screen is faded out when it starts; fades in at their phase; the player takes the clone's place at the end).
 --- Returns true when it played.
 local function playScene(property, name, d, how)
+    local visit = Prop.me.visit
     Trans.last = { name = name, how = how, step = 'start' }
     local pedAnim = d.anims and d.anims.SYNC_SCENE_PED_A or ''
     if pedAnim == '' or not d.scene or not v3(d.scene[1]) or zero(v3(d.scene[1])) then return false end
@@ -328,7 +329,7 @@ local function playScene(property, name, d, how)
             Prop.control(false)
             TaskPedSlideToCoord(ped, wp.x, wp.y, wp.z, (walk[2] or 0.0) + 0.0, 1.0)
             local t = GetGameTimer() + 3000
-            while GetGameTimer() < t and #(GetEntityCoords(ped).xy - wp.xy) > 0.3 do HideHudAndRadarThisFrame() Wait(0) end
+            while GetGameTimer() < t and Prop.me.visit == visit and #(GetEntityCoords(ped).xy - wp.xy) > 0.3 do HideHudAndRadarThisFrame() Wait(0) end
         end
     end
 
@@ -353,6 +354,11 @@ local function playScene(property, name, d, how)
         lift = Lift.make()
     end
 
+    if Prop.me.visit ~= visit then                  -- the visit ended while it loaded
+        cleanup(run)
+        if lift then Lift.remove(lift) end
+        return false
+    end
     -- Then the scene, with everything added in the same frame.
     hidePlayer(true)
     Trans.last.step = 'scene'
@@ -380,11 +386,11 @@ local function playScene(property, name, d, how)
     local fadedIn = how ~= 'arrive'
     -- The scene only counts as running a frame or two after it is made: until then it is not over.
     local t = GetGameTimer() + 2000
-    while not IsSynchronizedSceneRunning(sid) and GetGameTimer() < t do HideHudAndRadarThisFrame() Wait(0) end
+    while not IsSynchronizedSceneRunning(sid) and GetGameTimer() < t and Prop.me.visit == visit do HideHudAndRadarThisFrame() Wait(0) end
     run.ran = IsSynchronizedSceneRunning(sid)
     Trans.last.ran = run.ran and true or false
     local started = GetGameTimer()
-    while run.ran and GetGameTimer() - started < TIMEOUT do
+    while run.ran and GetGameTimer() - started < TIMEOUT and Prop.me.visit == visit do
         HideHudAndRadarThisFrame()
         local running = IsSynchronizedSceneRunning(sid)
         local phase = running and GetSynchronizedScenePhase(sid) or 1.0
@@ -403,6 +409,11 @@ local function playScene(property, name, d, how)
     end
     Sounds.finish(sounds, sid, d.dict, pedAnim)
 
+    if Prop.me.visit ~= visit then
+        cleanup(run)
+        if lift then Lift.remove(lift) end
+        return false
+    end
     if how == 'arrive' then
         -- Their FINISHING stage: the player stands where the clone ended up, and the gameplay camera takes over.
         -- A scene that never ran leaves the player where they were put.
@@ -432,7 +443,7 @@ local function liftOut(d)
     local walk = d and d.walk and d.walk[1]
     local wp = walk and v3(walk[1])
     if not o or not wp or zero(wp) then return false end
-    local run = newRun()
+    local run, visit = newRun(), Prop.me.visit
     local lift = Lift.make()
     local ped = PlayerPedId()
     local clone = makeClone()
@@ -460,7 +471,7 @@ local function liftOut(d)
 
     local t0 = GetGameTimer()
     local toned, walking = false, false
-    while GetGameTimer() - t0 < (o.toneMs or 600) + (o.walkMs or 10000) + 5000 do
+    while GetGameTimer() - t0 < (o.toneMs or 600) + (o.walkMs or 10000) + 5000 and Prop.me.visit == visit do
         HideHudAndRadarThisFrame()
         local now = GetGameTimer() - t0
         if not toned and now >= (o.toneMs or 600) then
@@ -478,6 +489,11 @@ local function liftOut(d)
             break
         end
         Wait(0)
+    end
+    if Prop.me.visit ~= visit then
+        cleanup(run)
+        if lift then Lift.remove(lift) end
+        return false
     end
     local c, h = GetEntityCoords(clone), GetEntityHeading(clone)
     SetEntityCoordsNoOffset(ped, c.x, c.y, c.z, false, false, false)

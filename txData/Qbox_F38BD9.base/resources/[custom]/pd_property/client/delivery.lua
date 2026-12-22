@@ -108,7 +108,11 @@ end
 --- Everything let go to the world (the game cleans it up once out of sight).
 local function release(r)
     dropPhone(r)
-    if DoesEntityExist(r.veh) and NetworkHasControlOfEntity(r.veh) then SetVehicleDoorsLocked(r.veh, UNLOCKED) end
+    -- Another player's game may have the car: asked for, or it stayed locked for its owner.
+    local veh = r.veh
+    CreateThread(function()
+        if control(veh, 5000) then SetVehicleDoorsLocked(veh, UNLOCKED) end
+    end)
     for _, e in ipairs({ r.ped, r.cabbie }) do
         if e and DoesEntityExist(e) then SetPedKeepTask(e, true) SetPedAsNoLongerNeeded(e) end
     end
@@ -214,7 +218,7 @@ local function step(r)
         end
     elseif r.stage == 'out' then
         if not IsPedInAnyVehicle(ped, false) then
-            SetVehicleDoorsLocked(r.veh, UNLOCKED)
+            if control(r.veh, 1000) then SetVehicleDoorsLocked(r.veh, UNLOCKED) end
             local p = GetEntityCoords(ped)
             local ok, safe = GetSafeCoordForPed(p.x, p.y, p.z, true, 1 + 4 + 8)   -- pavement, not inside, not water
             r.kerbSide = (ok and #(safe - p) < 12.0) and safe or p

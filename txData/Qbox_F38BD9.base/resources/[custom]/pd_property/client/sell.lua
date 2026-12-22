@@ -32,14 +32,16 @@ local function slotOf(property)
 end
 
 --- Ask, then sell. Returns ok, reason ('CANCELED', 'NOT_SAFE', 'WANTED'...).
-function Prop.sellConfirm(slot, how)
+--- stop: see Prop.warning.
+function Prop.sellConfirm(slot, how, stop)
     local info = lib.callback.await('pd_property:sellInfo', false, slot)
     if not info then return false, 'NOT_SAFE' end
     local name = GetLabelText(Prop.nameLabel(info.property))
     AddTextEntry('PD_SELL_Q', ('Sell %s for %s?'):format(name, Prop.money(info.price)))
     local line = carsLine(info)
     if line then AddTextEntry('PD_SELL_CARS', line) end
-    if not Prop.warning(SELL_HEADER, 'PD_SELL_Q', line and 'PD_SELL_CARS' or nil) then return false, 'CANCELED' end
+    if not Prop.warning(SELL_HEADER, 'PD_SELL_Q', line and 'PD_SELL_CARS' or nil, nil, nil, nil, stop)
+        or stop and stop() then return false, 'CANCELED' end
     local r = lib.callback.await('pd_property:sell', false, slot, how)
     if not r or not r.ok then
         if r and r.reason == 'WANTED' then Prop.help('CUST_PROP_W') end
@@ -55,7 +57,7 @@ AddEventHandler('pd_property:client:webSell', function(property, request)
     CreateThread(function()
         local slot = slotOf(property)
         local ok, reason = false, 'NOT_OWNED'
-        if slot then ok, reason = Prop.sellConfirm(slot, 'web') end
+        if slot then ok, reason = Prop.sellConfirm(slot, 'web', function() return Prop.browserGone(request) end) end
         TriggerEvent('pd_phone:client:webSold', request, ok, reason)
     end)
 end)

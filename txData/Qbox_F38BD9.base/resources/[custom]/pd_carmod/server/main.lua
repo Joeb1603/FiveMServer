@@ -426,6 +426,9 @@ lib.callback.register('pd_carmod:upgrade', function(src, page, index, expectedPr
         end
 
         bill.paid = nil            -- saved: from here on the money is well spent
+        -- A street car is one of pd_property's saved cars from now on (a garage spot, or storage).
+        local property = GetResourceState('pd_property') == 'started' and exports.pd_property
+        if property and not s.vehicleId then pcall(function() property:registerCar(src, vehicleId) end) end
 
         -- The new car where the old one stands. Two of their customs are motorbikes.
         local info = exports.qbx_core:GetVehiclesByHash(joaat(row.upgrade))
@@ -439,6 +442,7 @@ lib.callback.register('pd_carmod:upgrade', function(src, page, index, expectedPr
         end
         SetVehicleNumberPlateText(new, props.plate)
         Entity(new).state:set('vehicleid', vehicleId, true)
+        if property then pcall(function() property:carReplaced(src, vehicleId, new) end) end    -- the personal vehicle
         local newNet = NetworkGetNetworkIdFromEntity(new)
         upgrading[src] = { old = s.net, new = newNet }
         s.model, s.vehicleId = row.upgrade, vehicleId

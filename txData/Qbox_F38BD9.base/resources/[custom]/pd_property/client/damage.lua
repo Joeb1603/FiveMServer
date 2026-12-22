@@ -37,7 +37,11 @@ local MAX_SCRAPES = 40
 local REPORT_MS = 2000
 
 local function yes(v) return v == true or v == 1 end
-local function ask(hash, ...) return yes(Citizen.InvokeNative(hash, ..., Citizen.ReturnResultAnyway())) end
+local function ask(hash, ...)
+    local args = table.pack(...)          -- packed: `...` before another argument passes only its first value
+    args[args.n + 1] = Citizen.ReturnResultAnyway()
+    return yes(Citizen.InvokeNative(hash, table.unpack(args, 1, args.n + 1)))
+end
 local HAS_DAMAGE_DECALS = 0xD37B43EB5FB2E301
 local LEFT_HEADLIGHT_DAMAGED, RIGHT_HEADLIGHT_DAMAGED = 0x957511EA92CF8139, 0x2DFAF27126D5D66A
 local BUMPER_BOUNCING, BUMPER_BROKEN_OFF = 0xB27089B11E5DBCAD, 0xC9D76A6A7441F5A4
@@ -226,6 +230,10 @@ end
 -- restored it (pdDmgBy) but isn't here was restored before a restart of this resource: what this game knew of
 -- its saved dents is gone, and reporting it saved a shallower car (2026-12-03). It isn't reported.
 local mine = {}
+-- Cars another player's game restored and this one took over (they got out, this player drives): { saved = its
+-- pdDamage as saved then, base = { [point] = depth } read then, body = its body health }. This game's copy only shows
+-- the network's few damage levels, so what it reads is counted from that reading, on top of what is saved.
+local taken = {}
 local recipeOf = {}      -- entity -> { key, recipe }: the recipe last made or replayed, for the dents of key
 local sent = {}          -- entity -> { sig, at }: what was last reported
 local fixGlass           -- (below)
@@ -249,8 +257,28 @@ function Damage.read(veh)
         -- The "shader layer" Online keeps with every saved car (net_vehicle_setup.sch: GET_VEHICLE_ENVEFF_SCALE):
         -- the worn / patina look some models have. Whole hundredths.
         enveff = math.floor(GetVehicleEnveffScale(veh) * 100 + 0.5) }
-    local fl = floor[veh]
-    if fl then
+    local fl, tk = floor[veh], taken[veh]
+    if tk and #s.dents == 0 and tk.body < 990 and GetVehicleBodyHealth(veh) >= 999.0 then
+        Damage.whole(veh)                   -- repaired
+        fl, tk = nil, nil
+    end
+    if tk then
+        local at, out = {}, {}
+        for _, f in ipairs(tk.saved.dents or {}) do
+            local d = { f[1], f[2], f[3], f[4] }
+            out[#out + 1] = d
+            at[f[1] .. ',' .. f[2] .. ',' .. f[3]] = d
+        end
+        for _, d in ipairs(s.dents) do
+            local key = d[1] .. ',' .. d[2] .. ',' .. d[3]
+            local grown = d[4] - (tk.base[key] or 0)
+            if grown > 2 then
+                if at[key] then at[key][4] = math.min(2000, at[key][4] + grown)
+                elseif #out < MAX_POINTS then out[#out + 1] = { d[1], d[2], d[3], grown } end
+            end
+        end
+        s.dents = out
+    elseif fl then
         local dented = false
         for _, d in ipairs(s.dents) do if d[4] > 2 then dented = true break end end
         if not dented then
@@ -277,6 +305,13 @@ function Damage.read(veh)
             cracked[veh][i] = nil         -- whole again: repaired
         end
     end
+    if tk then
+        local broken = {}
+        for _, i in ipairs(s.windows) do broken[i] = true end
+        for _, i in ipairs(tk.saved.windows or {}) do if not broken[i] then s.windows[#s.windows + 1] = i end end
+        for k, v in pairs(tk.saved.lights or {}) do s.lights[k] = v end
+        for k, v in pairs(tk.saved.bumpers or {}) do s.bumpers[k] = v end
+    end
     if ask(LEFT_HEADLIGHT_DAMAGED, veh) then s.lights.l = true end
     if ask(RIGHT_HEADLIGHT_DAMAGED, veh) then s.lights.r = true end
     for key, front in pairs({ f = true, r = false }) do
@@ -286,7 +321,7 @@ function Damage.read(veh)
     -- A repair (pd_carmod: SET_VEHICLE_FIXED, REMOVE_DECALS_FROM_VEHICLE) takes the holes away: no decals and no
     -- dents. Not in the first seconds after a restore, whose bullets may not have landed yet; and never only
     -- because the decals are missing: a restore whose hole bullets missed would lose them for good.
-    if not ask(HAS_DAMAGE_DECALS, veh) and GetGameTimer() - (restoredAt[veh] or 0) > 15000 then
+    if not tk and not ask(HAS_DAMAGE_DECALS, veh) and GetGameTimer() - (restoredAt[veh] or 0) > 15000 then
         local dented = false
         for _, d in ipairs(s.dents) do if d[4] > 2 then dented = true break end end
         if not dented then holes[veh] = nil scrapes[veh] = nil end
@@ -591,6 +626,7 @@ function Damage.apply(veh, props)
         -- No reports until the restore has landed and been read as the baseline (below): read under a fade,
         -- before the hits land, the car is flat, and that was saved over its dents (2026-12-03).
         sent[veh] = { sig = '', at = math.huge }
+        taken[veh] = nil
         if type(s.cracked) == 'table' and #s.cracked > 0 then
             cracked[veh] = {}
             for _, i in ipairs(s.cracked) do cracked[veh][i] = true end
@@ -999,6 +1035,61 @@ end
 
 Damage.signature = signature
 
+--- What the server has saved of a car this game controls, now its to report (server/damage.lua takeDamage), or nil.
+local function askSaved(veh)
+    if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return nil end
+    local ok, r = pcall(lib.callback.await, 'pd_property:takeDamage', false, VehToNet(veh))
+    return ok and type(r) == 'table' and r or nil
+end
+
+local held = {}       -- entity -> true: being dressed (client/garage.lua), or taken over: no reports, no second take
+function Damage.hold(veh, on) held[veh] = on or nil end
+
+--- A record's props with the car's damage as it is saved now.
+function Damage.latest(veh, props)
+    local r = askSaved(veh)
+    if not r then return props end
+    local out = {}
+    for k, v in pairs(props or {}) do out[k] = v end
+    for k, v in pairs(r) do out[k] = v end
+    return out
+end
+
+--- Another game restored this car and this one controls it now: its damage is reported from here on.
+function Damage.takeOver(veh)
+    if held[veh] then return end
+    held[veh] = true
+    CreateThread(function()
+        local r = askSaved(veh)
+        if r and DoesEntityExist(veh) and NetworkHasControlOfEntity(veh) then
+            local s = r.pdDamage
+            local base = {}
+            for _, d in ipairs(Damage.dents(veh)) do base[d[1] .. ',' .. d[2] .. ',' .. d[3]] = d[4] end
+            floor[veh] = type(s.dents) == 'table' and #s.dents > 0 and s.dents or nil
+            holes[veh] = type(s.holes) == 'table' and #s.holes > 0 and s.holes or nil
+            scrapes[veh] = type(s.scrapes) == 'table' and #s.scrapes > 0 and s.scrapes or nil
+            cracked[veh] = nil
+            for _, i in ipairs(type(s.cracked) == 'table' and s.cracked or {}) do
+                cracked[veh] = cracked[veh] or {}
+                cracked[veh][i] = true
+            end
+            taken[veh] = { saved = s, base = base, body = tonumber(r.bodyHealth) or 1000.0 }
+            mine[veh] = true
+            -- As it stands is as it is saved: reported when it changes.
+            sent[veh] = { sig = signature(veh, Damage.read(veh)), at = GetGameTimer() }
+        else
+            Wait(3000)
+        end
+        held[veh] = nil
+    end)
+end
+
+--- Repaired (pd_carmod, client/repair.lua): nothing of its old damage is kept.
+function Damage.whole(veh)
+    floor[veh], taken[veh], holes[veh], scrapes[veh], cracked[veh], recipeOf[veh] = nil, nil, nil, nil, nil, nil
+end
+AddEventHandler('pd_property:client:repaired', function(veh) Damage.whole(veh) end)
+
 --- Send this car's damage now if it changed (force: even if it didn't).
 --- dents: report these instead of the car's reading (a recipe remade for a record's own dents, Damage.apply:
 --- the reading after a replay differs a little, and saving it drifted records, 2026-12-07).
@@ -1013,7 +1104,8 @@ function Damage.report(veh, force, dents)
     local st = Entity(veh).state
     if not st.vehicleid then return end
     local by = st.pdDmgBy
-    if by == -1 or (by and by ~= myId) or (by and not mine[veh]) then return end
+    if by == -1 then return end
+    if by and (by ~= myId or not mine[veh]) then Damage.takeOver(veh) return end
     if not by then
         st:set('pdDmgBy', myId, true)
         mine[veh] = true
@@ -1056,7 +1148,7 @@ CreateThread(function()
         local now = GetGameTimer()
         for _, veh in ipairs(GetGamePool('CVehicle')) do
             local st = Entity(veh).state
-            if st.vehicleid and NetworkHasControlOfEntity(veh) and not (sent[veh] and now - sent[veh].at < REPORT_MS) then
+            if st.vehicleid and not held[veh] and NetworkHasControlOfEntity(veh) and not (sent[veh] and now - sent[veh].at < REPORT_MS) then
                 Damage.report(veh)
             end
         end
@@ -1069,6 +1161,8 @@ CreateThread(function()
         for veh in pairs(effects) do if not DoesEntityExist(veh) then effects[veh] = nil end end
         for veh in pairs(pendingLive) do if not DoesEntityExist(veh) then pendingLive[veh] = nil end end
         for veh in pairs(mine) do if not DoesEntityExist(veh) then mine[veh] = nil end end
+        for veh in pairs(taken) do if not DoesEntityExist(veh) then taken[veh] = nil end end
+        for veh in pairs(held) do if not DoesEntityExist(veh) then held[veh] = nil end end
         for veh in pairs(Damage.traces) do if not DoesEntityExist(veh) then Damage.traces[veh] = nil end end
     end
 end)

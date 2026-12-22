@@ -65,8 +65,9 @@ end
 -- ---- the picture -------------------------------------------------------------------------------------
 
 --- SETUP_RENDERTARGET: the overlay over the map's TV (or at their coordinates in the business apartments).
-local function setupScreen()
-    local tv = cur.tv
+--- True when it is done, or the player has left (nothing more to do).
+local function setupScreen(mine)
+    local tv = mine.tv
     local overlayHash = modelHash(tv.overlay)
     if not overlayHash then return false end
     local pos, rot
@@ -82,6 +83,7 @@ local function setupScreen()
     RequestModel(overlayHash)
     local t = GetGameTimer() + 5000
     while not HasModelLoaded(overlayHash) and GetGameTimer() < t do Wait(0) end
+    if cur ~= mine then return true end
     local obj = CreateObject(overlayHash, pos.x, pos.y, pos.z, false, false, false)
     SetEntityRotation(obj, rot.x, rot.y, rot.z, 2, true)
     SetEntityCoords(obj, pos.x, pos.y, pos.z, false, false, false, false)
@@ -313,13 +315,14 @@ end
 -- ---- the loop ----------------------------------------------------------------------------------------
 
 local function enter(state, entry)
-    cur = { key = state.key, tv = entry.tv, kind = entry.kind }
+    local mine = { key = state.key, variation = state.variation or 0, tv = entry.tv, kind = entry.kind }
+    cur = mine
     T.stage = 'walking'
     local r = lib.callback.await('pd_property:tvState', false)
-    if cur and r and r.key == cur.key then cur.state = r.tv end
+    if cur == mine and r and r.key == mine.key then mine.state = r.tv end
     local t = GetGameTimer() + 10000
-    while cur and not cur.overlay and GetGameTimer() < t do
-        if setupScreen() then break end
+    while cur == mine and not mine.overlay and GetGameTimer() < t do
+        if setupScreen(mine) then break end
         Wait(500)
     end
 end
@@ -337,10 +340,14 @@ CreateThread(function()
         local state = LocalPlayer.state.pdProperty
         local inside = state and state.part == 'house' and Prop.me.stage == 'inside'
         local entry = inside and entryFor(state) or nil
-        if entry and entry.tv and (not cur or cur.key ~= state.key) and not entering then
+        if entry and entry.tv and (not cur or cur.key ~= state.key or cur.variation ~= (state.variation or 0)) and not entering then
             if cur then leave() end
             entering = true
-            CreateThread(function() enter(state, entry) entering = false end)
+            CreateThread(function()
+                local ok, err = pcall(enter, state, entry)
+                if not ok then print(('^1[pd_property] tv: %s^7'):format(tostring(err))) end
+                entering = false
+            end)
         elseif not entry and cur then
             leave()
         end

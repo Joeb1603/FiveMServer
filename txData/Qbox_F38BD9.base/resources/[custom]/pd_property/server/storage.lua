@@ -61,6 +61,12 @@ function Storage.place(citizenid, cycle, exceptSlot, taken)
     end
 end
 
+--- A stored car that isn't there to sell or move: destroyed (Mors Mutual first) or in the police impound.
+function Storage.awayWhy(car)
+    if Garage.has(car.flags, Garage.FLAG_DESTROYED) then return 'DESTROYED' end
+    if Garage.has(car.flags, Garage.FLAG_IMPOUNDED) then return 'IMPOUNDED' end
+end
+
 local function setDisplay(id, display)
     MySQL.query.await('UPDATE pd_property_vehicles SET display = ? WHERE vehicle_id = ?', { display, id })
 end
@@ -100,7 +106,7 @@ lib.callback.register('pd_property:storage', function(src)
     for _, c in ipairs(Storage.list(citizenid)) do
         cars[#cars + 1] = { id = c.id, model = c.model, hash = c.hash, plate = c.plate, cycle = c.cycle,
                             value = LSC and LSC.recordValue(c) or 0,
-                            blocked = LSC and player and LSC.saleBlocked(player, c) or nil }
+                            blocked = Storage.awayWhy(c) or LSC and player and LSC.saleBlocked(player, c) or nil }
     end
     local garages = {}
     local list = Owned.get(citizenid)
@@ -139,6 +145,7 @@ lib.callback.register('pd_property:storageSwap', function(src, id, slot, display
     local car = storedCar(citizenid, id)
     local entry = Owned.get(citizenid)[slot]
     if not car or not entry then return false, 'NOT_SAFE' end
+    if Storage.awayWhy(car) then return false, Storage.awayWhy(car) end
     local ok = false
     for _, d in ipairs(Garage.displays(entry.property, slot, car.cycle)) do if d == display then ok = true end end
     if not ok then return false, 'WRONG_SPOT' end
@@ -164,7 +171,7 @@ lib.callback.register('pd_property:storageSell', function(src, id)
     if not car or not LSC then return false, 'NOT_SAFE' end
     local player = exports.qbx_core:GetPlayer(src)
     if not player then return false, 'NOT_SAFE' end
-    local blocked = LSC.saleBlocked(player, car)
+    local blocked = Storage.awayWhy(car) or LSC.saleBlocked(player, car)
     if blocked then return false, blocked end
     local value = LSC.recordValue(car)
     local undo = LSC.noteSale(player, car)

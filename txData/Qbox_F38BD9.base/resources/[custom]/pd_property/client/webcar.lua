@@ -38,7 +38,7 @@ local function spotRow(s)
 end
 
 --- Their replace menu. done(slot, display) or done(nil) when the player backs out.
-local function pickSpot(offer, done)
+local function pickSpot(offer, done, stop)
     local level0
     local function level1(g, from)
         local rows = {}
@@ -47,7 +47,8 @@ local function pickSpot(offer, done)
             select = function(i)
                 local s = g.spots[i]
                 Menu.close()
-                if s.id and not Prop.warning('PLYVEH_CM_CONT', 'PLYVEH_CM_1B', nil, nil, nil, FE_WARNING_YES_NO) then
+                if s.id and not Prop.warning('PLYVEH_CM_CONT', 'PLYVEH_CM_1B', nil, nil, nil, FE_WARNING_YES_NO, stop) then
+                    if stop() then return end
                     level1(g, from)
                     return
                 end
@@ -121,7 +122,7 @@ AddEventHandler('pd_property:client:webBuyVehicle', function(site, from, clicks,
             slot, display = o.auto.slot, o.auto.display
         else
             local waiting = true
-            pickSpot(o, function(s, d) slot, display, waiting = s, d, false end)
+            pickSpot(o, function(s, d) slot, display, waiting = s, d, false end, function() return cancelled[request] end)
             while waiting and not cancelled[request] do Wait(0) end
             if cancelled[request] then return end
             if not slot then reply(false, 'CANCELED') return end
