@@ -806,6 +806,8 @@ function A.drive(ped, it, x)
         c = { to = to, best = d, at = now() }
         circling[veh] = c
     end
+    if c.last and now() - c.last > 5000 then c.at = now() end      -- (parked, or anything else meanwhile, is no driving)
+    c.last = now()
     if d < ROUND_NEAR and now() - c.at > ROUND_MS and unseen(ped) and NetworkHasControlOfEntity(veh) then
         local rider = false
         for s = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
@@ -983,9 +985,6 @@ local function approach(ped, to, within, x)
     return false
 end
 
---- Shoot an object out (the cameras): from where it has a clear line, its gun on it, a single shot at a time. The
---- shot is GTA's (TaskShootAtCoord, which a ceiling camera can be missed by) with a round sent at the object's
---- centre alongside it, so a shot that should hit does.
 --- A place on the bot's own floor with a clear line to something it has to hit (a camera up on a wall), the nearest to it.
 local function shootingSpot(ped, e)
     local tp, here = GetEntityCoords(e), GetEntityCoords(ped)
@@ -1007,13 +1006,18 @@ local function shootingSpot(ped, e)
     return best
 end
 
+--- Shoot an object out (the cameras): from where it has a clear line, its gun on it, a single shot at a time. The
+--- shot is GTA's (TaskShootAtCoord, which a ceiling camera can be missed by) with a round sent at the object's
+--- centre alongside it, so a shot that should hit does.
 function A.shoot(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
     local tp = GetEntityCoords(e)
     local d = #(GetEntityCoords(ped) - tp)
     local clear = HasEntityClearLosToEntity(ped, e, 17)
-    if d > 22.0 or (not clear and d > 5.0) then
+    -- (at the spot picked for its clear line it fires, whatever GTA's own check from its body says)
+    local there = x.shootFrom and #(GetEntityCoords(ped) - x.shootFrom) < 1.6
+    if (d > 22.0 or (not clear and d > 5.0)) and not there then
         if x.issued == 'aim' then x.issued = nil end
         -- (never to the thing's own place, up on its wall: the walk's last resort put the bot there)
         if not x.shootFrom or now() - (x.shootAt or 0) > 20000 then
@@ -1035,7 +1039,7 @@ function A.shoot(ped, it, x)
         from = from + dir / math.max(#dir, 0.01) * 0.6
         ShootSingleBulletBetweenCoordsIgnoreEntity(from.x, from.y, from.z, tp.x, tp.y, tp.z, 50, true, RIFLE, ped, true, false, 1000.0, ped)
         -- A container's lock: the shot is the bot's, which the players' lock test doesn't see; its owner says so.
-        if it.lockOf and clear then TriggerServerEvent('pd_mission:server:lockShot', it.lockOf, Entity(ped).state.pdBot and Entity(ped).state.pdBot.id) end
+        if it.lockOf and (clear or there) then TriggerServerEvent('pd_mission:server:lockShot', it.lockOf, Entity(ped).state.pdBot and Entity(ped).state.pdBot.id) end
         x.fireAt = now() + 1200
         x.issued = nil                                  -- back to aiming after the shot
     end
