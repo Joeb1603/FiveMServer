@@ -253,6 +253,22 @@ end
 
 -- ---- the end cutscene ------------------------------------------------------------------------------------------
 
+--- Runs a cutscene's play function; an error in it lets the player go all the same: the controls, the picture, and the
+--- server told, so nobody waits for this game.
+local function safely(fn, told, ...)
+    local ok, err = pcall(fn, ...)
+    if ok then return end
+    print(('^1[pd_mission] cutscene: %s^7'):format(tostring(err)))
+    M.releasePlayer()
+    if IsCutscenePlaying() then StopCutsceneImmediately() end
+    if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
+    RemoveCutscene()
+    SetEntityVisible(PlayerPedId(), true, false)
+    if M.lastCutscene then M.lastCutscene.done = true end
+    told()
+    if not M.restoring then fade(false) end
+end
+
 local function playEnd(s, scene)
     last = { name = scene.name, sid = s.sid, state = 'loading' }
     local before = GetEntityCoords(PlayerPedId())          -- where the run was passed: the cutscene moves what it animates
@@ -287,7 +303,10 @@ CreateThread(function()
         local scene = s and s.phase == 'passed' and M.mission and M.mission.endMocap
         if scene and played ~= s.sid then
             played = s.sid
-            playEnd(s, scene)
+            safely(playEnd, function()
+                M.endSceneDone = s.sid
+                TriggerServerEvent('pd_mission:server:endSeen')
+            end, s, scene)
         end
         Wait(250)
     end
@@ -509,7 +528,9 @@ end
 RegisterNetEvent('pd_mission:client:mocap', function(sid, key, index, order)
     local s = M.state
     if not s or s.sid ~= sid then return end
-    CreateThread(function() playMid(s, key, index, order) end)
+    CreateThread(function()
+        safely(playMid, function() TriggerServerEvent('pd_mission:server:mocapSeen', key) end, s, key, index, order)
+    end)
 end)
 
 --- The bots' end warp: every client is told, and the one that owns each bot's ped does it.
