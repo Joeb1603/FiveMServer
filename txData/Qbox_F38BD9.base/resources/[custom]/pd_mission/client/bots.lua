@@ -38,6 +38,8 @@ local FIRING_SINGLE = joaat('FIRING_PATTERN_SINGLE_SHOT')
 
 local st = {}                           -- ped -> what this client has done with it while owning it
 local walked = {}                       -- ped -> { to, best, at }: its walk's progress, kept across new intents
+local circling = {}                     -- vehicle -> { to, best, at }: its drive's progress, kept likewise
+local ROUND_NEAR, ROUND_MS = 150.0, 60000
 local wedged = {}                       -- vehicle -> { from, n }: back-offs that got it nowhere, kept likewise
 local grounded                          -- (below)
 local kit, fallBack                     -- (below)
@@ -796,6 +798,29 @@ function A.drive(ped, it, x)
     local tz = it.flat and ground(to) or to.z
     -- there on the map and at its height (not on a bridge over it); a vehicle drop-off on the map only
     if d <= math.max(it.radius or 4.0, 3.0) and (it.flat or math.abs(p.z - tz) < 4.0) then return brake(ped, veh, x) end
+    -- Close to it and no nearer in ROUND_MS, going round and round (found 2026-12-22: Pacific Standard - Bikes ends in a
+    -- yard 8 m under the street, and GTA's road driving circled the block for good): put there where no player sees it,
+    -- and with none aboard, as the walk is.
+    local c = circling[veh]
+    if not c or flat(c.to, to) > 20.0 or d < c.best - 3.0 then
+        c = { to = to, best = d, at = now() }
+        circling[veh] = c
+    end
+    if d < ROUND_NEAR and now() - c.at > ROUND_MS and unseen(ped) and NetworkHasControlOfEntity(veh) then
+        local rider = false
+        for s = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
+            local o = GetPedInVehicleSeat(veh, s)
+            if o ~= 0 and IsPedAPlayer(o) then rider = true end
+        end
+        if not rider then
+            local ok, gz = GetGroundZFor_3dCoord(to.x, to.y, to.z + 2.0, false)
+            SetEntityCoords(veh, to.x, to.y, (ok and gz or tz) + 0.5, false, false, false, false)
+            SetVehicleForwardSpeed(veh, 0.0)
+            SetVehicleOnGroundProperly(veh)
+            circling[veh] = nil
+            return brake(ped, veh, x)
+        end
+    end
     if x.reverseUntil then
         if now() < x.reverseUntil then return end
         x.reverseUntil, x.phase = nil, nil
@@ -1913,7 +1938,7 @@ local function clearAll()
     end
     for _, x in pairs(st) do dropProp(x) end
     blips, st, dressed, yielded = {}, {}, {}, {}
-    walked, wedged = {}, {}                              -- (the game reuses entity numbers)
+    walked, wedged, circling = {}, {}, {}                              -- (the game reuses entity numbers)
 end
 
 --- Bot ped by bot id (negative), or nil (client/peds.lua: a ped a bot collected follows it).
