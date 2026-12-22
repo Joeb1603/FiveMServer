@@ -209,6 +209,45 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 
 ---
 
+## 3b. Code review fixes not yet seen working (2026-12-22)
+
+The whole-code review of 2026-12-22 found 245 problems; the fixes are merged (pull requests 6 to 13). These ones have not been seen working in the game. Check each, fix what fails, then take it off the list; when the list is empty, move the section to `ROADMAP-done.md`.
+
+### Needs two players
+- [ ] Two players using one mod shop at the same time (PR 6).
+- [ ] The clerk passing to another player's game while he fills the bag: he goes on where he was (PR 8).
+- [ ] The heist container doors with both players standing at them (PR 11).
+- [ ] A vehicle or enemy the heist holds still passing to another player's game (PR 11).
+- [ ] A guard who hates one team, seen by both teams (PR 11; the relations were checked, not a fight).
+- [ ] A crew member far away as a mid-mission cutscene starts: their stand-in in it (PR 11).
+- [ ] More players in the apartment than the mission has places for: the launch is refused (PR 13).
+
+### A player beside the heist bots (PR 12)
+- [ ] A bot at the wheel doesn't drive off to lose the cops without the wanted player.
+- [ ] A bot that dies while the player flies comes back in the aircraft.
+- [ ] F at a crewmate's car gets the player in, and doesn't go for the crewmate's seat.
+- [ ] A car held still for a bot is let go when a player takes the wheel.
+- [ ] A bot that waited in its car for over a minute drives on, and isn't put at its goal at once.
+- [ ] A bot shoots a camera out from the spot it picked.
+- [ ] A bot runs from its own car when that burns.
+- [ ] Pacific Standard - Signal to its end (they board the Seasharks and set off; stopped there).
+
+### One player
+- [ ] Dynasty 8 sells the apartment in the style picked (PR 10).
+- [ ] Calling back a missed call (PR 10).
+- [ ] A taxi hail that expires doesn't block the next one (PR 10).
+- [ ] A frightened cab driver reports the player once, with no extra stars (PR 10).
+- [ ] The helmet visor setting is saved (PR 10).
+- [ ] A bot's portrait on the heist board when the game has no free slot: asked again, no hidden peds left (PR 13).
+- [ ] Watching a bots-alone run: it closes by itself after the end cutscene (it hadn't 12 s after the pass, when it was restarted).
+
+### Only when something breaks (has to be forced, as the failed heist launch was)
+- [ ] A database error on joining, on a purchase in each shop, and as a heist pays out.
+- [ ] A shop purchase whose answer never comes: the menu lets go by itself.
+- [ ] A drive out of a garage whose outside car can't be made: everyone stays in the garage (PR 7).
+
+---
+
 ## 4. How to play-test so these get caught (what went wrong)
 
 Most of Joe's list comes from tests that checked state instead of play. Fix that before (and while) fixing the list:
