@@ -65,6 +65,14 @@ The plans are `tools/carmod/PLAN.md` and `tools/carmod/BENNYS.md` (their "Status
   - The gen9 paint and mod colour lists (`carcols_gen9.meta`, `carmodcols_gen9.meta`, `vehicle_paint_ramps.ytd` in `stream/` and `stream_enhanced/`) came from `qbx_customs` when it was removed: `pd_carmod`'s manifest mounts them (`CARCOLS_GEN9_FILE`, `CARMODCOLS_GEN9_FILE`).
   - `qbx_core/shared/vehicles.lua`: four names corrected to GTA's. qbx_core puts its names over the game's labels (`AddTextEntryByHash`), so Benny's showed "Faction Rider": `faction2` Faction Custom, `sabregt2` Sabre Turbo Custom, `virgo2` Virgo Classic Custom, `virgo3` Virgo Classic.
 
+## Rows and what they change (2026-12-22, from the code review)
+
+- **The build only keeps what a page's rows set themselves** (`ONLY_ON`, `strip_stray` in `build.py`). The crawl measures each row against the car as it drove in, so what their code had done to that one car on the way in came out on every row it was the first to walk: `m16=-2` on 71 cars took the armour off with any purchase, the Slamtruck's rows changed its wheels.
+- **The tyre pages come from `carrules.py`** (`TYRE_SMOKE`, `TYRES_BURST`, `TYRE_DESIGN`): theirs changes the car only on a purchase and previews nothing, so the crawl has nothing for them. White smoke counts as fitted on a car with no coloured smoke. Buying standard or bulletproof tyres also fixes burst ones, as theirs.
+- **Wheel Color and Tire Design** open one shared page once custom wheels are on (`OpensWithRims` in the menu, `Carmod.reaches` on the server). A row that changes nothing is locked, and the server refuses it.
+- **The server saves field by field** (`saveProps`: JSON_SET of what changed), never the whole record: pd_property writes damage into the same record. `guarded` refunds and frees the shop on any error. A repair clears the record's damage through pd_property's `repaired`.
+- `partsValue` counts no stock parts (-1, off): website cars used to sell for their missing turbo.
+
 ## Known issues
 
 - **pd_carmod, not verified live:** two cars at one shop and the "someone is already being served" refusal, what other players see of a preview (vehicle mods sync, so they see each previewed part as it is tried on), network control of the car moving mid-visit, passengers, and someone else's owned car (the refusal is written but no second character was there to own one). Only Burton, Beeker's and the Sultan/Baller/Bati were driven through by hand; `shopcheck.py` photographed the rest. Driving in (a real W key), the arrows, Enter, Backspace (backing out, and driving out from the first page), Left Shift zoom, the door, the outro and the mechanic's line were tested with real input; the pad's right stick (turn and lift) and LT zoom were tested with a virtual pad (`tools/fivem/pad.py`); dragging the camera with the mouse was not (synthetic mouse moves don't reach the game's cursor).

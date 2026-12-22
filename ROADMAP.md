@@ -176,11 +176,9 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 **Benny's and the car mod shops (Joe, 2026-12-12):**
 - The camera angle was low driving the Comet into Benny's.
 - No first-person view of the interior in Benny's.
-- Remove Plate should remove the whole plate, not just the text; and it can't be bought at Benny's ("not sold here").
+- Remove Plate should remove the whole plate, not just the text. (Benny's no longer lists it: it is only sold at Los Santos Customs, 2026-12-22.)
 - Secondary colour: add a "Copy Primary" item in the colour groups menu.
 - Is Trim Colour listed twice in Benny's?
-- Benny's shows "Tyre Design: Free" and it does nothing.
-- Tyres are broken all round: buying bulletproof or standard tyres is weird, and so is tyre smoke.
 - Leaving Benny's briefly goes into first person before the leaving animation plays.
 
 **Other:**
