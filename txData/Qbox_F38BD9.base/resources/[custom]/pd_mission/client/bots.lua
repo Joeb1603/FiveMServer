@@ -195,10 +195,18 @@ local function scanThreats(s, wanted)
     end
 end
 
+--- Is one of them a threat to this bot: the law (when it is there at all), or a mission ped that hates its team? The list
+--- is every bot's, and a guard who leaves this one's team alone must not hold it up.
+local function isThreat(ped, e)
+    if not Entity(e).state.pdMission then return true end
+    local bag = Entity(ped).state.pdBot
+    return M.hostileTo(e, bag and bag.team)
+end
+
 local function threatNear(ped)
     local p = GetEntityCoords(ped)
     for _, e in ipairs(threats) do
-        if #(GetEntityCoords(e) - p) < THREAT_RANGE then return true end
+        if #(GetEntityCoords(e) - p) < THREAT_RANGE and isThreat(ped, e) then return true end
     end
     return false
 end
@@ -1547,7 +1555,8 @@ local function nearestEnemy(ped)
     local p = GetEntityCoords(ped)
     local best, bestD
     local it = Entity(ped).state.pdBotIntent
-    local list = { table.unpack(threats) }
+    local list = {}
+    for _, e in ipairs(threats) do if isThreat(ped, e) then list[#list + 1] = e end end
     local t = it and it.act == 'fight' and entityOf(it.target)
     if t and IsEntityAPed(t) then list[#list + 1] = t end
     for _, e in ipairs(list) do
