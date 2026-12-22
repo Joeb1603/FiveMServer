@@ -92,10 +92,11 @@ local function runBed(i, side)
     local lock = 'bed:' .. i
     if not lib.callback.await('pd_property:actRequest', false, lock) then return end
     S.stage = 'bed'
-    local ped = PlayerPedId()
+    local ped, visit = PlayerPedId(), Prop.me.visit
+    local function over() return Prop.me.visit ~= visit or Prop.me.stage ~= 'inside' or IsEntityDead(ped) end
     local dict = side.dicts[math.random(1, #side.dicts)]
     local enter, idle, exit = bedAnims(side)
-    if not loadDict(dict) then S.stage = 'idle' release(lock) return end
+    if not loadDict(dict) or over() then S.stage = 'idle' release(lock) return end
     -- their eStoredMask / helmet: off for the bed, back on afterwards
     local mask = { GetPedDrawableVariation(ped, 1), GetPedTextureVariation(ped, 1) }
     local hat = { GetPedPropIndex(ped, 0), GetPedPropTextureIndex(ped, 0) }
@@ -105,9 +106,16 @@ local function runBed(i, side)
     local rot = GetAnimInitialOffsetRotation(dict, enter, p.x, p.y, p.z, r.x, r.y, r.z, 0.0, 2)
     TaskGoStraightToCoord(ped, start.x, start.y, start.z, 1.0, 5000, rot.z, 0.05)
     Wait(100)
-    while GetScriptTaskStatus(ped, TASK_GO_STRAIGHT) == 1 or GetScriptTaskStatus(ped, TASK_GO_STRAIGHT) == 0 do
+    while not over() and (GetScriptTaskStatus(ped, TASK_GO_STRAIGHT) == 1 or GetScriptTaskStatus(ped, TASK_GO_STRAIGHT) == 0) do
         frameOff()
         Wait(0)
+    end
+    if over() then
+        if not IsEntityDead(ped) then ClearPedTasksImmediately(ped) end
+        RemoveAnimDict(dict)
+        S.stage = 'idle'
+        release(lock)
+        return
     end
     SetPedComponentVariation(ped, 1, 0, 0, 0)
     local scene = netScene(side.scene, side.rot, false, false)
@@ -115,27 +123,30 @@ local function runBed(i, side)
     NetworkStartSynchronisedScene(scene)
     -- TS_CHECK_ENTRY_ANIM / TS_RUN_IDLE_ANIM: the sleeping loop once the getting in is 90% through
     local t = GetGameTimer() + 1500
-    while not scenePhase(scene) and GetGameTimer() < t do frameOff() Wait(0) end
-    while (scenePhase(scene) or 1.0) <= 0.9 do frameOff() Wait(0) end
-    scene = netScene(side.scene, side.rot, false, true)
-    NetworkAddPedToSynchronisedScene(ped, scene, dict, idle, NORMAL_BLEND_IN, REALLY_SLOW_BLEND_OUT, BED_FLAGS, 0, 1000.0, 0)
-    NetworkStartSynchronisedScene(scene)
+    while not scenePhase(scene) and GetGameTimer() < t and not over() do frameOff() Wait(0) end
+    while (scenePhase(scene) or 1.0) <= 0.9 and not over() do frameOff() Wait(0) end
+    if not over() then
+        scene = netScene(side.scene, side.rot, false, true)
+        NetworkAddPedToSynchronisedScene(ped, scene, dict, idle, NORMAL_BLEND_IN, REALLY_SLOW_BLEND_OUT, BED_FLAGS, 0, 1000.0, 0)
+        NetworkStartSynchronisedScene(scene)
+    end
     -- TS_WAIT_FOR_INPUT
     while S.stage == 'bed' do
+        if over() then ClearHelp(true) break end      -- thrown out, or dead
         frameOff()
         if not IsPauseMenuActive() then help('SA_BED_OUT') end
-        if IsEntityDead(ped) then break end
         if not IsPauseMenuActive() and IsControlJustPressed(2, C.SCRIPT_RUP) then
             ClearHelp(true)
             scene = netScene(side.scene, side.rot, false, false)
             NetworkAddPedToSynchronisedScene(ped, scene, dict, exit, REALLY_SLOW_BLEND_IN, REALLY_SLOW_BLEND_OUT, BED_FLAGS, 0, 1000.0, 0)
             NetworkStartSynchronisedScene(scene)
             Wait(200)
-            while scenePhase(scene) do frameOff() Wait(0) end      -- TS_RESET: until the scene ends
+            while scenePhase(scene) and not over() do frameOff() Wait(0) end      -- TS_RESET: until the scene ends
             break
         end
         Wait(0)
     end
+    if over() and not IsEntityDead(ped) then ClearPedTasksImmediately(ped) end
     SetPedComponentVariation(ped, 1, mask[1], mask[2], 0)
     if hat[1] >= 0 and GetPedPropIndex(ped, 0) < 0 then SetPedPropIndex(ped, 0, hat[1], hat[2], true) end
     RemoveAnimDict(dict)
@@ -211,20 +222,22 @@ end
 local function runShower(sh)
     if not lib.callback.await('pd_property:actRequest', false, 'shower') then return end
     S.stage = 'shower'
-    local ped = PlayerPedId()
+    local ped, visit = PlayerPedId(), Prop.me.visit
+    local function over() return Prop.me.visit ~= visit or Prop.me.stage ~= 'inside' or IsEntityDead(ped) end
     local female = GetEntityModel(ped) == GetHashKey('mp_f_freemode_01')
     local dict, a, phase = showerAnims(female)
     -- Their fNonNakedPhase is 0.5 / 0.55 (0.89 in the stilt houses): the player was dressed and put outside
     -- the shower before its door opened at 0.76 / 0.8 (feedback 2026-11-17: "the shower door opens too late").
     -- Ours: their stilt house value everywhere, after the door has opened.
     phase.dressed = 0.89
-    if not loadDict(dict) then S.stage = 'idle' release('shower') return end
+    if not loadDict(dict) or over() then S.stage = 'idle' release('shower') return end
     RequestAmbientAudioBank('dlc_EXEC1/MP_APARTMENT_SHOWER_01', false, -1)
     -- HAS_SHOWER_PTFX_ASSET_LOADED: their REQUEST_PTFX_ASSET is the script's own asset, scr_mp_house (the
     -- SCRIPTFX data file); ent_amb_shower isn't in core.
     RequestNamedPtfxAsset('scr_mp_house')
     local tl = GetGameTimer() + 5000
     while not HasNamedPtfxAssetLoaded('scr_mp_house') and GetGameTimer() < tl do Wait(0) end
+    if over() then S.stage = 'idle' release('shower') return end
     SetCurrentPedWeapon(ped, GetHashKey('WEAPON_UNARMED'), true)
     local door = showerDoor(sh)
     if door ~= 0 then FreezeEntityPosition(door, true) end
@@ -258,25 +271,29 @@ local function runShower(sh)
     -- TS_RUN_IDLE_ANIM, SHOW_HEAD (2 s), START_SHOWER (1.5 s)
     PlaySoundFromEntity(-1, 'MP_APARTMENT_SHOWER_GET_UNDRESSED_MASTER', ped, 0, false, 0)
     local t0 = GetGameTimer()
-    while GetGameTimer() - t0 < 2000 do frameOff() Wait(0) end
-    if not sh.stiltScene then startPtfx() end
-    saved = strip(ped)
-    ClearPedBloodDamage(ped)
+    while GetGameTimer() - t0 < 2000 and not over() do frameOff() Wait(0) end
+    if not over() then
+        if not sh.stiltScene then startPtfx() end
+        saved = strip(ped)
+        ClearPedBloodDamage(ped)
+    end
     t0 = GetGameTimer()
-    while GetGameTimer() - t0 < 1500 do frameOff() Wait(0) end
-    cam(sh.vabovecamvec, sh.vabovecamrot, 32.0)
-    if sh.stiltScene then startPtfx() end
-    scene = localScene(idlePos, idleRot)
-    TaskSynchronizedScene(ped, scene, dict, a.toIdle, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 0, INSTANT_BLEND_IN, 0)
-    if sh.stiltScene and female then SetSynchronizedScenePhase(scene, 0.3) end
-    ForcePedAiAndAnimationUpdate(ped, false, false)
+    while GetGameTimer() - t0 < 1500 and not over() do frameOff() Wait(0) end
+    if not over() then
+        cam(sh.vabovecamvec, sh.vabovecamrot, 32.0)
+        if sh.stiltScene then startPtfx() end
+        scene = localScene(idlePos, idleRot)
+        TaskSynchronizedScene(ped, scene, dict, a.toIdle, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 0, INSTANT_BLEND_IN, 0)
+        if sh.stiltScene and female then SetSynchronizedScenePhase(scene, 0.3) end
+        ForcePedAiAndAnimationUpdate(ped, false, false)
+    end
     -- TS_WAIT_FOR_INPUT: idles in turn until their stop key or their two minutes a game day
     if S.day ~= dayKey() then S.day, S.showered = dayKey(), 0 end
     local started = GetGameTimer()
     local nextIdle = 0
     while true do
+        if over() then break end                       -- thrown out, or dead
         frameOff()
-        if IsEntityDead(ped) then break end
         if not IsPauseMenuActive() then help('SA_SHWR_OUT') end
         if not IsSynchronizedSceneRunning(scene) or GetSynchronizedScenePhase(scene) > 0.99 then
             scene = localScene(idlePos, idleRot)
@@ -292,18 +309,23 @@ local function runShower(sh)
     -- TS_RUN_EXIT_SHOWER_ANIM / TS_CHECK_EXIT_SHOWER_ANIM
     local exitPos, exitRot = scenePos, sceneRot
     if sh.stiltExit then exitPos, exitRot = v3(sh.stiltExit.pos), v3(sh.stiltExit.rot) end
-    scene = localScene(exitPos, exitRot)
-    TaskSynchronizedScene(ped, scene, dict, a.exit, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 0, INSTANT_BLEND_IN, 0)
-    if door ~= 0 then
+    local out = over()                                 -- then no exit scene, only the tidying up
+    if not out then
+        scene = localScene(exitPos, exitRot)
+        TaskSynchronizedScene(ped, scene, dict, a.exit, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 0, INSTANT_BLEND_IN, 0)
+    end
+    if door ~= 0 and not out then
         local doorScene = sh.stiltExit and localScene(scenePos, sceneRot) or scene
         PlaySynchronizedEntityAnim(door, doorScene, a.doorOut, dict, INSTANT_BLEND_IN, NORMAL_BLEND_OUT, 1, 1000.0)
     end
-    ForcePedAiAndAnimationUpdate(ped, false, false)
-    cam(sh.vturnoffcamvec, sh.vturnoffcamrot, 48.0)
+    if not out then
+        ForcePedAiAndAnimationUpdate(ped, false, false)
+        cam(sh.vturnoffcamvec, sh.vturnoffcamrot, 48.0)
+    end
     -- TS_CHECK_EXIT_SHOWER_ANIM: runs until the exit scene ends, the door's part of it too after the player was
     -- dressed and put outside the shower.
     local doorSound, dressed, ptfxOff = false, false, false
-    while not IsEntityDead(ped) and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) < 0.99 do
+    while not over() and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) < 0.99 do
         frameOff()
         local ph = GetSynchronizedScenePhase(scene)
         if ph >= phase.water then StopSound(soundId) end
@@ -333,7 +355,7 @@ local function runShower(sh)
     end
     -- Then, where the base has one, their exit camera on the dressed player: dressed again every frame for
     -- 1 s, the camera cut at 1 s, the end at 1.5 s (bases without one end at once).
-    if sh.exitTimerCam and not IsEntityDead(ped) then
+    if sh.exitTimerCam and not over() then
         t0 = GetGameTimer()
         while GetGameTimer() - t0 < 1000 do frameOff() dress(ped, outfit or saved) Wait(0) end
         cam(sh.exitTimerCam.pos, sh.exitTimerCam.rot, 50.0)
@@ -345,8 +367,13 @@ local function runShower(sh)
     ReleaseSoundId(soundId)
     dress(ped, saved)
     -- CLEANUP_SHOWER_VARIABLES_AFTER_SHOWER: back to the game camera blending in over 1 m (catch-up).
-    ClearPedTasks(ped)
-    StopRenderingScriptCamsUsingCatchUp(false, 1.0, 3, 0)
+    if over() then
+        if not IsEntityDead(ped) then ClearPedTasksImmediately(ped) end
+        RenderScriptCams(false, false, 0, true, false)
+    else
+        ClearPedTasks(ped)
+        StopRenderingScriptCamsUsingCatchUp(false, 1.0, 3, 0)
+    end
     local oldCam = S.cam
     S.cam = nil
     SetTimeout(3000, function() if DoesCamExist(oldCam) then DestroyCam(oldCam, false) end end)
@@ -369,7 +396,10 @@ CreateThread(function()
         local state = LocalPlayer.state.pdProperty
         local inside = state and state.part == 'house' and Prop.me.stage == 'inside'
         if inside then
-            if not cur or cur.key ~= state.key then cur = { key = state.key, entry = entryFor(state) } end
+            local variation = state.variation or 0
+            if not cur or cur.key ~= state.key or cur.variation ~= variation then
+                cur = { key = state.key, variation = variation, entry = entryFor(state) }
+            end
         else
             cur = nil
         end
@@ -383,7 +413,7 @@ CreateThread(function()
                     help('SA_BED_IN')
                     if IsControlJustPressed(0, C.CONTEXT) then
                         local idx, sd = i, side
-                        CreateThread(function() runBed(idx, sd) end)
+                        CreateThread(function() Prop.run(runBed, idx, sd) S.stage = 'idle' end)
                     end
                     break
                 end
@@ -420,7 +450,7 @@ CreateThread(function()
                         help('SA_SHWR_IN2')
                     else
                         help('SA_SHWR_IN')
-                        if IsControlJustPressed(2, C.CONTEXT) then CreateThread(function() runShower(sh) end) end
+                        if IsControlJustPressed(2, C.CONTEXT) then CreateThread(function() Prop.run(runShower, sh) S.stage = 'idle' end) end
                     end
                 end
             end

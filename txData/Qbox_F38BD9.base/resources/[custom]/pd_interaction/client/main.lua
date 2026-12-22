@@ -400,22 +400,23 @@ local function openGarages(car, carIndex, s)
 end
 
 -- LSC's CMOD_NOSELL3 in our words (their text block isn't loaded outside a pd_carmod visit).
+local AWAY = { DESTROYED = "It was destroyed. Call Mors Mutual about it first.", IMPOUNDED = "It is in the police impound." }
 local SELL_LIMIT = "You can only sell one vehicle that wasn't bought on a website every 48 minutes."
 
 local function openCar(car, carIndex, s, confirming)
     local hasGarage = #s.garages > 0
     local rows = {
-        { text = 'Move to Garage', enabled = hasGarage,
-          desc = hasGarage and 'Put it in a garage spot. A car already there swaps into storage.' or 'You need a garage first.' },
+        { text = 'Move to Garage', enabled = hasGarage and not AWAY[car.blocked],
+          desc = AWAY[car.blocked] or hasGarage and 'Put it in a garage spot. A car already there swaps into storage.' or 'You need a garage first.' },
         { text = 'Sell', right = money(car.value), enabled = not car.blocked,
-          desc = car.blocked and SELL_LIMIT
+          desc = car.blocked and (AWAY[car.blocked] or SELL_LIMIT)
               or confirming and 'Select again to sell this vehicle.' or "Sell it for what Los Santos Customs would pay." },
     }
     Menu.open('storageCar', ('%s (%s)'):format(car.name, car.plate), rows, {
         select = function(i)
-            if i == 1 and hasGarage then
+            if i == 1 and hasGarage and not AWAY[car.blocked] then
                 openGarages(car, carIndex, s)
-            elseif i == 2 then
+            elseif i == 2 and not car.blocked then
                 if not confirming then openCar(car, carIndex, s, true) return end
                 local ok, value = property():storageSell(car.id)
                 if ok then

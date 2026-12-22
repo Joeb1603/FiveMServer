@@ -25,15 +25,27 @@ CreateThread(function()
         if open and Prop.me.stage == 'outside' and not IsPauseMenuActive() and not IsEntityDead(PlayerPedId())
             and not IsPedInAnyVehicle(PlayerPedId(), false) and not LocalPlayer.state.invBusy then
             sleep = 0
+            if (open.after or 0) > GetGameTimer() then goto continue end      -- just refused: the reason is on screen
             BeginTextCommandDisplayHelp('PD_INV_ACCEPT')
             AddTextComponentSubstringPlayerName(open.from or '')
             EndTextCommandDisplayHelp(0, false, false, -1)
             if IsControlJustPressed(0, 51) then
-                local key = open.key
-                open = nil
-                CreateThread(function() Prop.enterAsGuest(key) end)
+                local invite = open
+                invite.after = GetGameTimer() + 5000
+                CreateThread(function()
+                    local ok, reason = Prop.enterAsGuest(invite.key)
+                    invite.after = GetGameTimer() + 5000
+                    if reason == 'WANTED' then
+                        Prop.help('CUST_APT_WH')            -- still open: lose the stars and accept it then
+                        return
+                    end
+                    if reason == 'DEAD' or reason == 'INSIDE' then return end
+                    if open == invite then open = nil end
+                    if not ok and reason then feed('That invite is no longer open.') end
+                end)
             end
         end
+        ::continue::
         Wait(sleep)
     end
 end)

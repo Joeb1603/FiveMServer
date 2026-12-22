@@ -77,6 +77,7 @@ local function repairCar(veh)
     SetVehiclePetrolTankHealth(veh, 1000.0)
     SetVehicleDirtLevel(veh, 0.0)
     RemoveDecalsFromVehicle(veh)
+    TriggerEvent('pd_property:client:repaired', veh)      -- a saved car's damage as pd_property knows it
 end
 
 AddEventHandler('pd_carmod:lua:repair', function(request, price)

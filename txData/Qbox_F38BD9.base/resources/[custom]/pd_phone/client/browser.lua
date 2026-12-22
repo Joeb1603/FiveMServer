@@ -8,6 +8,15 @@
 
 local P = Phone
 local W = P.web
+
+-- A purchase's number, never used again: pd_property remembers the ones whose browser closed, and one counted from
+-- 1 in each browser was taken for a closed one.
+local requests = GetGameTimer()      -- not 0: this resource may restart while pd_property doesn't
+local function nextRequest()
+    requests = requests + 1
+    return requests
+end
+
 local FC = P.FRONTEND
 
 -- Frontend controls
@@ -283,7 +292,7 @@ local function pageChanged(site, from, to, refresh)
             -- The colour is their g_eLastBuyableVehicleColourSelected: the page's default, then the buttons
             -- clicked on it (pd_property works it out from these).
             b.buying = true
-            b.buyRequest = (b.buyRequest or 0) + 1
+            b.buyRequest = nextRequest()
             b.vehBuy = { site = site, from = from, outcome = outcome }
             TriggerEvent('pd_property:client:webBuyVehicle', site, from, b.prevClicks or {}, b.buyRequest)
         elseif outcome ~= nil then
@@ -299,7 +308,7 @@ local function pageChanged(site, from, to, refresh)
         if sellable then
             -- Ours: Purchase Property on a property you own sells it (pd_property asks first).
             b.buying = true
-            b.buyRequest = (b.buyRequest or 0) + 1
+            b.buyRequest = nextRequest()
             b.selling = true
             TriggerEvent('pd_property:client:webSell', index, b.buyRequest)
         elseif to == 4 and index and ((from == 21 and not custom) or (from == 27 and custom)) then
@@ -307,7 +316,7 @@ local function pageChanged(site, from, to, refresh)
                 -- A real purchase (pd_property): their trade-in menu over the browser if needed, the server
                 -- charges, then their success page or the site's error page with the reason.
                 b.buying = true
-                b.buyRequest = (b.buyRequest or 0) + 1
+                b.buyRequest = nextRequest()
                 TriggerEvent('pd_property:client:webBuy', index, custom and (b.d8Style or 1) or 0, b.buyRequest)
             else
                 replay(W.buys.apartment)

@@ -2,6 +2,40 @@
 -- player control, labels.
 
 Prop.me = Prop.me or { stage = 'outside' }   -- 'outside' | 'busy' (a scene or menu) | 'inside'
+Prop.me.visit = Prop.me.visit or 0
+Prop.me.running = 0
+
+-- A visit can end from outside while a scene of it still runs (the player dies, the server throws them out, a heist
+-- takes them): whatever ends it calls Prop.visitOver, and everything that waits compares Prop.me.visit with what it
+-- was at its start before it moves the player, fades or sets the stage.
+function Prop.visitOver(why)
+    Prop.me.visit = Prop.me.visit + 1
+    Prop.me.over = why
+end
+
+--- Runs a scene of the visit, counted (Prop.waitRuns), its error caught: the player is let go of whatever it did.
+function Prop.run(fn, ...)
+    local visit = Prop.me.visit
+    Prop.me.running = Prop.me.running + 1
+    local r = table.pack(pcall(fn, ...))
+    Prop.me.running = Prop.me.running - 1
+    if r[1] then return table.unpack(r, 2, r.n) end
+    print(('^1[pd_property] %s^7'):format(tostring(r[2])))
+    if Prop.me.visit == visit then
+        local inside = LocalPlayer.state.pdProperty ~= nil and Prop.me.property ~= nil
+        Prop.me.stage = inside and 'inside' or 'outside'
+        if not inside then Prop.me.property, Prop.me.part = nil, nil end
+        Scenes.cleanup()
+        Prop.fadeIn(500)
+    end
+    return nil
+end
+
+--- After Prop.visitOver: until the scenes under way have noticed and stopped.
+function Prop.waitRuns(ms)
+    local t = GetGameTimer() + (ms or 10000)
+    while Prop.me.running > 0 and GetGameTimer() < t do Wait(0) end
+end
 
 --- Their PRINT_HELP (a game text label, optional ~1~ number).
 function Prop.help(label, number)
@@ -61,7 +95,7 @@ end
 --- spots, such as 79's garage exit, lie within a neighbouring house's interior bounds: the position can't tell).
 --- Returns where the player was put (outside: stood on the ground under the spot).
 function Prop.warp(pos, heading, outside)
-    local ped = PlayerPedId()
+    local ped, visit = PlayerPedId(), Prop.me.visit
     FreezeEntityPosition(ped, true)
     SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
     if heading then SetEntityHeading(ped, heading + 0.0) end
@@ -70,7 +104,7 @@ function Prop.warp(pos, heading, outside)
     if not outside then
         PinInteriorInMemory(interior)
         local t = GetGameTimer() + 5000
-        while not IsInteriorReady(interior) and GetGameTimer() < t do Wait(0) end
+        while not IsInteriorReady(interior) and GetGameTimer() < t and Prop.me.visit == visit do Wait(0) end
     else
         -- Out of an interior: the ped kept the interior's room, and with it ignored the street's collision (it
         -- stood half a second outside a stilt house, then sank through the driveway).
@@ -80,15 +114,16 @@ function Prop.warp(pos, heading, outside)
         -- through the world after the fade.
         NewLoadSceneStartSphere(pos.x, pos.y, pos.z, 50.0, 0)
         local t = GetGameTimer() + 10000
-        while not IsNewLoadSceneLoaded() and GetGameTimer() < t do Wait(0) end
+        while not IsNewLoadSceneLoaded() and GetGameTimer() < t and Prop.me.visit == visit do Wait(0) end
         NewLoadSceneStop()
     end
     RequestCollisionAtCoord(pos.x, pos.y, pos.z)
     local t = GetGameTimer() + 8000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do
+    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t and Prop.me.visit == visit do
         RequestCollisionAtCoord(pos.x, pos.y, pos.z)
         Wait(0)
     end
+    if Prop.me.visit ~= visit then return pos end      -- over meanwhile: the player is somebody else's now
     if outside then
         -- Their outside spots are where the feet go (they warp with SET_ENTITY_COORDS); ours puts the root there.
         -- Some are below the surface (79's garage exit: 0.4 m under its driveway), which left the player in the

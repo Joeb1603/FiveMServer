@@ -99,10 +99,12 @@ end
 
 --- Their warning screen with OK / Cancel (or the buttons `flags` names) until one is pressed. Returns true
 --- for OK / Yes.
-function Prop.warning(header, body, sub, number, substring, flags)
+--- stop: a function that says true when the question is over (the browser it was asked over closed): false then.
+function Prop.warning(header, body, sub, number, substring, flags, stop)
     -- The key that opened it is still down: it counts only once let go (their PROP_BUTTON_BS_PRESSED_ACCEPT).
     local armed = false
     while true do
+        if stop and stop() then return false end
         Citizen.InvokeNative(0x701919482c74b5ab, header, body, flags or FE_WARNING_OKCANCEL, sub or '', number ~= nil,
             number or -1, 0, substring or '', '', true, 0)
         local accept = IsControlPressed(2, 201) or IsDisabledControlPressed(2, 201)
@@ -146,8 +148,8 @@ local function buy(property, slot, variation, how)
 end
 
 --- Their trade-in menu (SETUP_REPLACE_PROPERTY_MENU) and, for an owned slot, their trade-in warning.
---- done(slot) with the chosen slot, or done(nil) when the player backs out or cancels.
-local function pickSlot(property, offers, done)
+--- done(slot) with the chosen slot, or done(nil) when the player backs out or cancels. stop: see Prop.warning.
+local function pickSlot(property, offers, done, stop)
     local rows, slots = {}, {}
     for _, o in ipairs(offers) do
         if o.property then
@@ -167,10 +169,10 @@ local function pickSlot(property, offers, done)
                 local smaller = Prop.garageSize(property) < Prop.garageSize(o.property)
                 local ok
                 if smaller then
-                    ok = Prop.warning('BRSCRWTEX', 'BRDISPROP2B1', 'BRSHETPROSUB1')
+                    ok = Prop.warning('BRSCRWTEX', 'BRDISPROP2B1', 'BRSHETPROSUB1', nil, nil, nil, stop)
                 else
                     ok = Prop.warning('BRSCRWTEX', 'BRDISPROPB1', 'BRSHETPROSUB1', o.tradeIn,
-                        o.tradeIn < 0 and 'BRSHETMAK' or 'BRSHETPRSA')
+                        o.tradeIn < 0 and 'BRSHETMAK' or 'BRSHETPRSA', nil, stop)
                 end
                 if not ok then done(nil) return end
             end
@@ -183,18 +185,28 @@ end
 -- Dynasty 8 on the phone (pd_phone's browser): their BUY_MP_PROPERTY_FROM_WEBSITE waits in
 -- RUN_REPLACE_PROPERTY_MENU when you own something already; the answer goes back to the browser, which
 -- shows their success page or the site's error page.
+-- The browser closed (hurt, dead, the pause menu): what it had asked ends with it, as in client/webcar.lua.
+local gone = {}                       -- request -> true
+AddEventHandler('pd_phone:client:browserClosed', function(request)
+    gone[request] = true
+    if Menu.isOpen('replace') then Menu.close() end
+end)
+function Prop.browserGone(request) return gone[request] == true end
+
 AddEventHandler('pd_property:client:webBuy', function(property, variation, request)
     CreateThread(function()
         local function reply(ok, reason) TriggerEvent('pd_phone:client:webBought', request, ok, reason) end
         local o = lib.callback.await('pd_property:offers', false, property)
+        if gone[request] then return end
         if not o then reply(false, 'NOT_SAFE') return end
         local ownsAny = false
         for _, s in ipairs(o.offers) do if s.property then ownsAny = true end end
         local slot
         if ownsAny then
             local chosen, waiting = nil, true
-            pickSlot(property, o.offers, function(s) chosen, waiting = s, false end)
-            while waiting do Wait(0) end
+            pickSlot(property, o.offers, function(s) chosen, waiting = s, false end, function() return gone[request] end)
+            while waiting and not gone[request] do Wait(0) end
+            if gone[request] then return end
             if not chosen then reply(false, 'CANCELED') return end
             slot = chosen
         end

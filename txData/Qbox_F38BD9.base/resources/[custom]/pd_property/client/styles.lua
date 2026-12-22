@@ -48,12 +48,35 @@ local function settle(property)
     if interior ~= 0 then RefreshInterior(interior) end
 end
 
+--- The style changed round a player standing in it: under a fade, held in place until the new room is there.
+local function swap(property, choose)
+    local ped, visit = PlayerPedId(), Prop.me.visit
+    local here, heading = GetEntityCoords(ped), GetEntityHeading(ped)
+    Prop.fadeOut(500)
+    if Prop.me.visit ~= visit then return end
+    FreezeEntityPosition(ped, true)
+    Prop.customStyle(property, choose())
+    settle(property)
+    if Prop.me.visit ~= visit then return end
+    SetEntityCoords(ped, here.x, here.y, here.z - 1.0, false, false, false, false)
+    SetEntityHeading(ped, heading)
+    FreezeEntityPosition(ped, false)
+    Wait(300)
+    if Prop.me.visit == visit then Prop.fadeIn(500) end
+end
+
 CreateThread(function()
     while true do
         local property, variation = wanted()
         if property and (not active or active.property ~= property or active.variation ~= variation) then
-            Prop.customStyle(property, variation)
-            settle(property)
+            local state = LocalPlayer.state.pdProperty
+            if active and active.property == property and Prop.me.stage == 'inside' and state and state.part == 'house' then
+                -- The owner bought a style with this guest in the room (the owner's own preview does this itself).
+                swap(property, function() return variation end)
+            else
+                Prop.customStyle(property, variation)
+                settle(property)
+            end
         elseif not property and active then
             Prop.customStyle(nil)
         end
@@ -150,20 +173,11 @@ end)
 exports('stylePreview', function(variation)
     local state = LocalPlayer.state.pdProperty
     if not state or not LETTER[state.property] then return false end
-    local ped = PlayerPedId()
-    local here, heading = GetEntityCoords(ped), GetEntityHeading(ped)
-    DoScreenFadeOut(500)
-    while not IsScreenFadedOut() do Wait(0) end
-    FreezeEntityPosition(ped, true)
-    local owned = state.variation ~= 0 and state.variation or 1
-    preview = (variation and variation ~= owned) and variation or nil
-    Prop.customStyle(state.property, preview or owned)
-    settle(state.property)
-    SetEntityCoords(ped, here.x, here.y, here.z - 1.0, false, false, false, false)
-    SetEntityHeading(ped, heading)
-    FreezeEntityPosition(ped, false)
-    Wait(300)
-    DoScreenFadeIn(500)
+    swap(state.property, function()
+        local owned = state.variation ~= 0 and state.variation or 1
+        preview = (variation and variation ~= owned) and variation or nil
+        return preview or owned
+    end)
     return true
 end)
 

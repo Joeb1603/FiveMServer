@@ -9,6 +9,7 @@ Instances = {}
 
 local byKey = {}     -- key -> { key, bucket, owner, slot, property, variation, members = { [src] = part } }
 local bySrc = {}     -- src -> key
+local closing = {}   -- key -> how many closed copies are still writing their cars' damage
 local freeBuckets = {}
 for i = Prop.BUCKET_COUNT - 1, 0, -1 do freeBuckets[#freeBuckets + 1] = Prop.BUCKET_BASE + i end
 
@@ -16,6 +17,7 @@ local function keyOf(citizenid, slot) return citizenid .. ':' .. slot end
 
 function Instances.get(key) return byKey[key] end
 function Instances.all() return byKey end
+function Instances.closing(key) return (closing[key] or 0) > 0 end
 function Instances.of(src) local key = bySrc[src] return key and byKey[key] end
 
 function Instances.anyoneIn(citizenid, slot)
@@ -72,6 +74,11 @@ function Instances.setPart(src, part)
 end
 
 local function close(inst, why)
+    if inst.closed then return end
+    -- Gone first: what follows waits on the database, and somebody arriving meanwhile gets a new instance, not
+    -- this one on its way out.
+    inst.closed = true
+    byKey[inst.key] = nil
     for src in pairs(inst.members) do
         bySrc[src] = nil
         exports.qbx_core:SetPlayerBucket(src, 0)
@@ -79,9 +86,11 @@ local function close(inst, why)
         TriggerClientEvent('pd_property:client:kicked', src, why)
     end
     inst.members = {}
-    if Garage then Garage.instanceClosed(inst) end
     if Activities then Activities.instanceClosed(inst) end
-    byKey[inst.key] = nil
+    closing[inst.key] = (closing[inst.key] or 0) + 1
+    local ok, err = pcall(Garage.instanceClosed, inst)
+    closing[inst.key] = closing[inst.key] > 1 and closing[inst.key] - 1 or nil
+    if not ok then print(('^1[pd_property] closing %s: %s^7'):format(inst.key, tostring(err))) end
     -- To the back of the queue (it is popped from the end): a just-closed bucket is not handed straight to
     -- the next instance, so anything still arriving in it can't show up in someone else's property.
     table.insert(freeBuckets, 1, inst.bucket)
@@ -138,5 +147,6 @@ exports('instanceOf', function(src) local inst = Instances.of(src) return inst a
 --- A custom apartment's style changed (the interaction menu's Apartment Style): every member sees it.
 function Instances.setVariation(inst, variation)
     inst.variation = variation
+    if Activities then Activities.instanceClosed(inst) end     -- its props stand where the old style had them
     for member, part in pairs(inst.members) do publish(member, inst, part, inst.owner ~= Owned.citizenidOf(member)) end
 end

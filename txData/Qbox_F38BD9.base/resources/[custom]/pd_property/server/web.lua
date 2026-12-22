@@ -70,6 +70,7 @@ end
 --- storage (server/storage.lua).
 local function refusal(src, _citizenid, buy)
     local cash, bank = money(src)
+    if buy.price < 0 then return 'NOT_SAFE' end      -- their -1 / -3: not for sale (only in season)
     if buy.price > cash + bank then return 'NO_MONEY' end
     if buy.refuse == 'pegasus' then return 'NOT_SAFE' end
     if buy.refuse == 'storage' then return 'NO_STORAGE' end
@@ -115,15 +116,12 @@ end)
 --- record (their MP_SAVE_VEHICLE_STORE_CAR_DETAILS_IN_SLOT overwrites the saved car).
 local function scrap(citizenid, id)
     local pv = PV.of(citizenid)
-    if pv and pv.id == id and DoesEntityExist(pv.entity) then DeleteEntity(pv.entity) end
-    for _, inst in pairs(Instances.all and Instances.all() or {}) do
-        for display, c in pairs(inst.cars or {}) do
-            if c.id == id then
-                if c.entity and DoesEntityExist(c.entity) then DeleteEntity(c.entity) end
-                inst.cars[display] = nil
-            end
-        end
+    if pv and pv.id == id then
+        if DoesEntityExist(pv.entity) then DeleteEntity(pv.entity) end
+        PV.forget(citizenid)
     end
+    Garage.removeParked(id)
+    Impound.drop(citizenid, id)
     MySQL.query.await('DELETE FROM player_vehicles WHERE id = ? AND citizenid = ?', { id, citizenid })
 end
 
@@ -190,18 +188,37 @@ lib.callback.register('pd_property:vehicleBuy', function(src, site, from, clicks
         end
     end
     for n, on in pairs(buy.extras or {}) do props.extras[tostring(n)] = on and 0 or 1 end
-    if replaced then scrap(citizenid, replaced) end
     local okCreate, id = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
         { model = buy.model, citizenid = citizenid, garage = 'pd_property', props = props })
     if not okCreate or not id then
         print(('^1[pd_property] website vehicle not saved for %s: %s^7'):format(citizenid, tostring(id)))
         return refund('NOT_SAFE')
     end
-    MySQL.query.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { id })
+    -- Saved with no spot first, then the old car goes and it takes the spot: until it is saved the old one is safe,
+    -- and if the spot can't be had after all it waits in vehicle storage.
     local flags = buy.cycle and 0 or Garage.FLAG_INSURED
-    MySQL.query.await([[INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags, price) VALUES (?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE display = VALUES(display), flags = VALUES(flags), price = VALUES(price)]],
-        { id, citizenid, display, flags, buy.price })
+    local okSaved, err = pcall(function()
+        MySQL.query.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { id })
+        MySQL.query.await([[INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags, price) VALUES (?, ?, NULL, ?, ?)
+            ON DUPLICATE KEY UPDATE display = NULL, flags = VALUES(flags), price = VALUES(price)]],
+            { id, citizenid, flags, buy.price })
+    end)
+    if not okSaved then
+        print(('^1[pd_property] website vehicle not saved for %s: %s^7'):format(citizenid, tostring(err)))
+        pcall(MySQL.query.await, 'DELETE FROM player_vehicles WHERE id = ?', { id })
+        return refund('NOT_SAFE')
+    end
+    if display then
+        local okSpot, spotErr = pcall(function()
+            if replaced then scrap(citizenid, replaced) end
+            MySQL.query.await('UPDATE pd_property_vehicles SET display = ? WHERE vehicle_id = ?', { display, id })
+        end)
+        if not okSpot then
+            print(('^3[pd_property] %s bought %s: no spot, kept in storage: %s^7'):format(citizenid, buy.model, tostring(spotErr)))
+            toStorage, display, slot = true, nil, nil
+        end
+    end
+    TriggerClientEvent('pd_property:client:contactsChanged', src)     -- insured: Mors Mutual in the phone
     -- Someone already in that garage sees it on its spot.
     if slot then
         for _, inst in pairs(Instances.all and Instances.all() or {}) do

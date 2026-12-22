@@ -73,6 +73,7 @@ end
 
 --- One front-door transition. dir 'in' or 'out'. Returns when the clone's part is over (phase 0.6 / 5 s).
 local function frontDoor(property, entrance, dir)
+    local visit = Prop.me.visit
     local building = Prop.building(property)
     local camKey = dir == 'in' and 1 or 0
     local cam = Prop.t('GET_PROPERTY_TRANSITION_CAM_DETAILS', building, entrance, camKey)
@@ -94,6 +95,11 @@ local function frontDoor(property, entrance, dir)
         obj = CreateObjectNoOffset(doorModel, c.x, c.y, c.z - 20.0, false, false, true)
     end
     local clone = makeClone()
+    if Prop.me.visit ~= visit then
+        if DoesEntityExist(clone) then DeleteEntity(clone) end
+        if obj and DoesEntityExist(obj) then DeleteEntity(obj) end
+        return false
+    end
     hidePlayer(true)
 
     local sLoc, sRot = Prop.vec(scene.vloc), Prop.vec(scene.vrot)
@@ -114,7 +120,7 @@ local function frontDoor(property, entrance, dir)
     local sounds = Sounds.door(dir == 'in' and 'enter' or 'exit', property, dict)
 
     local started = GetGameTimer()
-    while GetGameTimer() - started < 5000 do
+    while GetGameTimer() - started < 5000 and Prop.me.visit == visit do
         HideHudAndRadarThisFrame()
         Sounds.step(sounds, sid)
         if IsSynchronizedSceneRunning(sid) and GetSynchronizedScenePhase(sid) > SECOND_CUT_PHASE then break end
@@ -131,8 +137,9 @@ end
 --- Walking in through the front door: the door transition, then scene 1's establishing pan.
 --- The screen ends faded out, ready for the interior.
 function Scenes.walkIn(property, entrance)
-    local building = Prop.building(property)
+    local building, visit = Prop.building(property), Prop.me.visit
     local shown = frontDoor(property, entrance, 'in')
+    if Prop.me.visit ~= visit then return end
     local s1 = Prop.scene(1, building, entrance)
     if shown and s1 and s1.ok then
         local pan = s1.scene.mpans and s1.scene.mpans['0']
@@ -140,16 +147,17 @@ function Scenes.walkIn(property, entrance)
             Prop.pan(pan)
             local wait = math.floor(((pan.fduration or 0) + (s1.scene.fexitdelay or 0)) * 1000)
             local t = GetGameTimer() + wait
-            while GetGameTimer() < t do HideHudAndRadarThisFrame() Wait(0) end
+            while GetGameTimer() < t and Prop.me.visit == visit do HideHudAndRadarThisFrame() Wait(0) end
         end
     end
+    if Prop.me.visit ~= visit then return end
     Prop.fadeOut(500)
     Prop.endCams()
 end
 
 --- Walking out of the front door, after the warp outside (the screen is faded out when this starts).
 function Scenes.walkOut(property, entrance)
-    local building = Prop.building(property)
+    local building, visit = Prop.building(property), Prop.me.visit
     entrance = entrance or 0
     -- Stand at their exit spawn point first, so the camera and streaming are right.
     local spawn = Prop.t('GET_TRANSITION_ANIM_CUSTOM_EXIT_SPAWN_COORDS', building, entrance, 0)
@@ -162,8 +170,10 @@ function Scenes.walkOut(property, entrance)
         pos, heading = Prop.vec(exit.voutplayerloc), exit.foutplayerheading or 0.0
     end
     if pos then pos = Prop.warp(pos, heading, true) end
+    if Prop.me.visit ~= visit then return end
     Prop.fadeIn(500)
     frontDoor(property, entrance, 'out')
+    if Prop.me.visit ~= visit then return end      -- died in the doorway: they are at the police station by now
     Prop.endCams()
     hidePlayer(false)
     if pos then

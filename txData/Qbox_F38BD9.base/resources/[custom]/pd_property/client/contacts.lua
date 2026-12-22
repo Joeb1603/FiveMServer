@@ -43,6 +43,7 @@ RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function() SetTimeout(2000, Pro
 AddStateBagChangeHandler('pdOwned', ('player:%s'):format(GetPlayerServerId(PlayerId())), function()
     SetTimeout(500, Prop.sendContacts)
 end)
+RegisterNetEvent('pd_property:client:contactsChanged', function() Prop.sendContacts() end)    -- a car was insured
 CreateThread(function() Wait(1000) sendContacts() end)
 
 -- ---- the call ------------------------------------------------------------------------------------------
@@ -53,6 +54,7 @@ local active        -- { id, contact, started = { [root] = fn }, said = { [root]
 --- requests show the menu once the conversation is CONV_STATE_PLAYING, while the line goes on), `after` once
 --- it has been said. A line that can't play runs both.
 local function say(root, after, onStart)
+    if not active then return end
     active.said[root] = after
     active.started[root] = onStart
     local c = CONTACTS[active.contact]
@@ -66,6 +68,7 @@ local function run(list, root)
 end
 
 local function endCall(root)
+    if not active then return end       -- it ended meanwhile
     local id = active.id
     Menu.close()
     TriggerEvent('pd_phone:client:callHold', id, false)
@@ -76,7 +79,7 @@ local function endCall(root)
     end
 end
 
-local function hold(on) TriggerEvent('pd_phone:client:callHold', active.id, on) end
+local function hold(on) if active then TriggerEvent('pd_phone:client:callHold', active.id, on) end end
 
 AddEventHandler('pd_phone:client:callSpeaking', function(id, root)
     if active and active.id == id then run(active.started, root) end
@@ -141,6 +144,7 @@ local function deliver(delay)
         if not spot then
             BeginTextCommandDisplayHelp('VD_FAIL4')
             EndTextCommandDisplayHelp(0, false, true, -1)
+            TriggerServerEvent('pd_property:server:mechanicFailed')     -- he can be asked again
             return
         end
         local net = lib.callback.await('pd_property:mechanicDeliver', false, { x = spot.x, y = spot.y, z = spot.z }, heading)
@@ -155,22 +159,25 @@ local function vehicleMenu(g, gIndex, garageMenu)
         rows[#rows + 1] = { text = Prop.text(label, carName(car.hash)) }
         cars[#cars + 1] = car
     end
-    Menu.open('mechanic1', GetLabelText('MPCT_PERVEH1'), rows, {
+    local handlers
+    handlers = {
         select = function(i)
-            local car = cars[i]
+            local car, call = cars[i], active
             local r = lib.callback.await('pd_property:mechanicRequest', false, car.id)
             if r and r.ok then
-                endCall('MPCT_MCcon')
-                deliver(r.delay)
+                if active == call then endCall('MPCT_MCcon') end
+                deliver(r.delay)           -- agreed, whatever became of the call
                 return
             end
+            if not call or active ~= call then return end     -- the call ended while asking
             local reason = r and r.reason or 1
             if reason == 8 then say('MPCT_MCGEN2') end
             rows[i].desc = GetLabelText(('BB_PVUNA%d'):format(reason))
-            Menu.open('mechanic1', GetLabelText('MPCT_PERVEH1'), rows, Menu.current.handlers, i, NO_KEYS)
+            Menu.open('mechanic1', GetLabelText('MPCT_PERVEH1'), rows, handlers, i, NO_KEYS)
         end,
         back = function() garageMenu(gIndex) end,
-    }, 1, NO_KEYS)
+    }
+    Menu.open('mechanic1', GetLabelText('MPCT_PERVEH1'), rows, handlers, 1, NO_KEYS)
 end
 
 local function mechanic()
@@ -216,14 +223,16 @@ local function morsSpot()
 end
 
 local function claim(id, rows, index, reopen)
+    local call = active
     local r = lib.callback.await('pd_property:morsClaim', false, id, morsSpot())
     if r and r.ok then
-        Menu.close()
+        if active == call then Menu.close() end
         BeginTextCommandDisplayHelp(r.where == 'mors' and 'CUST_GAR_VEH_L8' or 'CUST_GAR_VEH_L7')
         EndTextCommandDisplayHelp(0, false, true, -1)
-        endCall('MPCT_MoGen1')
+        if active == call then endCall('MPCT_MoGen1') end
         return
     end
+    if not call or active ~= call then return end     -- the call ended while asking
     if r and r.reason == 'NO_MONEY' then
         say('MPCT_INSmon')
         rows[index].desc = GetLabelText('BB_NOBANK')
@@ -250,7 +259,9 @@ local function mors()
                 for _, car in ipairs(g.cars) do total = total + car.cost end
                 rows[#rows + 1] = { text = GetLabelText('MPCT_INSALL'),
                     right = total > 0 and Prop.text('MPCT_INSCOST', total) or GetLabelText('MPCT_NOCOST') }
-                ids[#ids + 1] = 'all'
+                local every = {}
+                for _, car in ipairs(g.cars) do every[#every + 1] = car.id end
+                ids[#ids + 1] = every
             end
             local function open(index)
                 Menu.open('mors1', GetLabelText('MPCT_INSH'), rows, {
@@ -263,7 +274,7 @@ local function mors()
         garageMenu = function(index)
             local rows = {}
             for i, g in ipairs(garages) do
-                local short = GetLabelText(Prop.nameLabel(g.property) .. 'S')
+                local short = g.property and GetLabelText(Prop.nameLabel(g.property) .. 'S') or 'Vehicle Storage'
                 rows[i] = { text = short ~= 'NULL' and short or GetLabelText(Prop.nameLabel(g.property)) }
             end
             Menu.open('mors0', GetLabelText('MPCT_INSH'), rows, {
@@ -287,6 +298,14 @@ end)
 
 local lastHit = {}   -- vehicle -> the entity that last damaged it
 
+--- The player who destroyed a vehicle (themself, or a car they were driving): their server id, or 0.
+local function killerOf(veh)
+    local by = lastHit[veh] or 0
+    if by ~= 0 and DoesEntityExist(by) and IsEntityAVehicle(by) then by = GetPedInVehicleSeat(by, -1) end
+    if by == 0 or not DoesEntityExist(by) or not IsEntityAPed(by) or not IsPedAPlayer(by) then return 0 end
+    return GetPlayerServerId(NetworkGetPlayerIndexFromPed(by))
+end
+
 AddEventHandler('gameEventTriggered', function(name, args)
     if name ~= 'CEventNetworkEntityDamage' then return end
     local victim, attacker = args[1], args[2]
@@ -306,28 +325,30 @@ CreateThread(function()
         local cid = myCitizenid()
         if cid then
             for _, veh in ipairs(GetGamePool('CVehicle')) do
-                if Entity(veh).state.pdPV == cid and not reported[veh] and IsEntityDead(veh) then
+                -- Anyone's that this game controls: its owner may be too far away to have it.
+                local owner = Entity(veh).state.pdPV
+                if owner and not reported[veh] and IsEntityDead(veh) and (owner == cid or NetworkHasControlOfEntity(veh)) then
                     reported[veh] = true
-                    local ped = PlayerPedId()
-                    local by = lastHit[veh]
                     -- Their rule: you pay when you destroyed it yourself (you, or a car you were driving).
-                    local bySelf = by == ped or (by and by ~= 0 and IsEntityAVehicle(by) and GetPedInVehicleSeat(by, -1) == ped)
-                        or (by == veh and GetPedInVehicleSeat(veh, -1) == ped)
-                    TriggerServerEvent('pd_property:server:pvDestroyed', VehToNet(veh), bySelf == true)
+                    TriggerServerEvent('pd_property:server:pvDestroyed', VehToNet(veh), killerOf(veh))
                 end
             end
+            -- Handles are used again for new cars.
+            for veh in pairs(reported) do if not DoesEntityExist(veh) then reported[veh] = nil end end
+            for veh in pairs(lastHit) do if not DoesEntityExist(veh) then lastHit[veh] = nil end end
         end
         Wait(500)
     end
 end)
 
--- The car a delivery or a claim made: dressed in its saved look by whoever has it first.
+-- The car a delivery or a claim made: dressed in its saved look by whoever has it first (pdDmgBy is -1 until it is
+-- done; the server then takes pdDress off).
 local dressed = {}
 CreateThread(function()
     while true do
         for _, veh in ipairs(GetGamePool('CVehicle')) do
             local d = Entity(veh).state.pdDress
-            if d and dressed[veh] ~= d.id and NetworkHasControlOfEntity(veh) then
+            if d and dressed[veh] ~= d.id and Entity(veh).state.pdDmgBy == -1 and NetworkHasControlOfEntity(veh) then
                 dressed[veh] = d.id
                 -- Hidden until its damage is back on (client/damage.lua; about a second).
                 SetEntityVisible(veh, false, false)
@@ -336,9 +357,12 @@ CreateThread(function()
                     SetVehicleOnGroundProperly(veh)
                     Damage.apply(veh, d.props)
                     if DoesEntityExist(veh) then SetEntityVisible(veh, true, false) end
+                    -- Control moved on in the middle of it: again if it comes back.
+                    if DoesEntityExist(veh) and Entity(veh).state.pdDmgBy == -1 then dressed[veh] = nil end
                 end)
             end
         end
+        for veh in pairs(dressed) do if not DoesEntityExist(veh) then dressed[veh] = nil end end
         Wait(500)
     end
 end)

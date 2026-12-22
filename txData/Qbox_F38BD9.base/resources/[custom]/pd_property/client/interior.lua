@@ -25,17 +25,33 @@ local function placeInside(property, part)
     SetGameplayCamRelativePitch(0.0, 1.0)
 end
 
+--- pd_property:arrive: into the instance. When the visit ended while the server answered: a player who died is
+--- taken out of it again; one the server threw out is still walked out of the door (`kicked`, which waits for this).
+local function arrive(visit, property)
+    local a = lib.callback.await('pd_property:arrive', false)
+    if a and a.ok then
+        if Prop.me.visit ~= visit and Prop.me.over ~= 'kicked' then
+            TriggerServerEvent('pd_property:server:died')
+        else
+            Prop.me.property = a.property or property
+        end
+    end
+    return a
+end
+
 --- Go into your own property (property, their entrance index, 'house' | 'garage'). how = 'bought': just
 --- bought at the sign, warped in under a fade (their HANDLE_WARP_INTO_HOUSE), no door scene.
-function Prop.enter(property, entrance, part, how)
+local function enter(property, entrance, part, how)
     -- Only from the street: an entry, exit or menu already running ('busy') refuses a second one. Until
     -- 2026-12-05 'busy' was let through, and an entry started over a running one left a clone of the player
     -- standing at the door (Joe, 2026-12-04, while a dev entry ran on his client).
     if Prop.me.stage ~= 'outside' then return end
     Prop.me.stage = 'busy'
+    local visit = Prop.me.visit
     Prop.clearHelp()
     Block.starting()
     local r = lib.callback.await('pd_property:enter', false, property, entrance, part, Prop.version)
+    if Prop.me.visit ~= visit then return end
     if not r or not r.ok then
         local label = r and REASON_HELP[r.reason]
         if label then Prop.help(part == 'garage' and 'CUST_GAR_WH' or label) end
@@ -54,7 +70,9 @@ function Prop.enter(property, entrance, part, how)
         -- Their HANDLE_WARP_INTO_GARAGE: the garage door's sound as the screen goes (not the high-end ones).
         if part == 'garage' and how ~= 'bought' then Sounds.garageDoor(true, property) end
     end
-    local a = lib.callback.await('pd_property:arrive', false)
+    if Prop.me.visit ~= visit then return end
+    local a = arrive(visit, property)
+    if Prop.me.visit ~= visit then return end
     if not a or not a.ok then
         Prop.me.interiorStarting = nil
         Scenes.cleanup()
@@ -62,11 +80,13 @@ function Prop.enter(property, entrance, part, how)
         Prop.me.stage = 'outside'
         return
     end
+    Prop.me.part, Prop.me.entrance = a.part, entrance
     placeInside(property, a.part)
+    if Prop.me.visit ~= visit then return end
     Block.run(property)          -- their interior script starting: BLOCK_SCENARIOS_FOR_INTERIOR
-    Prop.me.property, Prop.me.part, Prop.me.entrance = property, a.part, entrance
     -- Ours: the garage's cars are all there with their damage on before the screen opens.
     if a.part == 'garage' then Prop.waitGarageDressed() end
+    if Prop.me.visit ~= visit then return end
     Scenes.cleanup()
     -- Their arrival inside (TRAN_ANIM_WALK_INTO_PROPERTY, or into the garage); none when just bought (their
     -- HANDLE_WARP_INTO_HOUSE warps under the fade).
@@ -74,28 +94,34 @@ function Prop.enter(property, entrance, part, how)
     -- 10-car garage's walk out of the lift is left out; their vInPlayerLoc already stands inside that door.
     local fromStreetToLift = a.part == 'garage' and (Prop.garageSize(property) or 0) >= 10
     local played = how ~= 'bought' and not fromStreetToLift and Trans.arrive(property, a.part)
+    if Prop.me.visit ~= visit then return end
     Prop.me.stage = 'inside'
     Prop.me.exitCooldown = GetGameTimer() + 2000
     if not played then
         Wait(250)
-        Prop.fadeIn(500)
+        if Prop.me.visit == visit then Prop.fadeIn(500) end
     end
 end
+function Prop.enter(...) return Prop.run(enter, ...) end
 
 --- An accepted invite (client/invites.lua): taken in as a guest under a fade (Online warps from the job list).
-function Prop.enterAsGuest(key)
+local function enterAsGuest(key)
     if Prop.me.stage ~= 'outside' then return false end
     Prop.me.stage = 'busy'
+    local visit = Prop.me.visit
     Prop.clearHelp()
     local r = lib.callback.await('pd_property:acceptInvite', false, key)
+    if Prop.me.visit ~= visit then return false end
     if not r or not r.ok then
         Prop.me.stage = 'outside'
         return false, r and r.reason
     end
     Prop.control(false)
     Prop.fadeOut(500)
+    if Prop.me.visit ~= visit then return false end
     Block.starting()
-    local a = lib.callback.await('pd_property:arrive', false)
+    local a = arrive(visit, r.property)
+    if Prop.me.visit ~= visit then return false end
     if not a or not a.ok then
         Prop.me.interiorStarting = nil
         Prop.control(true)
@@ -103,34 +129,44 @@ function Prop.enterAsGuest(key)
         Prop.me.stage = 'outside'
         return false, a and a.reason
     end
-    placeInside(a.property, 'house')
+    Prop.me.property, Prop.me.part, Prop.me.entrance = a.property, a.part, 0
+    placeInside(a.property, a.part)
+    if Prop.me.visit ~= visit then return false end
     Block.run(a.property)
+    if a.part == 'garage' then Prop.waitGarageDressed() end
+    if Prop.me.visit ~= visit then return true end
     Prop.me.stage = 'inside'
-    Prop.me.property, Prop.me.part, Prop.me.entrance = a.property, 'house', 0
     Prop.me.exitCooldown = GetGameTimer() + 2000
     Wait(250)
+    if Prop.me.visit ~= visit then return true end
     Prop.control(true)
     Prop.fadeIn(500)
     return true
 end
+function Prop.enterAsGuest(...) return Prop.run(enterAsGuest, ...) end
 
 --- Out to the street through the front door (their exit menu's "Exit Apartment").
 local function exitToStreet(viaGarageDoor)
-    local property = Prop.me.property
+    local property, visit = Prop.me.property, Prop.me.visit
     Prop.me.stage = 'busy'
     Prop.control(false)
     -- Their TRAN_ANIM_APT_TO_WORLD: out through the apartment's front door (none from the garage: their
     -- GARAGE_TO_WORLD is never started).
     if not viaGarageDoor and Prop.me.part == 'house' then Trans.leave(property, 'house', 'world') end
+    if Prop.me.visit ~= visit then return end
     Prop.fadeOut(500)
+    if Prop.me.visit ~= visit then return end
     local r = lib.callback.await('pd_property:leave', false)
-    if not r or not r.ok then Scenes.cleanup() Prop.fadeIn(500) Prop.control(true) Prop.me.stage = 'inside' return end
+    if Prop.me.visit ~= visit then return end
+    -- 'OUTSIDE': the server already has them out (the instance closed): out they go.
+    if not r or not r.ok and r.reason ~= 'OUTSIDE' then Scenes.cleanup() Prop.fadeIn(500) Prop.control(true) Prop.me.stage = 'inside' return end
     Prop.me.stage = 'busy'
     Sounds.exitStart()
     if viaGarageDoor or Prop.isGarageOnly(property) then
         Sounds.garageDoor(false)     -- their PLAY_EXITING_GARAGE_SOUND (an exit by the garage)
         local g = Prop.prop(property).garage
         Prop.warp(Prop.vec(g.vexitplayerpos), g.fexitplayerheading, true)
+        if Prop.me.visit ~= visit then Sounds.exitDone() return end
         SetGameplayCamRelativeHeading(0.0)
         SetGameplayCamRelativePitch(0.0, 1.0)
         Scenes.cleanup()
@@ -138,6 +174,7 @@ local function exitToStreet(viaGarageDoor)
     else
         Scenes.walkOut(property, 0)
     end
+    if Prop.me.visit ~= visit then Sounds.exitDone() return end
     Prop.me.stage = 'outside'
     Prop.me.property, Prop.me.part = nil, nil
     Prop.me.buzzerCooldown = GetGameTimer() + 2000
@@ -147,13 +184,16 @@ end
 
 --- Between the apartment and its garage.
 local function moveTo(part)
-    local property = Prop.me.property
+    local property, visit = Prop.me.property, Prop.me.visit
     Prop.me.stage = 'busy'
     Prop.control(false)
     -- Their TRAN_ANIM_APT_TO_GARAGE / GARAGE_TO_APT on the way out of this part.
     Trans.leave(property, Prop.me.part, part)
+    if Prop.me.visit ~= visit then return end
     Prop.fadeOut(500)
     local r = lib.callback.await('pd_property:move', false, part)
+    if Prop.me.visit ~= visit then return end
+    if r and r.reason == 'OUTSIDE' then exitToStreet(Prop.isGarageOnly(property)) return end      -- the server has them out
     local played = false
     if r and r.ok then
         local p = Prop.prop(property)
@@ -162,8 +202,10 @@ local function moveTo(part)
         else
             placeInside(property, 'house')
         end
+        if Prop.me.visit ~= visit then return end
         Prop.me.part = part
         if part == 'garage' then Prop.waitGarageDressed() end
+        if Prop.me.visit ~= visit then return end
         Scenes.cleanup()
         -- And their arrival in the other part (bTransitionedWithinInterior): the front door, the lift or the
         -- garage door.
@@ -171,11 +213,12 @@ local function moveTo(part)
     else
         Scenes.cleanup()
     end
+    if Prop.me.visit ~= visit then return end
     Prop.me.stage = 'inside'
     Prop.me.exitCooldown = GetGameTimer() + 2000
     if not played then
         Wait(250)
-        Prop.fadeIn(500)
+        if Prop.me.visit == visit then Prop.fadeIn(500) end
     end
 end
 
@@ -192,19 +235,29 @@ local function exitMenu()
         if hasHouse then
             -- Ours: their row here reads "Exit Apartment" (MP_PROP_MENU2d), which says the opposite of where it goes.
             rows[#rows + 1] = { text = 'Enter Apartment' }
-            actions[#actions + 1] = function() moveTo('house') end
+            actions[#actions + 1] = function() Prop.run(moveTo, 'house') end
         end
         rows[#rows + 1] = { text = GetLabelText('MP_PROP_GEN2b') == 'GARAGE' and 'Exit Garage' or GetLabelText('MP_PROP_GEN2b') }
-        actions[#actions + 1] = function() exitToStreet(true) end
+        actions[#actions + 1] = function() Prop.run(exitToStreet, true) end
     else
         title = GetLabelText('MP_PROP_GEN2a')
         rows[#rows + 1] = { text = GetLabelText('MP_PROP_MENU2d') }
-        actions[#actions + 1] = function() exitToStreet(false) end
+        actions[#actions + 1] = function() Prop.run(exitToStreet, false) end
         -- Their row only for a property with a garage of its own, and not the stilt houses.
         if not Prop.isStilt(property) then
             rows[#rows + 1] = { text = GetLabelText('MP_PROP_GOGAR') }
-            actions[#actions + 1] = function() moveTo('garage') end
+            actions[#actions + 1] = function() Prop.run(moveTo, 'garage') end
         end
+    end
+    -- Whoever is at the buzzer is answered here, at the door (client/buzzer.lua).
+    local answers = Buzzer.rows()
+    for i, a in ipairs(answers) do
+        table.insert(rows, i, { text = a.text })
+        table.insert(actions, i, function()
+            a.answer()
+            Prop.me.stage = 'inside'
+            Prop.me.exitCooldown = GetGameTimer() + 2000
+        end)
     end
     Menu.open('exit', title, rows, {
         select = function(i) Menu.close() actions[i]() end,
@@ -315,7 +368,7 @@ end)
 -- Inside: the exits.
 CreateThread(function()
     while true do
-        if Prop.me.stage == 'inside' and not IsPedInAnyVehicle(PlayerPedId(), false) and (Prop.me.exitCooldown or 0) < GetGameTimer() then
+        if Prop.me.stage == 'inside' and Prop.me.property and not IsPedInAnyVehicle(PlayerPedId(), false) and (Prop.me.exitCooldown or 0) < GetGameTimer() then
             local p = Prop.prop(Prop.me.property)
             local hit = false
             if Prop.me.part == 'house' then
@@ -330,7 +383,7 @@ CreateThread(function()
                 -- ours asks for E, as the entrances do (Joe, 2026-11-17).
                 if not hit and inLocate(p.garage.autoexitloc, nil) then
                     Prop.helpFrame('PD_GAR_WALKOUT')
-                    if IsControlJustPressed(0, 51) then exitToStreet(true) end
+                    if IsControlJustPressed(0, 51) then Prop.run(exitToStreet, true) end
                 end
             end
             if hit then exitMenu() end
@@ -348,11 +401,16 @@ end)
 -- The server closed the instance (the owner left the game, the property was traded in).
 RegisterNetEvent('pd_property:client:kicked', function(why)
     if Prop.me.stage ~= 'inside' and Prop.me.stage ~= 'busy' then return end
-    local property = Prop.me.property
     -- The seller is 'busy' (client/sell.lua) and gets the sale's own message; a guest is told.
     local guestOfSale = why == 'sold' and Prop.me.stage == 'inside'
+    Prop.visitOver('kicked')
+    local visit = Prop.me.visit
     Menu.close()
     Prop.me.stage = 'busy'
+    Prop.fadeOut(500)
+    Prop.waitRuns()                     -- a scene of theirs still running (going in, the shower) stops first
+    if Prop.me.visit ~= visit then return end
+    local property = Prop.me.property   -- read only now: somebody still on the way in has it since they arrived
     Prop.fadeOut(500)
     Sounds.exitStart()
     if why == 'owner_left' then Prop.help('MP_PROP_PUR_KICK2') end
@@ -361,6 +419,7 @@ RegisterNetEvent('pd_property:client:kicked', function(why)
         Prop.help('PD_SOLD_KICK')
     end
     if property then Scenes.walkOut(property, 0) end
+    if Prop.me.visit ~= visit then Sounds.exitDone() return end
     Scenes.cleanup()
     Prop.fadeIn(500)
     Prop.me.stage = 'outside'
@@ -373,6 +432,7 @@ end)
 -- Passing out drunk (client/drunk.lua) takes the player out of the instance the same way.
 local function leaveOnDeath()
     if Prop.me.stage ~= 'outside' then
+        Prop.visitOver('death')
         Menu.close()
         Scenes.cleanup()
         TriggerServerEvent('pd_property:server:died')
@@ -386,6 +446,7 @@ AddEventHandler('pd_core:client:localPlayerDied', leaveOnDeath)
 -- drop what was up here, with no walk out. pd_mission moves the player next, under a black screen.
 RegisterNetEvent('pd_property:client:handOff', function()
     if Prop.me.stage == 'outside' then return end
+    Prop.visitOver('handOff')
     Menu.close()
     Scenes.cleanup()
     Prop.me.stage = 'outside'

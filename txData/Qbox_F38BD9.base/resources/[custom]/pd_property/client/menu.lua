@@ -63,7 +63,10 @@ CreateThread(function()
             if m and m.id == item.id then
                 m.index = item.index
                 local fn = m.handlers[item.action]
-                if fn then fn(item.index, m.rows[item.index]) end
+                -- One queue for every menu: an error in one choice must not leave the rest dead.
+                local ok, err = true, nil
+                if fn then ok, err = pcall(fn, item.index, m.rows[item.index]) end
+                if not ok then print(('^1[pd_property] menu %s (%s): %s^7'):format(tostring(item.id), tostring(item.action), tostring(err))) end
             end
             Wait(0)
         else

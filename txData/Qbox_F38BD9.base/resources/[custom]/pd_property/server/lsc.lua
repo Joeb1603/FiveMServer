@@ -154,15 +154,17 @@ lib.callback.register('pd_property:lscTracker', function(src, net, props)
     if Entity(veh).state.vehicleid or Entity(veh).state.pdPV then return { ok = false, label = 'CMOD_INVALID' } end
     local model = modelOf(veh, nil)
     local list = Owned.get(citizenid)
-    if not list[Prop.APT_SLOTS[1]] or model == '' then return { ok = false, label = 'CMOD_NOGAR' } end
-    local display
+    if model == '' then return { ok = false, label = 'CMOD_INVALID' } end
+    local display, garage
     for _, s in ipairs(Prop.APT_SLOTS) do
         local entry = list[s]
+        if entry and Garage.capacity(entry.property) > 0 then garage = true end
         if entry and not display then
             local d = Garage.emptyDisplay(citizenid, s, entry.property, false)
             if d then display = d end
         end
     end
+    if not garage then return { ok = false, label = 'CMOD_NOGAR' } end
     if not display then return { ok = false, label = 'CMOD_FULLGAR' } end
     if not charge(player, TRACKER_COST) then return { ok = false, label = 'CMOD_AFF' } end
     props = Garage.streetProps(veh, props)
@@ -195,6 +197,7 @@ lib.callback.register('pd_property:lscInsure', function(src, net)
     local v = values[modelOf(veh, record)]
     if not charge(player, v and v.insurance or 0) then return { ok = false, label = 'CMOD_AFF' } end
     MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags | ? WHERE vehicle_id = ?', { Garage.FLAG_INSURED, record.id })
+    TriggerClientEvent('pd_property:client:contactsChanged', src)     -- Mors Mutual in the phone
     return { ok = true, label = 'CMOD_BUY' }
 end)
 

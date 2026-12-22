@@ -38,6 +38,7 @@ server_scripts {
     'server/tv.lua',
     'server/radio.lua',
     'server/invites.lua',
+    'server/buzzer.lua',
 }
 
 client_scripts {
@@ -68,6 +69,7 @@ client_scripts {
     'client/telescope.lua',
     'client/styles.lua',
     'client/invites.lua',
+    'client/buzzer.lua',
     'client/circles.lua',
     'client/dev.lua',
     'PropertyMenu.net.dll', -- their script menus (C#/NativeUI, source in src/PropertyMenu)

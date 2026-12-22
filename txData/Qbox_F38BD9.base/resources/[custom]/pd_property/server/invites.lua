@@ -56,15 +56,24 @@ end)
 lib.callback.register('pd_property:acceptInvite', function(src, key)
     local mine = invites[src]
     if not mine or not mine[key] or mine[key] < GetGameTimer() then return { ok = false, reason = 'EXPIRED' } end
-    mine[key] = nil
     local inst = Instances.get(key)
-    if not inst then return { ok = false, reason = 'CLOSED' } end
+    if not inst then
+        mine[key] = nil
+        return { ok = false, reason = 'CLOSED' }
+    end
     if Instances.of(src) then return { ok = false, reason = 'INSIDE' } end
     if not Prop.serverAlive(src) then return { ok = false, reason = 'DEAD' } end
     if Prop.serverWanted(src) then return { ok = false, reason = 'WANTED' } end
+    mine[key] = nil            -- used only once it lets them in: a star or two can be lost and the invite tried again
     Prop.pendingGuest(src, key)
     return { ok = true, property = inst.property }
 end)
+
+--- The owner let somebody in at the buzzer (server/buzzer.lua): theirs to accept at once.
+function Prop.letIn(target, key)
+    invites[target] = invites[target] or {}
+    invites[target][key] = GetGameTimer() + 15000
+end
 
 AddEventHandler('playerDropped', function()
     local src = source

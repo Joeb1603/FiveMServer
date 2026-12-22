@@ -12,6 +12,7 @@
 
 local dressed = {}     -- entity -> key of what was applied
 local dressing = {}    -- entity -> true while its damage goes back on (hidden meanwhile)
+local copySince = {}   -- entity -> since when this game has a restored car of another player's game
 
 local function garageCars()
     local out = {}
@@ -30,7 +31,10 @@ CreateThread(function()
         if inside and not Prop.me.interiorStarting then
             for _, c in ipairs(garageCars()) do
                 local veh, st = c.veh, c.st
-                if NetworkHasControlOfEntity(veh) then
+                local restored = (Entity(veh).state.pdDmgBy or -1) ~= -1
+                if not NetworkHasControlOfEntity(veh) then
+                    if restored and not copySince[veh] then copySince[veh] = GetGameTimer() end
+                else
                     local key = st.key .. ':' .. st.display
                     if st.real and dressed[veh] ~= key then
                         -- Ours: the real car driven in (server/garage.lua "the real car") keeps its own look: never
@@ -42,9 +46,15 @@ CreateThread(function()
                         SetEntityInvincible(veh, false)
                         SetVehicleDoorsLocked(veh, 1)
                         SetVehicleEngineOn(veh, false, true, false)
+                    elseif dressed[veh] ~= key and restored and copySince[veh] and GetGameTimer() - copySince[veh] > 3000 then
+                        -- Another player's game had put it back and it stood here all along; only the control moved
+                        -- here (they left). It is as it should be: dressed again it would vanish for a moment, its
+                        -- dents doubled, from what it was when it was made.
+                        dressed[veh] = key
                     elseif dressed[veh] ~= key then
                         dressed[veh] = key
                         dressing[veh] = true
+                        Damage.hold(veh, true)
                         -- Hidden until its dents are back, so nobody sees them appear; but only with the screen
                         -- live. Under a fade the fade hides it, and a hidden car's dent hits under a fade mostly
                         -- don't land (the Premier's came back 44 mm off its record hidden, 8 mm shown;
@@ -54,10 +64,16 @@ CreateThread(function()
                         if not faded then SetEntityVisible(veh, false, false)
                         else Damage.mute('garage', true) end      -- its tyres and glass, unheard (damage.lua)
                         CreateThread(function()
-                            Damage.dress(veh, st.props)
+                            -- Made and restored before, but new to this game (back from the apartment): its damage
+                            -- as it is saved now, not as it was when the garage was made.
+                            local props = restored and Damage.latest(veh, st.props) or st.props
+                            Damage.dress(veh, props)
                             SetVehicleOnGroundProperly(veh)
                             SetVehicleEngineOn(veh, false, true, false)
-                            Damage.apply(veh, st.props)
+                            Damage.apply(veh, props)
+                            Damage.hold(veh, false)
+                            -- Control moved on in the middle of it: whoever has it does it, this game too if it comes back.
+                            if DoesEntityExist(veh) and Entity(veh).state.pdDmgBy == -1 then dressed[veh] = nil end
                             if DoesEntityExist(veh) then SetEntityVisible(veh, true, false) end
                             dressing[veh] = nil
                         end)
@@ -67,9 +83,12 @@ CreateThread(function()
                     FreezeEntityPosition(veh, not occupied)
                 end
             end
+            for veh in pairs(copySince) do if not DoesEntityExist(veh) then copySince[veh] = nil end end
+            for veh in pairs(dressed) do if not DoesEntityExist(veh) then dressed[veh] = nil end end
             Wait(250)
         else
             if next(dressed) then dressed = {} end
+            if next(copySince) then copySince = {} end
             Wait(1000)
         end
     end
@@ -178,6 +197,7 @@ Prop.boardCar = boardCar
 --- dress, only the street to load round it.
 local function afterDriveOut(net, property, props, withScene, at, seat, real)
     local veh
+    local visit = Prop.me.visit
     if real then
         veh = waitForEntity(net, 3000)
         if veh and IsPedInVehicle(PlayerPedId(), veh, false) then
@@ -190,6 +210,7 @@ local function afterDriveOut(net, property, props, withScene, at, seat, real)
     else
         veh = boardCar(net, at, seat)
     end
+    if Prop.me.visit ~= visit then return end
     if veh then
         -- The car was made by the server: until this client has control, the drive-to task below does nothing
         -- (feedback 2026-11-17: the bike sat in the doorway for the whole scene).
@@ -209,6 +230,7 @@ local function afterDriveOut(net, property, props, withScene, at, seat, real)
         end
         SetVehicleEngineOn(veh, true, true, false)
     end
+    if Prop.me.visit ~= visit then return end
     local s6 = withScene and Prop.scene(6, Prop.building(property))
     if veh and s6 and s6.ok and GetPedInVehicleSeat(veh, -1) == PlayerPedId() then
         local scene = s6.scene
@@ -231,28 +253,30 @@ local function afterDriveOut(net, property, props, withScene, at, seat, real)
         end
         local t0 = GetGameTimer()
         local large = Prop.sizeType(property) == Prop.PROP_SIZE_TYPE_LARGE_APT
-        while GetGameTimer() - t0 < 5000 and #(GetEntityCoords(veh) - start) < 5.0 do
+        while GetGameTimer() - t0 < 5000 and #(GetEntityCoords(veh) - start) < 5.0 and Prop.me.visit == visit do
             HideHudAndRadarThisFrame()
             Wait(0)
         end
-        ClearPedTasks(PlayerPedId())
+        if Prop.me.visit == visit then ClearPedTasks(PlayerPedId()) end
         RenderScriptCams(false, large, large and 6000 or 0, true, false)
         Prop.destroyCams()
         DriveIn.exitDoor(building, false, veh)   -- their cleanup's CLEAR_BIT: shuts behind the car
     else
         Prop.fadeIn(500)
     end
+    if Prop.me.visit ~= visit then return end
     SetGameplayCamRelativeHeading(0.0)
     SetGameplayCamRelativePitch(0.0, 1.0)
     Scenes.cleanup()
 end
 
 local function driveOut(veh)
-    local property = Prop.me.property
+    local property, visit = Prop.me.property, Prop.me.visit
     Prop.me.stage = 'busy'
     Prop.control(false)
     Prop.fadeOut(500)
     local r = lib.callback.await('pd_property:driveOut', false, VehToNet(veh))
+    if Prop.me.visit ~= visit then return end
     if not r or not r.ok then
         Prop.fadeIn(500)
         Prop.control(true)
@@ -265,6 +289,7 @@ local function driveOut(veh)
     Sounds.exitStart()
     Sounds.garageDoor(false)     -- their PLAY_EXITING_GARAGE_SOUND
     afterDriveOut(r.net, property, r.props, r.scene, r.at, r.seat, r.real)
+    if Prop.me.visit ~= visit then Sounds.exitDone() return end
     Prop.me.stage = 'outside'
     Prop.me.buzzerCooldown = GetGameTimer() + 3000
     Prop.me.buzzerHeld = true
@@ -275,12 +300,13 @@ end
 RegisterNetEvent('pd_property:client:droveOut', function(net, property, props, _withScene, at, seat, real)
     Menu.close()
     Prop.me.stage = 'busy'
+    local visit = Prop.me.visit
     Prop.me.property, Prop.me.part = nil, nil
     Prop.fadeOut(300)
     Sounds.exitStart()
     Sounds.garageDoor(false)
-    afterDriveOut(net, property, props, false, at, seat, real)
-    Prop.me.stage = 'outside'
+    Prop.run(afterDriveOut, net, property, props, false, at, seat, real)
+    if Prop.me.visit == visit then Prop.me.stage = 'outside' end
     Sounds.exitDone()
 end)
 
@@ -299,7 +325,7 @@ CreateThread(function()
                 local running = GetIsVehicleEngineRunning(veh) or GetVehicleClass(veh) == 13
                 if running and (Prop.me.exitCooldown or 0) < GetGameTimer()
                     and (IsDisabledControlPressed(0, INPUT_VEH_ACCELERATE) or IsDisabledControlPressed(0, INPUT_VEH_BRAKE)) then
-                    driveOut(veh)
+                    Prop.run(driveOut, veh)
                 end
             end
             Wait(0)

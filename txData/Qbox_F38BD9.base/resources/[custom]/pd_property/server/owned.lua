@@ -94,7 +94,8 @@ local function store(citizenid, slot, property, variation, value)
     local old = list[slot]
     MySQL.query.await([[INSERT INTO pd_property_owned (citizenid, slot, property, variation, value) VALUES (?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE property = VALUES(property), variation = VALUES(variation), value = VALUES(value),
-        bought_at = CURRENT_TIMESTAMP]], { citizenid, slot, property, variation, value })
+        bought_at = CURRENT_TIMESTAMP,
+        drank = 0, smoked = 0, cleaned_at = NULL, tv_state = NULL, radio_state = NULL]], { citizenid, slot, property, variation, value })
     list[slot] = { property = property, variation = variation, value = value }
     return old
 end

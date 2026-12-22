@@ -308,11 +308,17 @@ local function enter(state, entry)
     local part = state.part == 'garage' and 'garage' or 'house'
     local data = entry.radio and entry.radio[part == 'house' and 'apartment' or 'garage']
     if not data then return end
-    cur = { key = state.key, part = part, data = data, entry = entry }
-    cur.linked = linkEmitters(entry)
+    local mine = { key = state.key, variation = state.variation or 0, part = part, data = data, entry = entry }
+    cur = mine
+    local linked = linkEmitters(entry)
+    if cur ~= mine then                 -- left while the boomboxes loaded
+        for _, obj in ipairs(linked) do if DoesEntityExist(obj) then DeleteObject(obj) end end
+        return
+    end
+    mine.linked = linked
     local r = lib.callback.await('pd_property:radioState', false)
-    if cur and r and r.key == cur.key then
-        cur.state = r.radio
+    if cur == mine and r and r.key == mine.key then
+        mine.state = r.radio
         applySound()
     end
 end
@@ -338,10 +344,15 @@ CreateThread(function()
         local inside = state and Prop.me.stage == 'inside'
         local entry = inside and entryFor(state) or nil
         local part = state and (state.part == 'garage' and 'garage' or 'house')
-        if entry and entry.radio and (not cur or cur.key ~= state.key or cur.part ~= part) and not entering then
+        if entry and entry.radio and (not cur or cur.key ~= state.key or cur.part ~= part
+            or cur.variation ~= (state.variation or 0)) and not entering then
             if cur then leave() end
             entering = true
-            CreateThread(function() enter(state, entry) entering = false end)
+            CreateThread(function()
+                local ok, err = pcall(enter, state, entry)
+                if not ok then print(('^1[pd_property] radio: %s^7'):format(tostring(err))) end
+                entering = false
+            end)
         elseif not entry and cur then
             leave()
         end
