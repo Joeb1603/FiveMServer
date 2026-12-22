@@ -34,6 +34,8 @@ namespace CharacterCreator
         private bool finished = false;
         private bool typing = false;
         private int boardGeneration = 0;
+        private int boardMovie = 0;          // the board's text: asked for once, let go when the creator closes
+        private int modelLoads = 0;          // the latest change of sex wins, however long an earlier model takes
 
         // Menu items that drive the ped (polled by ApplyTick, NativeUI panels have no change events)
         private UIMenuListItem sexItem;
@@ -81,6 +83,8 @@ namespace CharacterCreator
             public int OverlayId;
             public int ColourType; // 1 = hair-type colours, 2 = makeup colours
             public float OpacityValue = 1f;
+            public int[] Styles;                 // the game's number of each style after the first (null: 0, 1, 2...)
+            public bool MenOnly;
         }
 
         private static bool IsPanelPressed(object panel)
@@ -191,6 +195,7 @@ namespace CharacterCreator
             EventHandlers["OpenCharacterCreator"] += new Action(OpenMenu);
             EventHandlers["CharacterCreator:setName"] += new Action<dynamic, dynamic>(OnNameEntered);
 
+            Tick += ControlsTick;
             Tick += CameraManagerTick;
             Tick += OnTick;
             Tick += HideMinimap;
@@ -206,25 +211,12 @@ namespace CharacterCreator
             await Task.FromResult(0);
         }
 
-        private async Task CameraManagerTick()
+        /// <summary>Every frame while the creator is up. A tick of its own: the camera's waits a second for each of its
+        /// moves, and the keys worked again meanwhile.</summary>
+        private async Task ControlsTick()
         {
-            if (MenuPool == null)
-            {
-                await Task.FromResult(0);
-                return;
-            }
-
             if (menuOpen)
             {
-                HideHudAndRadarThisFrame();
-
-                // Pick camera preset from whichever menu is showing.
-                foreach (var kv in menuCameraIndex)
-                {
-                    if (kv.Key.Visible) { index = kv.Value; break; }
-                }
-
-                #region Disable controls
                 Game.DisableControlThisFrame(0, Control.MoveDown);
                 Game.DisableControlThisFrame(0, Control.MoveDownOnly);
                 Game.DisableControlThisFrame(0, Control.MoveLeft);
@@ -262,7 +254,39 @@ namespace CharacterCreator
                 Game.DisableControlThisFrame(0, Control.WeaponWheelUpDown);
                 Game.DisableControlThisFrame(0, Control.VehicleExit);
                 Game.DisableControlThisFrame(0, Control.Enter);
-                #endregion
+                Game.DisableControlThisFrame(0, Control.Attack);
+                Game.DisableControlThisFrame(0, Control.Attack2);
+                Game.DisableControlThisFrame(0, Control.MeleeAttack1);
+                Game.DisableControlThisFrame(0, Control.MeleeAttack2);
+                Game.DisableControlThisFrame(0, Control.MeleeAttackLight);
+                Game.DisableControlThisFrame(0, Control.MeleeAttackHeavy);
+                Game.DisableControlThisFrame(0, Control.MeleeAttackAlternate);
+                Game.DisableControlThisFrame(0, Control.MeleeBlock);
+                Game.DisableControlThisFrame(0, Control.Reload);
+
+                // Backspace on the main menu: don't let the player leave without saving.
+                if (MenuPool != null && readyToClose && !finished && !typing && !MenuPool.IsAnyMenuOpen()) MainMenu.Visible = true;
+            }
+            await Task.FromResult(0);
+        }
+
+        private async Task CameraManagerTick()
+        {
+            if (MenuPool == null)
+            {
+                await Task.FromResult(0);
+                return;
+            }
+
+            if (menuOpen)
+            {
+                HideHudAndRadarThisFrame();
+
+                // Pick camera preset from whichever menu is showing.
+                foreach (var kv in menuCameraIndex)
+                {
+                    if (kv.Key.Visible) { index = kv.Value; break; }
+                }
 
                 #region Manage rotation
                 var xOffset = 0f;
@@ -348,16 +372,15 @@ namespace CharacterCreator
 
             if (!MenuPool.IsAnyMenuOpen() && readyToClose && !typing)
             {
-                if (!finished)
-                {
-                    // Backspace on the main menu: don't let the player leave without saving.
-                    MainMenu.Visible = true;
-                }
-                else
+                if (finished)
                 {
                     #region Menu closed after Save & Continue
-                    menuOpen = false;
                     readyToClose = false;
+                    // Dark first: the camera, the pose and the board go behind it.
+                    DoScreenFadeOut(500);
+                    int dark = GetGameTimer() + 2000;
+                    while (!IsScreenFadedOut() && GetGameTimer() < dark) await Delay(0);
+                    menuOpen = false;
                     if (removeItems)
                     {
                         removeItems = false;
@@ -373,6 +396,7 @@ namespace CharacterCreator
                         ClearPedTasksImmediately(Game.PlayerPed.Handle);
                         ClearPedTasks(Game.PlayerPed.Handle);
                         RemoveBoard();
+                        if (boardMovie != 0) { SetScaleformMovieAsNoLongerNeeded(ref boardMovie); boardMovie = 0; }
                     }
 
                     // Make sure the ped has exactly what the menu shows before pd_core reads it.
@@ -422,15 +446,6 @@ namespace CharacterCreator
                 MenuPool.ProcessMenus();
             }
 
-            #region Manage screen fading
-            // Only while the creator owns the screen, so it doesn't fight pd_core's fades.
-            if (menuOpen && !finished && IsScreenFadedOut())
-            {
-                await Delay(2500);
-                if (menuOpen && !finished) DoScreenFadeIn(3000);
-            }
-            #endregion
-
             await Task.FromResult(0);
         }
 
@@ -457,8 +472,10 @@ namespace CharacterCreator
                 male = newIndex == 0;
                 hairTypes.Items = male ? maleHair : femaleHair;
                 hairTypes.Index = 0;
+                // No beards for women: the barber has none to take one off again.
+                foreach (var o in overlays) if (o.MenOnly && !male) o.List.Index = 0;
 
-                if (male) await LoadNewMale(); else await LoadNewFemale();
+                if (!await LoadSex()) return;      // changed again meanwhile
 
                 ClearPedTasksImmediately(Game.PlayerPed.Handle);
                 ClearPedTasks(Game.PlayerPed.Handle);
@@ -619,10 +636,10 @@ namespace CharacterCreator
             menuCameraIndex[submenu] = 1;
 
             maleHair = new List<dynamic> {"Close Shave", "Buzzcut", "Faux Hawk", "Hipster", "Side Parting", "Shorter Cut", "Biker", "Ponytail", "Cornrows", "Slicked", "Short Brushed", "Spikey",
-                "Caesar", "Chopped", "Dreads", "Long Hair", "Shaggy Curls", "Surfer Dude", "Short Side Part", "High Slicked Sides", "Long Slicked", "Hipster Youth", "Mullet", "Nightvision" };
+                "Caesar", "Chopped", "Dreads", "Long Hair", "Shaggy Curls", "Surfer Dude", "Short Side Part", "High Slicked Sides", "Long Slicked", "Hipster Youth", "Mullet" };
 
             femaleHair = new List<dynamic> {"Close Shave", "Short", "Layered Bob", "Pigtails", "Ponytail", "Braided Mohawk", "Braids", "Bob", "Faux Hawk", "French Twist", "Long Bob", "Loose Tied",
-                "Pixie", "Shaved Bangs", "Top Knot", "Wavy Bob", "Pin Up Girl", "Messy Bun", "Unknown", "Tight Bun", "Twisted Bob", "Big Bangs", "Braided Top Knot", "Mullet", "Nightvision"};
+                "Pixie", "Shaved Bangs", "Top Knot", "Wavy Bob", "Pin Up Girl", "Messy Bun", "Flapper Bob", "Tight Bun", "Twisted Bob", "Big Bangs", "Braided Top Knot", "Mullet"};
 
             List<dynamic> eyebrows = new List<dynamic>{ "None", "Balanced", "Fashion", "Cleopatra", "Quizzical", "Femme", "Seductive", "Pinched", "Chola", "Triomphe", "Carefree", "Curvaceous", "Rodent",
                 "Double Tram", "Thin", "Penciled", "Mother Plucker", "Straight and Narrow", "Natural", "Fuzzy", "Unkempt", "Caterpillar", "Regular", "Mediterranean", "Groomed", "Bushels",
@@ -666,6 +683,7 @@ namespace CharacterCreator
             // 4 makeup, 6 complexion, 7 sun damage, 8 lipstick, 9 moles/freckles.
             AddOverlay(submenu, "Eyebrows", eyebrows, 2, 1, "      Eyebrows", true);
             AddOverlay(submenu, "Facial Hair", facialHair, 1, 0, "      Facial Hair", true);
+            overlays[overlays.Count - 1].MenOnly = true;
             AddOverlay(submenu, "Blemishes", blemishes, 0, 0, "      Blemishes", false);
             AddOverlay(submenu, "Skin Aging", skinAging, 3, 0, "      Aging", false);
             AddOverlay(submenu, "Skin Complexion", skinComplexion, 6, 0, "      Complexion", false);
@@ -676,6 +694,8 @@ namespace CharacterCreator
             submenu.AddItem(eyeColorTypes);
 
             AddOverlay(submenu, "Eye Makeup", eyeMakeup, 4, 0, "      Eye Makeup", false);
+            // The game's own numbers (CC_MKUP_n): 16-31 are face paints and 33 Stars n Stripes, so Guyliner is 32.
+            overlays[overlays.Count - 1].Styles = new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 32, 34, 35, 36, 37, 38, 39, 40, 41 };
             AddOverlay(submenu, "Lipstick", lipstick, 8, 0, "    Lipstick", true, UIMenuColorPanel.ColorPanelType.Makeup);
         }
 
@@ -773,7 +793,7 @@ namespace CharacterCreator
             var parts = new List<string>();
             foreach (var o in overlays)
             {
-                parts.Add(o.List.Index + ":" + o.OpacityValue.ToString("0.00") + ":" + (o.Colour?.CurrentSelection ?? 0));
+                parts.Add((o.MenOnly && !male ? 0 : o.List.Index) + ":" + o.OpacityValue.ToString("0.00") + ":" + (o.Colour?.CurrentSelection ?? 0));
             }
             return string.Join("|", parts);
         }
@@ -793,6 +813,8 @@ namespace CharacterCreator
             if (menuOpen && MenuPool != null && itemMothers != null)
             {
                 SyncPanels();
+                // It stays on Clean Shaven for a woman, whatever is pressed (the barber couldn't take a beard off her).
+                foreach (var o in overlays) if (o.MenOnly && !male && o.List.Index != 0) o.List.Index = 0;
 
                 // Features are cheap and are what the grids drag, so check them every frame for smooth movement.
                 ApplyIfChanged("features", FeatureState(), ApplyFeatures, false);
@@ -855,12 +877,14 @@ namespace CharacterCreator
             // First list entry is always "None"/"Clean Shaven".
             foreach (var o in overlays)
             {
-                if (o.List.Index == 0)
+                if (o.List.Index == 0 || (o.MenOnly && !male))
                 {
                     SetPedHeadOverlay(ped, o.OverlayId, 255, 0f);
                     continue;
                 }
-                int style = Math.Min(o.List.Index - 1, Math.Max(0, GetPedHeadOverlayNum(o.OverlayId) - 1));
+                int style = o.List.Index - 1;
+                if (o.Styles != null) style = o.Styles[Math.Min(style, o.Styles.Length - 1)];
+                style = Math.Min(style, Math.Max(0, GetPedHeadOverlayNum(o.OverlayId) - 1));
                 SetPedHeadOverlay(ped, o.OverlayId, style, o.OpacityValue);
                 if (o.Colour != null)
                 {
@@ -897,7 +921,7 @@ namespace CharacterCreator
             await Delay(500);
 
             #region Set player model
-            if (male) await LoadNewMale(); else await LoadNewFemale();
+            await LoadSex();
             #endregion
 
             #region Holding board
@@ -923,6 +947,8 @@ namespace CharacterCreator
             SetEntityHeading(PlayerPedId(), 90.00f);
             await Delay(100);
 
+            // Only now, standing at the door: nothing moves into place in view.
+            DoScreenFadeIn(1500);
             await UpdateCamera(camera, new Vector3(pos.X, pos.Y, pos.Z), pointAt, 5000);
 
             RemoveBoard();
@@ -959,7 +985,14 @@ namespace CharacterCreator
             return handle;
         }
 
-        private async Task LoadModel(string modelName, float shapeMix)
+        /// <summary>The body for `male` as it is now. False when the sex was changed again before it had loaded.</summary>
+        private async Task<bool> LoadSex()
+        {
+            int mine = ++modelLoads;
+            return male ? await LoadModel("mp_m_freemode_01", 1f, mine) : await LoadModel("mp_f_freemode_01", 0f, mine);
+        }
+
+        private async Task<bool> LoadModel(string modelName, float shapeMix, int mine)
         {
             uint model = (uint)GetHashKey(modelName);
 
@@ -971,6 +1004,7 @@ namespace CharacterCreator
                     await BaseScript.Delay(0);
                 }
             }
+            if (mine != modelLoads) { SetModelAsNoLongerNeeded(model); return false; }
 
             int maxHealth = Game.PlayerPed.MaxHealth;
             int maxArmour = Game.Player.MaxArmor;
@@ -992,11 +1026,8 @@ namespace CharacterCreator
             SetPedEyeColor(Game.PlayerPed.Handle, 0);
             ClearAllPedProps(Game.PlayerPed.Handle);
             SetPedHeadBlendData(Game.PlayerPed.Handle, 31, 6, 0, 31, 6, 0, shapeMix, 0.5f, 0f, false);
+            return true;
         }
-
-        private Task LoadNewMale() => LoadModel("mp_m_freemode_01", 1f);
-
-        private Task LoadNewFemale() => LoadModel("mp_f_freemode_01", 0f);
 
         private void RemoveBoard()
         {
@@ -1012,6 +1043,13 @@ namespace CharacterCreator
             signObject1 = API.GetHashKey("prop_police_id_board");
             signObject2 = API.GetHashKey("prop_police_id_text");
 
+            // An object whose model isn't in memory isn't made: on a first join the hands stayed empty.
+            foreach (int m in new[] { signObject1, signObject2 }) API.RequestModel((uint)m);
+            int until = GetGameTimer() + 10000;
+            while (!(HasModelLoaded((uint)signObject1) && HasModelLoaded((uint)signObject2)) && GetGameTimer() < until) await Delay(0);
+            if (myGeneration != boardGeneration) return;      // another board was asked for meanwhile
+            player = API.GetPlayerPed(-1);
+
             signProp1 = API.CreateObject(signObject1, 1, 1, 1, true, true, false);
             signProp2 = API.CreateObject(signObject2, 1, 1, 1, true, true, false);
 
@@ -1020,8 +1058,10 @@ namespace CharacterCreator
 
             int ScaleformHandle = CreateScaleformHandle("ID_Text", signObject2);
 
-            int ScaleformMovie = API.RequestScaleformMovie("MUGSHOT_BOARD_01");
-            while (!API.HasScaleformMovieLoaded(ScaleformMovie))
+            foreach (int m in new[] { signObject1, signObject2 }) SetModelAsNoLongerNeeded((uint)m);
+            if (boardMovie == 0) boardMovie = API.RequestScaleformMovie("MUGSHOT_BOARD_01");
+            int ScaleformMovie = boardMovie;
+            while (!API.HasScaleformMovieLoaded(ScaleformMovie) && myGeneration == boardGeneration)
             {
                 await Delay(0);
             }
@@ -1047,11 +1087,8 @@ namespace CharacterCreator
                 Function.Call((Hash)0x40332D115A898AF5, ScaleformMovie, false);
                 await Delay(0);
             }
-
-            if (myGeneration != boardGeneration)
-            {
-                API.SetScaleformMovieAsNoLongerNeeded(ref ScaleformMovie);
-            }
+            // (The movie is let go when the creator closes: the game doesn't count requests, and letting it go here
+            // took it from the next board, whose name stayed blank.)
         }
     }
 }

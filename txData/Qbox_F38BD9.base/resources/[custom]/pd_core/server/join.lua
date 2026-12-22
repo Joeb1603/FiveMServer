@@ -23,6 +23,21 @@ lib.callback.register('pd_core:loaded', function(src)
     return player and player.PlayerData.citizenid or false
 end)
 
+-- Everybody in the creator stands on the same spot of the same mugshot room: each in a world of their own until they
+-- are done (client/join.lua, client/creator_bridge.lua).
+local CREATOR_BUCKET = 30000
+RegisterNetEvent('pd_core:server:creator', function(on)
+    local src = source
+    local bucket = CREATOR_BUCKET + src
+    if on == true then
+        if Player(src).state.isLoggedIn then return end
+        SetRoutingBucketPopulationEnabled(bucket, false)
+        exports.qbx_core:SetPlayerBucket(src, bucket)
+    elseif GetPlayerRoutingBucket(src) == bucket then
+        exports.qbx_core:SetPlayerBucket(src, 0)
+    end
+end)
+
 --- Their character couldn't be read or loaded: out with a message, to try again.
 RegisterNetEvent('pd_core:server:joinFailed', function()
     local src = source

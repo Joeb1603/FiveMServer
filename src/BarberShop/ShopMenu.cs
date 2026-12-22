@@ -68,7 +68,11 @@ namespace BarberShop
         private float opacity = 1f;
         private bool editingHighlight;
         private bool dirty;
-        private int pending, nextRequest = 1;
+        private int pending, nextRequest = 1, pendingSince;
+        private const int AnswerTimeout = 20000;
+        /// <summary>No answer for a long while: the player may look on or get up (it stays blocked for buying: it may still come).</summary>
+        private bool Stalled => pending != 0 && !camPaused && GetGameTimer() - pendingSince > AnswerTimeout;
+        private int ownTint1 = -1, ownTint2 = -1;   // colours the player has that their bar doesn't offer (the creator's 64)
         private string notice = "";
 
         private static int Int(dynamic v) => Convert.ToInt32(v, CultureInfo.InvariantCulture);
@@ -343,9 +347,19 @@ namespace BarberShop
                 if (r.B < 0) return true;
                 var o = OverlayOf(r.A);
                 if (r.Colour > 0 && (int)o[2] != tint1) return false;
-                if (r.Opacity && Math.Abs(o[1] - opacity) > 0.01f) return false;
+                if (r.Opacity && Math.Abs(Snap(o[1]) - opacity) > 0.01f) return false;     // as shown: on the bar's own steps
             }
             return true;
+        }
+
+        /// <summary>The bar's colours for a list, with the player's own at the end where theirs leaves it out: their hair
+        /// stays the colour it is until they pick another.</summary>
+        private List<int> Palette(string menu)
+        {
+            var palette = new List<int>(Catalog.PaletteOf(sex, menu));
+            if (palette.Count == 0) return palette;
+            foreach (int own in new[] { ownTint1, ownTint2 }) if (own >= 0 && !palette.Contains(own)) palette.Add(own);
+            return palette;
         }
 
         private static float Snap(float value)
@@ -359,7 +373,7 @@ namespace BarberShop
         private void StartTints(Page page)
         {
             editingHighlight = false;
-            var palette = Catalog.PaletteOf(sex, page.Def.Name);
+            ownTint1 = ownTint2 = -1;
             var first = page.Rows.FirstOrDefault(r => r.Kind == "overlay" && r.B >= 0) ?? page.Rows.FirstOrDefault();
             if (page.Def.Name == "HME_NGMP_HAIR") { tint1 = look.Hair[2]; tint2 = look.Hair[3]; opacity = 1f; }
             else if (first != null && first.Kind == "overlay")
@@ -370,6 +384,9 @@ namespace BarberShop
                 opacity = o[0] >= 0 && o[1] > 0 ? Snap(o[1]) : 1f;
             }
             else { tint1 = tint2 = -1; opacity = 1f; }
+            bool has = page.Def.Name == "HME_NGMP_HAIR" || (first != null && first.Kind == "overlay" && OverlayOf(first.A)[0] >= 0);
+            if (has) { ownTint1 = tint1; ownTint2 = tint2; }
+            var palette = Palette(page.Def.Name);
             if (palette.Count > 0)
             {
                 if (!palette.Contains(tint1)) tint1 = palette[0];
@@ -400,7 +417,8 @@ namespace BarberShop
 
         private void Select(Page page, int index)
         {
-            if (index < 0 || index >= page.Rows.Count || pending != 0) return;
+            if (index < 0 || index >= page.Rows.Count) return;
+            if (pending != 0) { if (Stalled) Notify("Your last purchase is still going through."); return; }
             var r = page.Rows[index];
             if (Current(r))
             {
@@ -415,6 +433,7 @@ namespace BarberShop
                 return;
             }
             pending = nextRequest++;
+            pendingSince = GetGameTimer();
             bar.Hide();
             TriggerEvent("pd_barber:lua:buy", pending, r.Menu, r.Option, r.Colour > 0 ? tint1 : -1, r.Colour == 2 ? tint2 : -1,
                 r.Opacity ? opacity : r.Blend, r.Price, Catalog.Text(r.Label));
@@ -449,7 +468,7 @@ namespace BarberShop
             }
             TriggerEvent("pd_barber:lua:show", r.Menu, r.Option, r.Colour > 0 ? tint1 : -1, r.Colour == 2 ? tint2 : -1,
                 r.Opacity ? opacity : r.Blend);
-            bar.Show(r, Catalog.PaletteOf(sex, r.Menu), tint1, tint2, (opacity - OpacityMin) / (OpacityMax - OpacityMin), editingHighlight);
+            bar.Show(r, Palette(r.Menu), tint1, tint2, (opacity - OpacityMin) / (OpacityMax - OpacityMin), editingHighlight);
             if (viewed.Add(ViewKey(r))) { viewedDirty = true; dirty = true; }
         }
 
@@ -457,7 +476,7 @@ namespace BarberShop
         private bool Tints(Row r)
         {
             if (r == null || (r.Colour == 0 && !r.Opacity)) return false;
-            var palette = Catalog.PaletteOf(sex, r.Menu);
+            var palette = Palette(r.Menu);
             bool changed = false;
             if (r.Colour > 0 && palette.Count > 0)
             {
@@ -504,7 +523,7 @@ namespace BarberShop
             if (!open) return;
             if (!DoesEntityExist(clone)) { Close(true); return; }
             float dt = GetFrameTime();
-            if (pending != 0 || camPaused)
+            if ((pending != 0 && !Stalled) || camPaused)
             {
                 DrawMoney();
                 await Task.FromResult(0);
@@ -519,7 +538,7 @@ namespace BarberShop
             UIMenu current = page != null ? page.Menu : group != null ? group.Menu : (root.Menu.Visible ? root.Menu : null);
             if (current == null)
             {
-                if (pending == 0) Close(true);     // backed out of the first page: get up
+                if (pending == 0 || Stalled) Close(true);     // backed out of the first page: get up
                 return;
             }
             int selection = current.CurrentSelection;
@@ -551,7 +570,7 @@ namespace BarberShop
             else if (page != null && Tints(row)) Show(page, row);
             camera.Input(dt);
             camera.Update(dt);
-            DrawBar(current);
+            if (!PdShared.MenuNotice.Showing) DrawBar(current);      // a message stands where the bar is drawn
             DrawMoney();
             await Task.FromResult(0);
         }

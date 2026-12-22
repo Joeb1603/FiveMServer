@@ -48,12 +48,17 @@ local function dress(ped, shop)
     end
 end
 
+local spawning = false      -- one at a time: the point and the loop below both ask for her while the model loads
+
 local function spawn(shop)
+    if spawning then return end
+    spawning = true
     local model = joaat(shop.keeper.model)
     RequestModel(model)
     local deadline = GetGameTimer() + 8000
     while not HasModelLoaded(model) and GetGameTimer() < deadline do Wait(50) end
-    if not HasModelLoaded(model) or nearShop ~= shop then return end
+    spawning = false
+    if not HasModelLoaded(model) or nearShop ~= shop or keeper then return end
     local p = shop.keeper.pos
     local ped = CreatePed(4, model, p.x, p.y, p.z, p.w, false, false)
     SetModelAsNoLongerNeeded(model)

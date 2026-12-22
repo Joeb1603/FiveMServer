@@ -242,6 +242,24 @@ CreateThread(function()
     end
 end)
 
+local function serving(s)
+    local at = s.shop.artist.pos
+    return exports.pd_robbery:servingAt(vec3(at.x, at.y, at.z + 1.0), 4.0)
+end
+
+-- The artist stopped serving (somebody robs the shop): the visit ends, and only then the player is told, or the
+-- message goes to the menu that is closing.
+CreateThread(function()
+    while true do
+        Wait(500)
+        local s = session
+        if s and s.menu and GetResourceState('pd_robbery') == 'started' and not serving(s) and session == s then
+            finish('abort')
+            Tattoo.notify('There is nobody to serve you.', 'error')
+        end
+    end
+end)
+
 AddEventHandler('pd_core:client:localPlayerDied', function() finish('abort') end)
 RegisterNetEvent('qbx_core:client:playerLoggedOut', function() finish('abort') end)
 AddEventHandler('onResourceStop', function(resource)

@@ -121,6 +121,8 @@ The plan is `tools/clothing/PLAN.md` (milestones M0-M5; its "Status" section say
   - Queueing a large payload with `TriggerLatentServerEvent` gets the client kicked ("latent event packet overflow"). Send one chunk and wait for the server's ack before the next (`dev/dev_client.lua`).
   - A dropped client sits at an error screen and ignores `fivem://connect/...`; kill the `FiveM*` processes and launch the link again.
 
+- **From the code review of 2026-12-22:** a visit ends when the clerk stops serving (robbed, run off, dead), on the client and for every purchase on the server. A purchase with no answer for 20 s lets the player leave; it stays blocked for buying until the answer comes. A menu row is one drawable *and page*: some masks have colours in different groups. The hat check after a haircut (client/barber.lua) waits 10 s after logging in, or it took the saved look going on for a haircut. Deleting an outfit asks first, as theirs.
+
 ## Known issues
 
 - **pd_clothing, not verified live:** the "shop full" refusal and hiding other players need a second client. The menu was driven through the dev hook; LB/RB orbit was tested with a pad (`tools/fivem/pad.py`); Q/E with real keys on 2026-11-29 (the turn back to the front after Backspace, recorded). Clothes worn before the shops existed (creator/vMenu) show a price until `pd_clothing_migrate` is run once (console; `dry` first). Restarting `pd_clothing` while an item is being previewed leaves that preview on the ped (the C# side is already gone); it isn't saved.

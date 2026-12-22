@@ -43,6 +43,15 @@ function Barber.menuClose(how)
     TriggerEvent('pd_barber:cs:close', how)
 end
 
+--- A server callback that always comes back: false and why when it fails (ox_lib throws on a lost answer), so the
+--- menu is never left waiting for good.
+local function ask(name, ...)
+    local r = table.pack(pcall(lib.callback.await, name, false, ...))
+    if r[1] then return table.unpack(r, 2, r.n) end
+    print(('^3[pd_barber] %s: %s^7'):format(name, tostring(r[2])))
+    return false, 'That did not work. Try again.'
+end
+
 local function answer(request, ok, look, cash, bank, message)
     TriggerEvent('pd_barber:cs:result', request, ok, look and lookText(look) or '', cash or -1, bank or -1, message or '')
 end
@@ -75,12 +84,20 @@ AddEventHandler('pd_barber:lua:buy', function(request, menu, option, tint1, tint
     local row = Barber.row(s.data.sex, menu, option)
     if not row then return answer(request, false, nil, -1, -1, 'That is not done here.') end
     CreateThread(function()
-        local ok, result = lib.callback.await('pd_barber:buy', false, menu, option, tint1, tint2, opacity, price, s.data.version)
+        local ok, result = ask('pd_barber:buy', menu, option, tint1, tint2, opacity, price, s.data.version)
         if not ok then return answer(request, false, nil, -1, -1, result or 'You cannot buy that.') end
+        if Barber.session() ~= s then return Barber.late(s, row, tint1, tint2, opacity) end
         TriggerEvent('pd_barber:cs:cam', false)          -- their cut camera takes over
-        local done = Barber.cut(menu, row, tint1, tint2, opacity)
+        -- An error in the scene must not leave the customer in the chair with no menu: the browse camera and the
+        -- answer come back whatever happens.
+        local ran, done = pcall(Barber.cut, menu, row, tint1, tint2, opacity)
+        if not ran then
+            print(('^1[pd_barber] cut: %s^7'):format(tostring(done)))
+            s.cutting = false
+            Barber.dropAnimatedCam(s)
+        end
         if Barber.session() ~= s then return end
-        if done then TriggerEvent('pd_barber:cs:cam', true) end
+        if done or not ran then TriggerEvent('pd_barber:cs:cam', true) end
         local text = Barber.text('HAIR_PURCHASED') or 'Item purchased.'
         if price > 0 then text = ('%s, $%d (%s).'):format(name or 'Item purchased', price, result.account) end
         Barber.notify(text, 'success')

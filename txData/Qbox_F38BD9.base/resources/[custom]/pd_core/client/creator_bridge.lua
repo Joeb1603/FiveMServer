@@ -102,6 +102,7 @@ AddEventHandler('CharacterCreator:finished', function(firstname, lastname, gende
     PD.lookFor = nil
 
     PD.inCreator = false
+    TriggerServerEvent('pd_core:server:creator', false)
     SetEntityInvincible(PlayerPedId(), false)
     PD.spawnAtPd()
     finishing = false

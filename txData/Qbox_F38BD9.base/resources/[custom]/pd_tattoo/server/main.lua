@@ -138,6 +138,11 @@ local function shopInUse(shopId, src)
     return false
 end
 
+--- The artist is pd_robbery's: is he serving (not being robbed, fighting, run off or dead)?
+local function served(shop)
+    return GetResourceState('pd_robbery') ~= 'started' or exports.pd_robbery:canServeAt(shop.artist.pos.xyz + vec3(0.0, 0.0, 1.0), 4.0)
+end
+
 -- ---- callbacks -------------------------------------------------------------------------------------
 
 lib.callback.register('pd_tattoo:enter', function(src, shopId)
@@ -158,17 +163,20 @@ lib.callback.register('pd_tattoo:enter', function(src, shopId)
     if GetVehiclePedIsIn(ped, false) ~= 0 then return false, 'Get out of the vehicle first.' end
     if GetEntityHealth(ped) <= 0 then return false, 'You are dead.' end
     if GetPlayerWantedLevel(src) > 0 then return false, Tattoo.labels.SHOP_COPS or 'Lose the Cops.', 'cops' end
-    -- The artist is pd_robbery's: no tattoos while he is being robbed, is fighting, has run off or is dead.
-    if GetResourceState('pd_robbery') == 'started' and not exports.pd_robbery:canServeAt(shop.artist.pos.xyz + vec3(0.0, 0.0, 1.0), 4.0) then
-        return false, 'There is nobody to serve you.'
-    end
+    if not served(shop) then return false, 'There is nobody to serve you.' end
     local player = exports.qbx_core:GetPlayer(src)
     if player.PlayerData.metadata.ishandcuffed or Player(src).state.invBusy then return false, 'You cannot shop right now.' end
     if shopInUse(shopId, src) then return false, 'The artist is busy with someone else.' end
 
     sessions[src] = { shop = shopId, citizenid = citizenid, sex = sex }
+    local read, state = pcall(function() return snapshot(stateOf(citizenid), sex) end)
+    if not read then                                     -- the database: the visit is let go, and the artist with it
+        sessions[src] = nil
+        print(('^1[pd_tattoo] %s: %s^7'):format(citizenid, tostring(state)))
+        return false, 'You cannot shop right now.'
+    end
     local cash, bank = money(src)
-    return true, { state = snapshot(stateOf(citizenid), sex), version = Tattoo.version, sex = sex, cash = cash, bank = bank, safe = safeTattoos(src),
+    return true, { state = state, version = Tattoo.version, sex = sex, cash = cash, bank = bank, safe = safeTattoos(src),
                    who = citizenid }
 end)
 
@@ -179,6 +187,7 @@ lib.callback.register('pd_tattoo:buy', function(src, key, expectedPrice, version
     if version ~= Tattoo.version then return false, 'The parlour stock changed. Leave and come back in.' end
     local t = type(key) == 'string' and Tattoo.tattoos[key]
     if not t or t.sex ~= session.sex or sexOf(src) ~= session.sex then return false, 'That is not done here.' end
+    if not served(Tattoo.shops[session.shop]) then return false, 'There is nobody to serve you.' end
 
     local now = GetGameTimer()
     if lastBuy[src] and now - lastBuy[src] < BUY_COOLDOWN_MS then return false, 'Slow down.' end

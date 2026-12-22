@@ -63,7 +63,13 @@ namespace ClothingShop
         private HashSet<string> owned = new HashSet<string>();
         private Look committed;
         private readonly ShopCamera camera = new ShopCamera();
-        private int pendingRequest, nextRequest;
+        private int pendingRequest, nextRequest, pendingSince;
+        private const int AnswerTimeout = 20000;
+        /// <summary>No answer for a long while: the player may leave (it stays blocked for buying: it may still come).</summary>
+        private bool Stalled => pendingRequest != 0 && GetGameTimer() - pendingSince > AnswerTimeout;
+        private UIMenu wardrobe;            // the shop's Wardrobe page, and how much was owned when its pages were made
+        private int wardrobeOwned;
+        private int deleteSlot = -1;        // the outfit asked about before it is deleted
         private Item pendingItem;
 
         // ---- menus ----
@@ -111,7 +117,8 @@ namespace ClothingShop
             {
                 wardrobeMode = (modeArg as string) == "wardrobe";
                 paused = false;
-                confirmSlot = -1;
+                confirmSlot = deleteSlot = -1;
+                wardrobe = null;
                 ParseOutfits(outfitsArg);
                 tier = Int(tierArg);
                 brand = (string)brandArg;
@@ -294,10 +301,11 @@ namespace ClothingShop
                 }
             }
 
-            var wardrobe = pool.AddSubMenu(main, "Wardrobe", "Clothes you own, from any shop. Free to wear.");
+            wardrobe = pool.AddSubMenu(main, "Wardrobe", "Clothes you own, from any shop. Free to wear.");
             Setup(wardrobe, "Wardrobe");
             shots[wardrobe] = ShopCamera.Shot.Full;
             AddWardrobeMenus(wardrobe);
+            wardrobeOwned = owned.Count;
 
             pool.RefreshIndex();
         }
@@ -335,7 +343,9 @@ namespace ClothingShop
         /// every menu of owned clothes.</summary>
         private void BuildWardrobe()
         {
-            main = new UIMenu(GetPlayerName(PlayerId()), "WARDROBE");
+            string name = GetPlayerName(PlayerId()) ?? "";
+            main = new UIMenu(name, "WARDROBE");
+            if (name.Length > 15) main.Title.Scale = Math.Max(0.5f, 1.15f * 15f / name.Length);   // as src/PropertyMenu
             Setup(main, "Wardrobe");
             pool.Add(main);
             shots[main] = ShopCamera.Shot.Full;
@@ -396,6 +406,7 @@ namespace ClothingShop
                 var item = saveMenu.MenuItems[i];
                 item.Text = outfitNames[i] ?? "Empty";               // CSHOP_EMPTY
                 item.Description = i == confirmSlot ? "Are you sure you want to overwrite this outfit?" // CSHOP_SLOT_CONF
+                    : i == deleteSlot ? "Are you sure you want to delete this outfit?" // CSHOP_SLOT_REM
                     : outfitNames[i] == null ? "Save your outfit here." : "Save over this outfit.";
             }
             saveMenu.UpdateDescription();
@@ -406,21 +417,40 @@ namespace ClothingShop
         private void OnSaveSlot(int slot)
         {
             if (slot < 0 || slot >= OutfitSlots) return;
+            if (deleteSlot == slot) { DeleteOutfit(slot); return; }
             if (outfitNames[slot] != null && confirmSlot != slot) { confirmSlot = slot; FillOutfits(); return; }
             confirmSlot = -1;
             FillOutfits();
             TriggerEvent("pd_clothing:lua:outfit", "save", slot, outfitNames[slot] ?? "");
         }
 
+        private void DeleteOutfit(int slot)
+        {
+            deleteSlot = -1;
+            FillOutfits();
+            TriggerEvent("pd_clothing:lua:outfit", "delete", slot, outfitNames[slot] ?? "");
+        }
+
         private void OutfitKeys()
         {
-            if (saveMenu == null || !saveMenu.Visible) { if (confirmSlot >= 0) { confirmSlot = -1; FillOutfits(); } return; }
+            if (saveMenu == null || !saveMenu.Visible)
+            {
+                if (confirmSlot >= 0 || deleteSlot >= 0) { confirmSlot = deleteSlot = -1; FillOutfits(); }
+                return;
+            }
             int slot = saveMenu.CurrentSelection;
-            if (confirmSlot >= 0 && confirmSlot != slot) { confirmSlot = -1; FillOutfits(); }
+            if ((confirmSlot >= 0 && confirmSlot != slot) || (deleteSlot >= 0 && deleteSlot != slot)) { confirmSlot = deleteSlot = -1; FillOutfits(); }
             if (slot < 0 || slot >= OutfitSlots || outfitNames[slot] == null) return;
             // NativeUI disables the controls while its menu is up, so a disabled press counts too: reading only
             // the enabled control never saw X, and Rename did nothing (feedback 2026-11-17).
-            if (Pressed(Control.FrontendY)) TriggerEvent("pd_clothing:lua:outfit", "delete", slot, outfitNames[slot]);
+            // Theirs asks before deleting too (SHOPFLAG_bSaveOutfitConfirmDelete): the key again, or Enter.
+            if (Pressed(Control.FrontendY))
+            {
+                if (deleteSlot == slot) { DeleteOutfit(slot); return; }
+                confirmSlot = -1;
+                deleteSlot = slot;
+                FillOutfits();
+            }
             else if (Pressed(Control.FrontendX)) TriggerEvent("pd_clothing:lua:outfit", "rename", slot, outfitNames[slot]);
         }
 
@@ -627,7 +657,14 @@ namespace ClothingShop
             }
             var off = committed.Lost(after, catalog, item);
             if (off.Remove("shoes"))
-                text.Append(" Your shoes don't go with these: you'll be in your " + (catalog.Starter(6)?.Name ?? "plain shoes") + ".");
+            {
+                var pair = after.Shoes(catalog);
+                text.Append(pair == null || pair == catalog.Starter(6)
+                    ? " Your shoes don't go with these: you'll be in your " + (pair?.Name ?? "plain shoes") + "."
+                    : " Worn with the " + pair.Name + " in place of your shoes.");
+            }
+            if (off.Remove("top"))
+                text.Append(" Your top doesn't go with these: you'll be in the " + after.Top(catalog).Name + ".");
             if (off.Count > 0) text.Append(" Takes off your " + Look.Join(off) + ".");
             return text.ToString();
         }
@@ -704,7 +741,7 @@ namespace ClothingShop
             var menu = VisibleMenu();
             if (menu == null)
             {
-                if (pendingRequest != 0) { main.Visible = true; return; } // wait for the purchase to finish
+                if (pendingRequest != 0 && !Stalled) { main.Visible = true; return; } // wait for the purchase to finish
                 Close(true);
                 return;
             }
@@ -714,6 +751,14 @@ namespace ClothingShop
             if (menu != lastMenu)
             {
                 lastMenu = menu;
+                if (menu == wardrobe && owned.Count != wardrobeOwned)
+                {
+                    // Bought something since: a new kind of it has no page yet.
+                    wardrobe.Clear();
+                    AddWardrobeMenus(wardrobe);
+                    wardrobe.RefreshIndex();
+                    wardrobeOwned = owned.Count;
+                }
                 if (list != null)
                 {
                     if (list.Wardrobe || list.MenuName == "Tops") FillList(list);
@@ -754,7 +799,12 @@ namespace ClothingShop
             if (!open) return;
             var row = list.Rows.FirstOrDefault(r => r.Item == selected);
             if (row == null || row.Special == Special.Empty) return;
-            if (pendingRequest != 0) { Refuse(); return; }
+            if (pendingRequest != 0)
+            {
+                Refuse();
+                if (Stalled) TriggerEvent("pd_clothing:lua:notify", "Your last purchase is still going through.");
+                return;
+            }
 
             if (row.Special != Special.None)
             {
@@ -774,6 +824,7 @@ namespace ClothingShop
             }
             pendingItem = item;
             pendingRequest = ++nextRequest;
+            pendingSince = GetGameTimer();
             TriggerEvent("pd_clothing:lua:buy", pendingRequest, item.Key, item.Price, item.Name);
         }
 

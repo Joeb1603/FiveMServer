@@ -7,6 +7,7 @@ local AMMO_REPORT_MS = 60000
 local state           -- what the server last said we own: { weapons = { [key] = { comps, tints } }, ammo = { [type text] = n } }
 local applied = false -- ammo is only reported once the loadout has been put on (else zeros would be saved)
 local reported = {}   -- ammo type -> the count last sent to the server
+local joining = false -- the first loadout after logging in, with the saved ammo, hasn't been put on yet
 
 function Guns.owned() return state end
 
@@ -43,6 +44,9 @@ function Guns.apply(newState, how, extra)
     if not newState then return end
     state = newState
     extra = extra or {}
+    -- Whatever comes first after logging in (a purchase too) puts the saved ammo on: guns given without it have no
+    -- rounds, and the next report would save that.
+    if joining then how, joining = 'join', false end
     local ped = cache.ped
     for key, w in pairs(state.weapons) do
         local weapon = Guns.weapons[key]
@@ -124,14 +128,19 @@ function Guns.reportAmmo()
     TriggerServerEvent('pd_guns:server:ammo', changed)
 end
 
-local function load(how)
+local function load()
     CreateThread(function()
         -- pd_core moves and re-dresses the ped while it spawns; give it a moment, then check once more
         -- in case something stripped the weapons in between.
         Wait(1500)
-        for attempt = 1, 2 do
-            local owned = lib.callback.await('pd_guns:loadout', false)
-            if owned then Guns.apply(owned, attempt == 1 and how or 'respawn') end
+        local given = 0
+        for _ = 1, 8 do
+            local ok, owned = pcall(lib.callback.await, 'pd_guns:loadout', false)
+            if ok and owned then
+                Guns.apply(owned, 'respawn')        -- (as 'join' the first time: Guns.apply)
+                given = given + 1
+                if given == 2 then return end
+            end
             Wait(4000)
         end
     end)
@@ -145,18 +154,18 @@ local function inRun()
 end
 
 RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
-    applied = false
-    load('join')
+    applied, joining = false, true
+    load()
 end)
 AddEventHandler('pd_core:client:respawned', function()
-    if not inRun() then load('respawn') end
+    if not inRun() then load() end
 end)
 RegisterNetEvent('qbx_core:client:playerLoggedOut', function()
     state, applied, reported = nil, false, {}
 end)
 
 CreateThread(function()
-    if LocalPlayer.state.isLoggedIn then load('respawn') end -- resource (re)started with a player already in
+    if LocalPlayer.state.isLoggedIn then load() end -- resource (re)started with a player already in
     while true do
         Wait(AMMO_REPORT_MS)
         if LocalPlayer.state.isLoggedIn and not Guns.inSession() and not inRun() then Guns.reportAmmo() end

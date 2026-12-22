@@ -42,10 +42,12 @@ namespace PropertyMenu
 
         private void OnMenu(dynamic idArg, dynamic titleArg, dynamic rowsArg, dynamic indexArg, dynamic noKeysArg)
         {
-            if (pool == null) pool = new MenuPool();
             var old = menu;
             menu = null;                       // so its close handler doesn't report a "back"
             if (old != null) old.Visible = false;
+            PdShared.MenuNotice.Restore();
+            // A pool for this menu alone: they were all kept in one, and it went through every menu ever opened each frame.
+            pool = new MenuPool();
             id = (string)idArg;
             string title = ((string)titleArg ?? "").ToUpperInvariant();
             menu = new UIMenu(title, "", new System.Drawing.PointF(0, 0));
@@ -75,7 +77,7 @@ namespace PropertyMenu
             {
                 if (item.Enabled) TriggerEvent(Res + ":lua:menu", id, "select", chosen);
             };
-            menu.OnMenuClose += sender => { if (open && sender == menu) { open = false; TriggerEvent(Res + ":lua:menu", id, "back", menu.CurrentSelection); } };
+            menu.OnMenuClose += sender => { if (open && sender == menu) Back(); };
             pool.Add(menu);
             int index = Int(indexArg);
             menu.RefreshIndex();
@@ -83,6 +85,17 @@ namespace PropertyMenu
             lastIndex = menu.CurrentSelection;
             menu.Visible = true;
             if (!open) { open = true; Tick += OnTick; }
+        }
+
+        /// <summary>The player backed out: the same clearing up as Close, then Lua is told.</summary>
+        private void Back()
+        {
+            open = false;
+            Tick -= OnTick;
+            PdShared.MenuNotice.Restore();
+            int at = menu.CurrentSelection;
+            menu = null;
+            TriggerEvent(Res + ":lua:menu", id, "back", at);
         }
 
         private void Close()
@@ -100,6 +113,7 @@ namespace PropertyMenu
         {
             if (!open || menu == null) return;
             pool.ProcessMenus();
+            if (!open) return;                  // backed out just now
             PdShared.MenuNotice.Tick();
             if (menu != null && menu.Visible && menu.CurrentSelection != lastIndex)
             {
@@ -122,7 +136,7 @@ namespace PropertyMenu
                 var item = count > 0 ? menu.MenuItems[menu.CurrentSelection] : null;
                 if (item != null && item.Enabled) TriggerEvent(Res + ":lua:menu", id, "select", menu.CurrentSelection);
             }
-            else if (what == "back") { open = false; Tick -= OnTick; menu.Visible = false; TriggerEvent(Res + ":lua:menu", id, "back", menu.CurrentSelection); }
+            else if (what == "back") { var m = menu; Back(); m.Visible = false; }
             else if (int.TryParse(what, out int row) && row >= 1 && row <= count) menu.CurrentSelection = row - 1;
         }
     }

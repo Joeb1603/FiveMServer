@@ -170,7 +170,7 @@ end
 --- Sitting down: their enterchair for the player, clone and barber, under their enter camera.
 function Barber.chairEnter(s)
     s.dict = Barber.dictFor(s.shop)
-    if not loadDict(s.dict) then return false end
+    if not loadDict(s.dict) or Barber.session() ~= s then return false end
     RequestScriptAudioBank(AUDIO_BANK, false)
     if Barber.keeperShared() then
         local ped = Barber.keeperPed()
@@ -178,6 +178,7 @@ function Barber.chairEnter(s)
         local deadline = GetGameTimer() + 1000
         while not Barber.keeperMine() and GetGameTimer() < deadline do Wait(0) end
     end
+    if Barber.session() ~= s then return false end       -- over meanwhile (a hold-up): it has been tidied up already
     playerScene(s, 'player_enterchair', false, true)
     cloneAnim(s, 'player_enterchair', false, true)
     keeperScene(s, 'keeper_enterchair', false, true)
@@ -195,15 +196,17 @@ function Barber.chairCut(s, menu, apply)
     local cuts = CUTS[s.dict]
     local anim = cuts[math.random(#cuts)]
     local phases = SOUND_PHASES[anim] or { 0.3, 0.5 }
-    local sound = (menu == 'HME_NGMP_CONTACTS') and nil
-        or (menu == 'HME_NGMP_HAIR' or menu == 'HME_NGMP_BEARD' or menu == 'HME_NGMP_CHEST' or menu == 'HME_NGMP_EYEBROWS') and 'Scissors'
-        or 'Makeup'
+    local sound = 'Makeup'
+    if menu == 'HME_NGMP_CONTACTS' then sound = nil                   -- theirs is silent
+    elseif menu == 'HME_NGMP_HAIR' or menu == 'HME_NGMP_BEARD' or menu == 'HME_NGMP_CHEST' or menu == 'HME_NGMP_EYEBROWS' then
+        sound = 'Scissors'
+    end
     local soundId, applied, idled = nil, false, false
     keeperScene(s, anim, false, true)
     animatedCam(s, CAMERAS[s.dict][anim])
     Barber.keeperSay(s.shop, 'SHOP_CUTTING_HAIR')
     local ok = playThrough(s, anim, function(phase)
-        if sound and not soundId and phase > phases[1] then
+        if sound and soundId == nil and phase > phases[1] then         -- false: it has played
             soundId = GetSoundId()
             PlaySoundFromEntity(soundId, sound, s.clone or s.ped, 'Barber_Sounds', false, 0)
         end

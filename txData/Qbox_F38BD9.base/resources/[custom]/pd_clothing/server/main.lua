@@ -100,6 +100,11 @@ function Clothing.openWardrobe(src, citizenid, ped)
     return { sex = sex, owned = table.concat(keys, '\n'), version = catalog.version, cash = 0, bank = 0 }
 end
 
+--- The shop's assistant is pd_robbery's: is she serving (not being robbed, run off or dead)?
+local function served(shop)
+    return GetResourceState('pd_robbery') ~= 'started' or exports.pd_robbery:canServeAt(shop.circle, 15.0)
+end
+
 -- ---- callbacks -------------------------------------------------------------------------------------
 
 lib.callback.register('pd_clothing:enter', function(src, shopId)
@@ -117,10 +122,7 @@ lib.callback.register('pd_clothing:enter', function(src, shopId)
     if GetVehiclePedIsIn(ped, false) ~= 0 then return false, 'Get out of the vehicle first.' end
     if GetEntityHealth(ped) <= 0 then return false, 'You are dead.' end
     if GetPlayerWantedLevel(src) > 0 then return false, "The staff won't serve you while the police are after you." end
-    -- The shop's assistant is pd_robbery's: no browsing while she is being robbed, has run off or is dead.
-    if GetResourceState('pd_robbery') == 'started' and not exports.pd_robbery:canServeAt(shop.circle, 15.0) then
-        return false, 'There is nobody to serve you.'
-    end
+    if not served(shop) then return false, 'There is nobody to serve you.' end
     local player = exports.qbx_core:GetPlayer(src)
     if player.PlayerData.metadata.ishandcuffed or Player(src).state.invBusy then return false, 'You cannot shop right now.' end
 
@@ -143,7 +145,13 @@ lib.callback.register('pd_clothing:enter', function(src, shopId)
     sessions[src] = { shop = shopId, spot = spot, sex = sex, citizenid = citizenid }
 
     local keys = {}
-    for key in pairs(ownedFor(citizenid)) do keys[#keys + 1] = key end
+    local read, set = pcall(ownedFor, citizenid)
+    if not read then                                     -- the database: the visit and the changing spot are let go
+        endSession(src)
+        print(('^1[pd_clothing] %s: %s^7'):format(citizenid, tostring(set)))
+        return false, 'You cannot shop right now.'
+    end
+    for key in pairs(set) do keys[#keys + 1] = key end
     for _, key in ipairs(catalog.starters) do keys[#keys + 1] = key end
 
     return true, {
@@ -165,6 +173,7 @@ lib.callback.register('pd_clothing:buy', function(src, key, expectedPrice, versi
     if not item then return false, 'That item is not sold here.' end
     if item.tier ~= Clothing.shops[session.shop].tier then return false, 'That item is not sold in this shop.' end
     if item.price ~= expectedPrice or item.price <= 0 then return false, 'That price is out of date.' end
+    if not served(Clothing.shops[session.shop]) then return false, 'There is nobody to serve you.' end
 
     local now = GetGameTimer()
     if lastBuy[src] and now - lastBuy[src] < BUY_COOLDOWN_MS then return false, 'Slow down.' end

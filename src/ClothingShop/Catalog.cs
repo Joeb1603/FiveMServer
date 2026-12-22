@@ -606,7 +606,9 @@ namespace ClothingShop
                 catalog.ByKey[item.Key] = item;
                 catalog.byPart[PartKey(item.IsProp, item.Slot, item.Drawable, item.Texture)] = item;
 
-                var gkey = f[1] + f[2] + "." + f[3];
+                // One row per drawable and page: some masks have colours in different groups (a hockey mask is a
+                // Horror one in one colour, an Animal in another), each on its own page as in the game.
+                var gkey = f[1] + f[2] + "." + f[3] + "." + item.Menu + "." + item.Group;
                 Garment garment;
                 if (!garments.TryGetValue(gkey, out garment))
                 {
