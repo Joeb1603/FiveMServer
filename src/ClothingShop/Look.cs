@@ -464,7 +464,7 @@ namespace ClothingShop
             }
             return null;
         }
-        private Item Shoes(Catalog c) => c.Find(false, 6, comp[6, 0], comp[6, 1]);
+        public Item Shoes(Catalog c) => c.Find(false, 6, comp[6, 0], comp[6, 1]);
 
         /// <summary>
         /// Puts the trousers and shoes in the versions this pairing needs (boots cut down under a wide
@@ -496,6 +496,10 @@ namespace ClothingShop
             var top = Top(c);
             var afterTop = after.Top(c);
             if (top != null && top.IsJacket && (afterTop == null || !afterTop.IsJacket)) off.Add("jacket");
+            // A top swapped for another by something that isn't a top (their combo check: some trousers refuse some).
+            else if (chosen != null && (chosen.IsProp || (chosen.Slot != 11 && chosen.Slot != 8)) && top != null && afterTop != null && afterTop != top)
+                off.Add("top");
+            if (chosen != null && (chosen.IsProp || chosen.Slot != 1) && MaskOn(c) && !after.MaskOn(c)) off.Add("mask");
             bool choseNeck = chosen != null && chosen.IsNeck;
             if (!choseNeck && NeckOn(c) && !after.NeckOn(c) && NeckWord(c) != "") off.Add(NeckWord(c));
             bool choseProp = chosen != null && chosen.IsProp;

@@ -45,11 +45,17 @@ end
 -- illenium opens its barber from target zones, polygon zones and the radial menu, mostly by calling
 -- the function rather than the event, so the visit is noticed by its result: the hairstyle changed.
 -- The check runs once the menu (NUI) has closed, so a style only previewed doesn't count.
+local SETTLE_MS = 10000     -- after logging in, or a new body: the saved look goes on, which is no haircut
 CreateThread(function()
-    local last
+    local last, since, body
     while true do
         Wait(1000)
         local hair = GetPedDrawableVariation(cache.ped, 2)
+        local now = GetEntityModel(cache.ped)
+        if not LocalPlayer.state.isLoggedIn then since = nil
+        elseif not since or now ~= body then since = GetGameTimer() end
+        body = now
+        if not since or GetGameTimer() - since < SETTLE_MS then last = nil end
         local barber = GetResourceState('pd_barber') == 'started' and exports.pd_barber:inSession()
         if last ~= nil and hair ~= last and not Clothing.inSession() and not barber then
             local deadline = GetGameTimer() + VISIT_MAX_MS

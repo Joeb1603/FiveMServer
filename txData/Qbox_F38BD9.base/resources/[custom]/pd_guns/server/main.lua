@@ -322,6 +322,11 @@ function buyers.armour(src, _, _, key)
     end
 end
 
+--- The clerk is pd_robbery's: is he serving (not being robbed, fighting, run off or dead)?
+local function served(shop)
+    return GetResourceState('pd_robbery') ~= 'started' or exports.pd_robbery:canServeAt(shop.clerk.pos.xyz + vec3(0.0, 0.0, 1.0), 4.0)
+end
+
 -- ---- callbacks -------------------------------------------------------------------------------------
 
 lib.callback.register('pd_guns:enter', function(src, shopId, locateIndex)
@@ -342,16 +347,19 @@ lib.callback.register('pd_guns:enter', function(src, shopId, locateIndex)
     if GetEntityHealth(ped) <= 0 then return false, 'You are dead.' end
     if GetPlayerWantedLevel(src) > 0 then return false, "The clerk won't serve you while the police are after you.", 'cops' end
     if Player(src).state.pdMission then return false, 'You cannot shop right now.' end   -- (a heist run is sealed off: pd_core/shared/run.lua)
-    -- The clerk is pd_robbery's: no browsing while he is being robbed, is fighting, has run off or is dead.
-    if GetResourceState('pd_robbery') == 'started' and not exports.pd_robbery:canServeAt(shop.clerk.pos.xyz + vec3(0.0, 0.0, 1.0), 4.0) then
-        return false, 'There is nobody to serve you.'
-    end
+    if not served(shop) then return false, 'There is nobody to serve you.' end
     local player = exports.qbx_core:GetPlayer(src)
     if player.PlayerData.metadata.ishandcuffed or Player(src).state.invBusy then return false, 'You cannot shop right now.' end
 
     sessions[src] = { shop = shopId, locate = locateIndex, citizenid = citizenid }
+    local read, state = pcall(function() return snapshot(stateOf(citizenid)) end)
+    if not read then                                     -- the database: not left "browsing" for good
+        sessions[src] = nil
+        print(('^1[pd_guns] %s: %s^7'):format(citizenid, tostring(state)))
+        return false, 'You cannot shop right now.'
+    end
     local cash, bank = money(src)
-    return true, { state = snapshot(stateOf(citizenid)), version = Guns.version, cash = cash, bank = bank }
+    return true, { state = state, version = Guns.version, cash = cash, bank = bank }
 end)
 
 --- kind = weapon | ammo | comp | tint | armour; key = weapon key; sub = attachment name or tint number;
@@ -364,6 +372,7 @@ lib.callback.register('pd_guns:buy', function(src, kind, key, sub, expectedPrice
     if not buyer or type(key) ~= 'string' then return false, 'That is not sold here.' end
     local atArmour = Guns.shops[session.shop].locates[session.locate].kind == 'armour'
     if atArmour ~= (kind == 'armour') then return false, 'That is not sold at this counter.' end
+    if not served(Guns.shops[session.shop]) then return false, 'There is nobody to serve you.' end
 
     local now = GetGameTimer()
     if lastBuy[src] and now - lastBuy[src] < BUY_COOLDOWN_MS then return false, 'Slow down.' end

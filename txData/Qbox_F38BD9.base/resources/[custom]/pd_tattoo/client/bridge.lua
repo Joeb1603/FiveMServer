@@ -39,6 +39,15 @@ function Tattoo.menuClose(how)
     TriggerEvent('pd_tattoo:cs:close', how)
 end
 
+--- A server callback that always comes back: false and why when it fails (ox_lib throws on a lost answer), so the
+--- menu is never left waiting for good.
+local function ask(name, ...)
+    local r = table.pack(pcall(lib.callback.await, name, false, ...))
+    if r[1] then return table.unpack(r, 2, r.n) end
+    print(('^3[pd_tattoo] %s: %s^7'):format(name, tostring(r[2])))
+    return false, 'That did not work. Try again.'
+end
+
 local function answer(request, ok, result, message)
     if ok then
         TriggerEvent('pd_tattoo:cs:result', request, true, ownedText(result.state), result.cash or -1, result.bank or -1, message or '')
@@ -47,11 +56,24 @@ local function answer(request, ok, result, message)
     end
 end
 
--- The highlighted row changed: the clone shows these tattoos (comma separated keys) with this arm pose.
-AddEventHandler('pd_tattoo:lua:show', function(keys, arm)
-    local list = {}
-    for key in tostring(keys or ''):gmatch('[^,]+') do list[#list + 1] = key end
-    Tattoo.show(list, arm)
+-- The highlighted row changed: the clone shows these tattoos (comma separated keys) with this arm pose. From our own
+-- thread, the latest request winning: dressing the clone goes through illenium, back here and on to pd_barber, and
+-- that nested in a call from the C# runtime is what crashed the game at the barber's (poppedRuntime == runtime).
+local queued
+AddEventHandler('pd_tattoo:lua:show', function(keys, arm) queued = { tostring(keys or ''), arm } end)
+CreateThread(function()
+    while true do
+        if queued then
+            local q = queued
+            queued = nil
+            local list = {}
+            for key in q[1]:gmatch('[^,]+') do list[#list + 1] = key end
+            Tattoo.show(list, q[2])
+            Wait(0)
+        else
+            Wait(Tattoo.inSession() and 0 or 250)
+        end
+    end
 end)
 
 local function changed(result)
@@ -64,7 +86,7 @@ AddEventHandler('pd_tattoo:lua:buy', function(request, key, price, name)
     local s = Tattoo.session()
     if not s then return end
     CreateThread(function()
-        local ok, result = lib.callback.await('pd_tattoo:buy', false, key, price, s.data.version)
+        local ok, result = ask('pd_tattoo:buy', key, price, s.data.version)
         if ok then
             changed(result)
             Tattoo.artistApplied()
@@ -81,7 +103,7 @@ end)
 AddEventHandler('pd_tattoo:lua:remove', function(request, key, name)
     if not Tattoo.session() then return end
     CreateThread(function()
-        local ok, result = lib.callback.await('pd_tattoo:remove', false, key)
+        local ok, result = ask('pd_tattoo:remove', key)
         if ok then
             changed(result)
             Tattoo.notify(('%s %s'):format(Tattoo.text('TAT_REM') or 'Item removed.', name or ''))

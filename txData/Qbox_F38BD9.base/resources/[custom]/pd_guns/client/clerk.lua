@@ -107,13 +107,18 @@ function Guns.clerkFocus(key, group, pos)
     lookStage = 1
 end
 
+local spawning = false
+
 local function spawn(shop)
+    if spawning then return end
+    spawning = true
     local model = joaat(shop.clerk.model)
     RequestModel(model)
     RequestAnimDict(DICT)
     local deadline = GetGameTimer() + 8000
     while not (HasModelLoaded(model) and HasAnimDictLoaded(DICT)) and GetGameTimer() < deadline do Wait(50) end
-    if not HasModelLoaded(model) then return end
+    spawning = false
+    if not HasModelLoaded(model) or nearShop ~= shop or (clerk and DoesEntityExist(clerk.ped)) then return end   -- gone meanwhile
     local p = shop.clerk.pos
     local ped = CreatePed(4, model, p.x, p.y, p.z, p.w, false, false)
     SetModelAsNoLongerNeeded(model)

@@ -43,6 +43,15 @@ function Guns.menuClose(how)
     TriggerEvent('pd_guns:cs:close', how)
 end
 
+--- A server callback that always comes back: false and why when it fails (ox_lib throws on a lost answer), so the
+--- menu is never left waiting for good.
+local function ask(name, ...)
+    local r = table.pack(pcall(lib.callback.await, name, false, ...))
+    if r[1] then return table.unpack(r, 2, r.n) end
+    print(('^3[pd_guns] %s: %s^7'):format(name, tostring(r[2])))
+    return false, 'That did not work. Try again.'
+end
+
 local function answer(request, ok, result)
     if ok then
         TriggerEvent('pd_guns:cs:result', request, true, ownedText(result.state), result.cash or -1, result.bank or -1)
@@ -55,7 +64,7 @@ AddEventHandler('pd_guns:lua:buy', function(request, kind, key, sub, price, name
     local s = Guns.session()
     if not s then return end
     CreateThread(function()
-        local ok, result = lib.callback.await('pd_guns:buy', false, kind, key, sub, price, s.data.version, Guns.ammoNow(key))
+        local ok, result = ask('pd_guns:buy', kind, key, sub, price, s.data.version, Guns.ammoNow(key))
         if ok then
             Guns.apply(result.state, 'buy', result)
             if price > 0 then
@@ -72,7 +81,7 @@ end)
 AddEventHandler('pd_guns:lua:equip', function(request, key, item, on)
     if not Guns.session() then return end
     CreateThread(function()
-        local ok, result = lib.callback.await('pd_guns:equip', false, key, item, on == true)
+        local ok, result = ask('pd_guns:equip', key, item, on == true)
         if ok then
             Guns.apply(result.state, 'buy', result)
         else

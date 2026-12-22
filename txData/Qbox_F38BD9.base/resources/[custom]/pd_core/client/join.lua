@@ -58,6 +58,7 @@ local function startJoinFlow()
     -- New player: go to the mugshot room and open the custom creator.
     -- The creator takes over fades/cameras and fires CharacterCreator:finished.
     PD.inCreator = true
+    TriggerServerEvent('pd_core:server:creator', true)
     PD.teleport(PD.config.creatorRoom)
     PD.shutdownLoadingScreen()
     TriggerEvent('OpenCharacterCreator')

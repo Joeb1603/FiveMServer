@@ -53,7 +53,10 @@ namespace TattooShop
         private UIMenu lastMenu;
         private int lastSelection = -1;
         private Tattoo showing;
-        private int pending;
+        private int pending, pendingSince;
+        private const int AnswerTimeout = 20000;
+        /// <summary>No answer for a long while: the player may leave (it stays blocked for buying: it may still come).</summary>
+        private bool Stalled => pending != 0 && GetGameTimer() - pendingSince > AnswerTimeout;
         private int nextRequest = 1;
         private Tattoo pendingTattoo;
         private string notice = "";
@@ -253,7 +256,9 @@ namespace TattooShop
 
         private void Select(Zone zone, int index)
         {
-            if (index < 0 || index >= zone.Tattoos.Count || pending != 0) return;
+            if (index < 0 || index >= zone.Tattoos.Count) return;
+            if (pending != 0) { if (Stalled) Notify("Your last purchase is still going through."); return; }
+            pendingSince = GetGameTimer();
             var t = zone.Tattoos[index];
             string name = Catalog.Text(t.Label);
             if (worn.Contains(t.Key))
@@ -355,7 +360,8 @@ namespace TattooShop
             UIMenu current = zone != null ? zone.Menu : (root.Visible ? root : null);
             if (current == null)
             {
-                if (pending == 0) Close(true);     // backed out of the first page: leave the parlour
+                if (pending == 0 || Stalled) Close(true);     // backed out of the first page: leave the parlour
+                else (lastMenu ?? root).Visible = true;       // wait for the answer
                 return;
             }
             int selection = current.CurrentSelection;

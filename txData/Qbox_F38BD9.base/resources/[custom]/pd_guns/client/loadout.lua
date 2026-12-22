@@ -124,14 +124,24 @@ function Guns.reportAmmo()
     TriggerServerEvent('pd_guns:server:ammo', changed)
 end
 
+local joining = false      -- the first loadout after logging in, with the saved ammo, hasn't arrived yet
+
 local function load(how)
     CreateThread(function()
         -- pd_core moves and re-dresses the ped while it spawns; give it a moment, then check once more
         -- in case something stripped the weapons in between.
         Wait(1500)
-        for attempt = 1, 2 do
-            local owned = lib.callback.await('pd_guns:loadout', false)
-            if owned then Guns.apply(owned, attempt == 1 and how or 'respawn') end
+        -- 'join' (which puts the saved ammo on) until it has worked once, also for a death meanwhile: guns given
+        -- without it have no rounds, and the next report would save that.
+        local given = 0
+        for _ = 1, 8 do
+            local ok, owned = pcall(lib.callback.await, 'pd_guns:loadout', false)
+            if ok and owned then
+                Guns.apply(owned, (joining or how == 'join' and given == 0) and 'join' or 'respawn')
+                joining = false
+                given = given + 1
+                if given == 2 then return end
+            end
             Wait(4000)
         end
     end)
@@ -145,7 +155,7 @@ local function inRun()
 end
 
 RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
-    applied = false
+    applied, joining = false, true
     load('join')
 end)
 AddEventHandler('pd_core:client:respawned', function()

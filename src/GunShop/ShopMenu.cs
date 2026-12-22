@@ -58,7 +58,10 @@ namespace GunShop
         private Slot current;
         private Vector3 turn;
         private bool devZoom;
-        private int pendingRequest, nextRequest;
+        private int pendingRequest, nextRequest, pendingSince;
+        private const int AnswerTimeout = 20000;
+        /// <summary>No answer for a long while: the player may leave (it stays blocked for buying: it may still come).</summary>
+        private bool Stalled => pendingRequest != 0 && GetGameTimer() - pendingSince > AnswerTimeout;
         private string pendingSound;
 
         // ---- menus ----
@@ -114,6 +117,8 @@ namespace GunShop
                 current = shop.Slots[locate.Start];
                 turn = Vector3.Zero;
                 devZoom = false;
+                nadeFull = false;
+                nadeButtonShown = false;
 
                 RequestStreamedTextureDict(Banner, false);
                 RequestScriptAudioBank("HUD_AMMO_SHOP", false);
@@ -207,7 +212,8 @@ namespace GunShop
             wallMenu.ResetKey(UIMenu.MenuControls.Left);
             wallMenu.ResetKey(UIMenu.MenuControls.Right);
             wallMenu.OnItemSelect += (sender, item, index) => OnWallSelect();
-            wallMenu.AddInstructionalButton(new InstructionalButton(Control.FrontendX, "Zoom"));
+            zoomButton = new InstructionalButton(Control.FrontendX, "Zoom");
+            wallMenu.AddInstructionalButton(zoomButton);
             wallMenu.AddInstructionalButton(new InstructionalButton(Control.Aim, "Turn"));
 
             partsMenu = NewMenu(Catalog.Text("GS_TITLE_2", "UPGRADES"));
@@ -299,7 +305,7 @@ namespace GunShop
             {
                 var item = new UIMenuItem(Catalog.Text(part.Label, part.Text), Catalog.Text(part.Desc));
                 if (equipped.Contains(part)) item.SetRightBadge(UIMenuItem.BadgeStyle.Tick);
-                else if (!owned.HasPart(w, part)) item.SetRightLabel(Money(part.Price));
+                else if (!owned.HasPart(w, part)) item.SetRightLabel(part.Price == 0 ? Catalog.Text("GS_FREE", "FREE") : Money(part.Price));
                 AddRow(partsMenu, partRows, new Row { Kind = RowKind.Part, Part = part, Item = item });
             }
             if (w.Tints.Count > 1)
@@ -355,7 +361,7 @@ namespace GunShop
             if (onWall && pendingRequest == 0)
             {
                 WalkTheWall();
-                zoom = zoom || Pressed(ZoomTrigger) || Pressed(ZoomButton);
+                zoom = zoom || Pressed(ZoomTrigger) || (Pressed(ZoomButton) && !OnNade(menu));   // on a throwable that key switches one / max
             }
             if (menu != null) ReadTurn(dt);
             ToggleAmmo(menu);
@@ -420,6 +426,7 @@ namespace GunShop
         {
             wall.Show(current, owned.Equipped(current.Weapon), owned.TintOf(current.Weapon));
             current = slot;
+            nadeFull = false;          // each hook starts on one, as each gun's ammo row starts on the single pack
             turn = Vector3.Zero;
             shownParts = owned.Equipped(slot.Weapon);
             RefreshWallItem();
@@ -469,7 +476,7 @@ namespace GunShop
             var menu = VisibleMenu();
             if (menu == null)
             {
-                if (pendingRequest != 0) { (lastMenu ?? wallMenu).Visible = true; return; } // wait for the purchase to finish
+                if (pendingRequest != 0 && !Stalled) { (lastMenu ?? wallMenu).Visible = true; return; } // wait for the purchase to finish
                 Close(true);
                 return;
             }
@@ -538,16 +545,19 @@ namespace GunShop
         // Ours (Joe, 2026-11-17: "option to buy max sticky bombs"): on a throwable's hook X / Space switches between
         // one and as many as you can carry, each at the single price (server: buyers.nadefull).
         private bool nadeFull;
-        private InstructionalButton nadeButton;
+        private InstructionalButton nadeButton, zoomButton;
         private bool nadeButtonShown;
+
+        private bool OnNade(UIMenu menu) => menu == wallMenu && current != null && current.Weapon != null && current.Weapon.Kind == "nade";
 
         private void ToggleNades(UIMenu menu)
         {
-            bool onNade = menu == wallMenu && current != null && current.Weapon != null && current.Weapon.Kind == "nade";
+            bool onNade = OnNade(menu);
             if (nadeButton == null) nadeButton = new InstructionalButton(Control.FrontendX, "Buy One / Max");
             if (onNade != nadeButtonShown)
             {
-                if (onNade) wallMenu.AddInstructionalButton(nadeButton); else wallMenu.RemoveInstructionalButton(nadeButton);
+                if (onNade) { wallMenu.RemoveInstructionalButton(zoomButton); wallMenu.AddInstructionalButton(nadeButton); }
+                else { wallMenu.RemoveInstructionalButton(nadeButton); wallMenu.AddInstructionalButton(zoomButton); }
                 nadeButtonShown = onNade;
             }
             if (!onNade || pendingRequest != 0) return;
@@ -562,6 +572,7 @@ namespace GunShop
             if (pendingRequest != 0) return;
             if (price > cash && price > bank) { Refuse("You can't afford that."); return; }
             pendingRequest = ++nextRequest;
+            pendingSince = GetGameTimer();
             pendingSound = sound;
             TriggerEvent("pd_guns:lua:buy", pendingRequest, kind, w.Key, sub, price, name);
         }
@@ -570,13 +581,14 @@ namespace GunShop
         {
             if (pendingRequest != 0) return;
             pendingRequest = ++nextRequest;
+            pendingSince = GetGameTimer();
             pendingSound = on ? "WEAPON_ATTACHMENT_EQUIP" : "WEAPON_ATTACHMENT_UNEQUIP";
             TriggerEvent("pd_guns:lua:equip", pendingRequest, w.Key, item, on);
         }
 
         private void OnWallSelect()
         {
-            if (pendingRequest != 0) return;
+            if (pendingRequest != 0) { if (Stalled) Refuse("Your last purchase is still going through."); return; }
             var w = current.Weapon;
             string name = Catalog.Text(w.Label, w.Name);
             switch (w.Kind)

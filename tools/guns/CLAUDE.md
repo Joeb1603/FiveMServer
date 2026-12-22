@@ -38,6 +38,8 @@ The plan is `tools/guns/PLAN.md` (its "Status" section says what was built and w
   - Buying a gun gives four clips; an ammo purchase is two clips for most guns (their rule, `Guns.ammo_count` in `rockstar.py`).
   - The gun light rig of their script is only used in one shop and was left out.
 
+- **From the code review of 2026-12-22:** a visit ends when the clerk stops serving (robbed, run off, dead), on the client and for every purchase on the server. A purchase with no answer for 20 s lets the player leave; it stays blocked for buying until the answer comes. On a throwable X / Space only switches one / max (it no longer zooms too), back to one at every other hook and visit. The saved ammo goes on with the first loadout that arrives after joining, whichever try that is (`joining` in client/loadout.lua): guns given without it have no rounds, and the next report would save zeros.
+
 ## Known issues
 
 - **pd_guns, not verified live:** (arrow keys, Space, Backspace and holding right mouse to turn a gun were tested with real input, and the pad's right stick turns it: `tools/fivem/pad.py`) two players browsing at once, and what others see of a browsing player (they should see them standing frozen at the counter). The wanted-level refusal was never tested (wanted levels were dead at the time, see `pd_robbery`).

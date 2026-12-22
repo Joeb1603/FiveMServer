@@ -21,6 +21,9 @@ namespace PdShared
         private static string before, shown;
         private static int until, shownAt;
 
+        /// <summary>A notice is on a row's description now (what a shop draws under its menu waits).</summary>
+        public static bool Showing => item != null;
+
         /// <summary>The text on the visible menu's highlighted row, or as help text when no menu is drawn.</summary>
         public static void Show(MenuPool menus, string text)
         {

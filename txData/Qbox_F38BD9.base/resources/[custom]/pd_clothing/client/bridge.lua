@@ -34,11 +34,20 @@ function Clothing.menuClose(how)
     TriggerEvent('pd_clothing:cs:close', how)
 end
 
+--- A server callback that always comes back: false and why when it fails (ox_lib throws on a lost answer), so the
+--- menu is never left waiting for good.
+local function ask(name, ...)
+    local r = table.pack(pcall(lib.callback.await, name, false, ...))
+    if r[1] then return table.unpack(r, 2, r.n) end
+    print(('^3[pd_clothing] %s: %s^7'):format(name, tostring(r[2])))
+    return false, 'That did not work. Try again.'
+end
+
 AddEventHandler('pd_clothing:lua:buy', function(request, key, price, name)
     local version = Clothing.sessionVersion()
     if not version then return end
     CreateThread(function()
-        local ok, result = lib.callback.await('pd_clothing:buy', false, key, price, version)
+        local ok, result = ask('pd_clothing:buy', key, price, version)
         if ok then
             notify(('Bought %s for $%d (%s).'):format(name or 'it', price, result.account), 'success')
             TriggerEvent('pd_clothing:cs:buyResult', request, true, result.cash, result.bank)

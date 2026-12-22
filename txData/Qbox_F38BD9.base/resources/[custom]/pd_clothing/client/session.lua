@@ -83,11 +83,13 @@ function Clothing.enter(shop)
         shop = shop, spot = shop.spots[data.spot], ped = ped, data = data,
         returnTo = vec4(here.x, here.y, here.z, GetEntityHeading(ped)),
     }
+    local s = session
     fadeOut()
+    if session ~= s then return end -- ended while fading (death, logout)
     setFrozen(ped, true)
     ClearPedTasksImmediately(ped)
-    placePed(ped, session.spot)
-    local s = session
+    placePed(ped, s.spot)
+    if session ~= s then return end
     local opened, why = Clothing.menuOpen(s)
     if session ~= s then -- ended while the menu was opening (death, logout)
         if opened then Clothing.menuClose('abort') end
@@ -116,11 +118,13 @@ function Clothing.enterWardrobe(spot)
         shop = { tier = 0, brand = 'Wardrobe', banner = '' }, mode = 'wardrobe', spot = spot, ped = ped, data = data,
         returnTo = vec4(here.x, here.y, here.z, GetEntityHeading(ped)),
     }
+    local s = session
     fadeOut()
+    if session ~= s then return end
     setFrozen(ped, true)
     ClearPedTasksImmediately(ped)
     placePed(ped, spot)
-    local s = session
+    if session ~= s then return end
     local opened, why = Clothing.menuOpen(s)
     if session ~= s then
         if opened then Clothing.menuClose('abort') end
@@ -199,6 +203,23 @@ CreateThread(function()
                 end
             end
             Wait(0)
+        end
+    end
+end)
+
+local function serving(s)
+    return s.mode == 'wardrobe' or exports.pd_robbery:servingAt(s.shop.circle, 15.0)
+end
+
+-- The assistant stopped serving (somebody robs the shop): the visit ends, and only then the player is told, or the
+-- message goes to the menu that is closing.
+CreateThread(function()
+    while true do
+        Wait(500)
+        local s = session
+        if s and s.menu and GetResourceState('pd_robbery') == 'started' and not serving(s) and session == s then
+            finish('abort')
+            notify('There is nobody to serve you.', 'error')
         end
     end
 end)

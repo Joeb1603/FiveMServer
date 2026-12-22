@@ -94,11 +94,13 @@ lib.callback.register('pd_barber:buy', function(src, menu, option, tint1, tint2,
     if not row or sexOf(src) ~= session.sex then return false, 'That is not done here.' end
     if row.price ~= expectedPrice then return false, 'That price is out of date.' end
 
-    -- The colours must be ones their bar offers in this menu; the opacity one their bar can reach.
-    local palette = Barber.inPalette[session.sex] and Barber.inPalette[session.sex][menu] or {}
-    if row.colour > 0 and not palette[tint1] then return false, 'That colour is not available.' end
-    if row.colour == 2 and not palette[tint2] then return false, 'That colour is not available.' end
+    -- The colours must be the game's own (0-63; not only the ones their bar offers: the creator offers all 64, and a
+    -- cut keeps the colour the customer came in with); the opacity one their bar can reach.
+    local function colour(tint) return math.type(tint) == 'integer' and tint >= 0 and tint <= 63 end
+    if row.colour > 0 and not colour(tint1) then return false, 'That colour is not available.' end
+    if row.colour == 2 and not colour(tint2) then return false, 'That colour is not available.' end
     if row.opacity and not Barber.validOpacity(opacity) then return false, 'That is not done here.' end
+    if not keeperServes(Barber.shops[session.shop]) then return false, 'There is nobody to serve you.' end
 
     local now = GetGameTimer()
     if lastBuy[src] and now - lastBuy[src] < BUY_COOLDOWN_MS then return false, 'Slow down.' end

@@ -89,10 +89,11 @@ CreateThread(function()
         if up then
             if not shown then
                 sync()
-                SetMultiplayerWalletCash()
-                SetMultiplayerBankCash()
                 shown = true
             end
+            -- every frame: a shop closing takes the display away (src/Shared/ShopCash.cs)
+            SetMultiplayerWalletCash()
+            SetMultiplayerBankCash()
             ShowHudComponentThisFrame(3)   -- HUD_CASH
             ShowHudComponentThisFrame(4)   -- HUD_MP_CASH
             ThefeedHideThisFrame()         -- HIDE_HUD_COMPONENT_THIS_FRAME(NEW_HUD_FEED)

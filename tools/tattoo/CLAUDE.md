@@ -26,6 +26,8 @@ The plan is `tools/tattoo/PLAN.md` (its "Status" section says what was built and
   - Their artist spot is at floor height in one interior and at standing height in the other (`v_tattoo2`): the build puts it on the floor.
   - The interpreter's enum reader now evaluates entries and constants given as arithmetic on other constants (`TATTOO_MP_FM_MTD_36 +1`, `((MAX_NUMBER_OF_TATTOOS/32) + 1)`: `rscript.const_value`, `Script.resolve_consts`). Before, such an entry took the running count, so everything after it was one off. Every other tool's enum values were compared before and after: only tattoo names changed.
 
+- **From the code review of 2026-12-22:** a visit ends when the clerk stops serving (robbed, run off, dead), on the client and for every purchase on the server. A purchase with no answer for 20 s lets the player leave; it stays blocked for buying until the answer comes. The previews are dressed from our own thread, not inside the C# event (the barber's crash).
+
 ## Known issues
 
 - **pd_tattoo, not verified live:** anything with a second player: what others see of a browsing player (they should see them standing dressed in the box; the clone is local), the tattoos on another player's ped (decorations sync with the appearance), "the artist is busy with someone else", control of the shared artist moving mid-hold-up. Dragging the camera with the mouse (synthetic mouse moves don't reach the game's cursor); the pad's right stick turns it (`tools/fivem/pad.py`). A hold-up in Paleto, Vespucci, El Burro and Chumash (same two layouts as the two tried, placed by Rockstar's alignment).

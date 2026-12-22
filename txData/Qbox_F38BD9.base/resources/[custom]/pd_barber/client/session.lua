@@ -278,6 +278,15 @@ function Barber.cut(menu, row, tint1, tint2, opacity)
     return ok
 end
 
+--- A purchase whose answer came after the visit had ended (it was lost for a while, or a hold-up): it is paid for,
+--- so it goes on the player and is saved.
+function Barber.late(s, row, tint1, tint2, opacity)
+    local ped = cache.ped
+    Barber.apply(ped, row, tint1, tint2, opacity, Barber.readLook(ped))
+    if row.kind == 'hair' then Barber.redecorate(ped) end
+    saveLook({ ped = ped, data = s.data })
+end
+
 -- ---- every frame --------------------------------------------------------------------------------------
 
 -- Peds standing by the chair (players and passers-by), rescanned twice a second. The barber stays.
@@ -329,8 +338,8 @@ CreateThread(function()
                 if now >= nextServe then
                     nextServe = now + SERVE_CHECK_MS
                     if not keeperServing(s) then
-                        Barber.notify('There is nobody to serve you.', 'error')
                         finish('abort')
+                        Barber.notify('There is nobody to serve you.', 'error')   -- after: the menu it would go to is closing
                     end
                 end
             end
