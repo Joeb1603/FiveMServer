@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using CitizenFX.Core;
@@ -104,7 +105,8 @@ namespace CarModShop
                 case "cs":
                     if (!GetIsVehicleSecondaryColourCustom(veh)) return new int[0];
                     GetVehicleCustomSecondaryColour(veh, ref a, ref b, ref c); return new[] { a, b, c };
-                case "tint": return new[] { GetVehicleWindowTint(veh) };
+                // -1: never tinted. Theirs reads that as "None" (0) before it compares.
+                case "tint": return new[] { Math.Max(0, GetVehicleWindowTint(veh)) };
                 case "nc":
                 case "nd": GetVehicleNeonLightsColour(veh, ref a, ref b, ref c); return new[] { a, b, c };
                 case "sm": GetVehicleTyreSmokeColor(veh, ref a, ref b, ref c); return new[] { a, b, c };
@@ -226,6 +228,7 @@ namespace CarModShop
                     if (v[0] < 0) RemoveVehicleMod(veh, n); else SetVehicleMod(veh, n, v[0], variation);
                     return;
                 case 'v':
+                    if (GetVehicleMod(veh, n) < 0) return;            // no rim of this kind on: nothing to vary
                     if (!effect.ContainsKey("m" + n) && GetVehicleModVariation(veh, n) != (v[0] == 1))
                         SetVehicleMod(veh, n, GetVehicleMod(veh, n), v[0] == 1);
                     return;
@@ -245,6 +248,29 @@ namespace CarModShop
                 // A paint row: its colour index says it (a car painted the ordinary way has no paint-list place).
                 if (pair.Key == "p1" && effect.ContainsKey("c0")) continue;
                 if (pair.Key == "p2" && effect.ContainsKey("c1")) continue;
+                // Custom tyres are the rims' variation: a slot with no custom rim on it (a car has no rear one) has none.
+                if (pair.Key == "v23" || pair.Key == "v24")
+                {
+                    string rim = "m" + pair.Key.Substring(1);
+                    int[] fitted;
+                    if (!effect.ContainsKey(rim))
+                    {
+                        if (bought == null || !bought.TryGetValue(rim, out fitted)) fitted = Read(veh, rim);
+                        if (fitted.Length > 0 && fitted[0] < 0) continue;
+                    }
+                }
+                // Their GET_TYRE_SMOKE_COLOUR_ENUM: a car without coloured smoke has white.
+                if (pair.Key == "t20" || pair.Key == "sm")
+                {
+                    int[] on;
+                    if (bought == null || !bought.TryGetValue("t20", out on)) on = Read(veh, "t20");
+                    if (on.Length > 0 && on[0] == 0)
+                    {
+                        int[] smoke;
+                        if (effect.TryGetValue("sm", out smoke) && smoke.All(c => c == 255)) continue;
+                        return false;
+                    }
+                }
                 int[] now;
                 // While a preview is on the car, what was there before it is what is bought.
                 if (bought == null || !bought.TryGetValue(pair.Key, out now)) now = Read(veh, pair.Key);

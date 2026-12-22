@@ -165,7 +165,19 @@ end
 --- Is page `pid` reachable from the car's menu at this kind of shop? (The server only accepts rows a car's
 --- own menu has there.)
 local reachable = {}
-local wheelColour
+local wheelColour, tyreDesign
+
+--- Their Tire Design list (custom tyres), one page shared by every car, as the wheel colours are.
+local function tyreDesignPages()
+    if not tyreDesign then
+        tyreDesign = {}
+        for id, page in pairs(Carmod.pages) do
+            if page.menu == 'CMM_WHEEL_ACCS' and page.control == 1 then tyreDesign[id] = true end
+        end
+    end
+    return tyreDesign
+end
+
 function Carmod.wheelColourPages()
     if not wheelColour then
         wheelColour = {}
@@ -197,6 +209,9 @@ function Carmod.reaches(model, pid, kind)
                         -- its stock wheels, so the row opens nothing in our data): the menu then opens the
                         -- shared wheel colour page (Carmod.wheelColourPages).
                         for wid in pairs(Carmod.wheelColourPages()) do stack[#stack + 1] = wid end
+                    end
+                    if row.label == 'CMOD_MOD_TYR1' then      -- their Tire Design: the same
+                        for tid in pairs(tyreDesignPages()) do stack[#stack + 1] = tid end
                     end
                 end
             end

@@ -106,6 +106,55 @@ def pose_text(pose: dict) -> str:
     return " ".join(parts) or "-"
 
 
+# What only some pages may change. The crawl measures a row against the car as it drove in, so what their code
+# had done to that one car on the way (an arena car's armour, a Formula's extra 9, the Slamtruck's wheels) came
+# out on every row that car was the first to walk. {effect key: {slot or None: menus whose rows really set it}}
+ONLY_ON = {
+    "mods": {"16": {"CMM_ARMOUR"}, "24": {"CMM_WHEELS"}},
+    "wheelType": {None: {"CMM_WHEELS"}},
+    "dashboard": {None: {"CMM_LIGHT_COLOUR", "CMM_TRIM"}},
+    "extras": {None: {"CMM_ROOF"}, "9": set()},
+}
+# Their neon colour page also lights the dashboard of the cars whose gauges glow in the neon's colour (the
+# future-shock Deathbike): that is real, and different on every row.
+GLOW = ("CMM_LIGHTS_NEON", 2)
+
+
+def strip_stray(page: dict) -> None:
+    """Takes off a page's rows what they don't set themselves (ONLY_ON)."""
+    menu = page["menu"]
+    for row in page["rows"].values():
+        effect = row.get("effect") or {}
+        for key, slots in ONLY_ON.items():
+            if key not in effect:
+                continue
+            if None in slots:
+                glow = key == "dashboard" and (menu, page["control"]) == GLOW
+                if menu not in slots[None] and not glow:
+                    del effect[key]
+                    continue
+            for slot, menus in slots.items():
+                if slot is not None and menu not in menus:
+                    effect[key].pop(slot, None)
+            if isinstance(effect[key], dict) and not effect[key]:
+                del effect[key]
+
+
+# The tyre pages (CMM_WHEEL_ACCS) only change the car once a row is bought, and theirs never previews them, so
+# the crawl has nothing for them. What their purchase does, by the row's label (carrules.py has the colours).
+def tyre_effect(label: str):
+    """The effect of a tyre row (tyre design, bulletproof tyres, smoke), or None for a row that isn't one."""
+    if label in rules.TYRE_SMOKE:
+        return {"toggles": {"20": True}, "smoke": list(rules.TYRE_SMOKE[label])}
+    if label in rules.TYRES_BURST:
+        return {"burst": rules.TYRES_BURST[label]}
+    if label in rules.TYRE_DESIGN:
+        return {"var": {"23": rules.TYRE_DESIGN[label], "24": rules.TYRE_DESIGN[label]}}
+    if label in rules.HEADLIGHTS:
+        return {"toggles": {"22": rules.HEADLIGHTS[label]}}
+    return None
+
+
 def sp_priced() -> set:
     """The menus story mode prices (crawl.SP_PRICED: the CASEs of their GET_SP_CARMOD_MENU_OPTION_COST)."""
     import crawl
@@ -146,6 +195,11 @@ def menu_rows_for(menus: dict, labels: set, missing: Counter, online_fill: bool)
         # layout row sets all four. Their layout rows also set the colour, but only to keep it: the car's
         # own colour when it is one of the shop's, else their first (white). That is `nd`, applied by the
         # menu and the server only when the car's colour isn't a shop colour.
+        strip_stray(page)
+        for row in page["rows"].values():
+            tyre = tyre_effect(row["label"])
+            if tyre is not None:
+                row["effect"] = tyre
         touched = set()
         for row in page["rows"].values():
             for key, value in (row.get("effect") or {}).items():
@@ -156,6 +210,8 @@ def menu_rows_for(menus: dict, labels: set, missing: Counter, online_fill: bool)
         page["order"] = sorted(page["order"])
         for index in page["order"]:
             row = page["rows"][str(index)]
+            if row["label"] in rules.LEFT_OUT_ROWS:
+                continue
             effect = row.setdefault("effect", {})
             if not row.get("opens") and not row.get("locked") and not row.get("upgrade"):
                 for key, slot in touched:
@@ -182,10 +238,13 @@ def menu_rows_for(menus: dict, labels: set, missing: Counter, online_fill: bool)
             if opens != "-" and opens not in pages:
                 missing[opens] += 1
                 opens = "-"
+            # A row that changes nothing here can't be bought (Benny's explosives, a lone "stock" row): locked.
+            # Wheel Color and Tire Design open a shared page once custom wheels are on (the menu and server do it).
+            locked = bool(row.get("locked")) or (text == "-" and opens == "-" and row["label"] not in rules.OPENS_WITH_RIMS)
             rcam = row.get("camera") or {}
             rows.append(["row", pid, index, field(row["label"]), field(row["right"]),
                          ",".join(num(x) if isinstance(x, (int, float)) else str(x) for x in row.get("ints", [])) or "-",
-                         price, opens, num(bool(row.get("locked"))), num(rcam.get("angle", 0.0)), num(rcam.get("z", 0.0)),
+                         price, opens, num(locked), num(rcam.get("angle", 0.0)), num(rcam.get("z", 0.0)),
                          text, rcam.get("cam") or "-", pose_text(row.get("pose")) if "pose" in row else "="])
             labels.update([row["label"], row["right"]])
     return rows, reach, filled

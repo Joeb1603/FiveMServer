@@ -4,6 +4,17 @@
 
 local openWait -- promise while the menu is opening
 
+--- A server callback that always comes back: false and why when it fails (ox_lib throws on a lost answer), so the
+--- menu is never left waiting.
+function Carmod.ask(name, ...)
+    local r = table.pack(pcall(lib.callback.await, name, false, ...))
+    if not r[1] then
+        print(('^3[pd_carmod] %s: %s^7'):format(name, tostring(r[2])))
+        return false, "The shop didn't answer. Try again."
+    end
+    return table.unpack(r, 2, r.n)
+end
+
 AddEventHandler('pd_carmod:lua:opened', function(ok, reason)
     if openWait then openWait:resolve({ ok = ok, reason = reason }) end
 end)
@@ -33,7 +44,7 @@ AddEventHandler('pd_carmod:lua:buy', function(request, page, index, price, pearl
     CreateThread(function()
         local s = Carmod.session()
         if not s then return end
-        local ok, data = lib.callback.await('pd_carmod:buy', false, page, index, price, s.data.version, math.tointeger(pearl) or -1)
+        local ok, data = Carmod.ask('pd_carmod:buy', page, index, price, s.data.version, math.tointeger(pearl) or -1)
         if ok then
             s.bought = true
             -- (A "Done. It will be on the car next time you take it out." note used to follow every purchase on
@@ -50,7 +61,7 @@ AddEventHandler('pd_carmod:lua:plate', function(request, action)
     CreateThread(function()
         local s = Carmod.session()
         if not s then return end
-        local ok, data = lib.callback.await('pd_carmod:plate', false, action)
+        local ok, data = Carmod.ask('pd_carmod:plate', action)
         if ok then
             s.bought = true
             -- The server set it too; ours shows it at once (the menu reads the plate back).
@@ -116,7 +127,7 @@ AddEventHandler('pd_carmod:lua:upgrade', function(request, page, index, price)
         local old = s.veh
         s.swapping = true
         SetEntityCollision(old, false, false)
-        local ok, data = lib.callback.await('pd_carmod:upgrade', false, page, index, price, s.data.version, reported)
+        local ok, data = Carmod.ask('pd_carmod:upgrade', page, index, price, s.data.version, reported)
         if not ok then
             s.swapping = nil
             SetEntityCollision(old, true, true)

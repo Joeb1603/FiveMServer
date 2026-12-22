@@ -49,6 +49,9 @@ namespace CarModShop
         private int pending;                                     // purchase request in flight (0: none)
         private int nextRequest = 1;
         private Row pendingRow;
+        private int pendingSince, pendingTimeout;
+        private readonly Dictionary<int, Row> late = new Dictionary<int, Row>();   // given up on, may still be bought
+        private const int AnswerTimeout = 20000;                 // a request with no answer by then is given up
         private string notice = "";
 
         private static int Int(dynamic v) => Convert.ToInt32(v, CultureInfo.InvariantCulture);
@@ -102,11 +105,12 @@ namespace CarModShop
 
                 SetVehicleModKit(veh, 0);
                 pool = new MenuPool();
-                shown.Clear(); repairRow = null; repairHidden.Clear(); repairHiddenAt.Clear();
+                shown.Clear(); repairRow = null; repairHidden.Clear();
                 plateRow = null; platePreviewText = null;
                 backup = null;
                 previewing = null;
                 pending = 0;
+                late.Clear();
                 lastShown = null;
                 lastSelection = -1;
                 Push(root, null);
@@ -124,6 +128,37 @@ namespace CarModShop
             }
         }
 
+        // ---- requests to the server ------------------------------------------------------------------
+
+        private void StartPending(Row row, int timeout = AnswerTimeout)
+        {
+            pendingTimeout = timeout;
+            pending = nextRequest++;
+            pendingRow = row;
+            pendingSince = GetGameTimer();
+        }
+
+        /// <summary>Is this the answer the menu waits for (then it no longer waits), or one it had given up on?
+        /// The server did what it was asked either way, so a late one counts too.</summary>
+        private bool Answered(dynamic requestArg)
+        {
+            if (late.Remove(Int(requestArg))) return open;
+            if (!open || pending == 0 || Int(requestArg) != pending) return false;
+            pending = 0;
+            return true;
+        }
+
+        /// <summary>No answer came (it was lost on the way): the player can look on, or leave. Nothing more is sold until it does come, or the
+        /// request fails for good (ox_lib gives up after 5 minutes: Carmod.ask answers no).</summary>
+        private void GiveUpWaiting()
+        {
+            if (pending == 0 || GetGameTimer() - pendingSince < pendingTimeout) return;
+            late[pending] = pendingRow;            // null for the services, the plate and the repair
+            pending = 0;
+            pendingRow = null;
+            Notify("The shop is taking its time. You can wait, or leave.");
+        }
+
         private void Opened(bool ok, string reason) => TriggerEvent("pd_carmod:lua:opened", ok, reason);
 
         private void Close(bool byPlayer)
@@ -131,13 +166,14 @@ namespace CarModShop
             PdShared.MenuNotice.Restore();
             PdShared.ShopCash.Stop();
             if (!open) { camera.Stop(); return; }
+            DropSellQuestion();
             open = false;
             Tick -= OnTick;
             Unpreview();
             pose.Clear(veh);
             if (pool != null) pool.CloseAllMenus();
             camera.Stop();
-            shown.Clear(); repairRow = null; repairHidden.Clear(); repairHiddenAt.Clear();
+            shown.Clear(); repairRow = null; repairHidden.Clear();
             pending = 0;
             if (byPlayer) TriggerEvent("pd_carmod:lua:closed");
         }
@@ -189,9 +225,9 @@ namespace CarModShop
                 if (RefreshRepair(row, item)) continue;
                 if (RefreshService(row, item)) continue;
                 if (RefreshPlate(row, item)) continue;
-                if (IsWheelColourRow(row))
+                if (OpensWithRims(row))
                 {
-                    // Their Wheel Color is only available with custom wheels on (CMM_WHEELS_MAIN's builder).
+                    // Their Wheel Color and Tire Design are only available with custom wheels on (CMM_WHEELS_MAIN's builder).
                     bool ok = HasCustomWheels();
                     item.Enabled = ok;
                     item.Description = ok ? "" : "Fit custom wheels first.";
@@ -228,26 +264,39 @@ namespace CarModShop
             return RowText(row).IndexOf("side", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        // The crawl walked every car on its stock wheels, where their Wheel Color opens nothing; with custom
-        // wheels theirs opens the wheel colour list, which is one page shared by every car.
-        private static bool IsWheelColourRow(Row row) => row.Opens == null && row.Label == "CMOD_MOD_WCL";
+        // The crawl walked every car on its stock wheels, where their Wheel Color and Tire Design open nothing; with
+        // custom wheels theirs open the wheel colour list and the tyre list, one page each, shared by every car.
+        // (A few cars' own rows do open a tyre list: on stock wheels theirs is greyed out for them too.)
+        private static bool OpensWithRims(Row row) =>
+            row.Label == "CMOD_MOD_TYR1" || (row.Opens == null && row.Label == "CMOD_MOD_WCL");
 
         private bool HasCustomWheels() =>
             GetVehicleMod(veh, 23) != -1 || GetVehicleMod(veh, 24) != -1;        // MOD_WHEELS, MOD_REAR_WHEELS
 
-        private static string WheelColourPage() =>
-            Catalog.Pages.Where(p => p.Value.Menu == "CMM_WHEEL_COL").Select(p => p.Key).OrderBy(k => k).FirstOrDefault();
+        private static string RimsPage(Row row) =>
+            Catalog.Pages.Where(p => row.Label == "CMOD_MOD_WCL" ? p.Value.Menu == "CMM_WHEEL_COL"
+                    : p.Value.Menu == "CMM_WHEEL_ACCS" && p.Value.Control == 1)
+                .Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
 
         private void Select(Shown entry, int index)
         {
             if (index < 0 || index >= entry.Rows.Count || pending != 0) return;
             var row = entry.Rows[index];
+            bool buys = row == repairRow || row == plateRow || IsService(row)
+                || (!row.Locked && row.Opens == null && !OpensWithRims(row));
+            if (buys && late.Count > 0)
+            {
+                // Asked again now, the first purchase could still go through and be paid for twice.
+                Notify("Your last purchase is still going through.");
+                PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+                return;
+            }
             if (row == repairRow) { SelectRepair(); return; }
             if (IsService(row)) { SelectService(entry, index, row); return; }
             if (row == plateRow) { SelectPlate(); return; }
             if (row.Locked) { Notify("That isn't available."); return; }
             string opens = row.Opens;
-            if (IsWheelColourRow(row))
+            if (OpensWithRims(row))
             {
                 if (!HasCustomWheels())
                 {
@@ -255,7 +304,7 @@ namespace CarModShop
                     PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
                     return;
                 }
-                opens = WheelColourPage();
+                opens = RimsPage(row);
                 if (opens == null) return;
             }
             if (opens != null)
@@ -280,8 +329,7 @@ namespace CarModShop
             if (CarState.Has(veh, row.Effect, backup)) { Notify("You already have this."); return; }
             int total = cash + bank;
             if (row.Price > total) { Notify("You can't afford that."); PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true); return; }
-            pending = nextRequest++;
-            pendingRow = row;
+            StartPending(row);
             // The pearlescent the paint brought with it (see the server's withPearl): read off the preview.
             int pearl = -1;
             if (previewing == row && row.Effect.ContainsKey("p1")) pearl = CarState.Read(veh, "x0")[0];
@@ -311,8 +359,7 @@ namespace CarModShop
             }
             confirming = null;
             item.Description = "";
-            pending = nextRequest++;
-            pendingRow = row;
+            StartPending(row, 60000);                              // the new car is made and dressed first
             TriggerEvent("pd_carmod:lua:upgrade", pending, row.Page, row.Index, row.Price);
         }
 
@@ -320,7 +367,8 @@ namespace CarModShop
         /// page (theirs goes back to CMM_MOD with the new car).</summary>
         private void OnSwitch(dynamic requestArg, dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic cashArg, dynamic bankArg)
         {
-            if (!open || Int(requestArg) != pending) return;
+            // Also when the menu had stopped waiting for it: the player sits in the new car by now, the old one goes.
+            if (!Answered(requestArg)) return;
             pending = 0;
             pendingRow = null;
             cash = Int(cashArg);
@@ -333,7 +381,7 @@ namespace CarModShop
             Page root;
             if (veh == 0 || rootId == null || !Catalog.Pages.TryGetValue(rootId, out root)) { Close(true); return; }
             pool.CloseAllMenus();
-            shown.Clear(); repairRow = null; repairHidden.Clear(); repairHiddenAt.Clear();
+            shown.Clear(); repairRow = null; repairHidden.Clear();
             pool = new MenuPool();
             backup = null;
             previewing = null;
@@ -347,16 +395,34 @@ namespace CarModShop
 
         private void OnResult(dynamic requestArg, dynamic okArg, dynamic messageArg, dynamic cashArg, dynamic bankArg)
         {
-            if (!open || Int(requestArg) != pending) return;
-            pending = 0;
             bool ok = (bool)okArg;
+            Row row;
+            int request = Int(requestArg);
+            if (late.TryGetValue(request, out row))
+            {
+                // The answer to a purchase the menu had stopped waiting for: it was charged and recorded, so the
+                // part goes on the car (also when the player has left the menu since).
+                late.Remove(request);
+                if (!ok || row == null) return;
+                if (!open)
+                {
+                    if (DoesEntityExist(veh)) CarState.Apply(veh, row.Effect);
+                    return;
+                }
+            }
+            else
+            {
+                if (!Answered(requestArg)) return;
+                row = pendingRow;
+                pendingRow = null;
+            }
             if (cashArg != null) cash = Int(cashArg);
             if (bankArg != null) bank = Int(bankArg);
-            var row = pendingRow;
-            pendingRow = null;
             if (ok && row != null)
             {
                 if (previewing != row) { Unpreview(); CarState.Apply(veh, row.Effect); }
+                if (row.Effect.ContainsKey("bp"))      // theirs puts new tyres on (SET_VEHICLE_TYRE_FIXED on each)
+                    for (int wheel = 0; wheel < 8; wheel++) SetVehicleTyreFixed(veh, wheel);
                 backup = null;              // what is on the car now is bought: nothing to put back
                 previewing = null;
                 PlaySoundFrontend(-1, "PURCHASE", "HUD_LIQUOR_STORE_SOUNDSET", true);
@@ -542,6 +608,7 @@ namespace CarModShop
             float dt = GetFrameTime();
             pool.ProcessMenus();
             PdShared.MenuNotice.Tick();
+            GiveUpWaiting();
             var current = Visible();
             if (current == null)
             {
@@ -564,6 +631,7 @@ namespace CarModShop
                     if (at >= 0) { current.Menu.MenuItems[at].Description = ""; current.Menu.UpdateDescription(); }
                     confirming = null;
                 }
+                if (row == null || row != svcSellRow) DropSellQuestion();
                 Preview(row);
                 PreviewPlate(row);
                 var p = current.Page;

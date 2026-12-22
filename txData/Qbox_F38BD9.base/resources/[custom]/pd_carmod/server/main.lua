@@ -55,6 +55,56 @@ local function refund(src, paid, kind)
     end
 end
 
+--- Runs a paid piece of work with `busy` set. `work(bill)` notes what it took in `bill.paid` (and clears it once the
+--- work is saved): should it fail with an error, `busy` still goes and that money comes back.
+local function guarded(src, kind, work)
+    busy[src] = true
+    local bill = {}
+    local r = table.pack(pcall(work, bill))
+    busy[src] = nil
+    if r[1] then return table.unpack(r, 2, r.n) end
+    print(('^1[pd_carmod] error while working on %s\'s car: %s^7'):format(src, tostring(r[2])))
+    refund(src, bill.paid, kind)
+    return false, bill.paid and 'Something went wrong. You were not charged.' or 'Something went wrong.'
+end
+
+local function same(a, b)
+    if type(a) ~= 'table' or type(b) ~= 'table' then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
+--- Writes what changed between two versions of a saved car's properties, field by field, so whatever another
+--- resource saved in the meantime (pd_property: its damage) stays. True when a record was there to change.
+local function saveProps(vehicleId, before, after)
+    local set, args, gone = {}, {}, {}
+    for key, value in pairs(after) do
+        if type(key) == 'string' and key:match('^%w+$') and not same(before[key], value) then
+            set[#set + 1] = ("'$.%s', JSON_EXTRACT(?, '$')"):format(key)
+            args[#args + 1] = json.encode(value)
+        end
+    end
+    for key in pairs(before) do
+        if after[key] == nil and type(key) == 'string' and key:match('^%w+$') then gone[#gone + 1] = ("'$.%s'"):format(key) end
+    end
+    if #set == 0 and #gone == 0 then return true end
+    local doc = "COALESCE(NULLIF(mods, ''), '{}')"
+    if #set > 0 then doc = ('JSON_SET(%s, %s)'):format(doc, table.concat(set, ', ')) end
+    if #gone > 0 then doc = ('JSON_REMOVE(%s, %s)'):format(doc, table.concat(gone, ', ')) end
+    args[#args + 1] = vehicleId
+    local changed = MySQL.update.await(('UPDATE player_vehicles SET mods = %s WHERE id = ?'):format(doc), args)
+    return changed ~= nil
+end
+
+--- A copy of a properties table, deep enough to compare with after a change.
+local function copy(value)
+    if type(value) ~= 'table' then return value end
+    local out = {}
+    for k, v in pairs(value) do out[k] = copy(v) end
+    return out
+end
+
 --- Is the point inside the shop's entry box (their angled area, padded for lag)?
 local function nearEntry(shop, pos)
     local a, b = shop.entry.a, shop.entry.b
@@ -108,6 +158,8 @@ end
 
 -- ---- callbacks -------------------------------------------------------------------------------------
 
+local claiming = {}    -- shop id -> source: let in, but its car is still being looked up
+
 lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
     local shop = type(shopId) == 'number' and Carmod.shops[shopId]
     if not shop then return false, 'unknown shop' end
@@ -126,7 +178,7 @@ lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
     end
     local player = exports.qbx_core:GetPlayer(src)
     if player.PlayerData.metadata.ishandcuffed then return false, 'You cannot do that right now.' end
-    if inShop[shopId] and inShop[shopId] ~= src and sessions[inShop[shopId]] then
+    if claiming[shopId] or (inShop[shopId] and inShop[shopId] ~= src and sessions[inShop[shopId]]) then
         return false, 'Someone is already being served here. Come back in a moment.'
     end
 
@@ -140,7 +192,15 @@ lib.callback.register('pd_carmod:enter', function(src, shopId, netId)
     -- A written-off personal vehicle put right again by a client is nobody's car (pd_property's services.lua).
     local okW, wreck = pcall(function() return exports.pd_property:writtenOff(vehicle) end)
     if okW and wreck then return false, "We don't work on these." end
-    local record, vehicleId, mine = ownedRecord(vehicle, citizenid)
+    -- The lookup waits on the database: the shop is taken until it is done.
+    claiming[shopId] = src
+    local found, record, vehicleId, mine = pcall(ownedRecord, vehicle, citizenid)
+    claiming[shopId] = nil
+    if not found then
+        print(('^1[pd_carmod] could not look up the car of %s: %s^7'):format(citizenid, tostring(record)))
+        return false, 'The garage is closed.'
+    end
+    if sessions[src] or GetPlayerPed(src) == 0 or not DoesEntityExist(vehicle) then return false, 'Drive in to have your car looked at.' end
     if record and not mine then return false, "That's not your car. The owner has to bring it in.", 'VEH_MODEL_FAIL_PERSONAL' end
 
     -- plate: the registration as the car drove in (the menu's Remove Plate preview blanks it on the car).
@@ -175,43 +235,43 @@ lib.callback.register('pd_carmod:buy', function(src, page, index, expectedPrice,
     if not row or row.opens or row.locked or row.upgrade then return false, 'That is not sold here.' end
     if row.price ~= expectedPrice then return false, 'The price changed.' end
 
+    if row.effect == nil or row.effect == '-' then return false, "That isn't available." end   -- (nothing to fit)
+
     local now = GetGameTimer()
     if busy[src] or (lastBuy[src] and now - lastBuy[src] < BUY_COOLDOWN_MS) then return false, 'Slow down.' end
-    lastBuy[src], busy[src] = now, true
-
-    local vehicle = NetworkGetEntityFromNetworkId(s.net)
-    local ped = GetPlayerPed(src)
-    if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= ped then
-        busy[src] = nil
-        return false, 'Your car is gone.'
-    end
-
-    local account, why = pay(src, row.price, s.kind)
-    if not account then
-        busy[src] = nil
-        return false, why
-    end
-
-    if s.vehicleId then
-        local record = exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
-        local props = record and record.props or {}
-        Carmod.applyToProps(props, withPearl(Carmod.parseEffect(row.effect), pearl))
-        -- A car saved off the street keeps a list of what was really bought for it (Carmod.trustStreetProps).
-        if type(props.pdBought) == 'table' then Carmod.applyToProps(props.pdBought, withPearl(Carmod.parseEffect(row.effect), pearl)) end
-        local ok = record and pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
-        if not ok then
-            refund(src, account, s.kind)
-            busy[src] = nil
-            return false, 'The garage could not record the work. You were not charged.'
+    lastBuy[src] = now
+    return guarded(src, s.kind, function(bill)
+        local vehicle = NetworkGetEntityFromNetworkId(s.net)
+        local ped = GetPlayerPed(src)
+        if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= ped then
+            return false, 'Your car is gone.'
         end
-    else
-        local parts = streetParts[vehicle] or {}
-        Carmod.applyToProps(parts, withPearl(Carmod.parseEffect(row.effect), pearl))
-        streetParts[vehicle] = parts
-    end
-    busy[src] = nil
-    local cash, bank = money(src)
-    return true, { account = account, cash = cash, bank = bank, saved = s.vehicleId ~= nil }
+
+        local paid, why = pay(src, row.price, s.kind)
+        if not paid then return false, why end
+        bill.paid = paid
+
+        if s.vehicleId then
+            local record = exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
+            local props = record and record.props or {}
+            local before = copy(props)
+            Carmod.applyToProps(props, withPearl(Carmod.parseEffect(row.effect), pearl))
+            -- A car saved off the street keeps a list of what was really bought for it (Carmod.trustStreetProps).
+            if type(props.pdBought) == 'table' then Carmod.applyToProps(props.pdBought, withPearl(Carmod.parseEffect(row.effect), pearl)) end
+            local ok, saved = pcall(saveProps, s.vehicleId, before, props)
+            if not record or not ok or not saved then
+                refund(src, paid, s.kind)
+                return false, 'The garage could not record the work. You were not charged.'
+            end
+        else
+            local parts = streetParts[vehicle] or {}
+            Carmod.applyToProps(parts, withPearl(Carmod.parseEffect(row.effect), pearl))
+            streetParts[vehicle] = parts
+        end
+        bill.paid = nil
+        local cash, bank = money(src)
+        return true, { account = paid, cash = cash, bank = bank, saved = s.vehicleId ~= nil }
+    end)
 end)
 
 -- ---- The plate (ours, Joe's ask 2026-11-28: not in Online) -------------------------------------------------
@@ -240,42 +300,41 @@ lib.callback.register('pd_carmod:plate', function(src, action)
     local off = st.pdNoPlate == true
     if action == 'remove' and off then return false, 'There is no plate on it.' end
     if action == 'refit' and not off then return false, 'It already has its plate.' end
-    lastBuy[src], busy[src] = now, true
+    lastBuy[src] = now
+    return guarded(src, s.kind, function(bill)
+        local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
+        if s.vehicleId and not record then return false, 'The garage could not record the work.' end
+        local registration = record and record.plate or st.pdPlate
+        if blank(registration) then registration = s.plate end
+        if action == 'refit' and blank(registration) then return false, 'There is no plate to refit.' end
 
-    local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
-    if s.vehicleId and not record then busy[src] = nil return false, 'The garage could not record the work.' end
-    local registration = record and record.plate or st.pdPlate
-    if blank(registration) then registration = s.plate end
-    if action == 'refit' and blank(registration) then busy[src] = nil return false, 'There is no plate to refit.' end
-
-    local paid = { cash = 0, bank = 0 }
-    if action == 'remove' then
-        local why
-        paid, why = pay(src, PLATE_REMOVE_PRICE, s.kind)
-        if not paid then busy[src] = nil return false, why end
-    end
-    if record then
-        local props = record.props or {}
-        props.pdNoPlate = action == 'remove' or nil
-        local ok = pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
-        if not ok then
-            refund(src, paid, s.kind)
-            busy[src] = nil
-            return false, 'The garage could not record the work. You were not charged.'
+        if action == 'remove' then
+            local paid, why = pay(src, PLATE_REMOVE_PRICE, s.kind)
+            if not paid then return false, why end
+            bill.paid = paid
         end
-    end
-    local plate = action == 'remove' and BLANK_PLATE or registration
-    if action == 'remove' then
-        st:set('pdPlate', registration, true)
-        st:set('pdNoPlate', true, true)
-    else
-        st:set('pdNoPlate', nil, true)
-        st:set('pdPlate', nil, true)
-    end
-    SetVehicleNumberPlateText(vehicle, plate)
-    busy[src] = nil
-    local cash, bank = money(src)
-    return true, { plate = plate, cash = cash, bank = bank }
+        if record then
+            local before = { pdNoPlate = record.props and record.props.pdNoPlate }
+            local ok, saved = pcall(saveProps, s.vehicleId, before, { pdNoPlate = action == 'remove' or nil })
+            if not ok or not saved then
+                refund(src, bill.paid, s.kind)
+                return false, 'The garage could not record the work. You were not charged.'
+            end
+        end
+        bill.paid = nil
+        if not DoesEntityExist(vehicle) then return false, 'Your car is gone.' end
+        local plate = action == 'remove' and BLANK_PLATE or registration
+        if action == 'remove' then
+            st:set('pdPlate', registration, true)
+            st:set('pdNoPlate', true, true)
+        else
+            st:set('pdNoPlate', nil, true)
+            st:set('pdPlate', nil, true)
+        end
+        SetVehicleNumberPlateText(vehicle, plate)
+        local cash, bank = money(src)
+        return true, { plate = plate, cash = cash, bank = bank }
+    end)
 end)
 
 -- A saved car whose plate was taken off comes out of a garage without it: the state goes on as the car gets
@@ -316,80 +375,77 @@ lib.callback.register('pd_carmod:upgrade', function(src, page, index, expectedPr
     if row.price ~= expectedPrice then return false, 'The price changed.' end
     if not (Carmod.upgrades[s.model] and Carmod.upgrades[s.model][row.upgrade]) then return false, 'That is not sold for this car.' end
     if busy[src] or upgrading[src] then return false, 'Slow down.' end
-    busy[src] = true
-
-    local vehicle = NetworkGetEntityFromNetworkId(s.net)
-    local ped = GetPlayerPed(src)
-    if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= ped then
-        busy[src] = nil
-        return false, 'Your car is gone.'
-    end
-
-    -- The old car's properties: the saved ones, else (a street car) the client's report, of which only the
-    -- fields their copy rules read are used, and its performance parts only as far as they were bought here.
-    local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
-    local old = record and record.props or Carmod.trustStreetProps(reported, streetParts[vehicle])
-    -- A car whose plate was taken off (the plate section below) keeps its registration and stays without it.
-    local noPlate = Entity(vehicle).state.pdNoPlate == true
-    old.plate = noPlate and Entity(vehicle).state.pdPlate or GetVehicleNumberPlateText(vehicle)
-    local props = Carmod.convertProps(old, s.model, row.upgrade)
-    if not props then
-        busy[src] = nil
-        return false, 'That is not sold for this car.'
-    end
-    if type(old.pdBought) == 'table' then props.pdBought = old.pdBought end
-    props.pdNoPlate = noPlate or nil
-
-    local account, why = pay(src, row.price, s.kind)
-    if not account then
-        busy[src] = nil
-        return false, why
-    end
-
-    -- Saved first: if that fails nothing has changed and the money goes back.
-    local vehicleId = s.vehicleId
-    local ok
-    if vehicleId then
-        ok = pcall(MySQL.update.await, 'UPDATE player_vehicles SET vehicle = ?, hash = ?, mods = ? WHERE id = ?',
-            { row.upgrade, joaat(row.upgrade), json.encode(props), vehicleId })
-    else
-        local created, err
-        ok, created, err = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
-            { model = row.upgrade, citizenid = s.citizenid, props = props })
-        if ok and not created and err and err.code == 'duplicate_plate' then
-            -- A street car with the plate of a saved car: it gets a plate of its own.
-            props.plate = nil
-            ok, created = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
-                { model = row.upgrade, citizenid = s.citizenid, props = props })
+    return guarded(src, s.kind, function(bill)
+        local vehicle = NetworkGetEntityFromNetworkId(s.net)
+        local ped = GetPlayerPed(src)
+        if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= ped then
+            return false, 'Your car is gone.'
         end
-        vehicleId = ok and created or nil
-        ok = vehicleId ~= nil
-    end
-    if not ok then
-        refund(src, account, s.kind)
-        busy[src] = nil
-        return false, 'The garage could not record the work. You were not charged.'
-    end
 
-    -- The new car where the old one stands.
-    local at, heading = GetEntityCoords(vehicle), GetEntityHeading(vehicle)
-    local new = CreateVehicleServerSetter(joaat(row.upgrade), 'automobile', at.x, at.y, at.z, heading)
-    local deadline = GetGameTimer() + 3000
-    while not DoesEntityExist(new) and GetGameTimer() < deadline do Wait(0) end
-    if not DoesEntityExist(new) then
-        busy[src] = nil
-        print(('^1[pd_carmod] upgrade for %s: the %s could not be created (saved as vehicle %s)^7'):format(s.citizenid, row.upgrade, vehicleId))
-        return false, 'Something went wrong. Your car is saved as upgraded: take it out of a garage.'
-    end
-    SetVehicleNumberPlateText(new, props.plate)
-    Entity(new).state:set('vehicleid', vehicleId, true)
-    local newNet = NetworkGetNetworkIdFromEntity(new)
-    upgrading[src] = { old = s.net, new = newNet }
-    s.model, s.vehicleId = row.upgrade, vehicleId
-    busy[src] = nil
-    local cash, bank = money(src)
-    return true, { net = newNet, model = row.upgrade, root = Carmod.carsOf.bennys[row.upgrade] and Carmod.carsOf.bennys[row.upgrade].root,
-        props = props, account = account, cash = cash, bank = bank, saved = true }
+        -- The old car's properties: the saved ones, else (a street car) the client's report, of which only the
+        -- fields their copy rules read are used, and its performance parts only as far as they were bought here.
+        local record = s.vehicleId and exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
+        local old = record and record.props or Carmod.trustStreetProps(reported, streetParts[vehicle])
+        -- A car whose plate was taken off (the plate section below) keeps its registration and stays without it.
+        local noPlate = Entity(vehicle).state.pdNoPlate == true
+        old.plate = noPlate and Entity(vehicle).state.pdPlate or GetVehicleNumberPlateText(vehicle)
+        local props = Carmod.convertProps(old, s.model, row.upgrade)
+        if not props then
+            return false, 'That is not sold for this car.'
+        end
+        if type(old.pdBought) == 'table' then props.pdBought = old.pdBought end
+        props.pdNoPlate = noPlate or nil
+
+        local account, why = pay(src, row.price, s.kind)
+        if not account then return false, why end
+        bill.paid = account
+
+        -- Saved first: if that fails nothing has changed and the money goes back.
+        local vehicleId = s.vehicleId
+        local ok
+        if vehicleId then
+            ok = pcall(MySQL.update.await, 'UPDATE player_vehicles SET vehicle = ?, hash = ?, mods = ? WHERE id = ?',
+                { row.upgrade, joaat(row.upgrade), json.encode(props), vehicleId })
+        else
+            local created, err
+            ok, created, err = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
+                { model = row.upgrade, citizenid = s.citizenid, props = props })
+            if ok and not created and err and err.code == 'duplicate_plate' then
+                -- A street car with the plate of a saved car: it gets a plate of its own.
+                props.plate = nil
+                ok, created = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
+                    { model = row.upgrade, citizenid = s.citizenid, props = props })
+            end
+            vehicleId = ok and created or nil
+            ok = vehicleId ~= nil
+        end
+        if not ok then
+            refund(src, account, s.kind)
+            bill.paid = nil
+            return false, 'The garage could not record the work. You were not charged.'
+        end
+
+        bill.paid = nil            -- saved: from here on the money is well spent
+
+        -- The new car where the old one stands. Two of their customs are motorbikes.
+        local info = exports.qbx_core:GetVehiclesByHash(joaat(row.upgrade))
+        local at, heading = GetEntityCoords(vehicle), GetEntityHeading(vehicle)
+        local new = CreateVehicleServerSetter(joaat(row.upgrade), info and info.type or 'automobile', at.x, at.y, at.z, heading)
+        local deadline = GetGameTimer() + 3000
+        while not DoesEntityExist(new) and GetGameTimer() < deadline do Wait(0) end
+        if not DoesEntityExist(new) then
+            print(('^1[pd_carmod] upgrade for %s: the %s could not be created (saved as vehicle %s)^7'):format(s.citizenid, row.upgrade, vehicleId))
+            return false, 'Something went wrong. Your car is saved as upgraded: take it out of a garage.'
+        end
+        SetVehicleNumberPlateText(new, props.plate)
+        Entity(new).state:set('vehicleid', vehicleId, true)
+        local newNet = NetworkGetNetworkIdFromEntity(new)
+        upgrading[src] = { old = s.net, new = newNet }
+        s.model, s.vehicleId = row.upgrade, vehicleId
+        local cash, bank = money(src)
+        return true, { net = newNet, model = row.upgrade, root = Carmod.carsOf.bennys[row.upgrade] and Carmod.carsOf.bennys[row.upgrade].root,
+            props = props, account = account, cash = cash, bank = bank, saved = true }
+    end)
 end)
 
 -- The driver is in the new car: the old one goes, and the visit carries on with the new one.
@@ -445,6 +501,16 @@ local function sets(row)
     return row.setsCache
 end
 
+--- Does the car have this value? A table (the extras a part switches, a smoke colour) entry by entry.
+local function matches(has, wanted)
+    if type(wanted) ~= 'table' then return has == wanted end
+    if type(has) ~= 'table' then return false end
+    for k, v in pairs(wanted) do
+        if not matches(has[k], v) then return false end
+    end
+    return true
+end
+
 exports('partsValue', function(model, props)
     if type(model) ~= 'string' or type(props) ~= 'table' then return 0 end
     local car = Carmod.carsOf.lsc[model]
@@ -454,10 +520,12 @@ exports('partsValue', function(model, props)
         if Carmod.reaches(model, pid, 'lsc') then
             for _, row in pairs(Carmod.pages[pid].rows) do
                 if not row.opens and (row.price or 0) > 0 then
+                    -- What the row puts on the car, by its first part in name order. A row that only puts stock parts
+                    -- back (-1, off) is worth nothing: every untouched car "has" it.
                     local set, fitted, key = sets(row), true, nil
                     for k, v in pairs(set) do
-                        if k:find('^mod') then key = key or k end
-                        if props[k] ~= v then fitted = false end
+                        if k:find('^mod') and v ~= -1 and v ~= false and (not key or k < key) then key = k end
+                        if not matches(props[k], v) then fitted = false end
                     end
                     if fitted and key and (best[key] or 0) < row.price then best[key] = row.price end
                 end
@@ -531,7 +599,7 @@ lib.callback.register('pd_carmod:repair', function(src, cost, price)
     local s = sessions[src]
     if not s then return false, 'You are not in the shop.' end
     cost, price = math.tointeger(tonumber(cost)), math.tointeger(tonumber(price))
-    if not cost or cost ~= price or cost <= 0 then return false, 'CMOD_REPAIED' end
+    if not cost or cost ~= price or cost <= 0 then return false, 'The price changed.' end
     local vehicle = NetworkGetEntityFromNetworkId(s.net)
     if vehicle == 0 or not DoesEntityExist(vehicle) or GetPedInVehicleSeat(vehicle, -1) ~= GetPlayerPed(src) then
         return false, 'Your car is gone.'
@@ -543,19 +611,22 @@ lib.callback.register('pd_carmod:repair', function(src, cost, price)
     if supermod then floor = math.floor(floor * 7.0) end
     if cost > cap or cost < math.min(floor, cap) then return false, 'The price changed.' end
     if busy[src] then return false, 'Slow down.' end
-    busy[src] = true
-    local paid, why = payBankFirst(src, cost, s.kind)
-    if not paid then busy[src] = nil return false, why end
-    if s.vehicleId then
-        local record = exports.qbx_vehicles:GetPlayerVehicle(s.vehicleId)
-        if record then
-            local props = record.props or {}
-            props.bodyHealth, props.engineHealth, props.tankHealth, props.dirtLevel = 1000.0, 1000.0, 1000.0, 0.0
-            props.windows, props.doors, props.tyres = {}, {}, {}
-            pcall(MySQL.update.await, 'UPDATE player_vehicles SET mods = ? WHERE id = ?', { json.encode(props), s.vehicleId })
+    return guarded(src, s.kind, function(bill)
+        local paid, why = payBankFirst(src, cost, s.kind)
+        if not paid then return false, why end
+        bill.paid = paid
+        if s.vehicleId then
+            -- Its record is a whole car again, dents and bullet holes too (pd_property keeps those, and may still have
+            -- a report waiting to be written).
+            if GetResourceState('pd_property') == 'started' then
+                exports.pd_property:repaired(s.vehicleId)
+            else
+                saveProps(s.vehicleId, {}, { bodyHealth = 1000.0, engineHealth = 1000.0, tankHealth = 1000.0, dirtLevel = 0.0,
+                    windows = {}, doors = {}, tyres = {} })
+            end
         end
-    end
-    busy[src] = nil
-    local cash, bank = money(src)
-    return true, { cash = cash, bank = bank }
+        bill.paid = nil
+        local cash, bank = money(src)
+        return true, { cash = cash, bank = bank }
+    end)
 end)

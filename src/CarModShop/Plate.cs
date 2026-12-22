@@ -24,7 +24,7 @@ namespace CarModShop
         /// <summary>Their plate style page gets our row at the end.</summary>
         private void AddPlateRow(Shown entry)
         {
-            if (entry.Page.Menu != "CMM_PLATES") return;
+            if (entry.Page.Menu != "CMM_PLATES" || kind != "lsc") return;    // the server only does it at Los Santos Customs
             AddTextEntry("PD_PLATE_OFF", "Remove Plate");
             AddTextEntry("PD_PLATE_ON", "Refit Plate");
             plateRow = new Row { Page = PlatePage, Index = 0, Label = "PD_PLATE_OFF" };
@@ -70,15 +70,13 @@ namespace CarModShop
                 PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
                 return;
             }
-            pending = nextRequest++;
-            pendingRow = null;
+            StartPending(null);
             TriggerEvent("pd_carmod:lua:plate", pending, off ? "refit" : "remove");
         }
 
         private void OnPlateResult(dynamic requestArg, dynamic okArg, dynamic messageArg, dynamic cashArg, dynamic bankArg)
         {
-            if (!open || Int(requestArg) != pending) return;
-            pending = 0;
+            if (!Answered(requestArg)) return;
             bool ok = (bool)okArg;
             if (cashArg != null) cash = Int(cashArg);
             if (bankArg != null) bank = Int(bankArg);

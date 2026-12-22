@@ -39,9 +39,9 @@ local BENNYS_RADIO = 'HIDDEN_RADIO_09_HIPHOP_OLD'
 local function ambience(s, on)
     local lamp = s.shop.lamp
     if on then
-        if lamp then
+        s.ambience = true
+        if lamp and HasModelLoaded(lamp.model) then         -- (loaded by enter; slow to come, the shop goes without)
             if lamp.hideMap then CreateModelHide(lamp.pos.x, lamp.pos.y, lamp.pos.z, 0.1, lamp.model, true) end
-            lib.requestModel(lamp.model, 3000)
             s.lamp = CreateObjectNoOffset(lamp.model, lamp.pos.x, lamp.pos.y, lamp.pos.z, false, false, false)
             SetEntityCollision(s.lamp, false, false)
             FreezeEntityPosition(s.lamp, true)
@@ -56,7 +56,8 @@ local function ambience(s, on)
             s.radio = GetPlayerRadioStationName()
             SetVehRadioStation(s.veh, BENNYS_RADIO)
         end
-    else
+    elseif s.ambience then
+        s.ambience = nil
         if s.lamp and DoesEntityExist(s.lamp) then DeleteEntity(s.lamp) end
         s.lamp = nil
         if lamp and lamp.hideMap then RemoveModelHide(lamp.pos.x, lamp.pos.y, lamp.pos.z, 0.1, lamp.model, false) end
@@ -155,7 +156,7 @@ end
 --- Their intro or outro: a camera that moves from one shot to another over their time.
 --- `done` (optional) ends it early: their intro moves on once the car has finished its route and the
 --- camera has stopped moving, or after its time at the latest.
-local function cutscene(cut, done)
+local function cutscene(s, cut, done)
     local cam1 = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', cut.cam1.x, cut.cam1.y, cut.cam1.z, cut.rot1.x, cut.rot1.y, cut.rot1.z, cut.fov1 + 0.0, true, 2)
     local cam2 = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', cut.cam2.x, cut.cam2.y, cut.cam2.z, cut.rot2.x, cut.rot2.y, cut.rot2.z, cut.fov2 + 0.0, false, 2)
     SetCamActive(cam1, true)
@@ -163,7 +164,7 @@ local function cutscene(cut, done)
     SetCamActiveWithInterp(cam2, cam1, cut.ms, 1, 1)
     DoScreenFadeIn(FADE_MS)
     local untilMs = GetGameTimer() + cut.ms
-    while GetGameTimer() < untilMs and session do
+    while GetGameTimer() < untilMs and session == s do
         if done and done(cam2) then break end
         HideHudAndRadarThisFrame()
         Wait(0)
@@ -202,7 +203,7 @@ local function finish(how)
         end)
         -- The car drives out along their outro route while their outro camera watches.
         drive(s.veh, s.shop.outro)
-        local cleanup = cutscene(s.shop.outro, nil)
+        local cleanup = cutscene(s, s.shop.outro, nil)
         ClearPedTasks(cache.ped)
         session = nil
         cleanup()
@@ -214,7 +215,7 @@ local function finish(how)
     else
         session = nil
     end
-    if s.sold then
+    if s.sold or (s.selling and not DoesEntityExist(s.veh)) then
         -- Sold (Online's Sell page): the car is gone and the player was left standing where it was, inside the
         -- shop (feedback 2026-11-17). Out to the street, 6 m out from the middle of the entry box, facing away.
         local e = s.shop.entry
@@ -290,12 +291,17 @@ function Carmod.enter(shop)
         end
         Wait(0)
     end
-    fadeOut()
+    -- The visit can end during any of these waits (the driver got out, was killed, lost the car). finish has put the
+    -- player back by then: nothing may be held, put up or faded out after it.
     if session ~= s then return end
+    fadeOut()
+    if session ~= s then DoScreenFadeIn(FADE_MS) return end
     -- The driver's client simulates the car: keep control while it is worked on.
     NetworkRequestControlOfEntity(veh)
     local deadline = GetGameTimer() + 2000
     while not NetworkHasControlOfEntity(veh) and GetGameTimer() < deadline do Wait(0) end
+    if shop.lamp then pcall(lib.requestModel, shop.lamp.model, 3000) end
+    if session ~= s then DoScreenFadeIn(FADE_MS) return end
     SetVehicleModKit(veh, 0)
     ambience(s, true)
     if shop.kind == 'bennys' and data.firstVisit then
@@ -311,6 +317,11 @@ function Carmod.enter(shop)
         -- shop; it ends once the route is done and the camera has stopped, or after its time.
         place(veh, shop.intro.car)
         local driving = drive(veh, shop.intro)
+        if session ~= s then
+            ClearPedTasks(cache.ped)
+            DoScreenFadeIn(FADE_MS)
+            return
+        end
         if driving then
             SetVehicleForwardSpeed(veh, 2.0)
             PlaySoundFromEntity(-1, 'MOD_SHOPS_ENTER_ENGINE_BLIP', veh, nil, false, 0)
@@ -318,7 +329,7 @@ function Carmod.enter(shop)
             holdCar(veh, true)
         end
         local braked = not driving
-        local cleanup = cutscene(shop.intro, function(cam)
+        local cleanup = cutscene(s, shop.intro, function(cam)
             if not braked and routeFinished() then
                 braked = true
                 PlaySoundFromEntity(-1, 'MOD_SHOP_BRAKES_ONESHOT', veh, nil, false, 0)
@@ -326,6 +337,11 @@ function Carmod.enter(shop)
             return braked and not IsCamInterpolating(cam)
         end)
         ClearPedTasks(cache.ped)
+        if session ~= s then
+            RenderScriptCams(false, false, 0, true, false)
+            cleanup()
+            return
+        end
         holdCar(veh, true)
         if shop.kind == 'bennys' and data.firstVisit then bennysCutscene(s) end
         cleanup()

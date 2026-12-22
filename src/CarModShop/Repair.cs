@@ -18,7 +18,6 @@ namespace CarModShop
         private Row repairRow;
         private int repairCost;
         private readonly List<KeyValuePair<Row, UIMenuItem>> repairHidden = new List<KeyValuePair<Row, UIMenuItem>>();
-        private readonly List<int> repairHiddenAt = new List<int>();
 
         /// <summary>Rows their DO_STAGE_MOD leaves out while CMM_MAINTAIN is available.</summary>
         private static bool HiddenWhileRepair(Row row)
@@ -40,12 +39,10 @@ namespace CarModShop
                 repairRow = new Row { Page = root.Page.Id, Index = -10, Label = "CMOD_MOD_MNT", Price = repairCost };
                 // their hidden rows come off first (from the bottom, so the indexes stay right)
                 repairHidden.Clear();
-                repairHiddenAt.Clear();
                 for (int i = root.Rows.Count - 1; i >= 0; i--)
                 {
                     if (!HiddenWhileRepair(root.Rows[i])) continue;
                     repairHidden.Insert(0, new KeyValuePair<Row, UIMenuItem>(root.Rows[i], root.Menu.MenuItems[i]));
-                    repairHiddenAt.Insert(0, i);
                     root.Rows.RemoveAt(i);
                     root.Menu.RemoveItemAt(i);
                 }
@@ -54,7 +51,11 @@ namespace CarModShop
                 root.Menu.RefreshIndex();
                 root.Menu.CurrentSelection = 0;
             }
-            else if (repairRow != null) repairRow.Price = repairCost;
+            else if (repairRow != null)
+            {
+                if (repairCost <= 0) { RemoveRepairRow(); return; }      // what was broken has been replaced since
+                repairRow.Price = repairCost;
+            }
             Refresh(root);
         }
 
@@ -67,12 +68,16 @@ namespace CarModShop
             if (at >= 0) { root.Rows.RemoveAt(at); root.Menu.RemoveItemAt(at); }
             for (int k = 0; k < repairHidden.Count; k++)
             {
-                int i = Math.Min(repairHiddenAt[k], root.Rows.Count);
+                // Before the row that followed it (Loss/Theft Prevention and Sell may have come in since, in their
+                // alphabetical places: Services.cs), else at the end.
+                string text = Catalog.Text(repairHidden[k].Key.Label);
+                int i = root.Rows.FindIndex(r => r.Index > repairHidden[k].Key.Index
+                    || (r.Index < 0 && r.Opens != null && string.Compare(Catalog.Text(r.Label), text, StringComparison.CurrentCultureIgnoreCase) > 0));
+                if (i < 0) i = root.Rows.Count;
                 root.Rows.Insert(i, repairHidden[k].Key);
                 root.Menu.MenuItems.Insert(i, repairHidden[k].Value);
             }
             repairHidden.Clear();
-            repairHiddenAt.Clear();
             repairRow = null;
             root.Menu.RefreshIndex();
             root.Menu.CurrentSelection = 0;
@@ -103,21 +108,19 @@ namespace CarModShop
                 PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
                 return;
             }
-            pending = nextRequest++;
-            pendingRow = null;
+            StartPending(null);
             PlaySoundFrontend(-1, "SELECT", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
             TriggerEvent("pd_carmod:lua:repair", pending, repairCost);
         }
 
         private void OnRepairResult(dynamic requestArg, dynamic okArg, dynamic reasonArg, dynamic cashArg, dynamic bankArg)
         {
-            if (!open || Int(requestArg) != pending) return;
-            pending = 0;
+            if (!Answered(requestArg)) return;
             if (cashArg != null) cash = Int(cashArg);
             if (bankArg != null) bank = Int(bankArg);
             if ((bool)okArg)
             {
-                PlaySoundFrontend(-1, "PURCHASE", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+                PlaySoundFrontend(-1, "PURCHASE", "HUD_LIQUOR_STORE_SOUNDSET", true);
                 RemoveRepairRow();
                 Notify(Catalog.Text("CMOD_REPAIED"));
             }

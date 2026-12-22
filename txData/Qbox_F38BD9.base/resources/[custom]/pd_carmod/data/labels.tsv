@@ -1,4 +1,4 @@
-version	7d4d0e70d0
+version	81627e4624
 label	811_BUMF1	Euro Mesh Bumper
 label	811_BUMF2	Euro Vertical Bar Bumper
 label	811_BUMF3	Euro Horizontal Bar Bumper
@@ -2922,7 +2922,6 @@ label	CMOD_TYR_5	Blue Tire Smoke
 label	CMOD_TYR_6	Yellow Tire Smoke
 label	CMOD_TYR_7	Orange Tire Smoke
 label	CMOD_TYR_8	Red Tire Smoke
-label	CMOD_TYR_9	Crew Smoke
 label	CMOD_TYR_PAT	Patriot Tire Smoke
 label	CMOD_TYR_STT	Standard Tires
 label	CMOD_TYR_T	TIRES

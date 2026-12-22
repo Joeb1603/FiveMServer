@@ -12,8 +12,8 @@ local peds = {} -- shop id -> ped
 local function spawn(shop)
     local model = joaat(shop.keeper.model)
     if not IsModelInCdimage(model) then model = joaat('S_M_M_AutoShop_01') end
-    lib.requestModel(model, 5000)
-    lib.requestAnimDict(DICT, 5000)
+    -- (ox_lib throws when these take too long: the next pass tries again, the loop goes on)
+    if not (pcall(lib.requestModel, model, 5000) and pcall(lib.requestAnimDict, DICT, 5000)) then return nil end
     local p = shop.keeper.pos
     local ped = CreatePed(26, model, p.x, p.y, p.z, p.w, false, false)
     SetModelAsNoLongerNeeded(model)
@@ -39,6 +39,13 @@ local CORONA_IDLES = {
 }
 local nextIdle = 0
 
+local function idling(ped)
+    for _, idle in ipairs(CORONA_IDLES) do
+        if IsEntityPlayingAnim(ped, idle[1], idle[2], 3) then return true end
+    end
+    return false
+end
+
 CreateThread(function()
     while true do
         local here = GetEntityCoords(cache.ped)
@@ -52,10 +59,11 @@ CreateThread(function()
             elseif close and peds[id] and shop.kind == 'bennys' and Carmod.inSession() and GetGameTimer() >= nextIdle then
                 nextIdle = GetGameTimer() + 10000
                 local idle = CORONA_IDLES[math.random(#CORONA_IDLES)]
-                lib.requestAnimDict(idle[1], 3000)
-                TaskPlayAnim(peds[id], idle[1], idle[2], 4.0, -4.0, -1, 0, 0.0, false, false, false)
+                if pcall(lib.requestAnimDict, idle[1], 3000) then
+                    TaskPlayAnim(peds[id], idle[1], idle[2], 4.0, -4.0, -1, 0, 0.0, false, false, false)
+                end
             elseif close and peds[id] and not IsEntityPlayingAnim(peds[id], DICT, 'work2_base', 3)
-                and not (shop.kind == 'bennys' and IsEntityPlayingAnim(peds[id], 'anim@mp_corona_idles@male_a@idle_b', 'idle_b', 3)) then
+                and not (shop.kind == 'bennys' and idling(peds[id])) then
                 TaskPlayAnim(peds[id], DICT, 'work2_base', 8.0, -8.0, -1, 1, 0.0, false, false, false)
             end
         end

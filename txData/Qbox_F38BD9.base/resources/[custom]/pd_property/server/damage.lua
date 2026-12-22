@@ -190,6 +190,9 @@ function Damage.clear(id)
         '$.dirtLevel', 0) WHERE id = ?]], { id })
 end
 
+--- pd_carmod's repair, paid for: the record is a whole car again, and no older report lands on it.
+exports('repaired', function(id) if tonumber(id) then Damage.clear(tonumber(id)) end end)
+
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     for id in pairs(pending) do write(id) end
