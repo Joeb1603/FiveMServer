@@ -62,6 +62,7 @@ namespace CarModShop
                 LookX = root.Page.LookX, LookY = root.Page.LookY, LookZ = root.Page.LookZ };
             svcTracker = new Row { Page = SvcLtp, Index = 0, Label = "CMOD_TRA_0" };
             svcInsurance = new Row { Page = SvcLtp, Index = 1, Label = "CMOD_INS_0" };
+            sellConfirming = false;
             svcSellRow = new Row { Page = SvcSell, Index = 0, Label = "CMOD_SEL_0" };
             ltp.Rows.Add(svcTracker);
             ltp.Rows.Add(svcInsurance);
@@ -106,6 +107,19 @@ namespace CarModShop
             return true;
         }
 
+        /// <summary>The "are you sure?" of the Sell page is dropped when the player leaves it, as theirs is (their
+        /// back goes to the main page, whose Sell row starts again without it).</summary>
+        private void DropSellQuestion()
+        {
+            if (!sellConfirming) return;
+            sellConfirming = false;
+            foreach (var s in shown)
+            {
+                int at = s.Rows.IndexOf(svcSellRow);
+                if (at >= 0 && at < s.Menu.MenuItems.Count) { s.Menu.MenuItems[at].Description = ""; s.Menu.UpdateDescription(); }
+            }
+        }
+
         /// <summary>Enter on a service row (their DO_STAGE_LOSS_THEFT / DO_STAGE_SELL on select).</summary>
         private void SelectService(Shown entry, int index, Row row)
         {
@@ -142,21 +156,20 @@ namespace CarModShop
 
         private void Request(string what)
         {
-            pending = nextRequest++;
-            pendingRow = null;
+            StartPending(null);
             PlaySoundFrontend(-1, "SELECT", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
             TriggerEvent("pd_carmod:lua:service", pending, what);
         }
 
         private void OnServiceResult(dynamic requestArg, dynamic okArg, dynamic labelArg, dynamic stateArg, dynamic cashArg, dynamic bankArg)
         {
-            if (!open || Int(requestArg) != pending) return;
-            pending = 0;
+            if (!Answered(requestArg)) return;
             if (cashArg != null) cash = Int(cashArg);
             if (bankArg != null) bank = Int(bankArg);
             string label = labelArg as string;
             if (!string.IsNullOrEmpty(label)) Notify(Catalog.Text(label));
-            PlaySoundFrontend(-1, (bool)okArg ? "PURCHASE" : "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+            PlaySoundFrontend(-1, (bool)okArg ? "PURCHASE" : "ERROR",
+                (bool)okArg ? "HUD_LIQUOR_STORE_SOUNDSET" : "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
             if (stateArg != null && svcTracker != null) ReadServices(stateArg);
             foreach (var s in shown) Refresh(s);
         }

@@ -18,8 +18,15 @@ AddEventHandler('pd_carmod:lua:service', function(request, what)
     CreateThread(function()
         local s = Carmod.session()
         if not s or not CALLBACKS[what] then return end
-        if what == 'sell' then DoScreenFadeOut(500) end
-        local r = lib.callback.await(CALLBACKS[what], false, s.net, lib.getVehicleProperties(s.veh)) or {}
+        -- The server deletes the car before it answers, and the visit ends as the car goes: finish (session.lua) has
+        -- to know by then that it was sold.
+        if what == 'sell' then
+            s.selling = true
+            DoScreenFadeOut(500)
+        end
+        local r = Carmod.ask(CALLBACKS[what], s.net, lib.getVehicleProperties(s.veh)) or {}
+        if type(r) ~= 'table' then r = {} end
+        if not r.ok then s.selling = nil end
         if r.ok then s.bought = true end
         if what == 'sell' and r.ok then
             s.sold = true                            -- the visit ends by itself (the car is gone); finish puts

@@ -83,7 +83,14 @@ AddEventHandler('pd_carmod:lua:repair', function(request, price)
     CreateThread(function()
         local s = Carmod.session()
         if not s then return end
-        local ok, r = lib.callback.await('pd_carmod:repair', false, Carmod.repairCost(s.veh), price)
+        local cost = Carmod.repairCost(s.veh)
+        if cost ~= price then
+            -- A part fitted since (a new bumper) or a leaking tank changed it: the row shows the new price first.
+            Carmod.sendRepair(s)
+            TriggerEvent('pd_carmod:cs:repairResult', request, false, cost > 0 and 'The price has changed.' or nil)
+            return
+        end
+        local ok, r = Carmod.ask('pd_carmod:repair', cost, price)
         if ok then
             repairCar(s.veh)
             s.bought = true

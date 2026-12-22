@@ -28,3 +28,17 @@ LABELS = {}
 
 # Cars kept out of the shop on top of their script's own refusals (model name -> why).
 LEFT_OUT = {}
+
+# ---- tyres (their CMM_WHEEL_ACCS purchases; the crawl can't see them: nothing is previewed) ----------------
+# SET_TYRE_SMOKE_COLOUR_FROM_ENUM, by row label. Purple, green, pink and brown are the game's own HUD colours
+# (HUD_COLOUR_PURPLE, _GREEN, _PINK, _BRONZE); 0,0,0 is the game's red, white and blue smoke.
+TYRE_SMOKE = {
+    "CMOD_TYR_3": (255, 255, 255), "CMOD_TYR_4": (20, 20, 20), "CMOD_TYR_5": (0, 174, 239), "CMOD_TYR_6": (252, 238, 0),
+    "CMOD_TYR_11": (132, 102, 226), "CMOD_TYR_7": (255, 127, 0), "CMOD_TYR_10": (114, 204, 114), "CMOD_TYR_8": (226, 6, 6),
+    "CMOD_TYR_12": (203, 54, 148), "CMOD_TYR_13": (180, 130, 97), "CMOD_TYR_PAT": (0, 0, 0),
+}
+TYRES_BURST = {"CMOD_TYR_STT": True, "CMOD_TYR_2": False}        # SET_VEHICLE_TYRES_CAN_BURST
+TYRE_DESIGN = {"CMOD_TYR_0": False, "CMOD_TYR_1": True}          # the rims' variation: custom tyres
+LEFT_OUT_ROWS = {"CMOD_TYR_9"}                                   # crew smoke: there are no crews here
+HEADLIGHTS = {"CMOD_LGT_0": False, "CMOD_LGT_1": True}           # xenon (the Barracks' rows came out empty)
+OPENS_WITH_RIMS = {"CMOD_MOD_WCL", "CMOD_MOD_TYR1"}
