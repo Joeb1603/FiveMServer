@@ -75,9 +75,10 @@ local function goTo(ped, d, t, to, pt, prev)
         if IsThisModelAPlane(model) then
             -- Their TASK_PLANE_MISSION (custom heli gotos) or a go-to by any means; both fly it at its own height.
             local h = d.route and d.route.heli
-            local least = h and (h.minHeight or math.floor((pt and pt.height or 0) + 0.5)) or 50
+            -- (both heights are whole numbers in their declaration: a decimal's bits read as over a billion metres)
+            local least = math.floor((h and (h.minHeight or (pt and pt.height or 0)) or 50) + 0.5)
             TaskPlaneMission(ped, veh, 0, 0, to.x, to.y, to.z, MISSION_GOTO, cruise(d, t, pt, dist, true), 5.0, -1.0,
-                             (h and h.flyHeight or 0) + 0.0, least + 0.0, false)
+                             math.floor((h and h.flyHeight or 0) + 0.5), least, false)
             return
         end
         local dm
@@ -323,22 +324,37 @@ local AIR_HOP_SPEED, AIR_HOP_HEIGHT = 60.0, 150.0
 local held = {}                     -- vehicle -> when it was last moved
 local ghosted = {}                  -- vehicle -> true while it has no collision (held well up)
 
+--- The nearest of the run's players this game knows of (and its camera) to a place.
+local function nearestCrew(p)
+    local best = math.min(#(GetFinalRenderedCamCoord() - p), #(GetEntityCoords(PlayerPedId()) - p))
+    for src in pairs(M.state and M.state.crew or {}) do
+        local pl = GetPlayerFromServerId(tonumber(src))
+        if pl ~= -1 then best = math.min(best, #(GetEntityCoords(GetPlayerPed(pl)) - p)) end
+    end
+    return best
+end
+
 local function farFlight(ped, t)
-    if t.st ~= 'defend' and t.st ~= 'attack' then return false end
     local veh = aircraftOf(ped)
     if not veh or not NetworkHasControlOfEntity(veh) then return false end
-    local to = targetPos(t.target)
-    if not to then return false end
+    -- (held by the game that flew it until now: the hold is on the aircraft)
+    if not held[veh] and Entity(veh).state.pdAirHeld then
+        held[veh] = GetGameTimer()
+        ghosted[veh] = GetEntityCollisionDisabled(veh) and true or nil
+    end
+    local to = (t.st == 'defend' or t.st == 'attack') and targetPos(t.target) or nil
+    if not to and not held[veh] then return false end
     local p = GetEntityCoords(veh)
     -- (one already let go and flying is taken back only from AIR_FAR_FLYING: found 2026-11-23, held again at 267 m
     -- in the middle of its pursuit, the Lazer's pilot bailed out of the frozen jet and fell into the sea)
     local limit = (not held[veh] and IsEntityInAir(veh) and GetEntitySpeed(veh) > 20.0) and AIR_FAR_FLYING or AIR_FAR
-    local far = math.min(#(GetFinalRenderedCamCoord() - p), #(GetEntityCoords(PlayerPedId()) - p)) > limit
+    local far = to ~= nil and nearestCrew(p) > limit
     if far then
         local now = GetGameTimer()
         if not held[veh] then
             FreezeEntityPosition(veh, true)
             held[veh] = now
+            Entity(veh).state:set('pdAirHeld', true, true)
         end
         -- (and no collision while held well up, as the bots' own: client/bots.lua grounded; found 2026-11-26, the
         -- police Maverick held 180 m off the Velum parked at Sandy Shores, in the way of its take-off)
@@ -364,6 +380,7 @@ local function farFlight(ped, t)
     end
     if held[veh] then
         held[veh] = nil
+        Entity(veh).state:set('pdAirHeld', nil, true)
         if ghosted[veh] then
             SetEntityCollision(veh, true, true)
             ghosted[veh] = nil
@@ -395,7 +412,7 @@ local function crashIfBroken(ped)
     crashing[ped] = true
     SetVehicleBrokenPartsDontAffectAiHandling(veh, true)
     local p = GetEntityCoords(ped)
-    TaskPlaneMission(ped, veh, 0, 0, p.x, p.y, p.z, MISSION_CRASH, GetEntitySpeed(veh), 0.0, -1.0, 0.0, 0.0, false)
+    TaskPlaneMission(ped, veh, 0, 0, p.x, p.y, p.z, MISSION_CRASH, GetEntitySpeed(veh), 0.0, -1.0, 0, 0, false)
 end
 
 --- Is this ped the brain's to move (and not another script's)?
@@ -446,11 +463,19 @@ CreateThread(function()
                     crashIfBroken(ped)
                 elseif ped then
                     given[ped] = nil
+                    -- An aircraft another game is moving along off-screen, in sight of this player: this game flies it now.
+                    local veh = GetVehiclePedIsIn(ped, false)
+                    if veh ~= 0 and not NetworkHasControlOfEntity(veh) and Entity(veh).state.pdAirHeld
+                        and #(GetEntityCoords(PlayerPedId()) - GetEntityCoords(veh)) < AIR_FAR then
+                        NetworkRequestControlOfEntity(veh)
+                        NetworkRequestControlOfEntity(ped)
+                    end
+                    held[veh], ghosted[veh] = nil, nil
                 end
             end
             Wait(500)
         else
-            given = {}
+            given, held, ghosted, crashing = {}, {}, {}, {}
             Wait(1000)
         end
     end

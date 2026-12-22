@@ -50,8 +50,16 @@ local function swing(i, d)
     have.obj = obj
     have.heading = have.heading or GetEntityHeading(obj)
     local target = (have.heading + (have.ratio or 0.0) * SWING_DEGREES) % 360.0
-    if have.swungTo == target then return end
-    have.swungTo = target
+    if have.moving then return end
+    if have.swungTo == target then
+        -- (the place streamed out and in again: the game makes the object anew, shut)
+        if math.abs(((GetEntityHeading(obj) - target + 540.0) % 360.0) - 180.0) > 2.0 then
+            FreezeEntityPosition(obj, true)
+            SetEntityHeading(obj, target)
+        end
+        return
+    end
+    have.swungTo, have.moving = target, true
     CreateThread(function()
         FreezeEntityPosition(obj, true)
         local from, t0 = GetEntityHeading(obj), GetGameTimer()
@@ -61,6 +69,7 @@ local function swing(i, d)
             Wait(0)
         end
         if DoesEntityExist(obj) then SetEntityHeading(obj, target) end
+        have.moving = nil
     end)
 end
 

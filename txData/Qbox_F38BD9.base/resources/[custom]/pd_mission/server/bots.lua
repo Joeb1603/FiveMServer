@@ -206,11 +206,17 @@ end
 function Bots.spawn(s, b, at)
     if b.ped and DoesEntityExist(b.ped) then DeleteEntity(b.ped) end
     b.ped, b.dead, b.seenAlive, b.work, b.maskAt, b.workAt, b.photoAt, b.hackAt = nil, nil, nil, nil, nil, nil, nil, nil
+    local attempt = s.attempt or 1
+    b.making = (b.making or 0) + 1
+    local mine = b.making
     local ped = CreatePed(4, MODELS[b.sex], at.x + 0.0, at.y + 0.0, at.z + 0.0, (at.w or 0.0) + 0.0, true, true)
     if not ped or ped == 0 or not waitFor(ped) then
         s:log('could not make bot %d', b.id)
+        if ped and ped ~= 0 then SetTimeout(10000, function() if DoesEntityExist(ped) and b.ped ~= ped then DeleteEntity(ped) end end) end
         return
     end
+    -- (the run closed or started again meanwhile, or this bot is being made anew)
+    if s:stale(attempt) or b.making ~= mine then DeleteEntity(ped) return end
     SetEntityRoutingBucket(ped, s.bucket)
     SetEntityOrphanMode(ped, 2)
     SetEntityDistanceCullingRadius(ped, CULL_RADIUS)
@@ -637,9 +643,11 @@ local function crewCar(s, b, me)
     local at = me + side
     e = CreateVehicleServerSetter(CREW_CAR, 'automobile', at.x, at.y, at.z + 0.5, h)
     if not e or e == 0 then return nil end
+    local attempt = s.attempt or 1
     local t = GetGameTimer()
     while not DoesEntityExist(e) and GetGameTimer() - t < 2000 do Wait(0) end
     if not DoesEntityExist(e) then return nil end
+    if s:stale(attempt) then DeleteEntity(e) return nil end
     SetEntityRoutingBucket(e, s.bucket)
     SetEntityOrphanMode(e, 2)
     SetEntityDistanceCullingRadius(e, CULL_RADIUS)
@@ -1897,7 +1905,8 @@ function Bots.snapshot(s)
     local out = {}
     for id, b in pairs(s.bots or {}) do
         if b.ped and DoesEntityExist(b.ped) then
-            out[tostring(id)] = { net = NetworkGetNetworkIdFromEntity(b.ped), team = b.team, name = b.name, dead = b.dead == true }
+            out[tostring(id)] = { net = NetworkGetNetworkIdFromEntity(b.ped), team = b.team, name = b.name, dead = b.dead == true,
+                                  sex = b.sex, look = b.look }      -- (for a stand-in in a cutscene: client/mocap.lua)
         end
     end
     return out

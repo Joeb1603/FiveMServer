@@ -17,9 +17,10 @@ local function cidOf(src)
     return player and player.PlayerData.citizenid
 end
 
-local function save(cid)
+--- p: the state itself, when the player may have dropped (their cached one is gone then).
+local function save(cid, p)
     MySQL.prepare.await('INSERT INTO pd_heist_progress (citizenid, state) VALUES (?, ?) ON DUPLICATE KEY UPDATE state = VALUES(state)',
-                        { cid, json.encode(progress[cid]) })
+                        { cid, json.encode(p or progress[cid]) })
 end
 
 local function load(cid)
@@ -270,7 +271,8 @@ AddEventHandler('pd_mission:server:finished', function(result)
     local leaderP = load(run.leader)
     for _, member in ipairs(result.members) do
         local cid = run.crew[member.src]
-        if cid and cidOf(member.src) == cid then
+        local now = cidOf(member.src)
+        if cid and (now == cid or not now) then            -- (nil: just dropped; it is still theirs)
             local p = load(cid)
             local isLeader = cid == run.leader
             local amount
@@ -284,7 +286,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
             end
             if amount > 0 then p.cash = p.cash + amount end         -- (the heist-only balance)
             if pass and not isLeader then p.crew[run.root] = (p.crew[run.root] or 0) + 1 end
-            if amount > 0 or (pass and not isLeader) then save(cid) end
+            if amount > 0 or (pass and not isLeader) then save(cid, p) end
             TriggerClientEvent('pd_heist:client:result', member.src, { name = Heist.missions[run.root].name, pass = pass, amount = amount,
                                                                       finale = run.finale, cash = p.cash })
         end
@@ -298,7 +300,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
         else
             leaderP.done[run.root] = true
         end
-        save(run.leader)
+        save(run.leader, leaderP)
         if run.finale and GetPlayerName(run.leaderSrc) and cidOf(run.leaderSrc) == run.leader then
             -- Lester's word on the heist just done (their completion call), back in the apartment. The next heist's
             -- offer comes when it is first picked at the console.

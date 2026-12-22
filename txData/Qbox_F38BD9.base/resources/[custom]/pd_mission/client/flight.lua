@@ -235,11 +235,41 @@ local function runwayBlocked(veh)
     return false
 end
 
+local HYDRA = joaat('hydra')
+local LIFT_TO, LIFT_SPEED = 45.0, 9.0       -- a jump jet: straight up to this height, then forward
+local NO_RUNWAY = 2500.0                    -- no runway within this (the carrier): straight ahead from where it stands
+
+--- A Hydra on the ground goes up on its nozzles (their pilots do; GTA's flying task doesn't by itself), then flies on.
+--- True while it does.
+local function liftOff(ped, veh, x)
+    if GetEntityModel(veh) ~= HYDRA then return false end
+    if not x.lifting then
+        if IsEntityInAir(veh) and GetEntityHeightAboveGround(veh) > 3.0 then return false end
+        x.lifting = now()
+        if NetworkHasControlOfEntity(veh) then Citizen.InvokeNative(CLEAR_PRIMARY_VEHICLE_TASK, veh) end
+        SetVehicleFlightNozzlePositionImmediate(veh, 1.0)
+        TaskVehicleTempAction(ped, veh, 1, 1000)
+        x.flyPhase = 'lift'
+    end
+    if not NetworkHasControlOfEntity(veh) then return true end
+    if GetEntityHeightAboveGround(veh) < LIFT_TO and now() - x.lifting < 15000 then
+        SetEntityVelocity(veh, 0.0, 0.0, LIFT_SPEED)
+        return true
+    end
+    x.lifting, x.flyPhase = nil, nil
+    SetVehicleFlightNozzlePosition(veh, 0.0)
+    SetVehicleLandingGear(veh, 1)
+    SetVehicleForwardSpeed(veh, 45.0)
+    return false
+end
+
 local function planeFly(ped, veh, to, radius, x)
     local p = GetEntityCoords(veh)
     local gz = groundAt(to)
     local landing = to.z - gz < LAND_HEIGHT and radius < LAND_RADIUS
     local air = IsEntityInAir(veh) and GetEntityHeightAboveGround(veh) > 3.0     -- (not a bounce on the ground)
+    if (x.lifting or not air and not (landing and flat(p, to) < 1000.0)) and liftOff(ped, veh, x) then return end
+    if x.flyPhase == nil and GetEntityModel(veh) == HYDRA then air = IsEntityInAir(veh) and GetEntityHeightAboveGround(veh) > 3.0 end
     -- (on the ground, a plane takes off along the runway whatever its goal: found 2026-11-26, the Velum parked at the
     -- east end of Sandy Shores' runway was sent straight at the jump zone, rolled off the runway's end and crashed)
     if not landing and air then
@@ -260,7 +290,14 @@ local function planeFly(ped, veh, to, radius, x)
             end
             return
         end
-        local here = nearestRunway(p)
+        local here, runwayD = nearestRunway(p)
+        if runwayD > NO_RUNWAY then
+            return task(x, 'take off', function()
+                local ahead = GetOffsetFromEntityInWorldCoords(veh, 0.0, 1500.0, 0.0)
+                TaskPlaneMission(ped, veh, 0, 0, ahead.x, ahead.y, p.z + CRUISE_HEIGHT, MISSION_GOTO, PLANE_SPEED, 100.0, -1.0,
+                                 math.floor(p.z + CRUISE_HEIGHT), 60, false)
+            end)
+        end
         local off, along = onRunway(here, p)
         local from, toward = here.a, here.b
         if along > 0.5 then from, toward = here.b, here.a end

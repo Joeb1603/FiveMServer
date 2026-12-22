@@ -78,6 +78,8 @@ CreateThread(function()
                 if level then
                     setWanted(level)
                     given = level
+                elseif w.set > 0 then
+                    given = w.set              -- (wanted that much already: held at the rule's level all the same)
                 end
             end
             -- cantLose: the level comes straight back if it drops (their SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME

@@ -55,6 +55,8 @@ function Session.start(root, members, opts)
         s.journal = { at = GetGameTimer(), root = root, name = m.name, difficulty = s.difficulty, lines = {} }
         Journal[s.id] = s.journal
     end
+    s.leader = members[1]
+    Rules.notePlaces(s)                -- (while the leader is here: their doors are what some rules end at)
     -- Players fill the teams in turn (the first on team 0, the next on team 1...), passing over a team that already
     -- has its crew size (their iNumPlayersPerTeam: the Prison Break plane's one pilot).
     local per, onTeam, nextTeam = m.players and m.players.perTeam or {}, {}, 0
@@ -77,6 +79,7 @@ function Session.start(root, members, opts)
         s:addMember(src, team)
         ::next::
     end
+    s:holdRules()                      -- (making the first entities takes a while, and the rules are on from Rules.init)
     Rules.init(s)
     log(s, 'started in bucket %d with %d player(s)', bucket, #members)
     return s
@@ -99,6 +102,9 @@ end
 function Session:removeMember(src, why)
     local was = self.members[src]
     if not was then return end
+    -- The run is decided already: it is announced now, with everyone still on it, or whoever leaves early (or all of
+    -- them) would get nothing of it. A failed one only by its last member: the others may still retry.
+    if self.phase == 'passed' or self.phase == 'failed' and next(self.members, next(self.members)) == nil then self:announce() end
     local ped = GetPlayerName(src) and GetPlayerPed(src) or 0
     local at = ped ~= 0 and vec4(GetEntityCoords(ped), GetEntityHeading(ped)) or nil
     self.members[src] = nil
@@ -108,7 +114,9 @@ function Session:removeMember(src, why)
         CreateThread(function() Bots.add(self, was.team, at or Session.startPoint(self, was.team, 0)) end)
     end
     Sessions.bySource[src] = nil
-    if GetPlayerName(src) then
+    if self.arriving then self.arriving[src] = nil end
+    -- (a player who dropped still has a name here: nothing of theirs is put anywhere any more)
+    if why ~= 'dropped' and GetPlayerName(src) then
         Player(src).state:set('pdMission', nil, true)
         exports.qbx_core:SetPlayerBucket(src, 0)
         local back
@@ -125,6 +133,12 @@ function Session:removeMember(src, why)
     end
     Rules.dropWork(self, src)
     if next(self.members) == nil and self.phase ~= 'closed' then self:close(why) end
+    self:endSeenByAll()                       -- (the others may have been waiting for this one)
+end
+
+--- Has the run closed, or started another attempt, since `attempt`? What was being made for it is then deleted.
+function Session:stale(attempt)
+    return self.phase == 'closed' or (self.attempt or 1) ~= attempt
 end
 
 function Session:memberList()
@@ -228,12 +242,15 @@ function Session:piloted(kind, i)
     return false
 end
 
+local SPAWN_TRIES = 5
+
 --- Make one of the mission's peds, vehicles or objects (0-based index) in the run's bucket.
 function Session:spawn(kind, i)
     if self.ents[kind][i] or self.spawned[kind][i] then return end
     local d = self.mission[kind][i + 1]
     if not d or d.model == 0 then return end
-    self.spawned[kind][i] = true
+    local spawned, attempt = self.spawned, self.attempt or 1
+    spawned[kind][i] = true
     local p, h = Mission.vec(d.pos), (d.heading or 0.0) + 0.0
     -- A retry from a checkpoint: a vehicle with a restart place of its own stands there (their vRestartPos).
     local cp = self.checkpoint or 0
@@ -249,9 +266,18 @@ function Session:spawn(kind, i)
         e = CreateObjectNoOffset(d.model, p.x, p.y, p.z, true, true, false)
     end
     if not e or e == 0 or not waitFor(e) then
-        log(self, 'could not make %s %d (model %d)', kind, i, d.model)
+        -- Not there within 3 s (a client busy loading): it is tried again on a later tick, a few times.
+        self.spawnTries = self.spawnTries or {}
+        local key = ('%d:%s:%d'):format(attempt, kind, i)
+        self.spawnTries[key] = (self.spawnTries[key] or 0) + 1
+        log(self, 'could not make %s %d (model %d), try %d', kind, i, d.model, self.spawnTries[key])
+        if self.spawnTries[key] < SPAWN_TRIES then spawned[kind][i] = nil end
+        if e and e ~= 0 then
+            SetTimeout(10000, function() if DoesEntityExist(e) then DeleteEntity(e) end end)      -- (should it still turn up)
+        end
         return
     end
+    if self:stale(attempt) then DeleteEntity(e) return end
     SetEntityRoutingBucket(e, self.bucket)
     SetEntityOrphanMode(e, 2)
     SetEntityDistanceCullingRadius(e, self:piloted(kind, i) and AIR_CULL_RADIUS or CULL_RADIUS)
@@ -260,6 +286,7 @@ function Session:spawn(kind, i)
         FreezeEntityPosition(e, true)
         if d.minigame == 'DRILLING' then self:spawnDrillWall(i, p, d.rot and d.rot[3] + 0.0 or h) end
         if d.container then self:spawnCrate(i, p, d.rot and d.rot[3] + 0.0 or h) end
+        if self:stale(attempt) then DeleteEntity(e) return end
     end
     -- A car in a container (the Station's Casco) is held there, locked, until the container is opened
     -- (their FMMC_ATTACH_VEHICLE_TO_OBJECT; freed by client/container.lua).
@@ -287,6 +314,7 @@ local DRILL_WALL = { model = joaat('hei_prop_heist_safedeposit'), offset = vec3(
 local DRILL_DOOR = { model = joaat('hei_prop_heist_safedepdoor'), offset = vec3(-0.176, -0.245, -0.02) }
 
 function Session:spawnDrillWall(i, pos, heading)
+    local attempt = self.attempt or 1
     local rad = math.rad(heading)
     local made = {}
     for name, part in pairs({ wall = DRILL_WALL, door = DRILL_DOOR }) do
@@ -305,7 +333,7 @@ function Session:spawnDrillWall(i, pos, heading)
             log(self, 'could not make the drill %s of object %d', name, i)
         end
     end
-    self.extras[i] = made
+    self:keepExtras(i, made, attempt)
 end
 
 --- Their CREATE_AND_ATTACH_CRATE_DOORS (FMMC_Shared_Controllers.sch): a hack container's two doors and its lock,
@@ -318,6 +346,7 @@ local CRATE = {
 }
 
 function Session:spawnCrate(i, pos, heading)
+    local attempt = self.attempt or 1
     local rad = math.rad(heading)
     local made = {}
     for name, part in pairs(CRATE) do
@@ -336,7 +365,15 @@ function Session:spawnCrate(i, pos, heading)
             log(self, 'could not make the container %s of object %d', name, i)
         end
     end
-    self.extras[i] = made
+    self:keepExtras(i, made, attempt)
+end
+
+--- The parts made beside object i are the run's, unless it closed or started again meanwhile.
+function Session:keepExtras(i, made, attempt)
+    if not self:stale(attempt) then self.extras[i] = made return end
+    for _, e in pairs(made) do
+        if DoesEntityExist(e) then DeleteEntity(e) end
+    end
 end
 
 function Session:entity(kind, i)
@@ -431,12 +468,14 @@ function Session:snapshot(src)
                                                                vehicle = self.hack.vehicle, dialogue = self.hack.dialogue } or nil
     local rules = {}                         -- every team's rule (doors change on another team's rule)
     for t, r in pairs(self.rule or {}) do rules[tostring(t)] = r end
+    local crew = {}                          -- the players on it: server id -> team
+    for who, m in pairs(self.members) do if not m.watch then crew[tostring(who)] = m.team end end
     local opened = {}                        -- hack containers whose lock has been shot off (client/container.lua)
     for i in pairs(self.opened or {}) do opened[#opened + 1] = i end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, carried = carried, rules = rules,
-             dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
+             dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, crew = crew, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
@@ -572,6 +611,11 @@ end
 function Session:sawEnd(src)
     if self.phase ~= 'passed' or not self.endSeen or not self.members[src] then return end
     self.endSeen[src] = true
+    self:endSeenByAll()
+end
+
+function Session:endSeenByAll()
+    if self.phase ~= 'passed' or not self.endSeen or next(self.members) == nil then return end
     for member in pairs(self.members) do
         if not self.endSeen[member] then return end
     end
@@ -593,15 +637,20 @@ function Session:retry(src, again)
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
     self.brain, self.skipRules, self.opened = nil, nil, nil
+    self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil
     local cp = self.checkpoint or 0
     local from, places = {}, {}
+    for t = 0, self.mission.teamCount - 1 do          -- (every team: one of bots alone restarts with the others)
+        local tm = self.mission.teams[t + 1]
+        local restart = cp > 0 and tm.restart and tm.restart[cp]
+        if restart and restart.rule and restart.rule > 0 then from[t] = restart.rule end
+    end
     for src2, info in pairs(self.members) do
         info.dead, info.deaths, info.work = nil, nil, nil
         local tm = self.mission.teams[info.team + 1]
-        local restart = cp > 0 and tm.restart and tm.restart[cp]
-        if restart and restart.rule and restart.rule > 0 then from[info.team] = restart.rule end
-        places[src2] = restart
+        places[src2] = cp > 0 and tm.restart and tm.restart[cp]
     end
+    self:holdRules()
     Rules.init(self, from)
     log(self, 'retry %d from checkpoint %d', self.attempt, cp)
     -- The bots stand at their team's restart points too, after the players.
@@ -622,9 +671,30 @@ function Session:retry(src, again)
             at = vec4(p[1] + 0.0 + (restart.points[n[info.team]] and 0.0 or 1.5 * (n[info.team] - 1)), p[2] + 0.0, p[3] + 0.0,
                       (restart.headings[n[info.team]] or restart.headings[1] or 0.0) + 0.0)
         end
-        TriggerClientEvent('pd_mission:client:begin', src2, self.id, at or Session.startPoint(self, info.team, n[info.team] - 1))
+        TriggerClientEvent('pd_mission:client:begin', src2, self.id, at or Session.startPoint(self, info.team, n[info.team] - 1), self.attempt)
     end
     self:broadcast()
+end
+
+--- The rules wait until every member's game says it stands at its start (client/main.lua), or ARRIVE_MS: a retry passed
+--- its first rule from where the crew had failed.
+local ARRIVE_MS = 10000
+function Session:holdRules()
+    self.arriving, self.arriveBy = {}, GetGameTimer() + ARRIVE_MS
+    for src in pairs(self.members) do self.arriving[src] = true end
+end
+
+function Session:arrived(src, attempt)
+    if self.arriving and attempt == (self.attempt or 1) then self.arriving[src] = nil end
+end
+
+--- Still waiting for somebody? The rules' clocks start when it is over.
+function Session:holding()
+    if not self.arriving then return false end
+    if next(self.arriving) ~= nil and GetGameTimer() < self.arriveBy then return true end
+    self.arriving = nil
+    for t in pairs(self.ruleAt or {}) do self.ruleAt[t] = GetGameTimer() end
+    return false
 end
 
 function Session:close(why)

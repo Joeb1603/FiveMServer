@@ -88,8 +88,12 @@ end
 
 local function assetsReady()
     return HasStreamedTextureDictLoaded(DICT) and HasStreamedTextureDictLoaded(g.hard and 'MPCircuitHack3' or 'MPCircuitHack2')
-           and HasScaleformMovieLoaded(g.movie) and RequestScriptAudioBank(BANK, false)
+           and HasScaleformMovieLoaded(g.movie)
+           and (RequestScriptAudioBank(BANK, false) or GetGameTimer() - g.began > 5000)       -- (no room for the sounds: without)
 end
+
+--- Has the game been loading for so long that it isn't coming (client/hack.lua gives the controls back and tries again)?
+function Circuit.stuck() return g ~= nil and g.state == 'assets' and GetGameTimer() - g.began > 12000 end
 
 function Circuit.stop()
     if not g then return end

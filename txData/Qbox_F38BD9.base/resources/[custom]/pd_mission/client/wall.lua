@@ -50,6 +50,13 @@ RegisterNetEvent('pd_mission:client:begin', function(sid)
     if not wall or wall.sid ~= sid then
         wall = { sid = sid, at = vec4(GetEntityCoords(ped), GetEntityHeading(ped)), health = GetEntityHealth(ped),
                  armour = GetPedArmour(ped), clothes = noteClothes(ped), guns = guns() and exports.pd_guns:snapshot() or nil }
+        CreateThread(function()             -- (for a cutscene on the games of members too far away: client/mocap.lua)
+            local ok, look = pcall(function()
+                return GetResourceState('pd_clothing') == 'started' and exports.pd_clothing:appearance(ped)
+                    or exports['illenium-appearance']:getPedAppearance(ped)
+            end)
+            if ok and look then LocalPlayer.state:set('pdLook', look, true) end
+        end)
     end
     local watching = LocalPlayer.state.pdMission and LocalPlayer.state.pdMission.watch
     if not watching then
@@ -70,12 +77,10 @@ RegisterNetEvent('pd_mission:client:ended', function(sid, _, door)
     if not wall or wall.sid ~= sid then return end
     local w = wall
     wall = nil
+    LocalPlayer.state:set('pdLook', nil, true)
     M.restoring = true
     CreateThread(function()
-        if not IsScreenFadedOut() then
-            DoScreenFadeOut(FADE_MS)
-            while not IsScreenFadedOut() do Wait(0) end
-        end
+        M.black()
         local ped = PlayerPedId()
         local at = type(door) == 'table' and door.x and vec4(door.x + 0.0, door.y + 0.0, door.z + 0.0, (door.w or 0.0) + 0.0) or w.at
         RequestCollisionAtCoord(at.x, at.y, at.z)
@@ -91,7 +96,11 @@ RegisterNetEvent('pd_mission:client:ended', function(sid, _, door)
         SetEntityHealth(ped, math.max(w.health, 101))
         SetPedArmour(ped, w.armour)
         putClothes(ped, w.clothes)
-        if w.guns and guns() then exports.pd_guns:restore(w.guns) else RemoveAllPedWeapons(ped, true) end
+        -- (an error in it must not leave the screen black and the respawn held)
+        local ok, err = pcall(function()
+            if w.guns and guns() then exports.pd_guns:restore(w.guns) else RemoveAllPedWeapons(ped, true) end
+        end)
+        if not ok then print(('^1[pd_mission] wall: the guns were not put back: %s^7'):format(tostring(err))) end
         local t = GetGameTimer()
         while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 5000 do Wait(0) end
         Wait(250)

@@ -46,10 +46,9 @@ end
 M.games = M.games or {}
 M.games.CONTAINER_LOCK = { tick = tick }
 
-local function own(e)
-    if not NetworkHasControlOfEntity(e) then NetworkRequestControlOfEntity(e) return false end
-    return true
-end
+-- Each part is moved by the game that owns it, and only by that one: two games asking for the same doors took them from
+-- each other in the middle of the swing.
+local function own(e) return NetworkHasControlOfEntity(e) and true or false end
 
 --- The lock knocked off the door: free, falling, pushed away from the container, with their sparks and sound.
 local function knockOff(lock)
@@ -73,14 +72,25 @@ local function knockOff(lock)
     return true
 end
 
-local function swing(i, ratio)
+--- One step of the doors towards `target` degrees open, from where each really is (whoever turned it so far). Returns
+--- how far open the less open one is.
+local function swing(i, target, step)
     local container = M.entity('objects', i)
-    if not container then return end
+    if not container then return 0.0 end
     local h = GetEntityHeading(container)
+    local least = target
     for name, sign in pairs({ left = -1.0, right = 1.0 }) do
         local door = part(i, name)
-        if door and own(door) then SetEntityRotation(door, 0.0, 0.0, h + sign * ratio, 2, true) end
+        if door then
+            local open = (((GetEntityHeading(door) - h) * sign + 180.0) % 360.0) - 180.0
+            if open < target - 0.5 and own(door) then
+                open = math.min(target, open + step)
+                SetEntityRotation(door, 0.0, 0.0, h + sign * open, 2, true)
+            end
+            least = math.min(least, open)
+        end
     end
+    return least
 end
 
 --- The car placed inside the container (the mission data's inObject) is let go: unfrozen and unlocked.
@@ -90,7 +100,8 @@ local function free(i)
         local d = M.mission.vehicles[vi + 1]
         if d and d.inObject == i then
             local car = M.entity('vehicles', vi)
-            if not car or not own(car) then return false end
+            if not car then return false end
+            if not own(car) then return GetVehicleDoorLockStatus(car) ~= 2 end      -- (its owner lets it go)
             FreezeEntityPosition(car, false)
             SetVehicleDoorsLocked(car, 1)
             SetVehicleDoorsLockedForAllPlayers(car, false)
@@ -114,10 +125,7 @@ CreateThread(function()
                     o.lockGone = not lock or knockOff(lock)
                 end
                 local target = GetGameTimer() - o.at < OPEN_AFTER_MS and POP_ANGLE or OPEN_ANGLE
-                if o.ratio < target then
-                    o.ratio = math.min(target, o.ratio + (target == POP_ANGLE and POP_STEP or OPEN_STEP))
-                    swing(i, o.ratio)
-                end
+                o.ratio = swing(i, target, target == POP_ANGLE and POP_STEP or OPEN_STEP)
                 if not o.freed and o.ratio >= FREE_ANGLE then o.freed = free(i) end
             end
             Wait(0)

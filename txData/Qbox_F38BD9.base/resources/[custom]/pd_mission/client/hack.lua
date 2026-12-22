@@ -41,7 +41,11 @@ CreateThread(function()
                     Circuit.start(h.hard)
                 end
                 DisableAllControlActions(0)                    -- the game has the keys; the car stays where it is
-                if Circuit.frame() == 'done' then
+                if Circuit.stuck() then
+                    print('^3[pd_mission] the hacking game did not load: trying again^7')
+                    putAway(ped)
+                    Wait(3000)
+                elseif Circuit.frame() == 'done' then
                     last = Circuit.dev()
                     last.result = 'pass'
                     TriggerServerEvent('pd_mission:server:hack', 'pass')

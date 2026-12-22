@@ -664,9 +664,26 @@ RegisterNetEvent('pd_mission:client:work', function(kind, i, ok)
 end)
 
 -- The run ends: the bag from before the drill goes back on.
+-- A retry too (the drill may be ahead again), and a respawn after dying at it.
+local bagAttempt
+local function putBagBack()
+    if bagBefore and DoesEntityExist(PlayerPedId()) then
+        SetPedComponentVariation(PlayerPedId(), BAG_SLOT, bagBefore[1], bagBefore[2], 0)
+    end
+    bagBefore = nil
+end
+AddEventHandler('pd_core:client:respawned', function()
+    if M.state and bagBefore and not D and not (last and last.passed) then putBagBack() end
+end)
+
 CreateThread(function()
     while true do
         Wait(500)
+        local attempt = M.state and ('%s:%s'):format(M.state.sid, M.state.attempt or 1)
+        if attempt and attempt ~= bagAttempt then
+            bagAttempt = attempt
+            if not D then putBagBack() end
+        end
         if not M.state and bagBefore then
             if DoesEntityExist(PlayerPedId()) then SetPedComponentVariation(PlayerPedId(), BAG_SLOT, bagBefore[1], bagBefore[2], 0) end
             bagBefore = nil
