@@ -355,7 +355,9 @@ namespace CarModShop
         /// page (theirs goes back to CMM_MOD with the new car).</summary>
         private void OnSwitch(dynamic requestArg, dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic cashArg, dynamic bankArg)
         {
-            if (!Answered(requestArg)) return;
+            // Also when the menu had stopped waiting for it: the player sits in the new car by now, the old one goes.
+            if (late.Remove(Int(requestArg))) { if (!open) return; pending = 0; }
+            else if (!Answered(requestArg)) return;
             pendingRow = null;
             cash = Int(cashArg);
             bank = Int(bankArg);
