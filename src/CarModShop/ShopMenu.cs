@@ -138,9 +138,11 @@ namespace CarModShop
             pendingSince = GetGameTimer();
         }
 
-        /// <summary>Is this the answer the menu waits for? Then it no longer waits.</summary>
+        /// <summary>Is this the answer the menu waits for (then it no longer waits), or one it had given up on?
+        /// The server did what it was asked either way, so a late one counts too.</summary>
         private bool Answered(dynamic requestArg)
         {
+            if (late.Remove(Int(requestArg))) return open;
             if (!open || pending == 0 || Int(requestArg) != pending) return false;
             pending = 0;
             return true;
@@ -150,7 +152,7 @@ namespace CarModShop
         private void GiveUpWaiting()
         {
             if (pending == 0 || GetGameTimer() - pendingSince < pendingTimeout) return;
-            if (pendingRow != null) late[pending] = pendingRow;
+            late[pending] = pendingRow;            // null for the services, the plate and the repair
             pending = 0;
             pendingRow = null;
             Notify("The shop didn't answer. Try again.");
@@ -356,8 +358,8 @@ namespace CarModShop
         private void OnSwitch(dynamic requestArg, dynamic netArg, dynamic modelArg, dynamic rootArg, dynamic cashArg, dynamic bankArg)
         {
             // Also when the menu had stopped waiting for it: the player sits in the new car by now, the old one goes.
-            if (late.Remove(Int(requestArg))) { if (!open) return; pending = 0; }
-            else if (!Answered(requestArg)) return;
+            if (!Answered(requestArg)) return;
+            pending = 0;
             pendingRow = null;
             cash = Int(cashArg);
             bank = Int(bankArg);
@@ -391,7 +393,7 @@ namespace CarModShop
                 // The answer to a purchase the menu had stopped waiting for: it was charged and recorded, so the
                 // part goes on the car (also when the player has left the menu since).
                 late.Remove(request);
-                if (!ok) return;
+                if (!ok || row == null) return;
                 if (!open)
                 {
                     if (DoesEntityExist(veh)) CarState.Apply(veh, row.Effect);
