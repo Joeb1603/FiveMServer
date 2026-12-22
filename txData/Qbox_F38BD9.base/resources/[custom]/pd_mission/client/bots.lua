@@ -51,7 +51,7 @@ local ENTER_STUCK_MS = 20000        -- close to a vehicle and not in it this lon
 local SEEN_NEAR, SEEN_FAR = 25.0, 150.0      -- another player this near sees it; up to the other, with a clear line to it
 local function unseen(ped)
     if M.state and M.state.watch then return true end
-    if IsEntityOnScreen(ped) == 1 then return false end
+    if IsEntityOnScreen(ped) then return false end
     local p = GetEntityCoords(ped)
     for src in pairs(M.state and M.state.crew or {}) do
         local pl = GetPlayerFromServerId(tonumber(src))
@@ -286,9 +286,9 @@ RegisterNetEvent('pd_mission:client:seat', function(pedNet, vehNet, driver)
         local til = GetGameTimer() + 5000
         while GetGameTimer() < til do
             local ped, veh = entityOf(pedNet), entityOf(vehNet)
-            if not ped or not veh then return end
-            if GetVehiclePedIsIn(ped, false) == veh then return end
-            if NetworkHasControlOfEntity(ped) then
+            if ped and veh and GetVehiclePedIsIn(ped, false) == veh then return end
+            -- (a ped just made may not be here yet)
+            if ped and veh and NetworkHasControlOfEntity(ped) then
                 local seat = driver and IsVehicleSeatFree(veh, -1) and -1 or freeSeat(veh)
                 if not seat then return end
                 ClearPedTasksImmediately(ped)
@@ -1817,10 +1817,10 @@ local function body(ped, bag)
     if inVeh == 0 and (x.fleeUntil or 0) < now() then
         local p = GetEntityCoords(ped)
         for _, v in ipairs(GetGamePool('CVehicle')) do
-            -- (burning: one only shot up may stand there for good, and the bot ran from it over and over; and never from
-            -- the one it is told to board)
+            -- (burning: one only shot up may stand there for good, and the bot ran from it over and over; not from the
+            -- aircraft it is told to board, which is boarded whatever it has taken: enter)
             if #(GetEntityCoords(v) - p) < 12.0 and not IsEntityDead(v) and IsEntityOnFire(v)
-                and not (it and it.veh and entityOf(it.veh) == v) then
+                and not (it and it.veh and entityOf(it.veh) == v and M.aircraft(v)) then
                 TaskSmartFleeCoord(ped, GetEntityCoords(v), 30.0, 4000, false, false)
                 x.fleeUntil, x.issued = now() + 4000, nil
                 return

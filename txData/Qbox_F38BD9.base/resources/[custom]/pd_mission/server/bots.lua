@@ -1778,7 +1778,16 @@ local function autoSeat(ped, veh, driver)
     end
 end
 
-Bots.seat = autoSeat
+--- The same for a bot just made: nobody's game may own it yet, so it is asked again until it sits there (or it is over).
+function Bots.seat(ped, veh, driver)
+    CreateThread(function()
+        local til = GetGameTimer() + 8000
+        while GetGameTimer() < til and DoesEntityExist(ped) and DoesEntityExist(veh) and GetVehiclePedIsIn(ped, false) ~= veh do
+            autoSeat(ped, veh, driver)
+            Wait(400)
+        end
+    end)
+end
 
 local function autoBoardable(s, t, r, objectives)
     local d = Rules.drop(s, t, r)
