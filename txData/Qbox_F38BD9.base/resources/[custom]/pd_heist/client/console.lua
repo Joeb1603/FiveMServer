@@ -26,8 +26,19 @@ end
 
 local openHeists, openHeist
 
+--- What the console shows, or nil when it was closed (a run started, a death) while the server answered.
+local function fetch()
+    local ok, c = pcall(lib.callback.await, 'pd_heist:console', false)
+    if not open then return nil end
+    if not ok or not c then closeAll() return nil end
+    return c
+end
+
+AddEventHandler('pd_heist:client:menuFailed', function() if open then closeAll() end end)
+
 local function openInvite(back, index)
     local players = exports.pd_property:invitePlayers() or {}
+    if not open then return end
     local rows, targets, free = {}, {}, 0
     for _, pl in ipairs(players) do if pl.available then free = free + 1 end end
     if #players > 1 then
@@ -52,8 +63,9 @@ end
 
 --- The heist on: its setups (done ones ticked), its finale (once they are), the fee if still to pay, invites.
 openHeist = function(index)
-    local c = lib.callback.await('pd_heist:console', false)
-    if not c or c.guest then closeAll() return end
+    local c = fetch()
+    if not c then return end
+    if c.guest then closeAll() return end
     local on = c.heists[c.heist]
     local rows, acts = {}, {}
     for _, s in ipairs(c.setups) do
@@ -64,7 +76,8 @@ openHeist = function(index)
                         desc = c.finale.ready and 'Plan the finale on the board.' or 'Do the setups first.' }
     acts[#rows] = function() Menu.close() Board.openConsole() end
     rows[#rows + 1] = { text = GetLabelText('PIM_INVAP'), desc = 'Invite players to your apartment to play with you.' }
-    acts[#rows] = function() openInvite(function() openHeist(#rows) end, 1) end
+    local inviteRow = #rows
+    acts[inviteRow] = function() openInvite(function() openHeist(inviteRow) end, 1) end
     rows[#rows + 1] = { text = 'Entry fee', right = c.paid and 'Paid' or money(c.fee), enabled = false,
                         desc = ('Paid from your heist money (%s) when the first mission is launched.'):format(money(c.cash)) }
     Menu.open('heist', on.name, rows, {
@@ -73,9 +86,10 @@ openHeist = function(index)
     }, index)
 end
 
-openHeists = function(index)
-    local c = lib.callback.await('pd_heist:console', false)
-    if not c then closeAll() return end
+--- sure: the heist picked once already, which would drop what is under way (asked again before it does).
+openHeists = function(index, sure)
+    local c = fetch()
+    if not c then return end
     if c.guest then
         Menu.close()
         Board.openConsole()
@@ -87,13 +101,18 @@ openHeists = function(index)
                     right = n == c.heist and 'On' or (h.led > 0 and 'Done' or (h.open and '' or 'Locked')),
                     desc = h.open and (h.led > 0 and 'Play it again.' or 'Lester has a job for you.')
                         or 'Do the heist before it as leader first.' }
+        if n == sure then
+            rows[n].desc = ('Select again to switch. You lose the setups done and the fee paid for %s.'):format(c.heists[c.heist].name)
+        end
     end
     rows[#rows + 1] = { text = 'Heist money', right = money(c.cash), enabled = false,
                         desc = 'Paid by the heists and spent on their fees. It is only for the heists.' }
     Menu.open('heists', 'Heists', rows, {
         select = function(i)
             if not c.heists[i] or not c.heists[i].open then return end
-            local ok, call = lib.callback.await('pd_heist:pick', false, i)
+            local ok, call, ask = lib.callback.await('pd_heist:pick', false, i, i == sure)
+            if not open then return end
+            if ask then openHeists(i, i) return end
             if not ok then
                 PDNotice(true, call or 'That heist is not open yet.')
                 return
@@ -114,9 +133,11 @@ end)
 -- The board was closed (Backspace): back to the heist's list, or out for a guest.
 AddEventHandler('pd_heist:client:consoleBoardClosed', function()
     if not open then return end
+    LocalPlayer.state:set('invBusy', true, true)           -- (a launch that failed had let go of it)
     CreateThread(function()
-        local c = lib.callback.await('pd_heist:console', false)
-        if not c or c.guest then closeAll() return end
+        local c = fetch()
+        if not c then return end
+        if c.guest then closeAll() return end
         openHeist(1)
     end)
 end)

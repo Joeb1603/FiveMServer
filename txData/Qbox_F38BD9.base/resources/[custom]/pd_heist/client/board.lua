@@ -193,6 +193,8 @@ local function standIn(look)
 end
 
 --- Their GET_HEIST_MEMBER_HEADSHOT: the member's headshot texture once it is ready, '' until then.
+local ASK_EVERY_MS = 1000            -- (no free portrait slot: again a second later, with the same stand-in)
+
 local function headshotOf(member)
     local key = member.bot and member.look and ('bot:' .. json.encode(member.look)) or member.src and ('src:' .. member.src)
     if not key then return '' end
@@ -201,21 +203,21 @@ local function headshotOf(member)
         local txd = GetPedheadshotTxdString(h.handle)
         if txd and txd ~= '' and txd ~= ' ' then return txd end
     end
-    if h and not IsPedheadshotValid(h.handle) then       -- (theirs ask again when the handle went bad)
+    if h and not IsPedheadshotValid(h.handle) and GetGameTimer() - h.at > ASK_EVERY_MS then      -- (theirs ask again when the handle went bad)
         UnregisterPedheadshot(h.handle)
         h = nil
     end
     if not h then
         local ped
+        local had = headshots[key]
         if member.bot then
-            ped = standIn(member.look)
+            ped = had and had.ped and DoesEntityExist(had.ped) and had.ped or standIn(member.look)
         else
             local player = GetPlayerFromServerId(member.src)
             ped = player ~= -1 and GetPlayerPed(player) or 0
         end
         if not ped or ped == 0 then return '' end
-        local old = headshots[key]
-        headshots[key] = { handle = RegisterPedheadshot(ped), ped = member.bot and ped or (old and old.ped) }
+        headshots[key] = { handle = RegisterPedheadshot(ped), ped = member.bot and ped or nil, at = GetGameTimer() }
     end
     return ''
 end
@@ -589,8 +591,8 @@ local function fetch()
     if fetching then return end
     fetching = true
     CreateThread(function()
-        local d = lib.callback.await('pd_heist:board', false, view.bots)
-        if d then data = d end
+        local ok, d = pcall(lib.callback.await, 'pd_heist:board', false, view.bots)
+        if ok and d then data = d end
         fetching = false
     end)
 end
@@ -719,13 +721,20 @@ local function launch()
         root = s.root
     end
     sound('Highlight_Accept')
+    local console = view.console
     close(true)                                     -- (launching: the console doesn't come back up)
     DoScreenFadeOut(500)
     while not IsScreenFadedOut() do Wait(0) end
-    local ok, why = lib.callback.await('pd_heist:launch', false, root, DIFFICULTIES[view.difficulty], view.bots)
+    local answered, ok, why = pcall(lib.callback.await, 'pd_heist:launch', false, root, DIFFICULTIES[view.difficulty], view.bots)
+    if not answered then ok, why = false, nil end
     if not ok then
         DoScreenFadeIn(500)
-        PDNotice(false, why or 'The heist could not start.')
+        -- (the console is still switched on behind it: back to its list, where the player can go on or get out)
+        if console then
+            TriggerEvent('pd_heist:client:consoleBoardClosed')
+            Wait(600)
+        end
+        PDNotice(console == true, why or 'The heist could not start.')
     end
     -- started: pd_mission moves everyone and fades back in
 end

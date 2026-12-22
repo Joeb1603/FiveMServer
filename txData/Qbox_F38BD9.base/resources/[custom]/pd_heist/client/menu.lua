@@ -45,7 +45,14 @@ CreateThread(function()
             if m and m.id == item.id then
                 m.index = item.index
                 local fn = m.handlers[item.action]
-                if fn then fn(item.index, m.rows[item.index]) end
+                -- (one thread for every choice: an error in one must not end it)
+                if fn then
+                    local ok, err = pcall(fn, item.index, m.rows[item.index])
+                    if not ok then
+                        print(('^1[pd_heist] menu: %s^7'):format(tostring(err)))
+                        TriggerEvent('pd_heist:client:menuFailed')
+                    end
+                end
             end
             Wait(0)
         else
