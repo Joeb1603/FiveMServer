@@ -32,6 +32,7 @@ local function takeInbox()
     end)
     if ok and moved then
         refused = 0
+        Wait(20)        -- (a tool that had it open as it went still writes its line into it; Windows refuses that rename)
         return LoadResourceFile(RESOURCE, TAKEN)
     end
     refused = refused + 1
