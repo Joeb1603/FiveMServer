@@ -109,11 +109,13 @@ local function openCamera(app, s)
     cam = { app = app, filter = 0, selfie = false, stage = 'rotate', s = s }
     cam.shutter = RequestScaleformMovie('camera_gallery')
     cam.buttons = RequestScaleformMovie('instructional_buttons')
+    local mine = cam
     local deadline = GetGameTimer() + 5000
-    while not (HasScaleformMovieLoaded(cam.shutter) and HasScaleformMovieLoaded(cam.buttons)) and GetGameTimer() < deadline do
+    while cam == mine and not (HasScaleformMovieLoaded(cam.shutter) and HasScaleformMovieLoaded(cam.buttons)) and GetGameTimer() < deadline do
         Wait(0)
         P.drawScreen() -- the phone's own loop waits on this: its screen would miss these frames
     end
+    if cam ~= mine then return end           -- put away while they loaded (a death)
     legacy(cam.shutter, 'DISPLAY_VIEW', 2)   -- their shutter type in Online
     legacy(cam.shutter, 'CLOSE_SHUTTER')
     P.call(s.movie, 'DISPLAY_VIEW', 16)    -- the phone's own screen shows the camera view
@@ -131,6 +133,8 @@ local function activate()
     legacy(cam.shutter, 'OPEN_SHUTTER')
     legacy(cam.shutter, 'SHOW_PHOTO_FRAME', 1)
     legacy(cam.shutter, 'SHOW_REMAINING_PHOTOS', 1)
+    PushTimecycleModifier()                  -- whatever was on (the drunk colours) comes back after
+    cam.pushed = true
     SetTimecycleModifier('phone_cam')        -- SetUpScanlines' scan lines
     applyFilter()
     buttons()
@@ -144,7 +148,12 @@ local function closeCamera(toHome)
     cellCam(false, false)
     selfieMode(false)
     P.horizontalMode(false)
-    ClearTimecycleModifier()
+    if cam.pushed then                       -- as their telescope: back to the drunk colours, or to none
+        ClearTimecycleModifier()
+        PopTimecycleModifier()
+        local ok, drunk = pcall(function() return exports.pd_property:isDrunk() end)
+        if not (ok and drunk) then ClearTimecycleModifier() end
+    end
     SetScaleformMovieAsNoLongerNeeded(cam.shutter)
     SetScaleformMovieAsNoLongerNeeded(cam.buttons)
     local s = cam.s

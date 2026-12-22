@@ -16,7 +16,7 @@
 --                                                                    (callId, root) as it starts, callSaid after)
 --   pd_phone:client:callHold (callId, held)                          their menu is up: End Call is off
 --   pd_phone:client:callEnd (callId)                                 the contact is done: hang up after the line
---   pd_phone:client:callEnded (callId, why)                          the call is over ('done', 'player', 'phone')
+--   pd_phone:client:callEnded (callId, why, contactId, incoming)     the call is over ('done', 'player', 'phone')
 --   pd_phone:client:callDialling (contactId, callId)                 the player is calling (their IS_CALLING_CONTACT:
 --                                                                    the owner decides now)
 --   pd_phone:client:callEngaged (callId)                             the owner won't take it: their engaged call (no
@@ -85,7 +85,10 @@ local function loadBlock(block, dlc)
     if HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT) then return true end
     if dlc then RequestAdditionalTextForDlc(block, DIALOGUE_SLOT) else RequestAdditionalText(block, DIALOGUE_SLOT) end
     local deadline = GetGameTimer() + 3000
-    while not HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT) and GetGameTimer() < deadline do Wait(0) end
+    while not HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT) and GetGameTimer() < deadline do
+        Wait(0)
+        P.drawScreen()      -- the phone's own thread waits here: its screen would miss these frames
+    end
     return HasThisAdditionalTextLoaded(block, DIALOGUE_SLOT)
 end
 
@@ -105,7 +108,8 @@ end
 --- and no subtitle is a pause); only the contact's own lines and the pauses (the player has no voice in Online).
 --- `line.dlc`: the block is a DLC one (Lester's heist calls, LCAU).
 local function speak(line)
-    if not loadBlock(line.block, line.dlc) then return false end
+    local c = call
+    if not loadBlock(line.block, line.dlc) or call ~= c then return false end      -- (over meanwhile: a death)
     CreateNewScriptedConversation()
     AddPedToConversation(line.speaker, 0, line.voice)
     local added = 0
@@ -145,7 +149,7 @@ local function finish(why)
     toEar(false)
     call = nil
     P.sound('Hang_Up')
-    TriggerEvent('pd_phone:client:callEnded', c.id, why)
+    TriggerEvent('pd_phone:client:callEnded', c.id, why, c.contact.id, c.incoming == true)
     if why ~= 'phone' and P.state() == 'up' then P.putAway(false) end
 end
 
@@ -272,8 +276,10 @@ local function callFrame(s)
             TriggerEvent('pd_phone:client:callSaid', call.id, said.root)
         end
     elseif #call.lines > 0 then
-        local line = table.remove(call.lines, 1)
-        if speak(line) then
+        local c, line = call, table.remove(call.lines, 1)
+        local spoken = speak(line)
+        if call ~= c then return end           -- the call ended while the voice text loaded
+        if spoken then
             call.speaking, call.speakAt, call.started = line, now, false
             -- Their dialogue handler sets CONV_STATE_PLAYING as it calls START_SCRIPT_CONVERSATION, and their
             -- contact requests show the menu on it (AM_CONTACT_REQUESTS: CR_BS_CALL_CONNECTED).
@@ -340,6 +346,7 @@ P.apps.contacts = {
         P.listNav(app)
         if P.pressed(P.C.SELECT) and app.list and #app.list > 0 then
             local i = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
+            if not P.showing(app) then return end
             local contact = app.list[(i or 0) + 1]
             if contact then
                 P.sound('Menu_Accept')

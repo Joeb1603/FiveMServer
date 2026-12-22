@@ -163,6 +163,7 @@ function TX.clearPlayer(clearCreation, clearBits, force)
         SetCinematicButtonActive(true)
         RemoveAnimDict('ODDJOBS@TAXI@DRIVER')
         L.creationTimer = nil
+        if TX.W and TX.W.stage == 'INIT' then TX.W.requested = false end      -- a skip that never started
         if TX.warpCleanupBlips then TX.warpCleanupBlips() end
     end
     if clearCreation then L.creation = nil end

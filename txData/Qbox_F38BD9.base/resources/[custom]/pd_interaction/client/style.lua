@@ -203,6 +203,11 @@ function Style.toggleVisor()
     if not IsPedInAnyVehicle(ped, true) then SetPedConfigFlag(ped, PCF_DontTakeOffHelmet, true) end
     CreateThread(function()
         Wait(2500)
+        -- Not while a shop has the player: the ped wears what is only being tried on then (and the barber has their hat).
+        while LocalPlayer.state.invBusy do
+            repeat Wait(250) until not LocalPlayer.state.invBusy
+            Wait(1500)
+        end
         save(PlayerPedId())
     end)
     return true

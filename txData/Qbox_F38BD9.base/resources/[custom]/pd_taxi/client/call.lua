@@ -118,8 +118,9 @@ AddEventHandler('pd_phone:client:callSaid', function(id, root)
     end
 end)
 
-AddEventHandler('pd_phone:client:callEnded', function(id, why)
-    if why == 'rejected' then L.endCallExpected = false end   -- the call back went unanswered
+AddEventHandler('pd_phone:client:callEnded', function(id, why, contactId, incoming)
+    -- the call back is over, however it ended (rejected, rung off, the phone put away): the next call is the player's own
+    if incoming and contactId == 'taxi' then L.endCallExpected = false end
     if not call or call.id ~= id then return end
     -- InCallWithTaxi: the call finished and wasn't cut short → biP_CalledTaxi
     if call.result == 0 and call.done and why == 'done' then

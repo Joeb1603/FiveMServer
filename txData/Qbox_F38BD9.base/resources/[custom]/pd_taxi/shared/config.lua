@@ -34,6 +34,7 @@ Taxi.STICK_DEAD_ZONE = 28
 -- The fare (UPDATE_THE_FARE, 3043): $1.20 every 10 s and every 50 m, x1.5 when hurrying, rounded up, at most $5000
 Taxi.FARE_DISTANCE = 50.0
 Taxi.FARE_TIMER = 10000
+Taxi.HAIL_TIME = 5000            -- ours: how long a hail stands when the cab doesn't take it
 Taxi.FARE_RATE = 1.2
 Taxi.FARE_HURRY_MULTIPLIER = 1.5
 Taxi.FARE_CAP = 5000

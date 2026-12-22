@@ -410,8 +410,12 @@ end
 
 P.apps = P.apps or {} -- app key -> { open = function(session) ... }
 
+--- Is this app still the one on the phone? A death or a forced put-away can come during any wait of its own.
+function P.showing(app) return state == 'up' and s.app == app end
+
 local function launch()
     local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
+    if state ~= 'up' then return end          -- put away while the movie answered
     s.cursor = slot >= 0 and slot or s.cursor
     local entry
     for _, a in ipairs(P.data.apps) do
@@ -534,48 +538,65 @@ local function followFirstPerson()
     end
 end
 
-CreateThread(function()
-    while true do
-        if state == 'away' then
-            if pressed(INPUT_PHONE) and mayTakeOut() then
-                takeOut()
-            elseif P.incomingPending and P.incomingPending() and mayTakeOut() then
-                takeOut()                              -- being called: the phone comes out by itself
-                P.openApp('contacts')
-            else
-                Wait(0)
-            end
+local function step()
+    if state == 'away' then
+        if pressed(INPUT_PHONE) and mayTakeOut() then
+            takeOut()
+        elseif P.incomingPending and P.incomingPending() and mayTakeOut() then
+            takeOut()                              -- being called: the phone comes out by itself
+            P.openApp('contacts')
         else
-            stepMove()
-            if s.movie then
-                draw()
-                if state == 'up' then
-                    -- the browser (and the menus over it) read their own keys while the phone stays in the hand
-                    if not (P.browserOpen and P.browserOpen()) then exclusiveControls() end
-                    titlebar(false)
-                    if GetGameTimer() - (s.signalAt or 0) > 5000 then
-                        s.signalAt = GetGameTimer()
-                        signal()
-                    end
-                    if mustPutAway() then
-                        P.putAway(true)
-                    else
-                        followFirstPerson()
-                        if s.app and s.app.key == 'camera' and P.cameraDisabled() then
-                            P.putAway()                -- appCamera: aborting due to disable camera app this frame
-                        elseif s.app then
-                            local app = P.apps[s.app.key]
-                            if app and app.frame then app.frame(s.app, s) end
-                        elseif P.incomingPending and P.incomingPending() and not (P.browserOpen and P.browserOpen()) then
-                            P.openApp('contacts')      -- called while the phone is on its home screen
-                        elseif s.threeQuarters then
-                            -- their dynamic update of the camera icon on the home screen (cellphone_flashhand 9179)
-                            if (s.cameraGreyed == true) ~= P.cameraDisabled() then P.showHome() end
-                            homeInput()
-                        end
+            Wait(0)
+        end
+    else
+        stepMove()
+        if s.movie then
+            draw()
+            if state == 'up' then
+                -- the browser (and the menus over it) read their own keys while the phone stays in the hand
+                if not (P.browserOpen and P.browserOpen()) then exclusiveControls() end
+                titlebar(false)
+                if GetGameTimer() - (s.signalAt or 0) > 5000 then
+                    s.signalAt = GetGameTimer()
+                    signal()
+                end
+                if mustPutAway() then
+                    P.putAway(true)
+                else
+                    followFirstPerson()
+                    if s.app and s.app.key == 'camera' and P.cameraDisabled() then
+                        P.putAway()                -- appCamera: aborting due to disable camera app this frame
+                    elseif s.app then
+                        local app = P.apps[s.app.key]
+                        if app and app.frame then app.frame(s.app, s) end
+                    elseif P.incomingPending and P.incomingPending() and not (P.browserOpen and P.browserOpen()) then
+                        P.openApp('contacts')      -- called while the phone is on its home screen
+                    elseif s.threeQuarters then
+                        -- their dynamic update of the camera icon on the home screen (cellphone_flashhand 9179)
+                        if (s.cameraGreyed == true) ~= P.cameraDisabled() then P.showHome() end
+                        homeInput()
                     end
                 end
             end
+        end
+        Wait(0)
+    end
+end
+
+-- An error in an app must not take the phone with it for the session (nothing else puts it away then, and the menus
+-- and the taxi's controls stay off while it is out): it is put away, and works again.
+CreateThread(function()
+    while true do
+        local ok, err = pcall(step)
+        if not ok then
+            print(('^1[pd_phone] %s^7'):format(tostring(err)))
+            pcall(function() P.apps.contacts.close() end)
+            pcall(function() P.apps.camera.close() end)
+            movingOffscreen(false)
+            DestroyMobilePhone()
+            if s.movie then SetScaleformMovieAsNoLongerNeeded(s.movie) end
+            s = {}
+            state = 'away'
             Wait(0)
         end
     end

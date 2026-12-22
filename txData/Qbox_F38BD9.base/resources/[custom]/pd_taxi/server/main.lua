@@ -296,14 +296,19 @@ RegisterNetEvent('pd_taxi:server:released', function(i)
 end)
 
 -- Their player broadcast data, field by field.
+local function slot(v)   -- a taxi's number from a client, or nil
+    v = tonumber(v)
+    return v and T[v] and v or nil
+end
+
 local SETTERS = {
     taxiNum = function(p, v) p.taxiNum = tonumber(v) end,
-    hailed = function(p, v) p.hailed = tonumber(v) end,
-    entering = function(p, v, on) if tonumber(v) then p.entering[tonumber(v)] = on == true end end,
+    hailed = function(p, v) p.hailed, p.hailedAt = slot(v), GetGameTimer() end,
+    entering = function(p, v, on) if slot(v) then p.entering[slot(v)] = on == true end end,
     hurry = function(p, v) p.hurry = v == true end,
     stop = function(p, v) p.stop = v == true end,
     start = function(p, v) p.start = v == true end,
-    flee = function(p, v) if tonumber(v) then p.flee[tonumber(v)] = true end end,
+    flee = function(p, v) if slot(v) then p.flee[slot(v)] = true end end,
     clearReservation = function(_, _, _, src)
         for _, t in ipairs(T) do
             if t.reserved == src then clearDestination(t) end
@@ -323,7 +328,10 @@ local SETTERS = {
     warpStage = function(p, v)
         if type(v) ~= 'string' then return end
         p.warpStage = v
-        if v == 'INIT' then p.warpRequest = nil end   -- CLEANUP_TAXI_SERVICE_PLAYER_WARP: the request is cleared
+        -- CLEANUP_TAXI_SERVICE_PLAYER_WARP: the request is cleared. One the cab hasn't gone off on yet stays: the
+        -- player got out, and the server pays it back when it sees that (dropSkip).
+        local w = p.warpTaxi and T[p.warpTaxi].warp.stage
+        if v == 'INIT' and not (w == 'INIT' or w == 'LOCK_DOORS' or w == 'WAIT_FOR_PASSENGERS') then p.warpRequest = nil end
     end,
     -- CLEAR_PLAYER_TAXI_DATA's reset of the player's broadcast data
     reset = function(p)
@@ -408,7 +416,7 @@ lib.callback.register('pd_taxi:warp', function(src, i, destIndex)
     if cooldownLeft(src) > 0 then return { ok = false, reason = 3 } end
     local amount = p.fare.price + Taxi.WARP_PRICE
     if not payFrom(src, amount, 'pd-taxi-skip') then return { ok = false, reason = 1 } end
-    p.warpRequest = destIndex
+    p.warpRequest, p.warpTaxi = tonumber(destIndex), t.i
     if p.ride then p.ride.paid = true end
     resetFare(p)
     local key = warpKey(src)
@@ -436,6 +444,35 @@ end
 local function warpStage(t, s)
     t.warp.stage = s
     changed()
+end
+
+--- Ours: the player who paid for a skip left the cab. If it hasn't gone yet the skip is off and paid back: left
+--- standing, it took over their next ride.
+local function dropSkip(src)
+    local p = P[src]
+    if not p or not p.warpRequest then return end
+    local t = T[p.warpTaxi]
+    local veh, stage = vehOf(t), t.warp.stage
+    local unused = stage == 'INIT'
+    if (stage == 'LOCK_DOORS' or stage == 'WAIT_FOR_PASSENGERS') and (veh == 0 or passengers(veh) == 0) then
+        unused = true
+        warpStage(t, 'UNLOCK_DOORS')
+    end
+    p.warpRequest = nil
+    if not unused then return end
+    local pl = exports.qbx_core:GetPlayer(src)
+    if pl then pl.Functions.AddMoney('bank', Taxi.WARP_PRICE, 'pd-taxi-skip-refund') end
+    local key = warpKey(src)
+    if key then DeleteResourceKvp(key) end
+    tell(src, 'skipOff')
+end
+
+local function leaveCharge(t)
+    local src = t.inCharge
+    if not src then return end
+    t.inCharge = nil
+    changed()
+    dropSkip(src)
 end
 
 --- MAINTAIN_TAXI_SERVICE_TAXI_WARP_SERVER (3734)
@@ -488,10 +525,7 @@ local function participantChecks(src, p)
     if not playerOk(src) then
         for _, t in ipairs(T) do
             if t.reserved == src then clearDestination(t) end
-            if t.inCharge == src then
-                t.inCharge = nil
-                changed()
-            end
+            if t.inCharge == src then leaveCharge(t) end
         end
         return
     end
@@ -503,6 +537,7 @@ local function participantChecks(src, p)
             tell(src, 'called', false)
         end
     end
+    if p.hailed and GetGameTimer() - p.hailedAt > Taxi.HAIL_TIME then p.hailed = nil end
     local pp = ped(src)
     for _, t in ipairs(T) do
         if p.flee[t.i] and not Taxi.stateIn(t.state, S.CLEANUP, S.FLEE_IN_TAXI, S.FLEE_ON_FOOT) then
@@ -529,10 +564,11 @@ local function participantChecks(src, p)
                 if inVehicle(src, veh) and not Taxi.stateIn(t.state, S.ARRIVED, S.FLEE_IN_TAXI, S.FLEE_ON_FOOT, S.CLEANUP) then
                     t.far, t.canWander = false, false
                     if t.reserved then
+                        local r = P[t.reserved]           -- whoever called it, not whoever got in
+                        if r then r.called, r.reservedBit = false, false end
+                        if t.reserved ~= src then tell(t.reserved, 'called', false) end
                         t.reserved = nil
                         numReserved = numReserved - 1
-                        local r = P[src]
-                        if r then r.reservedBit = false end
                     end
                     t.inCharge = src
                     p.ride = { i = t.i, state = t.state, paid = false }
@@ -548,8 +584,7 @@ local function participantChecks(src, p)
             elseif t.inCharge == src then
                 if not inVehicle(src, veh) then
                     clearDestination(t, true)
-                    t.inCharge = nil
-                    changed()
+                    leaveCharge(t)
                 else
                     if Taxi.stateIn(t.state, S.DRIVING_TO_DESTINATION, S.STOP_BY_REQUEST) then
                         if p.hurry and not t.speedUp then
@@ -602,8 +637,7 @@ local function participantChecks(src, p)
                 if not t.reserved then clearDestination(t) end
                 if t.inCharge then
                     clearDestination(t, true)
-                    t.inCharge = nil
-                    changed()
+                    leaveCharge(t)
                 end
             end
         end
@@ -637,7 +671,7 @@ local function brain(t)
         -- their switch (CLEANUP's CLEAR_TAXI_DESTINATION_DATA included) runs only for a working cab: a slot
         -- still being created keeps its reservation. Their reservation cleanup still runs.
         if not t.netTaxi and not t.netDriver then
-            if t.inCharge then t.inCharge = nil changed() end
+            leaveCharge(t)
             if t.fleeFrom then t.fleeFrom = nil changed() end
         end
         return
@@ -716,12 +750,18 @@ local function brain(t)
         clearDestination(t)
     end
     if not t.netTaxi and not t.netDriver then
-        if t.inCharge then t.inCharge = nil changed() end
+        leaveCharge(t)
         if t.fleeFrom then t.fleeFrom = nil changed() end
     end
 end
 
 -- ---- the loops -----------------------------------------------------------------------------------------------
+
+--- One player's or one cab's error is theirs alone: these threads run the taxis for everybody.
+local function try(f, ...)
+    local ok, err = pcall(f, ...)
+    if not ok then print(('^1[pd_taxi] %s^7'):format(tostring(err))) end
+end
 
 CreateThread(function()
     -- PROCESS_STAGGERED_LOOP_SERVER: every participant's checks, then every taxi's brain on later frames, each
@@ -731,20 +771,20 @@ CreateThread(function()
     while true do
         for _, id in ipairs(GetPlayers()) do
             local src = tonumber(id)
-            participantChecks(src, player(src))
+            try(participantChecks, src, player(src))
         end
         publish()
         Wait(250)
         for _, t in ipairs(T) do
-            warpServer(t)
-            brain(t)
+            try(warpServer, t)
+            try(brain, t)
             t.far, t.canWander = true, true
         end
         -- a player's flee bit clears once the host acted on it (UPDATE_TAXI_FLEE_FLAGS)
         for _, p in pairs(P) do
             for i in pairs(p.flee) do
                 local t = T[i]
-                if Taxi.stateIn(t.state, S.CLEANUP, S.FLEE_IN_TAXI, S.FLEE_ON_FOOT) or not t.netDriver then p.flee[i] = nil end
+                if not t or Taxi.stateIn(t.state, S.CLEANUP, S.FLEE_IN_TAXI, S.FLEE_ON_FOOT) or not t.netDriver then p.flee[i] = nil end
             end
         end
         publish()
@@ -758,7 +798,7 @@ CreateThread(function()
         for _, t in ipairs(T) do
             local src = t.inCharge
             local p = src and P[src]
-            if p and p.fare.on and t.state ~= S.WARPING_TO_DESTINATION then fareStep(src, p, t) end
+            if p and p.fare.on and t.state ~= S.WARPING_TO_DESTINATION then try(fareStep, src, p, t) end
         end
         Wait(100)
     end

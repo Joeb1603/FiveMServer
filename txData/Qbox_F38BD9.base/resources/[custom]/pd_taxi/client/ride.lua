@@ -216,6 +216,8 @@ end
 
 local function canHail()   -- CAN_PLAYER_HAIL_A_TAXI (5406)
     local ped = PlayerPedId()
+    -- Ours: a cab that didn't stop (somebody else's by then) no longer blocks every later hail.
+    if L.hailed and GetGameTimer() - (L.hailedAt or 0) > Taxi.HAIL_TIME then L.hailed = nil end
     return TX.playerOk() and not L.hailed and not IsPedInAnyVehicle(ped, true) and not IsPedGettingIntoAVehicle(ped)
         and TX.wanted() == 0 and not busyInMenu() and IsPlayerControlOn(PlayerId())
 end
@@ -239,7 +241,7 @@ local function controlHailing(i, t)
                 TaskPlayAnim(ped, HAIL_DICT, 'HAIL_TAXI', 8.0, -8.0, -1, 48, 0.0, false, false, false)
             end
             if TX.helpShowing('TXM_H01') then ClearHelp(true) end
-            L.hailed = i
+            L.hailed, L.hailedAt = i, GetGameTimer()
             TX.set('hailed', i)
         end
     else

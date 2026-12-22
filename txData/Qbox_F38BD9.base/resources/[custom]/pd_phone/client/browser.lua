@@ -318,6 +318,7 @@ local function pageChanged(site, from, to, refresh)
                 b.buying = true
                 b.buyRequest = nextRequest()
                 TriggerEvent('pd_property:client:webBuy', index, custom and (b.d8Style or 1) or 0, b.buyRequest)
+                b.d8Style = 1
             else
                 replay(W.buys.apartment)
             end
@@ -399,11 +400,12 @@ local function noteSelection(i)
         b.clicks = b.clicks or {}
         if #b.clicks < 64 then b.clicks[#b.clicks + 1] = i end
     end
-    -- Dynasty 8's interior buttons 11-18 pick a custom apartment's style 1-8 (their iCustomAptVariant).
-    if b.site == 18 and i >= 11 and i <= 18 then b.d8Style = i - 10 end
+    -- Dynasty 8's interior buttons 11-18 pick a custom apartment's style 1-8 (their iCustomAptVariant). On the listing
+    -- the same numbers are pins: picking a property starts it on the first style.
+    if b.site == 18 and b.page ~= 2 and i >= 11 and i <= 18 then b.d8Style = i - 10 end
     if b.site == 18 and b.page == 2 then
         local slots = W.propertySites['18'] and W.propertySites['18'].slots or {}
-        b.d8Property = slots[tostring(i)] or b.d8Property
+        if slots[tostring(i)] then b.d8Property, b.d8Style = slots[tostring(i)], 1 end
         labelForSlot(i)
     end
 end
