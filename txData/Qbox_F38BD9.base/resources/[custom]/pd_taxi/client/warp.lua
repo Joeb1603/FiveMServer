@@ -130,8 +130,12 @@ function TX.warpControls(i, t)
         local idx = warpIndexOf(M.destBlip)
         W.stage = 'REQUESTED_PENDING'
         CreateThread(function()
-            local r = lib.callback.await('pd_taxi:warp', false, i, idx)
-            if r and r.ok then
+            local ok, r = pcall(lib.callback.await, 'pd_taxi:warp', false, i, idx)
+            if not ok then r = nil end
+            local veh = TX.veh(TX.taxi(i))
+            if r and r.ok and (veh == 0 or not IsPedInVehicle(PlayerPedId(), veh, false)) then
+                W.stage = 'INIT'            -- out of the cab before the answer came: the server pays it back
+            elseif r and r.ok then
                 W.requested = true
                 W.stage = 'INIT'
                 W.cooldownUntil = GetGameTimer() + Taxi.WARP_COOLDOWN_S * 1000
@@ -149,6 +153,10 @@ function TX.warpControls(i, t)
         if not IsHelpMessageBeingDisplayed() then TX.help(cooldownLabel()) end
     end
 end
+
+RegisterNetEvent('pd_taxi:client:skipOff', function()      -- paid back: the cab was left before it went
+    W.requested, W.cooldownUntil = false, 0
+end)
 
 -- The cooldown, from the server (their stat MP_STAT_TAXI_SERVICE_LAST_WARP_TIME, read at the script's start)
 CreateThread(function()

@@ -394,6 +394,9 @@ function Drunk.state()
              tcm = cam.tcmName }
 end
 
+--- Are the drunk colours (or the drunk time) on? (pd_phone's Snapmatic leaves them alone.)
+exports('isDrunk', function() return ped.active or cam.active == true end)
+
 -- Dev: hits without the activities.
 exports('devDrunk', function(kind, n)
     for _ = 1, tonumber(n) or 1 do

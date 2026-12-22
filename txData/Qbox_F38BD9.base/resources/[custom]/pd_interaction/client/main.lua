@@ -53,9 +53,9 @@ local function propertyMenuOpen()
 end
 
 -- pd_property opens one of its menus (walking into an exit or a buzzer): ours goes, so two never stack.
-AddEventHandler('pd_interaction:client:close', function()
-    if Menu.isOpen() then Menu.close() end
-end)
+AddEventHandler('pd_interaction:client:close', function() Menu.close() end)
+-- (pd_core brings the player back in the same frame: watching for a dead ped missed it)
+AddEventHandler('pd_core:client:localPlayerDied', function() Menu.close() end)
 
 -- ---- Kill Yourself -----------------------------------------------------------------------------------
 
@@ -276,6 +276,18 @@ end
 --- style previews it, selecting the previewed one again asks to confirm (PM_APT_CONFIRM), again buys it;
 --- selecting the owned one or going back returns to it.
 local openStyles
+
+--- The menu went while a style was only being looked at (M, a death, the exit's menu): back to the owned one, once no menu
+--- of the property's is up (its exit menu: leaving drops the preview anyway).
+local function dropPreview()
+    local p = property()
+    if not p then return end
+    while propertyMenuOpen() do Wait(250) end
+    Wait(250)
+    local now = p:styleInfo()
+    if now and now.preview and not Menu.isOpen('styles') then p:stylePreview(nil) end
+end
+
 function openStyles(index, confirming)
     local p = property()
     local info = p and p:styleInfo()
@@ -293,8 +305,9 @@ function openStyles(index, confirming)
             if not r then return end
             if r.variation == info.owned then p:stylePreview(nil) openStyles(i) return end
             if info.preview ~= r.variation then
-                Menu.close()
+                Menu.hide()
                 p:stylePreview(r.variation)                   -- INITIATE_APT_INTERIOR_CHANGE
+                if not Menu.live() then CreateThread(dropPreview) return end
                 openStyles(i)
             elseif confirming ~= r.variation then
                 openStyles(i, r.variation)                    -- bAwaitingConfirmPurchase
@@ -310,9 +323,10 @@ function openStyles(index, confirming)
         end,
         back = function()
             local now = p:styleInfo()
-            if now and now.preview then Menu.close() p:stylePreview(nil) end     -- RETURN_TO_OWNED_INTERIOR
+            if now and now.preview then Menu.hide() p:stylePreview(nil) end     -- RETURN_TO_OWNED_INTERIOR
             openMain(1)
         end,
+        closed = dropPreview,
     }, index)
 end
 
@@ -438,7 +452,8 @@ end
 function openStorage(index, carId)
     local p = property()
     local s = p and p:storageList()
-    if not s or #s.cars == 0 then openMain(1) return end
+    I.stored = s and #s.cars or 0
+    if I.stored == 0 then openMain(1) return end
     if carId then
         for i, c in ipairs(s.cars) do if c.id == carId then openCar(c, i, s) return end end
     end
@@ -529,7 +544,25 @@ local function localCash()
     return data and data.money and data.money.cash or 0
 end
 
-function openMain(index)
+--- What two of the main page's rows ask the server: how many cars are stored, and what this property would sell for.
+--- The page is drawn from the last answers at once; a new one that differs draws it again, on the same row.
+local function refreshMain()
+    local p = property()
+    if not p then return end
+    local state = LocalPlayer.state.pdProperty
+    local sale = state and not state.guest and p:sellInfoHere() or nil
+    local s = p:storageList()
+    local stored = s and #s.cars or 0
+    local at = sale and state.property or nil
+    local same = stored == (I.stored or 0) and at == I.saleAt and (sale and sale.price) == (I.sale and I.sale.price)
+    I.stored, I.sale, I.saleAt = stored, sale, at
+    if same or not Menu.isOpen('main') or not Menu.live() or Menu.acting() then return end
+    local row = Menu.current.rows[Menu.current.index]
+    openMain(1, row and row.text)
+end
+
+--- keep: the text of the row to stay on (a redraw with other rows above it).
+function openMain(index, keep)
     local rows, actions = {}, {}
     -- On a heist run (pd_core/shared/run.lua): the real world's rows are sealed off (nothing may be bought, sold,
     -- saved or moved), and Kill Yourself is off as on any of their missions (CAN_PLAYER_USE_KILL_YOURSELF:
@@ -551,7 +584,7 @@ function openMain(index)
         actions[#actions + 1] = function() openInvite(1) end
     end
     -- ours: the owner inside their own apartment or garage, on foot
-    local sale = p and state and not state.guest and not IsPedInAnyVehicle(PlayerPedId(), false) and p:sellInfoHere()
+    local sale = p and state and not state.guest and not IsPedInAnyVehicle(PlayerPedId(), false) and I.saleAt == state.property and I.sale
     if sale then
         rows[#rows + 1] = { text = 'Sell Property', right = money(sale.price),
             desc = ('Sell %s for half what you paid. Its vehicles move to your other garages, or into vehicle storage.'):format(sale.name) }
@@ -560,9 +593,8 @@ function openMain(index)
             CreateThread(function() p:sellHere() end)
         end
     end
-    local stored = p and p:storageList()
-    if stored and #stored.cars > 0 then
-        rows[#rows + 1] = { text = 'Vehicle Storage', right = tostring(#stored.cars),
+    if p and (I.stored or 0) > 0 then
+        rows[#rows + 1] = { text = 'Vehicle Storage', right = tostring(I.stored),
             desc = 'Vehicles with no garage spot. They move into a garage by themselves when a spot is free.' }
         actions[#actions + 1] = function() openStorage(1) end
     end
@@ -618,6 +650,7 @@ function openMain(index)
     rows[#rows + 1] = { text = label('PIM_TKILS', 'Kill Yourself'), right = ('$%d'):format(math.min(KILL_COST, I.cash or KILL_COST)),
         enabled = canKill(), desc = 'Suicide' }
     actions[#actions + 1] = function() if canKill() then CreateThread(killYourself) end end
+    if keep then for i, r in ipairs(rows) do if r.text == keep then index = i end end end
     Menu.open('main', GetPlayerName(PlayerId()), rows, {
         select = function(i) if actions[i] then actions[i]() end end,
         back = function() Menu.close() end,
@@ -625,6 +658,7 @@ function openMain(index)
             if toggles[i] then actions[i]() elseif cycles[i] then cycles[i](step) end
         end,
     }, index)
+    if not keep and p then Menu.background(refreshMain) end
 end
 
 -- ---- GPS (ours) ----------------------------------------------------------------------------------------
@@ -659,14 +693,14 @@ CreateThread(function()
                 local step = IsControlJustPressed(2, FRONTEND_LEFT) and -1 or IsControlJustPressed(2, FRONTEND_RIGHT) and 1 or 0
                 if step ~= 0 and m and m.handlers.lr then
                     local i = m.index
-                    CreateThread(function() m.handlers.lr(i, step) end)
+                    Menu.run(m.handlers.lr, i, step)
                 end
             end
         elseif IsControlJustPressed(0, INPUT_INTERACTION_MENU) and playerOk() and not LocalPlayer.state.invBusy
             and not (GetResourceState('pd_phone') == 'started' and exports.pd_phone:onScreen())
             and not propertyMenuOpen() then
             I.cash = localCash()
-            openMain(1)
+            Menu.run(openMain, 1)
         end
         Wait(sleep)
     end

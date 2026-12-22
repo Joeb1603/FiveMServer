@@ -125,13 +125,18 @@ end
 
 --- A ringtone preview, as their sub-list plays the highlighted one (a second after it opens, and on every
 --- move).
-local function previewRingtone(s)
+local function previewRingtone(app, s)
     local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
     local option = SETTINGS.slotToOption[RINGTONE][tostring(slot)]
     local row = SETTINGS.rows[RINGTONE]
     local ped = PlayerPedId()
     StopPedRingtone(ped)
-    Wait(100)
+    local t = GetGameTimer() + 100
+    while GetGameTimer() < t do
+        Wait(0)
+        P.drawScreen()
+    end
+    if not P.showing(app) then return end
     for _, o in ipairs(row.options) do
         if o.index == option and o.file ~= '' and o.file ~= 'Silent Ringtone Dummy' and not IsPedRingtonePlaying(ped) then
             PlayPedRingtone(o.file, ped, true)
@@ -148,7 +153,7 @@ end
 local function choose(app, s)
     local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
     local option = SETTINGS.slotToOption[app.setting][tostring(slot)]
-    if option == nil then return end
+    if option == nil or not P.showing(app) then return end
     local key = SETTINGS.stats[app.setting]
     P.settings[key] = option
     TriggerServerEvent('pd_phone:server:setting', key, option)
@@ -174,7 +179,7 @@ P.apps.settings = {
             if P.pressed(P.C.SELECT) then
                 local slot = P.ask(s.movie, 'GET_CURRENT_SELECTION', P.drawScreen)
                 local setting = SETTINGS.slotToSetting[tostring(slot)]
-                if setting ~= nil then
+                if setting ~= nil and P.showing(app) then
                     P.sound('Menu_Accept')
                     app.view, app.setting = 'sub', tostring(setting)
                     showSub(s, app.setting)
@@ -187,7 +192,8 @@ P.apps.settings = {
             local moved = listNav(app)
             if app.setting == RINGTONE and (moved or (app.ringFrom and GetGameTimer() - app.ringFrom > 1000)) then
                 app.ringFrom = nil
-                previewRingtone(s)
+                previewRingtone(app, s)
+                if not P.showing(app) then return end
             end
             if P.pressed(P.C.SELECT) then
                 P.sound('Menu_Accept')
