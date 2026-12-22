@@ -148,14 +148,15 @@ namespace CarModShop
             return true;
         }
 
-        /// <summary>No answer came (it was lost on the way): the player can go on, or leave.</summary>
+        /// <summary>No answer came (it was lost on the way): the player can look on, or leave. Nothing more is sold until it does come, or the
+        /// request fails for good (ox_lib gives up after 5 minutes: Carmod.ask answers no).</summary>
         private void GiveUpWaiting()
         {
             if (pending == 0 || GetGameTimer() - pendingSince < pendingTimeout) return;
             late[pending] = pendingRow;            // null for the services, the plate and the repair
             pending = 0;
             pendingRow = null;
-            Notify("The shop didn't answer. Try again.");
+            Notify("The shop is taking its time. You can wait, or leave.");
         }
 
         private void Opened(bool ok, string reason) => TriggerEvent("pd_carmod:lua:opened", ok, reason);
@@ -281,6 +282,15 @@ namespace CarModShop
         {
             if (index < 0 || index >= entry.Rows.Count || pending != 0) return;
             var row = entry.Rows[index];
+            bool buys = row == repairRow || row == plateRow || IsService(row)
+                || (!row.Locked && row.Opens == null && !OpensWithRims(row));
+            if (buys && late.Count > 0)
+            {
+                // Asked again now, the first purchase could still go through and be paid for twice.
+                Notify("Your last purchase is still going through.");
+                PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true);
+                return;
+            }
             if (row == repairRow) { SelectRepair(); return; }
             if (IsService(row)) { SelectService(entry, index, row); return; }
             if (row == plateRow) { SelectPlate(); return; }
