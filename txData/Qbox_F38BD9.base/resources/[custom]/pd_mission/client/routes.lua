@@ -42,7 +42,7 @@ local function waitingCar(s, here)
         local i = tonumber(idx)
         local d0 = M.mission.vehicles[i + 1]
         local car = d0 and d0.type ~= 'heli' and d0.type ~= 'plane' and M.entity('vehicles', i)
-        if car and GetPedInVehicleSeat(car, -1) ~= 0 then
+        if car and M.crewPed(GetPedInVehicleSeat(car, -1)) then          -- (the crew's, not whoever chases them)
             local p = GetEntityCoords(car)
             local dist = math.sqrt((p.x - here.x) ^ 2 + (p.y - here.y) ^ 2)
             if dist <= PICKUP_RANGE and (not bestD or dist < bestD) then best, bestD = car, dist end
@@ -55,7 +55,7 @@ local function pilot(d, ped, s)
     local heli = d.vehicle >= 0 and M.entity('vehicles', d.vehicle)
     if not heli or GetPedInVehicleSeat(heli, -1) ~= ped or IsPedDeadOrDying(ped, true) then return end
     local bag = Entity(ped).state
-    local at = bag.pdMissionRoute                 -- { n = the point flown to (0-based), since = arrived at (game timer) }
+    local at = bag.pdMissionRoute                 -- { n = the point flown to (0-based), since = arrived at (the session's shared clock) }
     local here = GetEntityCoords(heli)
     -- Their secondary goto: once its team reaches its rule the pilot flies there instead (the Cargobob leaves).
     local sec = d.secondary
@@ -63,7 +63,8 @@ local function pilot(d, ped, s)
     if not at then
         -- Not started: theirs waits for a player inside the ped's activation range.
         local range = d.route.activation or 0
-        if range > 0 and #(GetEntityCoords(PlayerPedId()) - here) > range and not secOn then return end
+        -- (anybody of the run: the server marks it, server/brain.lua; this game may be the only one far away)
+        if range > 0 and #(GetEntityCoords(PlayerPedId()) - here) > range and not bag.pdMissionNear and not secOn then return end
         at = { n = 0 }
         bag:set('pdMissionRoute', at, true)
     end
@@ -100,10 +101,10 @@ local function pilot(d, ped, s)
         if dx * dx + dy * dy < ARRIVE * ARRIVE and math.abs(here.z - target.z) < ARRIVE_HIGH then
             -- Arrived: wait there if the point says so, then on to the next (round again if the route loops).
             if not at.since then
-                at.since = GetGameTimer()
+                at.since = GetNetworkTimeAccurate()      -- (each game's own timer starts when it was launched)
                 bag:set('pdMissionRoute', at, true)
             end
-            if GetGameTimer() - at.since >= (pt.wait or 0) then
+            if GetNetworkTimeAccurate() - at.since >= (pt.wait or 0) then
                 local nextN = at.n + 1
                 if nextN >= #d.route.points then nextN = d.route.loop and 0 or nil end
                 if nextN then

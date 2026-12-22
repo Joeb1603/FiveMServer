@@ -8,8 +8,18 @@ local MASK_SLOT = 1
 local MASK = { drawable = 37, texture = 0 }      -- the Scruffy Balaclava (a heist mask, the same numbers for both sexes)
 -- The holds that stand in for their minigames and the phone photo: what, how near, how long, the words.
 local WORKS = {
-    { kind = 'objects', logic = 'MINIGAME', range = 2.0, ms = 10000, help = 'Hold ~INPUT_CONTEXT~ to drill.', bar = 'DRILL', onFoot = true },
+    { kind = 'objects', logic = 'MINIGAME', range = 2.0, ms = 10000, help = 'Hold ~INPUT_CONTEXT~ to work on it.', bar = 'WORKING', onFoot = true },
     { kind = 'vehicles', logic = 'PHOTO', range = 20.0, ms = 2000, help = 'Hold ~INPUT_CONTEXT~ to photograph the vehicle.', bar = 'PHOTO' },
+}
+
+-- What a hold is called, by the minigame it stands in for (the mission data's `minigame`).
+local GAME_WORDS = {
+    DRILLING = { 'Hold ~INPUT_CONTEXT~ to drill.', 'DRILL' },
+    BLOW_DOOR = { 'Hold ~INPUT_CONTEXT~ to plant the thermal charge.', 'CHARGE' },
+    CASH_GRAB = { 'Hold ~INPUT_CONTEXT~ to grab the cash.', 'CASH' },
+    HACK_COMPUTER = { 'Hold ~INPUT_CONTEXT~ to hack the computer.', 'HACK' },
+    HACK_COMPUTER2 = { 'Hold ~INPUT_CONTEXT~ to hack the computer.', 'HACK' },
+    HUMANE_LABS_SYNC = { 'Hold ~INPUT_CONTEXT~ to use the keycard.', 'KEYCARD' },
 }
 
 local before                        -- the mask worn before ours, to put back when the run ends: { drawable, texture }
@@ -27,6 +37,25 @@ local function objective(logic, kind)
     for _, ob in ipairs(M.state.objectives or {}) do
         if ob.logic == logic and ob.kind == kind and not ob.done then return ob end
     end
+end
+
+--- The nearest thing the rule wants done of this kind: the one being worked at while it lasts, and not one another
+--- player is at (a bot hands its over).
+local function nearestObjective(logic, kind, ped)
+    local best, bestE, bestD
+    local here, me = GetEntityCoords(ped), M.serverId()
+    for _, ob in ipairs(M.state.objectives or {}) do
+        if ob.logic == logic and ob.kind == kind and not ob.done then
+            local e = M.entity(kind, ob.i)
+            local who = M.state.working and M.state.working[kind .. ob.i]
+            if e and work and work.kind == kind and work.i == ob.i then return ob, e end
+            if e and not (type(who) == 'number' and who > 0 and who ~= me) then
+                local dist = #(GetEntityCoords(e) - here)
+                if not bestD or dist < bestD then best, bestE, bestD = ob, e, dist end
+            end
+        end
+    end
+    return best, bestE
 end
 
 local function masks(ped)
@@ -91,11 +120,19 @@ local function watchObjects()
     end
 end
 
+local refusedUntil = 0
+
+-- The server's answer to a hold that began: no means somebody else is at it (or it isn't close enough any more).
+RegisterNetEvent('pd_mission:client:work', function(kind, i, ok)
+    if ok or not work or work.kind ~= kind or work.i ~= i then return end
+    work, M.extraBars = nil, nil
+    refusedUntil = GetGameTimer() + 3000
+end)
+
 local function working(ped)
     local w, ob, e
     for _, cand in ipairs(WORKS) do
-        ob = objective(L[cand.logic], cand.kind)
-        e = ob and M.entity(cand.kind, ob.i)
+        ob, e = nearestObjective(L[cand.logic], cand.kind, ped)
         if e then w = cand break end
     end
     -- An object whose minigame is built (client/drill.lua...) is that minigame's from here on.
@@ -111,8 +148,10 @@ local function working(ped)
         work, M.extraBars = nil, nil
         return
     end
+    local words = data and GAME_WORDS[data.minigame]
     if not work then
-        help(w.help)
+        if GetGameTimer() < refusedUntil then help('Someone else is already doing that.') return end
+        help(words and words[1] or w.help)
         if IsControlPressed(0, INPUT_CONTEXT) then
             work = { i = ob.i, kind = w.kind, started = GetGameTimer() }
             TriggerServerEvent('pd_mission:server:work', ob.i, 'start', w.kind)
@@ -127,7 +166,7 @@ local function working(ped)
         TriggerServerEvent('pd_mission:server:work', work.i, 'done', work.kind)
         work, M.extraBars = nil, nil
     else
-        M.extraBars = { { label = w.bar, value = ('%d%%'):format(math.floor(done * 100)) } }
+        M.extraBars = { { label = words and words[2] or w.bar, value = ('%d%%'):format(math.floor(done * 100)) } }
     end
 end
 
@@ -145,10 +184,9 @@ CreateThread(function()
             end
             Wait(0)
         else
-            if before or next(broken) or work then
-                unmask()
-                broken, work, M.extraBars = {}, nil, nil
-            end
+            if next(broken) or work then broken, work, M.extraBars = {}, nil, nil end
+            -- (the mask stays on through a fail: a retry can start past the rule that asks for it)
+            if before and not s then unmask() end
             reportedMask = nil
             Wait(300)
         end

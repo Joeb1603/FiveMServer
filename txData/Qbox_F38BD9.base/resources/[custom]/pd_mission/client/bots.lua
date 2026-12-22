@@ -6,13 +6,8 @@
 --   - a fight with what threatens the crew whenever the intent allows (passengers shoot from the car);
 --   - a catch-up for a bot left far behind the player it goes with, done where nobody can see it.
 
-local CREW = joaat('PD_MISSION_CREW')
-AddRelationshipGroup('PD_MISSION_CREW')
-local PLAYER = joaat('PLAYER')
+local CREW = joaat('PD_MISSION_CREW')        -- (made in client/peds.lua, with the groups per team)
 local LAW = { joaat('COP'), joaat('ARMY'), joaat('SECURITY_GUARD') }
-SetRelationshipBetweenGroups(0, CREW, PLAYER)
-SetRelationshipBetweenGroups(0, PLAYER, CREW)
-SetRelationshipBetweenGroups(0, CREW, CREW)
 -- The mission's ped groups (client/peds.lua): friends and enemies take the crew as they take the players. The
 -- wary ones ("dislike": the Kuruma's gang, the bank staff) respect it: GTA has them fight a disliked NPC that walks
 -- in armed (found 2026-11-21: the gang shot the bot three times over at the garage). Once the alarm is up
@@ -86,7 +81,7 @@ local ARMOUR_AFTER_MS = 8000
 local BOT_HEALTH = 400
 
 local function setup(ped, bag)
-    SetPedRelationshipGroupHash(ped, CREW)
+    SetPedRelationshipGroupHash(ped, M.crewGroup(bag.team))
     SetBlockingOfNonTemporaryEvents(ped, true)
     SetPedKeepTask(ped, true)
     SetPedFleeAttributes(ped, 0, false)
@@ -163,6 +158,8 @@ local function dress(ped, look)
     if look.mask then SetPedComponentVariation(ped, 1, MASK.drawable, MASK.texture, 0) end
 end
 
+M.dressBot = dress
+
 -- A bot's look on any ped (pd_heist's board dresses a local stand-in for its portrait).
 exports('dressBot', function(ped, look)
     dressed[ped] = nil
@@ -187,7 +184,7 @@ local function scanThreats(s, wanted)
     threats = {}
     for idx in pairs(s.net.peds or {}) do
         local e = M.entity('peds', tonumber(idx))
-        if e and not IsPedDeadOrDying(e, true) and GetPedRelationshipGroupHash(e) == joaat('PD_MISSION_HATE') and IsPedArmed(e, 6) then
+        if e and not IsPedDeadOrDying(e, true) and M.hostileToBots(e) and IsPedArmed(e, 6) then
             threats[#threats + 1] = e
         end
     end
@@ -198,10 +195,18 @@ local function scanThreats(s, wanted)
     end
 end
 
+--- Is one of them a threat to this bot: the law (when it is there at all), or a mission ped that hates its team? The list
+--- is every bot's, and a guard who leaves this one's team alone must not hold it up.
+local function isThreat(ped, e)
+    if not Entity(e).state.pdMission then return true end
+    local bag = Entity(ped).state.pdBot
+    return M.hostileTo(e, bag and bag.team)
+end
+
 local function threatNear(ped)
     local p = GetEntityCoords(ped)
     for _, e in ipairs(threats) do
-        if #(GetEntityCoords(e) - p) < THREAT_RANGE then return true end
+        if #(GetEntityCoords(e) - p) < THREAT_RANGE and isThreat(ped, e) then return true end
     end
     return false
 end
@@ -1550,7 +1555,8 @@ local function nearestEnemy(ped)
     local p = GetEntityCoords(ped)
     local best, bestD
     local it = Entity(ped).state.pdBotIntent
-    local list = { table.unpack(threats) }
+    local list = {}
+    for _, e in ipairs(threats) do if isThreat(ped, e) then list[#list + 1] = e end end
     local t = it and it.act == 'fight' and entityOf(it.target)
     if t and IsEntityAPed(t) then list[#list + 1] = t end
     for _, e in ipairs(list) do
@@ -1782,8 +1788,10 @@ CreateThread(function()
             if wanted ~= lastWanted then
                 lastWanted = wanted
                 for _, g in ipairs(LAW) do
-                    SetRelationshipBetweenGroups(wanted and 5 or 3, g, CREW)
-                    SetRelationshipBetweenGroups(wanted and 5 or 3, CREW, g)
+                    for _, crew in ipairs(M.crewGroups()) do
+                        SetRelationshipBetweenGroups(wanted and 5 or 3, g, crew)
+                        SetRelationshipBetweenGroups(wanted and 5 or 3, crew, g)
+                    end
                 end
             end
             scanThreats(s, wanted)

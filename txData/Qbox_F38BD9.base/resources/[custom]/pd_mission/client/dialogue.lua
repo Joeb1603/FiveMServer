@@ -21,7 +21,7 @@ local timers = {}                   -- trigger index -> when its delay started
 local nearSent = {}                 -- trigger index -> the server was told this player is near
 local killed = {}                   -- trigger index -> its conversation was cut for a more important one
 local current                       -- the trigger whose conversation is playing
-local gotWanted, lostWanted = false, false
+local gotWanted, lostWanted, wantedNow, ruleOf = {}, {}, {}, {}      -- per team: anybody on it wanted, on its rule now
 local runKey                        -- sid .. attempt: a new run or a retry starts everything again
 local log = {}                      -- what played, for the dev export
 
@@ -52,8 +52,10 @@ end
 --- "<root>_<n>A" and its subtitle is "<root>_<n>"; a line with audio and no subtitle is a pause (the players'
 --- own turns: they have no voice in Online). False when nothing of it could be said.
 local function converse(d)
+    local m = M.mission
     if d.block == '' or d.root == '' or not loadBlock(d.block) then return false end
-    local speakers = M.mission.speakers or {}
+    if not m or M.mission ~= m then return false end           -- (the player left while its text loaded)
+    local speakers = m.speakers or {}
     local sl, lf, master = labelText(d.root .. 'SL'), labelText(d.root .. 'LF'), labelText(d.root .. 'IF')
     local lines, peds, firstSpeaker, voiced = {}, {}, nil, 0
     for n = 1, math.min(60, #sl // 3) do
@@ -126,8 +128,8 @@ local function validFor(i, d, s, team, ped)
     if limit ~= -1 and s.rule > limit then return false end
     if M.lastCutscene and not M.lastCutscene.done then return false end
     if d.prereq ~= -1 and not played[d.prereq] then return false end
-    if bit(d.bits, B.WANTED_GAIN) and not gotWanted then return false end
-    if bit(d.bits, B.WANTED_LOSS) and not bit(d.bits, B.WANTED_GAIN) and not lostWanted then return false end
+    if bit(d.bits, B.WANTED_GAIN) and not gotWanted[team] then return false end
+    if bit(d.bits, B.WANTED_LOSS) and not bit(d.bits, B.WANTED_GAIN) and not lostWanted[team] then return false end
     local inVehicle = IsPedInAnyVehicle(ped, false)
     if bit(d.bits, B.PLAYER_IN_VEHICLE) and not inVehicle then return false end
     if bit(d.bits, B.PLAYER_OUT_VEHICLE) and not bit(d.bits, B.PLAYER_IN_VEHICLE) and inVehicle then return false end
@@ -208,7 +210,7 @@ local function valid(i, d, s, ped)
 end
 
 --- Their TRIGGER_DIALOGUE: true once the trigger has done what it does (played, shown, or had nothing to do).
-local function trigger(i, d, s)
+local function trigger(i, d)
     if IsScreenFadingOut() or IsScreenFadedOut() then return false end
     if bit(d.bits, B.HELP_TEXT) then
         showHelp(d.root)
@@ -222,8 +224,8 @@ local function trigger(i, d, s)
             SetVehicleInteriorlight(veh, false)
         end
     end
-    if bit(d.bits, B.TRIGGER_MINIGAME) and not d.hackAsked then
-        d.hackAsked = s.sid
+    if bit(d.bits, B.TRIGGER_MINIGAME) and d.hackAsked ~= runKey then        -- (once a run and attempt: the data is kept)
+        d.hackAsked = runKey
         TriggerServerEvent('pd_mission:server:hack', 'begin', i)
     end
     if IsScriptedConversationOngoing() or IsMobilePhoneCallOngoing() then
@@ -241,61 +243,90 @@ local function trigger(i, d, s)
         return false                                                 -- and start on the next look
     end
     if d.block == 'EMPTY' then return true end
+    local key = runKey
     if converse(d) then current = i end
+    if key ~= runKey or not M.state then return false end
     log[#log + 1] = { i = i, root = d.root, at = GetGameTimer(), said = current == i }
     return true
 end
 
 local function reset()
-    played, timers, nearSent, killed, current, gotWanted, lostWanted, log = {}, {}, {}, {}, nil, false, false, {}
-    for _, d in ipairs(M.mission and M.mission.dialogue or {}) do d.hackAsked = nil end
+    played, timers, nearSent, killed, current, log = {}, {}, {}, {}, nil, {}
+    gotWanted, lostWanted, wantedNow, ruleOf = {}, {}, {}, {}
 end
 
-CreateThread(function()
-    local wasWanted = false
-    while true do
-        local s = M.state
-        if s and s.phase == 'running' and M.mission and M.mission.dialogue then
-            local key = ('%s:%s'):format(s.sid, s.attempt or 1)
-            if key ~= runKey then
-                runKey = key
-                reset()
-                -- Their quick restart: the lines flagged for it aren't said again.
-                for n, d in ipairs(M.mission.dialogue) do
-                    if ((s.attempt or 1) > 1 and bit(d.bits, B.SKIP_QUICK_RESTART)) or ((s.checkpoint or 0) >= 2 and bit(d.bits2, B2.SKIP_QUICK_RESTART2)) then
-                        played[n - 1] = true
-                    end
-                end
-            end
-            local ped = PlayerPedId()
-            local wanted = GetPlayerWantedLevel(PlayerId()) > 0
-            if wanted then gotWanted = true end
-            if wasWanted and not wanted then lostWanted = true end
-            wasWanted = wanted
-            if current and not IsScriptedConversationOngoing() then current = nil end
+--- Their lines about the police go by the trigger's team (anybody on it), and by its rule: both start over with every
+--- new rule (gained: whether they are wanted as it starts).
+local function watchWanted(s)
+    local now = {}
+    for src, team in pairs(s.crew or {}) do
+        if (Player(tonumber(src)).state.pdWanted or 0) > 0 then now[team] = true end
+    end
+    if not s.watch and GetPlayerWantedLevel(PlayerId()) > 0 then now[s.team] = true end
+    for t = 0, M.mission.teamCount - 1 do
+        local rule = s.rules and s.rules[tostring(t)]
+        if rule ~= ruleOf[t] then
+            ruleOf[t] = rule
+            gotWanted[t], lostWanted[t] = now[t] == true, false
+        end
+        if now[t] then gotWanted[t] = true elseif wantedNow[t] then lostWanted[t] = true end
+        wantedNow[t] = now[t] == true
+    end
+end
+
+local function pass()
+    local s = M.state
+    if s and s.phase == 'running' and M.mission and M.mission.dialogue then
+        local key = ('%s:%s'):format(s.sid, s.attempt or 1)
+        if key ~= runKey then
+            runKey = key
+            reset()
+            -- Their quick restart: the lines flagged for it aren't said again.
             for n, d in ipairs(M.mission.dialogue) do
-                local i = n - 1
-                if not played[i] and valid(i, d, s, ped) then
-                    timers[i] = timers[i] or GetGameTimer()
-                    if GetGameTimer() - timers[i] >= (d.delay or 0) * 1000 then
-                        if bit(d.bits, B.NOT_HEARD_T0 + s.team) then
-                            played[i] = true
-                        elseif trigger(i, d, s) then
-                            played[i] = true
-                        end
+                if ((s.attempt or 1) > 1 and bit(d.bits, B.SKIP_QUICK_RESTART)) or ((s.checkpoint or 0) >= 2 and bit(d.bits2, B2.SKIP_QUICK_RESTART2)) then
+                    played[n - 1] = true
+                end
+            end
+        end
+        local ped = PlayerPedId()
+        watchWanted(s)
+        if current and not IsScriptedConversationOngoing() then current = nil end
+        local mission = M.mission
+        for n, d in ipairs(mission.dialogue) do
+            local i = n - 1
+            if M.mission ~= mission then return end              -- (the run went while a line's text loaded)
+            if not played[i] and valid(i, d, s, ped) then
+                timers[i] = timers[i] or GetGameTimer()
+                if GetGameTimer() - timers[i] >= (d.delay or 0) * 1000 then
+                    if bit(d.bits, B.NOT_HEARD_T0 + s.team) then
+                        played[i] = true
+                    elseif trigger(i, d) then
+                        played[i] = true
                     end
                 end
             end
-            Wait(250)
-        else
-            if runKey then
-                runKey = nil
-                if current and IsScriptedConversationOngoing() then StopScriptedConversation(false) end
-                if next(played) then ClearAdditionalText(TEXT_SLOT, true) end
-                reset()
-            end
+        end
+        Wait(250)
+    else
+        if runKey then
+            runKey = nil
+            if current and IsScriptedConversationOngoing() then StopScriptedConversation(false) end
+            if next(played) then ClearAdditionalText(TEXT_SLOT, true) end
+            reset()
+        end
+        Wait(500)
+    end
+end
+
+-- (an error in one line must not end the thread: no more lines for the session, and no phone hack)
+CreateThread(function()
+    while true do
+        local ok, err = pcall(pass)
+        if not ok then
+            print(('^1[pd_mission] dialogue: %s^7'):format(tostring(err)))
             Wait(500)
         end
+        Wait(0)
     end
 end)
 

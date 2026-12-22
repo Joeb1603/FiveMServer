@@ -23,15 +23,21 @@ local function wanted()
     local me, veh = M.serverId(), GetVehiclePedIsIn(PlayerPedId(), false)
     local drop = s.drop
     local delivering = false
+    local team = M.mission.teams[s.team + 1]
+    local waits = team and s.rule >= 0 and (team.text[s.rule + 1] or ''):lower():find('^%s*wait') ~= nil
     for _, ob in ipairs(s.objectives or {}) do
         if not ob.done then
             local key = ob.kind .. ob.i
             local d = M.mission[ob.kind][ob.i + 1]
             if ob.kind == 'locations' and ob.places then      -- the heist apartment: the leader's front doors
                 for n, at in ipairs(ob.places) do wantBlip(want, key .. '_' .. n, 'coord', nil, Mission.vec(at), BLIP_OBJECTIVE, n == 1) end
+            elseif ob.kind == 'locations' and ob.logic == L.LEAVE_LOCATION then      -- the area to get out of: no way to its middle
+                wantBlip(want, key, 'around', nil, Mission.vec(d.pos), BLIP_OBJECTIVE, false)
+                want[key].radius = (d.radius or 3.0) + 0.0
             elseif ob.kind == 'locations' then
                 wantBlip(want, key, 'coord', nil, Mission.vec(d.pos), BLIP_OBJECTIVE, true)
-            elseif ob.kind ~= 'playerRules' then
+            -- (not "Wait for your team": theirs hangs that rule on a hidden stand-in object, nowhere in particular)
+            elseif ob.kind ~= 'playerRules' and not (ob.kind == 'objects' and ob.logic == L.PROTECT and waits) then
                 local e = M.entity(ob.kind, ob.i)
                 if ob.logic == L.GET_AND_DELIVER and ob.kind == 'peds' and s.collected[tostring(ob.i)] == me then
                     delivering = true
@@ -60,16 +66,35 @@ local function wanted()
             wantBlip(want, 'drop', 'coord', nil, Mission.vec(drop.pos), BLIP_OBJECTIVE, true)
         end
     end
+    -- One route: to the nearest of several vehicles (kept until another is clearly nearer).
+    local here, best, bestD = GetEntityCoords(PlayerPedId()), nil, nil
+    for key, w in pairs(want) do
+        if w.route and w.kind == 'entity' then
+            local dist = #((w.entity and GetEntityCoords(w.entity) or w.pos) - here) * (blips[key] and blips[key].route and 0.7 or 1.0)
+            if not bestD or dist < bestD then best, bestD = key, dist end
+        end
+    end
+    for key, w in pairs(want) do
+        if w.route and w.kind == 'entity' and key ~= best then w.route = false end
+    end
     return want
 end
 
+local function setRoute(b, w)
+    SetBlipRoute(b, w.route == true)
+    if w.route then SetBlipRouteColour(b, w.colour) end
+end
+
 local function makeBlip(w)
-    local b = (w.kind == 'entity' and w.entity) and AddBlipForEntity(w.entity) or AddBlipForCoord(w.pos.x, w.pos.y, w.pos.z)
-    SetBlipColour(b, w.colour)
-    if w.route then
-        SetBlipRoute(b, true)
-        SetBlipRouteColour(b, w.colour)
+    local b
+    if w.kind == 'around' then
+        b = AddBlipForRadius(w.pos.x, w.pos.y, w.pos.z, w.radius)
+        SetBlipAlpha(b, 100)
+    else
+        b = (w.kind == 'entity' and w.entity) and AddBlipForEntity(w.entity) or AddBlipForCoord(w.pos.x, w.pos.y, w.pos.z)
     end
+    SetBlipColour(b, w.colour)
+    if w.route then setRoute(b, w) end
     return b
 end
 
@@ -77,14 +102,18 @@ local function refreshBlips()
     local want = wanted()
     for key, have in pairs(blips) do
         local w = want[key]
-        if not w or (w.kind == 'entity' and w.entity ~= have.entity) or w.colour ~= have.colour then
+        local moved = w and not w.entity and #(w.pos - have.pos) > 0.5         -- (the next drop-off, under the same key)
+        if not w or (w.kind == 'entity' and w.entity ~= have.entity) or w.colour ~= have.colour or moved then
             RemoveBlip(have.blip)
             blips[key] = nil
+        elseif (w.route == true) ~= have.route then
+            setRoute(have.blip, w)
+            have.route = w.route == true
         end
     end
     local n = 0
     for key, w in pairs(want) do
-        if not blips[key] then blips[key] = { blip = makeBlip(w), entity = w.entity, colour = w.colour } end
+        if not blips[key] then blips[key] = { blip = makeBlip(w), entity = w.entity, colour = w.colour, pos = w.pos, route = w.route == true } end
         n = n + 1
     end
     M.blipCount = n
@@ -115,7 +144,7 @@ local function holder(s)
             elseif ob.kind == 'vehicles' then
                 local e = M.entity('vehicles', ob.i)
                 if e and veh == e then return 'me' end
-                if e and GetPedInVehicleSeat(e, -1) ~= 0 then who = 'team' end
+                if e and M.crewPed(GetPedInVehicleSeat(e, -1)) then who = 'team' end      -- (not its own driver, nor a body)
             end
         end
     end
@@ -150,22 +179,30 @@ local function refreshText()
 end
 
 local function bigMessage(title, subtitle)
+    local phase, attempt = M.state and M.state.phase, M.state and M.state.attempt
+    -- (up until its time, or until the run goes on: a retry taken meanwhile)
+    local function on() return not M.state or M.state.phase == phase and M.state.attempt == attempt end
     CreateThread(function()
         local sf = RequestScaleformMovie('MP_BIG_MESSAGE_FREEMODE')
-        while not HasScaleformMovieLoaded(sf) do Wait(0) end
+        local asked = GetGameTimer()
+        while not HasScaleformMovieLoaded(sf) and GetGameTimer() - asked < 5000 and on() do Wait(0) end
+        if not HasScaleformMovieLoaded(sf) or not on() then SetScaleformMovieAsNoLongerNeeded(sf) return end
         BeginScaleformMovieMethod(sf, 'SHOW_SHARD_WASTED_MP_MESSAGE')
         ScaleformMovieMethodAddParamPlayerNameString(title)
         ScaleformMovieMethodAddParamPlayerNameString(subtitle)
         EndScaleformMovieMethod()
         PlaySoundFrontend(-1, title:find('PASSED') and 'Mission_Pass_Notify' or 'ScreenFlash', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', true)
         local t = GetGameTimer()
-        while GetGameTimer() - t < 6000 do
+        while GetGameTimer() - t < 6000 and on() do
             DrawScaleformMovieFullscreen(sf, 255, 255, 255, 255, 0)
             Wait(0)
         end
         SetScaleformMovieAsNoLongerNeeded(sf)
     end)
 end
+
+local CHOICE_AFTER_MS = 2000         -- the fail's choice takes no key before this: Enter and B are fighting keys too
+local QUIT_AGAIN_MS = 6000
 
 CreateThread(function()
     local lastPhase
@@ -179,20 +216,27 @@ CreateThread(function()
             end
             -- A fail: the leader chooses a retry (their quick restart) or to end it.
             if s.phase == 'failed' and s.retryMs then
+                M.failedAt = M.failedAt or GetGameTimer()
+                local asking = M.quitAsked and GetGameTimer() - M.quitAsked < QUIT_AGAIN_MS
                 BeginTextCommandDisplayHelp('STRING')
                 AddTextComponentSubstringPlayerName(s.leader == M.serverId()
-                    and 'Press ~INPUT_FRONTEND_ACCEPT~ to retry or ~INPUT_FRONTEND_CANCEL~ to quit.'
+                    and (asking and 'Press ~INPUT_FRONTEND_CANCEL~ again to quit the heist, or ~INPUT_FRONTEND_ACCEPT~ to retry.'
+                        or 'Press ~INPUT_FRONTEND_ACCEPT~ to retry or ~INPUT_FRONTEND_CANCEL~ to quit.')
                     or 'Waiting for the heist leader to retry or quit.')
                 EndTextCommandDisplayHelp(0, false, false, -1)
-                if s.leader == M.serverId() and not M.retrySent then
+                if s.leader == M.serverId() and not M.retrySent and GetGameTimer() - M.failedAt > CHOICE_AFTER_MS then
                     local again = IsControlJustPressed(2, 201) and true or false      -- natives answer 1, the server wants true
-                    if again or IsControlJustPressed(2, 202) then
+                    local quit = IsControlJustPressed(2, 202) and true or false
+                    if quit and not asking then
+                        M.quitAsked, quit = GetGameTimer(), false
+                    end
+                    if again or quit then
                         M.retrySent = true
                         TriggerServerEvent('pd_mission:server:retry', again)
                     end
                 end
             else
-                M.retrySent = nil
+                M.retrySent, M.failedAt, M.quitAsked = nil, nil, nil
             end
             -- (a passed run's end cutscene plays first: client/mocap.lua)
             local held = s.phase == 'passed' and M.mission and M.mission.endMocap and M.endSceneDone ~= s.sid

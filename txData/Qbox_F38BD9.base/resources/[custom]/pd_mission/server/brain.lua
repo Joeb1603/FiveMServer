@@ -327,6 +327,16 @@ local function routesFlies(s, d)
     return d.route ~= nil and v and v.type == 'heli' and (d.seat or -1) == -1 or false
 end
 
+--- A helicopter's route waits for somebody near (its activation range): any of the run, wherever its pilot's game is.
+local function noteNear(s, d, ped)
+    local range = d.route.activation or 0
+    if range <= 0 or Entity(ped).state.pdMissionNear then return end
+    local _, dist = nearestActor(s, GetEntityCoords(ped))
+    if dist and dist <= range then Entity(ped).state:set('pdMissionNear', true, true) end
+end
+
+local AT_TARGET = { goto_target = true, defend = true, attack = true, aim = true }
+
 function Brain.tick(s)
     if s.phase ~= 'running' then return end
     local now = GetGameTimer()
@@ -336,7 +346,10 @@ function Brain.tick(s)
     for i, ped in pairs(s.ents.peds) do
         if s.phase ~= 'running' then return end
         local d = s.mission.peds[i + 1]
-        if d and not s.released.peds[i] and DoesEntityExist(ped) and GetEntityHealth(ped) > 0 and not routesFlies(s, d) then
+        local up = d and not s.released.peds[i] and DoesEntityExist(ped) and GetEntityHealth(ped) > 0
+        if up and routesFlies(s, d) then
+            noteNear(s, d, ped)
+        elseif up then
             local b = s.brain[i]
             if not b then
                 b = { st = 'nothing', n = 0, i = i }
@@ -359,7 +372,9 @@ function Brain.tick(s)
                     b.stopped, b.at = true, true
                     choose(s, b, d, ped)
                 end
-                if b.st == 'goto' then
+                if AT_TARGET[b.st] and b.target and b.target.kind and Rules.lost(s, b.target.kind, b.target.i) then
+                    choose(s, b, d, ped)                             -- (theirs: back to choosing once the target is dead or gone)
+                elseif b.st == 'goto' then
                     onRoute(s, b, d, ped)
                 elseif b.st == 'collected' or b.st == 'nothing' or b.st == 'waiting' or b.st == 'hold' then
                     choose(s, b, d, ped)

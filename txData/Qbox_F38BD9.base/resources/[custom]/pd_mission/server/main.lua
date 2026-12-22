@@ -62,15 +62,18 @@ local function start(root, sources, opts)
     end
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
-    s.leader = sources[1]
     -- opts.home: the apartment the crew launched from ({ owner = citizenid, slot, property }, pd_heist), where
     -- each member goes back to when they leave the run (Session:removeMember, pd_property's returnFromRun).
     s.home = opts and type(opts.home) == 'table' and opts.home or nil
     local onTeam = {}
+    if s.phase == 'closed' then return nil, 'everyone left' end
+    s:holdRules()
     for _, src in ipairs(sources) do
-        local team = s.members[src].team
-        TriggerClientEvent('pd_mission:client:begin', src, s.id, Session.startPoint(s, team, onTeam[team] or 0))
-        onTeam[team] = (onTeam[team] or 0) + 1
+        local team = s.members[src] and s.members[src].team      -- (nil: dropped while the mission was being made)
+        if team then
+            TriggerClientEvent('pd_mission:client:begin', src, s.id, Session.startPoint(s, team, onTeam[team] or 0), s.attempt or 1)
+            onTeam[team] = (onTeam[team] or 0) + 1
+        end
     end
     -- Bots (server/bots.lua): opts.bots 'fill' (one on every team no player is on), a number, or { [team] = n }.
     -- With bots on, one also takes over the role of a player who leaves part-way.
@@ -81,8 +84,10 @@ local function start(root, sources, opts)
     if opts and opts.watch then opts.bots = 'fill' end          -- (a watched run is the bots' alone)
     if opts and opts.bots then
         s.botFill = true
-        Bots.fill(s, opts.bots)
+        local ok, err = pcall(Bots.fill, s, opts.bots)
+        if not ok then s:log('the bots could not all be made: %s', tostring(err)) end
     end
+    if s.phase == 'closed' then return nil, 'everyone left' end
     s:broadcast()
     return s.id
 end
@@ -127,6 +132,20 @@ end)
 RegisterNetEvent('pd_mission:server:respawned', function()
     local s = sessionOf(source)
     if s then Lives.respawned(s, source) end
+end)
+
+RegisterNetEvent('pd_mission:server:arrived', function(attempt)
+    local s = sessionOf(source)
+    if s then s:arrived(source, tonumber(attempt)) end
+end)
+
+--- A member has seen a rule's scripted cutscene to its end.
+RegisterNetEvent('pd_mission:server:cutsceneSeen', function(rule)
+    local s = sessionOf(source)
+    if not s or type(rule) ~= 'number' then return end
+    s.cutSeen = s.cutSeen or {}
+    s.cutSeen[source] = s.cutSeen[source] or {}
+    s.cutSeen[source][rule] = true
 end)
 
 RegisterNetEvent('pd_mission:server:mask', function(wearing)

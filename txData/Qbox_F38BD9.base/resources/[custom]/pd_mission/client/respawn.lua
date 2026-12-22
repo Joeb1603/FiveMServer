@@ -12,8 +12,21 @@ local function hold(on)
     if on then exports.pd_core:takeRespawn() else exports.pd_core:releaseRespawn() end
 end
 
+--- Indoors: somewhere to stand in the same building, 5-20 m off, else where they fell. The spots outside are no use:
+--- the mission can have locked the doors.
+local function spotInside(pos, interior)
+    for _ = 1, 16 do
+        local a, d = math.random() * 2 * math.pi, 5.0 + math.random() * 15.0
+        local found, safe = GetSafeCoordForPed(pos.x + math.cos(a) * d, pos.y + math.sin(a) * d, pos.z, false, 0)
+        if found and #(safe - pos) < 25.0 and math.abs(safe.z - pos.z) < 3.0
+            and GetInteriorAtCoords(safe.x, safe.y, safe.z) == interior then return safe end
+    end
+    return pos
+end
+
 --- Somewhere to stand near `pos`, out of the fight: a safe pavement spot 20-40 m off, else a road node, else there.
-local function spotNear(pos)
+local function spotNear(pos, interior)
+    if interior ~= 0 then return spotInside(pos, interior) end
     for _ = 1, 8 do
         local a, d = math.random() * 2 * math.pi, 20.0 + math.random() * 20.0
         local found, safe = GetSafeCoordForPed(pos.x + math.cos(a) * d, pos.y + math.sin(a) * d, pos.z, true, 16)
@@ -27,12 +40,18 @@ end
 RegisterNetEvent('pd_mission:client:respawn', function(sid)
     if not M.state or M.state.sid ~= sid then return end
     CreateThread(function()
-        local fell = GetEntityCoords(PlayerPedId())
+        local fell, interior = GetEntityCoords(PlayerPedId()), GetInteriorFromEntity(PlayerPedId())
+        local mine = M.place
+        -- The run ended, failed or started again meanwhile: whoever does that stands the player up.
+        local function off() return M.place ~= mine or not M.state or M.state.sid ~= sid or M.state.phase ~= 'running' end
         Wait(SEE_DEATH_MS)
-        if not M.state or M.state.sid ~= sid or M.state.phase ~= 'running' then return end      -- the run ended meanwhile
-        DoScreenFadeOut(FADE_MS)
-        while not IsScreenFadedOut() do Wait(0) end
-        local at = spotNear(fell)
+        if off() then return end
+        M.black()
+        if off() then
+            if M.place == mine then DoScreenFadeIn(FADE_MS) end
+            return
+        end
+        local at = spotNear(fell, interior)
         RequestCollisionAtCoord(at.x, at.y, at.z)
         NetworkResurrectLocalPlayer(at.x, at.y, at.z, GetEntityHeading(PlayerPedId()), true, false)
         local ped = PlayerPedId()
@@ -40,13 +59,14 @@ RegisterNetEvent('pd_mission:client:respawn', function(sid)
         SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
         SetEntityHealth(ped, GetEntityMaxHealth(ped))
         ClearPedBloodDamage(ped)
+        M.respawns = (M.respawns or 0) + 1
+        if held then exports.pd_core:respawnDone() end
         local t = GetGameTimer()
         while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 5000 do Wait(0) end
         Wait(250)
-        M.respawns = (M.respawns or 0) + 1
-        if held then exports.pd_core:respawnDone() end
+        if M.place == mine then DoScreenFadeIn(FADE_MS) end
+        -- (last: the server may start a cutscene that waited for this player, and the screen is the cutscene's then)
         TriggerServerEvent('pd_mission:server:respawned')
-        DoScreenFadeIn(FADE_MS)
     end)
 end)
 

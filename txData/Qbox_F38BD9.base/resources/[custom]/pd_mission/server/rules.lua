@@ -16,6 +16,7 @@ local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a 
 local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
 local APARTMENT_RADIUS = 5.0        -- a location that is "the heist apartment": this near the leader's front door
 local CUTSCENE_PAD_MS = 1500        -- the fades around a cutscene's shots
+local CUTSCENE_LATE_MS = 10000      -- how long past its length a member's game may still be showing it
 local DEFAULT_CAPTURE_MS = 10000    -- a capture rule with no time set
 local PICKUP_RANGE = 1.8            -- how near a player has to be to pick a mission object up
 local VEHICLE_DROP_RANGE = 8.0      -- a vehicle delivered to a vehicle: this close on the map, any height
@@ -92,20 +93,28 @@ end
 --- inside is another). Nil for any other location, or when the leader owns none (the placed spot is used).
 local RETURN_TO_APARTMENT_BIT = 4
 
+--- The leader's front doors ('house') or garages ('garage'), kept for the run once found: they can't be looked up any
+--- more when the leader has gone.
+local function leaderPlaces(s, what)
+    s.places = s.places or {}
+    if not s.places[what] and s.leader and GetPlayerName(s.leader) and GetResourceState('pd_property') == 'started' then
+        local found = what == 'house' and exports.pd_property:houseEntrances(s.leader) or what == 'garage' and exports.pd_property:garageEntrances(s.leader)
+        local places = {}
+        for _, g in ipairs(found or {}) do places[#places + 1] = vec3(g.pos.x, g.pos.y, g.pos.z) end
+        if #places > 0 then s.places[what] = places end
+    end
+    return s.places[what] or {}
+end
+
+function Rules.notePlaces(s)
+    leaderPlaces(s, 'house')
+    leaderPlaces(s, 'garage')
+end
+
 function Rules.apartmentPlaces(s, d)
     if ((d.bits or 0) >> RETURN_TO_APARTMENT_BIT) & 1 == 0 then return nil end
-    if s.apartment == nil then
-        s.apartment = false
-        local leader = s.leader or s:memberList()[1]
-        if leader and GetResourceState('pd_property') == 'started' then
-            local places = {}
-            for _, g in ipairs(exports.pd_property:houseEntrances(leader) or {}) do
-                places[#places + 1] = vec3(g.pos.x, g.pos.y, g.pos.z)
-            end
-            if #places > 0 then s.apartment = places end
-        end
-    end
-    return s.apartment or nil
+    local places = leaderPlaces(s, 'house')
+    return #places > 0 and places or nil
 end
 
 -- ---- the current rule ----------------------------------------------------------------------------------------
@@ -313,15 +322,7 @@ function Rules.drop(s, team, r)
     if d.type == Mission.DROP.LEADER_GARAGE or d.type == Mission.DROP.PROPERTY then
         -- The leader's garage, or (PROPERTY) the front door of the leader's apartment: theirs is the one the
         -- heist was planned in, here any the leader owns.
-        local leader = s.leader or s:memberList()[1]
-        d.garages = {}
-        if leader and GetResourceState('pd_property') == 'started' then
-            local places = d.type == Mission.DROP.PROPERTY and exports.pd_property:houseEntrances(leader)
-                or exports.pd_property:garageEntrances(leader)
-            for _, g in ipairs(places or {}) do
-                d.garages[#d.garages + 1] = vec3(g.pos.x, g.pos.y, g.pos.z)
-            end
-        end
+        d.garages = leaderPlaces(s, d.type == Mission.DROP.PROPERTY and 'house' or 'garage')
         d.radius = math.max(d.radius, GARAGE_RADIUS)
     end
     return d
@@ -493,11 +494,37 @@ local function jumpCleanup(s, mocap, since)
     end
     for seat = -1, 8 do
         local p = GetPedInVehicleSeat(plane, seat)
-        if p ~= 0 and not IsPedAPlayer(p) and not actors[p] then DeleteEntity(p) end
+        if p ~= 0 and not IsPedAPlayer(p) and not actors[p] then
+            -- One a team was still to deliver (the wait is over): he got to the jump, which is where he was going, so
+            -- that rule passes. Deleted while a rule needed him, he failed the run.
+            local info = Entity(p).state.pdMission
+            if info and info.kind == 'peds' then
+                s:release('peds', info.i)
+                for tt = 0, s.mission.teamCount - 1 do
+                    for _, ob in ipairs(Rules.objectivesFor(s, tt)) do
+                        if ob.kind == 'peds' and ob.i == info.i and not ob.done then Rules.skip(s, tt) break end
+                    end
+                end
+            end
+            DeleteEntity(p)
+        end
     end
     s:release('vehicles', i)
     DeleteEntity(plane)
     s:log('the jump: the plane (vehicle %d) taken away%s', i, waiting and ', a jumper still aboard' or '')
+end
+
+--- A cutscene doesn't start while one of those to be in it is dead and coming back (up to CAST_WAIT_MS): they saw
+--- nothing of it, and got none of its move at the end.
+local CAST_WAIT_MS = 12000
+local function castWaits(s, key, teamIn)
+    s.castWait = s.castWait or {}
+    local dead = false
+    for _, info in pairs(s.members) do if info.dead and not info.watch and teamIn(info.team) then dead = true end end
+    for _, b in pairs(s.bots or {}) do if b.dead and teamIn(b.team) then dead = true end end
+    if not dead then return false end
+    s.castWait[key] = s.castWait[key] or GetGameTimer()
+    return GetGameTimer() - s.castWait[key] < CAST_WAIT_MS
 end
 
 local function mocapRule(s, t, r, mocap, members)
@@ -507,6 +534,7 @@ local function mocapRule(s, t, r, mocap, members)
     local jump = mocap.name:upper() == JUMP
     if jump then members = jumpMembers(s, mocap) end
     if not run then
+        if castWaits(s, key, function(team) return jump and team ~= JUMP_SKIP_TEAM or not jump and team == t end) then return false end
         if jump then
             local _, plane = jumpPlane(s, mocap)
             -- Not before every team's rule that wants a ped aboard has passed, up to JUMP_WAIT_MS (found 2026-11-26,
@@ -651,19 +679,30 @@ local function complete(s, t, r, kind, i, logic)
                 length = CUTSCENE_PAD_MS
                 for _, shot in ipairs(cut.shots) do length = length + math.max(shot.ms or 0, 500) end
             end
-            o.cutsceneAt = o.cutsceneAt or {}
+            o.cutsceneAt, o.cutsceneCast = o.cutsceneAt or {}, o.cutsceneCast or {}
             if not o.cutsceneAt[t] then
-                o.cutsceneAt[t] = GetGameTimer()
+                if castWaits(s, ('cut:%d:%d'):format(t, r), function(team) return team == t end) then return false end
+                o.cutsceneAt[t], o.cutsceneCast[t] = GetGameTimer(), {}
                 for _, m in ipairs(members) do
-                    if not m.bot then TriggerClientEvent('pd_mission:client:cutscene', m.src, r, index) end
+                    if not m.bot then
+                        o.cutsceneCast[t][#o.cutsceneCast[t] + 1] = m.src
+                        TriggerClientEvent('pd_mission:client:cutscene', m.src, r, index)
+                    end
                 end
             end
-            return GetGameTimer() - o.cutsceneAt[t] > length
+            -- Over once everyone in it has seen it to the end (a far first shot takes a while to load); with nobody to
+            -- say so, after its length.
+            local since, waiting = GetGameTimer() - o.cutsceneAt[t], false
+            for _, src in ipairs(o.cutsceneCast[t]) do
+                if s.members[src] and not (s.cutSeen and s.cutSeen[src] and s.cutSeen[src][r]) then waiting = true end
+            end
+            if #o.cutsceneCast[t] > 0 and not waiting then return true end
+            return since > length + (waiting and CUTSCENE_LATE_MS or 0)
         end
     else
         local e = s:entity(kind, i)
         if logic == L.KILL then
-            return s.spawned[kind][i] and entityGone(s, kind, i)
+            return s.spawned[kind][i] and (entityGone(s, kind, i) or kind == 'objects' and s.brokenEarly ~= nil and s.brokenEarly[i] == true)
         end
         -- Their protect rules never finish by themselves: the rule ends on its timer or when another team's
         -- progress moves this one on (Rules.progressedByOthers); the entity destroyed fails the run (failChecks).
@@ -729,6 +768,8 @@ local function complete(s, t, r, kind, i, logic)
                     end
                     return false
                 end
+                -- (held since an earlier rule too: this rule's midpoint is that it is held)
+                if s:actorInfo(collector).team == t then Rules.midpoint(s, t, r) end
                 return atDrop(s, t, r, e)
             end
             if kind == 'objects' then
@@ -746,6 +787,7 @@ local function complete(s, t, r, kind, i, logic)
                     end
                     return false
                 end
+                if s:actorInfo(carrier).team == t then Rules.midpoint(s, t, r) end
                 local ped = s:actorPed(carrier)
                 return ped ~= 0 and atDrop(s, t, r, ped)
             end
@@ -791,6 +833,23 @@ function Rules.broken(s, src, i)
             return
         end
     end
+    -- Broken before its rule (the Fleeca cameras stand there from the start, and a client tells it once): counted when
+    -- a team gets to the rule that wants it broken.
+    for t = 0, s.mission.teamCount - 1 do
+        local chain = o.data.chain[t + 1] or {}
+        for n = o.cursor[t] or 1, #chain do
+            if chain[n][2] == L.KILL then
+                s.brokenEarly = s.brokenEarly or {}
+                s.brokenEarly[i] = true
+                return
+            end
+        end
+    end
+end
+
+--- Is entity i lost or broken (server/brain.lua: a ped's target)?
+function Rules.lost(s, kind, i)
+    return not s:entity(kind, i) or s.released[kind][i] == true or entityGone(s, kind, i)
 end
 
 --- A hack container's lock shot off (their PROCESS_BLOW_OPEN_DOOR on PROP_CONTAINER_LD: a bullet or explosion at
@@ -822,8 +881,8 @@ function Rules.lockShot(s, src, i, bot)
     s.opened[i] = true
     s:log('the lock of container %d was shot off by %d', i, src)
     s:broadcast()
+    local lock = s.extras[i] and s.extras[i].lock      -- (this one: a retry within the 4 s has a new one)
     SetTimeout(4000, function()
-        local lock = s.extras[i] and s.extras[i].lock
         if lock and DoesEntityExist(lock) then DeleteEntity(lock) end
     end)
 end
@@ -1129,7 +1188,7 @@ end
 -- ---- the tick ------------------------------------------------------------------------------------------------
 
 function Rules.tick(s)
-    if s.phase ~= 'running' then return end
+    if s.phase ~= 'running' or s:holding() then return end
     local why = failChecks(s)
     if why then return s:finish('failed', why) end
     local anyTeam, allDone = false, true

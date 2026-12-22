@@ -18,6 +18,104 @@ for _, g in pairs(GROUPS) do
     SetRelationshipBetweenGroups(g.level, PLAYER, g.hash)
 end
 
+-- Some peds take the teams differently (the Station's ship guards hate one crew and leave the other alone). A
+-- relationship group goes for everybody who meets it, whichever game runs the ped: so in a mission with such peds each
+-- team's players, and its bots, are in a group of their own, and each mix of relations is one too. Elsewhere the
+-- players stay in GTA's PLAYER and the bots in PD_MISSION_CREW.
+local CREW = joaat('PD_MISSION_CREW')
+local BOT_LEVEL = { [R.LIKE] = 1, [R.DISLIKE] = 1, [R.HATE] = 5 }      -- (client/bots.lua: why the wary ones respect a bot)
+local MAX_TEAMS = 4
+local AMBIENT = { 'COP', 'SECURITY_GUARD', 'PRIVATE_SECURITY', 'ARMY', 'FIREMAN', 'MEDIC', 'CIVMALE', 'CIVFEMALE', 'GANG_1',
+                  'GANG_2', 'GANG_9', 'GANG_10', 'AMBIENT_GANG_LOST', 'AMBIENT_GANG_MEXICAN', 'AMBIENT_GANG_FAMILY',
+                  'AMBIENT_GANG_BALLAS', 'AMBIENT_GANG_MARABUNTE', 'AMBIENT_GANG_CULT', 'AMBIENT_GANG_SALVA',
+                  'AMBIENT_GANG_WEICHENG', 'AMBIENT_GANG_HILLBILLY' }
+local playersOf, crewOf, mixes = {}, {}, {}
+
+local function both(level, a, b)
+    SetRelationshipBetweenGroups(level, a, b)
+    SetRelationshipBetweenGroups(level, b, a)
+end
+
+for t = 0, MAX_TEAMS - 1 do
+    for list, name in pairs({ [playersOf] = 'PD_MISSION_PLAYERS_%d', [crewOf] = 'PD_MISSION_CREW_%d' }) do
+        AddRelationshipGroup(name:format(t))
+        list[t] = joaat(name:format(t))
+    end
+end
+AddRelationshipGroup('PD_MISSION_CREW')
+do
+    local all = { PLAYER, CREW }
+    for t = 0, MAX_TEAMS - 1 do all[#all + 1], all[#all + 2] = playersOf[t], crewOf[t] end
+    for _, a in ipairs(all) do for _, b in ipairs(all) do if a ~= PLAYER or b ~= PLAYER then SetRelationshipBetweenGroups(0, a, b) end end end
+    for rel, g in pairs(GROUPS) do
+        for t = 0, MAX_TEAMS - 1 do
+            both(g.level, g.hash, playersOf[t])
+            both(BOT_LEVEL[rel], g.hash, crewOf[t])
+        end
+    end
+end
+
+--- Does the mission have a ped that takes its teams differently?
+local mixedOf = {}
+local function mixed()
+    local m = M.mission
+    if not m then return false end
+    if mixedOf[m] == nil then
+        mixedOf[m] = false
+        for _, d in ipairs(m.peds or {}) do
+            local rel = d.relation or {}
+            for t = 2, m.teamCount do if rel[t] ~= rel[1] then mixedOf[m] = true end end
+        end
+    end
+    return mixedOf[m]
+end
+
+--- The relationship group of a team's bots here (client/bots.lua), and every one there is.
+function M.crewGroup(team) return mixed() and crewOf[team or 0] or CREW end
+function M.crewGroups() return { CREW, crewOf[0], crewOf[1], crewOf[2], crewOf[3] } end
+
+--- The run's players into their team's group (each game for all of them: a group set elsewhere may not come across), and
+--- back into GTA's own after.
+local inTeams = false
+local function groupPlayers(s)
+    local on = s ~= nil and mixed() and not s.watch
+    if on and not inTeams then
+        for _, name in ipairs(AMBIENT) do                    -- everybody else goes on taking them as any player
+            local g = joaat(name)
+            local to, from = GetRelationshipBetweenGroups(PLAYER, g), GetRelationshipBetweenGroups(g, PLAYER)
+            for t = 0, MAX_TEAMS - 1 do
+                if to and to < 255 then SetRelationshipBetweenGroups(to, playersOf[t], g) end
+                if from and from < 255 then SetRelationshipBetweenGroups(from, g, playersOf[t]) end
+            end
+        end
+    end
+    if not on and not inTeams then return end
+    inTeams = on
+    for _, player in ipairs(GetActivePlayers()) do
+        local ped = GetPlayerPed(player)
+        local team = on and s.crew and s.crew[tostring(GetPlayerServerId(player))]
+        local want = team and playersOf[team] or PLAYER
+        if ped ~= 0 and (GetPedRelationshipGroupHash(ped) & 0xFFFFFFFF) ~= (want & 0xFFFFFFFF) then SetPedRelationshipGroupHash(ped, want) end
+    end
+end
+
+--- The group for a list of relations (per team).
+local function groupOf(rels)
+    local same = true
+    for t = 2, #rels do if rels[t] ~= rels[1] then same = false end end
+    if same then return (GROUPS[rels[1]] or GROUPS[R.DISLIKE]).hash end
+    local name = 'PD_MISSION_MIX_' .. table.concat(rels, '_')
+    if not mixes[name] then
+        AddRelationshipGroup(name)
+        mixes[name] = joaat(name)
+        for t, rel in ipairs(rels) do
+            both((GROUPS[rel] or GROUPS[R.DISLIKE]).level, mixes[name], playersOf[t - 1])
+            both(BOT_LEVEL[rel] or 1, mixes[name], crewOf[t - 1])
+        end
+    end
+    return mixes[name]
+end
+
 local applied = {}                  -- ped -> the setting applied last (re-applied when it changes or ownership moves)
 
 -- Theirs (TASK_PED_GENERAL_COMBAT and the respawn's: TASK_COMBAT_HATED_TARGETS_AROUND_PED, 299). Found 2026-11-23: at
@@ -55,35 +153,49 @@ local function guardPed(ped, d)
     end
 end
 
+-- Health once, by the first game to own it; the rest once by every game that comes to own it (what a game sets on a ped or
+-- vehicle doesn't all go with it to the next).
+local mine = {}                     -- entity -> its network id, while this game has set it up as its owner
+local function setUpHere(e)
+    local net = NetworkGetNetworkIdFromEntity(e)
+    if mine[e] == net then return true end
+    mine[e] = net
+    return false
+end
+
 local function setupPed(ped, d)
     guardPed(ped, d)
-    if not d or Entity(ped).state.pdMissionSetup then return end
+    if not d or setUpHere(ped) then return end
     local diff = DIFFICULTY[M.state and M.state.difficulty or 'normal'] or 1.0
     local health = math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))
     SetEntityMaxHealth(ped, health)
-    SetEntityHealth(ped, health)
+    if not Entity(ped).state.pdMissionSetup then
+        SetEntityHealth(ped, health)
+        Entity(ped).state:set('pdMissionSetup', true, true)
+    end
     local a = ACCURACY[d.accuracy or 0] or ACCURACY[0]
     local accuracy = a[1]
     if (d.accuracy or 0) ~= 5 then accuracy = math.floor((a[1] + 0.25 * a[1] * diff) * 0.8 + 0.5) end
     SetPedAccuracy(ped, math.max(0, math.min(100, accuracy)))
     SetPedCombatAbility(ped, a[2])
     if M.state and M.state.difficulty == 'easy' and not IsPedInAnyPlane(ped) then SetPedShootRate(ped, 60) end
-    Entity(ped).state:set('pdMissionSetup', true, true)
 end
 
 --- Their SET_UP_FMMC_VEH_RC, the parts that make a mission vehicle hold up: its entity health (iHealth percent of
 --- 1000), strong axles, an engine that doesn't wear down, tyres that don't burst where the mission says, and no
 --- explosion from heavy explosive damage at 4000 health or more.
 local function setupVehicle(v, d)
-    if not d or Entity(v).state.pdMissionSetup then return end
+    if not d or setUpHere(v) then return end
     local health = d.health or 1000
     SetEntityMaxHealth(v, health)
-    SetEntityHealth(v, health)
+    if not Entity(v).state.pdMissionSetup then
+        SetEntityHealth(v, health)
+        Entity(v).state:set('pdMissionSetup', true, true)
+    end
     SetVehicleHasStrongAxles(v, true)
     SetVehicleEngineCanDegrade(v, false)
     if d.proofTyres then SetVehicleTyresCanBurst(v, false) end
     if health >= 4000 then SetVehicleExplodesOnHighExplosionDamage(v, false) end
-    Entity(v).state:set('pdMissionSetup', true, true)
 end
 
 --- Ours: a new mission vehicle is held where it was placed until the ground under it has loaded, then set on its
@@ -109,12 +221,14 @@ end
 local settling = {}
 local function settle(v, d)
     local st = settling[v]
-    if st == true then return end
+    local heldBag = Entity(v).state.pdMissionHeld       -- (frozen by the game that owned it before, perhaps)
+    if st == true and not heldBag then return end
+    if st == true then st = nil end
     if not st then
         local p = GetEntityCoords(v)
         local at = d and d.pos and Mission.vec(d.pos)
         if not at or #(at - p) > 5.0 then at = p end              -- (a retry's restart place: where it is)
-        st = { at = at, h = GetEntityHeading(v) }
+        st = { at = at, h = GetEntityHeading(v), frozen = heldBag == true or nil }
         settling[v] = st
     end
     local aboard = not IsVehicleSeatFree(v, -1) or GetVehicleNumberOfPassengers(v) > 0
@@ -129,6 +243,7 @@ local function settle(v, d)
             end
             FreezeEntityPosition(v, false)
         end
+        if heldBag then Entity(v).state:set('pdMissionHeld', nil, true) end
         settling[v] = true
         return
     end
@@ -140,6 +255,7 @@ local function settle(v, d)
     if not st.frozen then
         FreezeEntityPosition(v, true)
         st.frozen = true
+        Entity(v).state:set('pdMissionHeld', true, true)
     end
 end
 
@@ -159,12 +275,36 @@ local function fight(ped, d, going)
     if not going then TaskCombatHatedTargetsAroundPed(ped, COMBAT_RANGE, 0) end
 end
 
---- The ped's relation to the local player's team as it stands: a "dislike" ped (theirs: leaves you alone until
---- provoked) is an enemy once the alarm has reached it (pdAggro, server/session.lua raiseAlarm).
-local function relationOf(info, ped)
-    local rel = info.relation and info.relation[(M.state and M.state.team or 0) + 1]
-    if rel == R.DISLIKE and Entity(ped).state.pdAggro then return R.HATE end
-    return rel
+--- The ped's relation to each team as it stands: a "dislike" ped (theirs: leaves you alone until provoked) is an enemy
+--- once the alarm has reached it (pdAggro, server/session.lua raiseAlarm). And the worst of them, by which it behaves
+--- (whom it goes for is its group's to say).
+local function relationsOf(info, ped)
+    local out, worst = {}, R.LIKE
+    local aggro = Entity(ped).state.pdAggro
+    for t = 1, M.mission and M.mission.teamCount or 1 do
+        local rel = info.relation and info.relation[t] or R.DISLIKE
+        if rel == R.DISLIKE and aggro then rel = R.HATE end
+        out[t] = rel
+        if rel == R.HATE then worst = R.HATE elseif rel == R.DISLIKE and worst ~= R.HATE then worst = R.DISLIKE end
+    end
+    return out, worst
+end
+
+--- Is this mission ped an enemy of this team?
+function M.hostileTo(ped, team)
+    local info = Entity(ped).state.pdMission
+    return info ~= nil and info.kind == 'peds' and relationsOf(info, ped)[(team or 0) + 1] == R.HATE
+end
+
+--- Is this mission ped an enemy of a team the run's bots play (client/bots.lua)?
+function M.hostileToBots(ped)
+    local info = Entity(ped).state.pdMission
+    if not info or info.kind ~= 'peds' then return false end
+    local rels = relationsOf(info, ped)
+    for _, b in pairs(M.state and M.state.bots or {}) do
+        if rels[(b.team or 0) + 1] == R.HATE then return true end
+    end
+    return false
 end
 
 local UNARMED = joaat('WEAPON_UNARMED')
@@ -173,21 +313,23 @@ local UNARMED = joaat('WEAPON_UNARMED')
 --- control holds): theirs don't take on armed robbers with their fists, they cower where they are. (Found the
 --- hard way: fighting to the end, three of them punched the driller to death at the deposit box.)
 local function cowers(info, d)
-    local base = info.relation and info.relation[(M.state and M.state.team or 0) + 1]
+    for t = 1, M.mission and M.mission.teamCount or 1 do
+        if (info.relation and info.relation[t] or R.DISLIKE) ~= R.DISLIKE then return false end
+    end
     local weapon = d and d.weapon or 0
-    return base == R.DISLIKE and (weapon == 0 or weapon == UNARMED)
+    return (weapon == 0 or weapon == UNARMED)
 end
 
 local function behave(ped, info, collector)
-    local rel = relationOf(info, ped)
+    local rels, rel = relationsOf(info, ped)
+    local group = groupOf(rels)
     local d = M.mission and M.mission.peds[(info.i or 0) + 1]
     local scared = rel == R.HATE and cowers(info, d)
     local going = M.brainGoing and M.brainGoing(ped) or false
-    local key = ('%s:%s:%s:%s'):format(tostring(rel), tostring(collector), tostring(scared), tostring(going))
+    local key = ('%s:%s:%s:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going))
     if applied[ped] == key then return end
     applied[ped] = key
-    local g = GROUPS[rel] or GROUPS[R.DISLIKE]
-    SetPedRelationshipGroupHash(ped, g.hash)
+    SetPedRelationshipGroupHash(ped, group)
     if scared then
         SetPedFleeAttributes(ped, 0, false)            -- stays in the bank, where crowd control wants them
         SetBlockingOfNonTemporaryEvents(ped, true)
@@ -216,7 +358,7 @@ local function follow(ped, leader)
             SetGroupSeparationRange(group, 999.0)
             SetPedCanTeleportToGroupLeader(ped, group, true)
         end
-    elseif IsPedInGroup(ped) and GetPedGroupIndex(ped) == GetPedGroupIndex(PlayerPedId()) then
+    elseif IsPedInGroup(ped) then                      -- (the player's, or the group of a bot that delivered it)
         RemovePedFromGroup(ped)
     end
 end
@@ -240,9 +382,9 @@ local function ward(ped, leader, d)
             if pp ~= 0 and #(GetEntityCoords(pp) - p) < WARD_FAR then far = false break end
         end
     end
-    if far == (warded[ped] == true) then return end
+    if far == warded[ped] then return end              -- (nil: this game has just come to own it)
     SetEntityOnlyDamagedByPlayer(ped, far or (d ~= nil and d.playerDamageOnly == true))
-    warded[ped] = far or nil
+    warded[ped] = far
 end
 
 local catching = {}
@@ -254,9 +396,10 @@ local STILL_PUT_MS = 8000
 
 local function keepUp(ped, leader)
     -- (put at its leader's side out of sight: held there until the ground around it has loaded, or it is near)
-    if putFrozen[ped] and (HasCollisionLoadedAroundEntity(ped) or #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)) < FAR_CAM) then
+    if (putFrozen[ped] or Entity(ped).state.pdPutFrozen) and (HasCollisionLoadedAroundEntity(ped) or #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)) < FAR_CAM) then
         FreezeEntityPosition(ped, false)
         putFrozen[ped] = nil
+        Entity(ped).state:set('pdPutFrozen', nil, true)
     end
     if GetEntitySpeed(ped) >= 0.5 then stillSince[ped] = nil end
     if not leader or leader == PlayerPedId() or (catching[ped] or 0) > GetGameTimer() then return end
@@ -321,6 +464,7 @@ local function keepUp(ped, leader)
             if not HasCollisionLoadedAroundEntity(ped) then
                 FreezeEntityPosition(ped, true)
                 putFrozen[ped] = true
+                Entity(ped).state:set('pdPutFrozen', true, true)
             end
             stillSince[ped] = nil
         else
@@ -336,9 +480,12 @@ local seated = {}                   -- ped -> put in its vehicle once (it may ge
 local function seat(ped, i)
     local d = M.mission and M.mission.peds[i + 1]
     if seated[ped] or not d or (d.vehicle or -1) < 0 then return end
+    -- (once for the ped, whoever owned it then: it may have got out since)
+    if Entity(ped).state.pdSeated or IsPedDeadOrDying(ped, true) then seated[ped] = true return end
     local v = M.entity('vehicles', d.vehicle)
     if not v then return end
     seated[ped] = true
+    Entity(ped).state:set('pdSeated', true, true)
     if not IsPedInVehicle(ped, v, false) then SetPedIntoVehicle(ped, v, d.seat or -1) end
 end
 
@@ -346,11 +493,20 @@ end
 --- (the Fleeca finale's Cargobob, which their pilot holds over the road).
 local function hover(v, i)
     local d = M.mission and M.mission.vehicles[i + 1]
-    if not d or d.type ~= 'heli' or Entity(v).state.pdMissionHover or Entity(v).state.pdMissionFlying then return end
+    if not d or d.type ~= 'heli' or Entity(v).state.pdMissionFlying then return end
+    -- The crew at its controls: it is theirs to fly.
+    if M.crewPed(GetPedInVehicleSeat(v, -1)) then
+        if Entity(v).state.pdMissionHover then FreezeEntityPosition(v, false) end
+        Entity(v).state:set('pdMissionFlying', true, true)
+        return
+    end
+    if Entity(v).state.pdMissionHover then return end
     -- (only once the ground there has loaded: found 2026-11-24, the Bus setup's escort, made on its pad while the
     -- player was 1.7 km off, found no ground under it, was held for good and never took off after the bus)
     if not HasCollisionLoadedAroundEntity(v) then return end
-    local found, ground = GetGroundZFor_3dCoord(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 0.0, false)
+    -- (from a metre up: from its own height a pad or a dock right under it isn't found)
+    local found, ground = GetGroundZFor_3dCoord(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 1.0, false)
+    if IsVehicleOnAllWheels(v) then return end
     if found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
     FreezeEntityPosition(v, true)
     SetVehicleEngineOn(v, true, true, false)
@@ -389,6 +545,7 @@ end)
 CreateThread(function()
     while true do
         local s = M.state
+        groupPlayers(s and s.phase == 'running' and s or nil)
         if s and s.phase == 'running' then
             local me = M.serverId()
             -- (a bots' run's watcher, client/watch.lua, is no crew: found 2026-11-23, the watcher's ped, carrying a
@@ -431,7 +588,7 @@ CreateThread(function()
                         ward(ped, leader, M.mission and M.mission.peds[i + 1])
                         seat(ped, i)
                     else
-                        applied[ped] = nil
+                        applied[ped], mine[ped], guarded[ped], warded[ped] = nil, nil, nil, nil
                     end
                 end
             end
@@ -446,6 +603,8 @@ CreateThread(function()
                     -- (a plane a bot parked, flown by a player now: theirs to move; client/flight.lua M.park)
                     local driver = GetPedInVehicleSeat(v, -1)
                     if driver ~= 0 and IsPedAPlayer(driver) then M.unpark(v) end
+                elseif v then
+                    mine[v] = nil
                 end
             end
             Wait(500)
@@ -454,6 +613,7 @@ CreateThread(function()
                 if DoesEntityExist(ped) then FreezeEntityPosition(ped, false) end
             end
             applied, seated, settling, under, stillSince, putFrozen, warded = {}, {}, {}, {}, {}, {}, {}
+            mine, guarded = {}, {}
             Wait(1000)
         end
     end

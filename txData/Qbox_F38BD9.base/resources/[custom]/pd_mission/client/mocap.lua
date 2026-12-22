@@ -64,11 +64,18 @@ local function members(s)
             if st and st.sid == s.sid then list[#list + 1] = { ped = GetPlayerPed(player), team = st.team or 0, src = src } end
         end
     end
+    -- (and the players too far away for this game to have them: a stand-in in their look, perform below)
+    for who, team in pairs(s.crew or {}) do
+        local src = tonumber(who)
+        if GetPlayerFromServerId(src) == -1 then list[#list + 1] = { ped = 0, team = team, src = src, look = Player(src).state.pdLook } end
+    end
     -- The run's bots are crew in it too (client/bots.lua; never counted for where a player stands after).
     for _, info in pairs(s.bots or {}) do
         local ped = info.net and NetworkDoesNetworkIdExist(info.net) and NetworkGetEntityFromNetworkId(info.net)
         if ped and ped ~= 0 and DoesEntityExist(ped) and not info.dead then
             list[#list + 1] = { ped = ped, team = info.team or 0, src = math.huge, bot = true }
+        elseif not info.dead then
+            list[#list + 1] = { ped = 0, team = info.team or 0, src = math.huge, bot = true, look = info.look, sex = info.sex }
         end
     end
     table.sort(list, function(a, b)
@@ -85,9 +92,10 @@ local function castOf(s, order)
         if id > 0 then
             local player = GetPlayerFromServerId(id)
             local ped = player ~= -1 and GetPlayerPed(player) or 0
-            list[#list + 1] = { ped = ped, src = id, bot = false }
+            list[#list + 1] = { ped = ped, src = id, bot = false, look = ped == 0 and Player(id).state.pdLook or nil }
         else
-            list[#list + 1] = { ped = botPed(s, id), src = id, bot = true }
+            local info = s.bots and s.bots[tostring(id)] or {}
+            list[#list + 1] = { ped = botPed(s, id), src = id, bot = true, look = not info.dead and info.look or nil, sex = info.sex }
         end
     end
     return list
@@ -114,6 +122,25 @@ local function toGround(ped, at, n)
     while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 3000 do Wait(0) end
 end
 
+--- A local ped in the look of a member who is too far away to copy (their pdLook, client/wall.lua; a bot's look).
+local function standIn(m)
+    if not m.look then return nil end
+    local model = m.bot and joaat(m.sex == 'f' and 'mp_f_freemode_01' or 'mp_m_freemode_01') or m.look.model
+    if type(model) == 'string' then model = joaat(model) end
+    if not model or not IsModelInCdimage(model) then return nil end
+    RequestModel(model)
+    local t = GetGameTimer()
+    while not HasModelLoaded(model) and GetGameTimer() - t < 5000 do Wait(0) end
+    if not HasModelLoaded(model) then return nil end
+    local p = GetEntityCoords(PlayerPedId())
+    local ped = CreatePed(4, model, p.x, p.y, p.z - 20.0, 0.0, false, false)
+    SetModelAsNoLongerNeeded(model)
+    FreezeEntityPosition(ped, true)
+    if m.bot then M.dressBot(ped, m.look)
+    else pcall(function() exports['illenium-appearance']:setPedAppearance(ped, m.look) end) end
+    return ped
+end
+
 --- Load, cast and play one mocap under a black screen, and leave the screen black. cast: the peds for MP_1, MP_2...
 --- in order (their copies play; the real ones are hidden); ready(): tell the server it's loaded; go(): has the
 --- server said go; stillOn(): is the run still on (cut short if it closes meanwhile: a dev end, the last member
@@ -126,7 +153,7 @@ local function perform(name, entities, cast, ready, go, stillOn)
     -- (CES_DONT_STREAM_AND_APPLY_VARIATIONS on each MP_n while it streams). Found 2026-11-21: without it the
     -- cutscene dressed the player and the bot in its own white T-shirts, the bot without its hair.
     local flagged = false
-    while not HasCutsceneLoaded() and GetGameTimer() - t < LOAD_MS do
+    while not HasCutsceneLoaded() and GetGameTimer() - t < LOAD_MS and stillOn() do
         if not flagged and CanRequestAssetsForCutsceneEntity() then
             for slot = 1, MAX_PLAYERS do SetCutsceneEntityStreamingFlags('MP_' .. slot, 0, 1) end
             flagged = true
@@ -135,7 +162,13 @@ local function perform(name, entities, cast, ready, go, stillOn)
     end
     last.flagged = flagged
     local clones = {}
-    if HasCutsceneLoaded() then
+    if HasCutsceneLoaded() and stillOn() then
+        -- (made before anything is handed over: a stand-in's model takes a moment)
+        for slot = 1, MAX_PLAYERS do
+            local m = cast[slot]
+            if m and (m.ped == 0 or not DoesEntityExist(m.ped)) then m.stand = standIn(m) end
+        end
+        M.freeHeldVehicle()
         -- Their RUN_MOCAP_CUTSCENE: NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) (the player invincible and hidden; the
         -- other players are hidden below too). Left out 2026-11-24 to 2026-12-08: in FiveM leaving it left the
         -- player's ped fixed for good (no walking, no gravity); pd_core's client/mpcutscene.lua now unfixes them.
@@ -164,6 +197,10 @@ local function perform(name, entities, cast, ready, go, stillOn)
                 local clone = ClonePed(m.ped, false, false, true)
                 clones[#clones + 1] = clone
                 RegisterEntityForCutscene(clone, 'MP_' .. slot, ANIMATE, 0, PED_OPTIONS)
+            elseif m and m.stand then
+                FreezeEntityPosition(m.stand, false)
+                clones[#clones + 1] = m.stand
+                RegisterEntityForCutscene(m.stand, 'MP_' .. slot, ANIMATE, 0, PED_OPTIONS)
             else
                 RegisterEntityForCutscene(0, 'MP_' .. slot, DONT_ANIMATE, 0, PED_OPTIONS)
             end
@@ -216,6 +253,22 @@ end
 
 -- ---- the end cutscene ------------------------------------------------------------------------------------------
 
+--- Runs a cutscene's play function; an error in it lets the player go all the same: the controls, the picture, and the
+--- server told, so nobody waits for this game.
+local function safely(fn, told, ...)
+    local ok, err = pcall(fn, ...)
+    if ok then return end
+    print(('^1[pd_mission] cutscene: %s^7'):format(tostring(err)))
+    M.releasePlayer()
+    if IsCutscenePlaying() then StopCutsceneImmediately() end
+    if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
+    RemoveCutscene()
+    SetEntityVisible(PlayerPedId(), true, false)
+    if M.lastCutscene then M.lastCutscene.done = true end
+    told()
+    if not M.restoring then fade(false) end
+end
+
 local function playEnd(s, scene)
     last = { name = scene.name, sid = s.sid, state = 'loading' }
     local before = GetEntityCoords(PlayerPedId())          -- where the run was passed: the cutscene moves what it animates
@@ -224,11 +277,18 @@ local function playEnd(s, scene)
     for _, m in ipairs(members(s)) do
         if m.src < mine then place = place + 1 end
     end
+    local function on() return M.state ~= nil and M.state.sid == s.sid end
+    M.holdPlayer(true)                                     -- (no driving on behind the black screen while it loads)
     perform(scene.name, scene.entities, members(s),
             function() TriggerServerEvent('pd_mission:server:endLoaded') end,
-            function() return goSid == s.sid end,
-            function() return M.state and M.state.sid == s.sid end)
+            function() return goSid == s.sid end, on)
+    M.releasePlayer()
     local me = PlayerPedId()
+    if not on() then                                       -- (the run closed meanwhile: the wall has put the player back)
+        SetEntityVisible(me, true, false)
+        if not M.restoring then fade(false) end
+        return
+    end
     toGround(me, before, place)
     SetEntityVisible(me, true, false)
     last.state = last.state == 'playing' and 'played' or last.state
@@ -243,7 +303,10 @@ CreateThread(function()
         local scene = s and s.phase == 'passed' and M.mission and M.mission.endMocap
         if scene and played ~= s.sid then
             played = s.sid
-            playEnd(s, scene)
+            safely(playEnd, function()
+                M.endSceneDone = s.sid
+                TriggerServerEvent('pd_mission:server:endSeen')
+            end, s, scene)
         end
         Wait(250)
     end
@@ -428,7 +491,10 @@ local function playMid(s, key, index, order)
         if id == mine then slot = n end
     end
     local me = PlayerPedId()
-    SetEntityInvincible(me, true)
+    local place, attempt = M.place, s.attempt or 1
+    local function on() return M.place == place and M.state ~= nil and M.state.sid == s.sid and M.state.phase == 'running' and (M.state.attempt or 1) == attempt end
+    -- (not the jump's plane: the server holds that one)
+    M.holdPlayer(scene.name:upper() ~= JUMP)
     if bit(scene.bits, BS_REMOVE_FROM_VEH_START) then
         fade(true)
         if IsPedInAnyVehicle(me, false) then ClearPedTasksImmediately(me) end
@@ -436,13 +502,20 @@ local function playMid(s, key, index, order)
     perform(scene.name, scene.entities, castOf(s, order),
             function() TriggerServerEvent('pd_mission:server:mocapLoaded', key) end,
             function() return goKey == key end,
-            function() return M.state and M.state.sid == s.sid and M.state.phase == 'running' end)
+            on)
     me = PlayerPedId()
+    M.releasePlayer()
+    if not on() then                                       -- (ended, failed or started again: whoever did that moves the player)
+        SetEntityVisible(me, true, false)
+        last.state = 'cut short'
+        M.lastCutscene.done = true
+        if M.place == place then fade(false) end
+        return
+    end
     local jump = scene.name:upper() == JUMP
     if jump and slot then jumpOut(me, scene, slot) end
     local veh = slot and not jump and endWarp(me, scene.players[slot], scene.bits)
     SetEntityVisible(me, true, false)
-    SetEntityInvincible(me, false)
     last.slot, last.seat = slot, veh and true or false
     local special = SPECIAL[scene.name:upper()]
     if special and veh then special(veh) end
@@ -455,7 +528,9 @@ end
 RegisterNetEvent('pd_mission:client:mocap', function(sid, key, index, order)
     local s = M.state
     if not s or s.sid ~= sid then return end
-    CreateThread(function() playMid(s, key, index, order) end)
+    CreateThread(function()
+        safely(playMid, function() TriggerServerEvent('pd_mission:server:mocapSeen', key) end, s, key, index, order)
+    end)
 end)
 
 --- The bots' end warp: every client is told, and the one that owns each bot's ped does it.

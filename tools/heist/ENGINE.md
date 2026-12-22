@@ -369,3 +369,17 @@ The engine's file table and the rest of the heist notes are in `tools/heist/CLAU
   - **Script draw order 4 is after the HUD** (the game's sprites covered the help text): their `GFX_ORDER_BEFORE_HUD` is 1.
   - **Backtick hashes don't pass the lint:** write `joaat('name')`.
   - **Place a test player on the ground beside an object** (`GetGroundZFor_3dCoord`), not at an offset from it: the first try ended 18 m away.
+
+## From the code review of 2026-12-22
+
+- **`M.place`** (`client/main.lua`) goes up with every start, retry and end. Whatever moves the player after a wait (a respawn, a cutscene's end warp) compares it first and leaves them alone once it has changed.
+- **`M.holdPlayer` / `M.releasePlayer`**: no controls, no HUD, can't be hurt, and their vehicle stopped, from a cutscene's first fade to its last. `M.freeHeldVehicle` lets only the vehicle go before a mocap animates it.
+- **The rules wait after a start or retry** until every member's game says it stands at its start (`Session:holdRules`, 10 s at most), and their clocks start then. A retry used to pass its first rule from where the crew had failed.
+- **Anything made after a wait checks `Session:stale(attempt)`** and deletes itself if the run closed or started again. An entity that isn't there within 3 s is tried again, 5 times.
+- **What one owner's game did, the next must know.** A hold (`pdMissionHeld`, `pdPutFrozen`, `pdAirHeld`), a seating (`pdSeated`) and the first health (`pdMissionSetup`) are state bags on the entity. Accuracy, tyres and the like are set again by every new owner.
+- **Peds that take the teams differently** (the Station, Wet Work, Pacific Standard - Hack, one in the Prison Break): a relationship group goes for everybody, so in those missions each team's players and bots have a group of their own, and each mix of relations is a group (`client/peds.lua` `groupOf`). Elsewhere the players stay in GTA's `PLAYER`.
+- **Server state that must outlive a leader's disconnect** (their doors and garages) is looked up as the run starts (`Rules.notePlaces`).
+- **A pass is announced to pd_heist before anyone leaves it** (`Session:removeMember`), so a crash during the end message no longer loses it.
+- **An object broken before its rule** counts when a team gets there (`s.brokenEarly`); the clients tell of it once.
+- **Shared times** on state bags use `GetNetworkTimeAccurate` (a game timer starts when that game was launched).
+- **Two-player checks still to do:** container doors with two players by them, a vehicle's owner changing while it is held, a guard seen by both teams.
