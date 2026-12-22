@@ -153,6 +153,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 ## Known issues
 - **The copies are the PS3 ones** (the API gives no other): anything Rockstar changed only in the PC copies is missing.
 - **Tunables are their script defaults**, not Online's live cloud values (Pacific on Hard is held at $1.5M by the default maximum take).
+- **A bot flying one of ours only gets away from enemy aircraft, it never attacks them** (seen 2026-12-22): bots alone can't finish Humane Raid - EMP, whose rule 9 is to shoot down the jets from the Hydra. Someone in the crew has to fly it.
 - **Engine, not built yet** (later milestones in `PLAN.md`):
   - spectating; the mission's own respawn points (a respawn is near where the player fell); peds' and objects' restart places on a retry; their rule that a quick restart pays nothing
   - the rules' fake wanted level (`iFakeWantedLevel`), wanted levels given by a rule's bounds, the Easy / Hard one-star difference, no-helicopter rules

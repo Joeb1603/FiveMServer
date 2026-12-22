@@ -682,6 +682,12 @@ local function crewCar(s, b, me)
         for seat = -1, 6 do
             if GetPedInVehicleSeat(e, seat) ~= 0 then return nil end
         end
+        -- (nor from under a teammate it is near: two bots 3 km apart had it made and taken away in turn)
+        local good = not Entity(e).state.pdSunk and (fresh or GetVehicleEngineHealth(e) > 0)
+        for _, o in pairs(s.bots or {}) do
+            if good and o ~= b and o.team == b.team and not o.dead and alive(o.ped)
+                and #(GetEntityCoords(e) - GetEntityCoords(o.ped)) < CREW_CAR_FAR then return nil end
+        end
         -- (one given up as wedged: no new one where it was, for a while; the bot walks out of there. Found 2026-11-26:
         -- respawned in the prison yard, Crew 1 had a crew car made there three times over, each wedged against the
         -- yard's walls and given up in turn, while Rashkovsky waited outside)
