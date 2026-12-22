@@ -14,6 +14,9 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.append(str(ROOT / "tools" / "fivem"))
+from rcon import append  # noqa: E402  (the same inbox, the same lock)
+
 BRIDGE = ROOT / "txData" / "Qbox_F38BD9.base" / "resources" / "[custom]" / "pd_devbridge"
 INBOX = BRIDGE / "inbox.txt"
 RESULTS = BRIDGE / "results"
@@ -24,15 +27,20 @@ class LiveError(Exception):
     pass
 
 
+def _waiting() -> int:
+    """Bytes in the inbox the resource hasn't taken yet (it takes the whole file away: none, no file)."""
+    try:
+        return INBOX.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
 def _send(command: str) -> None:
-    if not INBOX.exists():
-        raise LiveError("pd_devbridge inbox missing: is the server running with `set pd_devbridge true`?")
-    with open(INBOX, "a", encoding="utf-8", newline="\n") as f:
-        f.write(command.replace("\n", " ") + "\n")
+    append(command)
     deadline = time.time() + 5
-    while INBOX.stat().st_size and time.time() < deadline:  # the resource empties it on pick-up
+    while _waiting() and time.time() < deadline:  # the resource takes it away on pick-up
         time.sleep(0.02)
-    if INBOX.stat().st_size:
+    if _waiting():
         raise LiveError("pd_devbridge didn't pick the command up (server stopped or hung?)")
 
 

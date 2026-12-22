@@ -41,6 +41,9 @@ local function speakerOf(sl, n)
 end
 
 local function speak(root)
+    -- (not into a call or anybody else's conversation: they share the text slot, and the game says one at a time)
+    while IsScriptedConversationOngoing() or IsMobilePhoneCallOngoing()
+        or GetResourceState('pd_phone') == 'started' and exports.pd_phone:onScreen() do Wait(250) end
     if not loadBlock('LCAU') then return false end
     CreateNewScriptedConversation()
     AddPedToConversation(LESTER_SPEAKER, 0, 'LESTER')

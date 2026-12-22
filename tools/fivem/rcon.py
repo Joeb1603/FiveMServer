@@ -8,6 +8,7 @@ Two transports, tried in order:
 2. The pd_devbridge inbox: append the command to [custom]/pd_devbridge/inbox.txt, which the
    resource runs with ExecuteCommand within 250 ms, then return the new fxserver.log lines.
 """
+import os
 import re
 import socket
 import sys
@@ -56,16 +57,43 @@ def via_rcon(command: str, pw: str, timeout: float = 3.0) -> str:
     return "".join(chunks)
 
 
-def via_inbox(command: str, wait: float = 1.5) -> str:
-    if not INBOX.exists():
-        raise ServerDown("pd_devbridge inbox missing: is pd_devbridge running with `set pd_devbridge true`?")
-    start = SERVER_LOG.stat().st_size if SERVER_LOG.exists() else 0
-    with open(INBOX, "a", encoding="utf-8", newline="\n") as f:
-        f.write(command.replace("\n", " ") + "\n")
+def waiting() -> int:
+    """Bytes in the inbox the resource hasn't taken yet (it takes the whole file away: none, no file)."""
+    try:
+        return INBOX.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
+def append(line: str) -> None:
+    """One line into the inbox, one tool at a time: on Windows two programs appending at once write over each other."""
+    lock = INBOX.with_suffix(".lock")
     deadline = time.time() + 3
-    while INBOX.stat().st_size and time.time() < deadline:  # the resource empties it when it picks it up
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            break
+        except (FileExistsError, PermissionError):
+            if time.time() > deadline:        # left behind by a tool that was stopped
+                lock.unlink(missing_ok=True)
+                deadline = time.time() + 3
+            time.sleep(0.005)
+    try:
+        with open(INBOX, "a", encoding="utf-8", newline="\n") as f:
+            f.write(line.replace("\n", " ") + "\n")
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def via_inbox(command: str, wait: float = 1.5) -> str:
+    if not INBOX.parent.is_dir():
+        raise ServerDown("pd_devbridge isn't there")
+    start = SERVER_LOG.stat().st_size if SERVER_LOG.exists() else 0
+    append(command)
+    deadline = time.time() + 3
+    while waiting() and time.time() < deadline:  # the resource takes it away when it picks it up
         time.sleep(0.02)
-    if INBOX.stat().st_size:
+    if waiting():
         raise ServerDown("pd_devbridge didn't pick the command up within 3s (resource stopped or server hung?)")
     time.sleep(wait)
     with open(SERVER_LOG, "rb") as f:

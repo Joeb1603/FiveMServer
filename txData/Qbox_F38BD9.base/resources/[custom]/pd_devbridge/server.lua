@@ -17,13 +17,34 @@ local pending = {} -- reqId -> player server id
 -- Command inbox. txAdmin runs FXServer in txAdminServerMode, which leaves RCON refusing every
 -- command, so tools/fivem/rcon.py falls back to writing console commands into inbox.txt here.
 -- Each line runs once with ExecuteCommand (needs `add_ace resource.pd_devbridge command allow`).
--- Read + clear happen in the same tick, so a write can't land in between.
-SaveResourceFile(RESOURCE, 'inbox.txt', '', -1)
+-- The file is taken away whole (renamed) before it is read: the tools are other programs, and a line one of them added
+-- between a read and a clear was lost. They make it again with their next line.
+local INBOX, TAKEN = 'inbox.txt', 'inbox.taken.txt'
+local dir = GetResourcePath(RESOURCE)
+local refused = 0            -- renames in a row that didn't work: not allowed here, after a while, so read and clear it
+
+local function takeInbox()
+    local inbox = LoadResourceFile(RESOURCE, INBOX)
+    if not inbox or inbox == '' then return nil end
+    local ok, moved = pcall(function()
+        os.remove(dir .. '/' .. TAKEN)
+        return os.rename(dir .. '/' .. INBOX, dir .. '/' .. TAKEN)
+    end)
+    if ok and moved then
+        refused = 0
+        return LoadResourceFile(RESOURCE, TAKEN)
+    end
+    refused = refused + 1
+    if refused < 10 then return nil end                    -- (being written just now: next time)
+    SaveResourceFile(RESOURCE, INBOX, '', -1)
+    return inbox
+end
+
+SaveResourceFile(RESOURCE, INBOX, '', -1)
 CreateThread(function()
     while true do
-        local inbox = LoadResourceFile(RESOURCE, 'inbox.txt')
+        local inbox = takeInbox()
         if inbox and inbox ~= '' then
-            SaveResourceFile(RESOURCE, 'inbox.txt', '', -1)
             for line in inbox:gmatch('[^\r\n]+') do
                 -- A line starting `-q ` runs without being echoed: tools/fivem/walk.py polls several times a second.
                 if line:sub(1, 3) == '-q ' then

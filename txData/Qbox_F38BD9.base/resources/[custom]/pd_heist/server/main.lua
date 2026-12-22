@@ -23,14 +23,29 @@ local function save(cid, p)
                         { cid, json.encode(p or progress[cid]) })
 end
 
-local function load(cid)
-    if progress[cid] then return progress[cid] end
+local function readProgress(cid)
     local raw = MySQL.scalar.await('SELECT state FROM pd_heist_progress WHERE citizenid = ?', { cid })
     local p = raw and json.decode(raw) or {}
     p.heist = p.heist or 1
     p.done, p.leader, p.crew = p.done or {}, p.leader or {}, p.crew or {}
     p.cash = tonumber(p.cash) or 0                 -- the heist-only balance (sealed off from the real world's money)
-    progress[cid] = p
+    return p
+end
+
+local loading = {}                         -- citizenid -> a promise: one read at a time, or the later one took the place of the first
+local function load(cid)
+    if progress[cid] then return progress[cid] end
+    if loading[cid] then
+        Citizen.Await(loading[cid])
+        if progress[cid] then return progress[cid] end
+    end
+    local wait = promise.new()
+    loading[cid] = wait
+    local ok, p = pcall(readProgress, cid)
+    if ok then progress[cid] = p end
+    loading[cid] = nil
+    wait:resolve(true)
+    if not ok then error(p, 0) end
     return p
 end
 
@@ -62,6 +77,29 @@ local function finaleReady(p)
         if not p.done[root] then return false end
     end
     return true
+end
+
+--- Is a setup open: every setup on a lower level done (their IS_MISSION_DEPTH_EQUAL_OR_BELOW_BOARD_DEPTH)?
+local function setupOpen(p, root)
+    local levels = {}
+    for _, s in ipairs(order[p.heist].setups) do levels[s.root] = s.level or 0 end
+    for _, other in ipairs(setupsOf(p)) do
+        if (levels[other] or 0) < (levels[root] or 0) and not p.done[other] then return false end
+    end
+    return true
+end
+
+--- What it costs to start heist `n`. Ours: the first heist is free to a player who can't pay for any that is open to
+--- them (every switch costs a fee again, and with too little left there was no way to earn more alone).
+local function feeOf(p, n)
+    local strand = order[n]
+    local fee = (p.leader[strand.root] or 0) == 0 and strand.feeFirstTime or strand.entryFee
+    if n ~= 1 or fee <= p.cash then return fee end
+    for k, s in ipairs(order) do
+        local other = (p.leader[s.root] or 0) == 0 and s.feeFirstTime or s.entryFee
+        if (k == 1 or (p.leader[order[k - 1].root] or 0) > 0) and other <= p.cash then return fee end
+    end
+    return 0
 end
 
 --- Is heist `n` open to this character? The first always; another once the one before it has been done as
@@ -178,11 +216,7 @@ lib.callback.register('pd_heist:board', function(src, bots)
     for _, s in ipairs(strand.setups) do levels[s.root] = s.level or 0 end
     local roots = setupsOf(p)
     for _, root in ipairs(roots) do
-        -- their IS_MISSION_DEPTH_EQUAL_OR_BELOW_BOARD_DEPTH: open once every setup on a lower level is done
-        local open = true
-        for _, other in ipairs(roots) do
-            if (levels[other] or 0) < (levels[root] or 0) and not p.done[other] then open = false end
-        end
+        local open = setupOpen(p, root)
         local file = missionFile(root)
         setups[#setups + 1] = { root = root, name = Heist.missions[root].name, done = p.done[root] == true, level = levels[root] or 0,
                                 available = open, description = file and file.description or '' }
@@ -202,14 +236,13 @@ lib.callback.register('pd_heist:board', function(src, bots)
             end
         end
     end
-    local firstTime = (p.leader[strand.root] or 0) == 0
     return {
         name = strand.name, title = strand.title,
         finale = { root = strand.root, name = Heist.missions[strand.root].name, ready = finaleReady(p),
                    lineUp = lineUp(strand.root, crew, src, bots ~= 'none') },
         bots = bots,
         setups = setups, paid = p.paid == true, cash = p.cash, guest = not isOwner or nil,
-        fee = firstTime and strand.feeFirstTime or strand.entryFee,
+        fee = feeOf(p, p.heist),
         take = Heist.missions[strand.root].cashValue,
         -- their difficulty multipliers on the take (Easy, Normal, Hard), and its bounds
         takeScale = { easy = 0.5, normal = 1.0, hard = 1.25 }, takeMin = 100000, takeMax = 1500000,
@@ -232,12 +265,20 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
         if setup == root then isSetup = true end
     end
     if not isFinale and not isSetup then return false, 'That mission is not on the board.' end
+    if isSetup and p.done[root] then return false, 'That setup is done.' end
+    if isSetup and not setupOpen(p, root) then return false, 'Do the setups before it first.' end
+    local places, file = 0, missionFile(root)
+    for t = 1, file and file.teamCount or 1 do places = places + math.max(file and file.players and file.players.perTeam[t] or 1, 1) end
+    if #inst.members > places then
+        return false, ('This one is for %d. There are %d of you in the apartment.'):format(places, #inst.members)
+    end
     if isFinale and not finaleReady(p) then return false, 'Finish the setups first.' end
     for _, member in ipairs(inst.members) do
         if exports.pd_mission:inMission(member) then return false, 'Someone is already on a mission.' end
     end
+    local fee
     if not p.paid then                              -- (from the heist-only balance, never the real world's money)
-        local fee = (p.leader[strand.root] or 0) == 0 and strand.feeFirstTime or strand.entryFee
+        fee = feeOf(p, p.heist)
         if fee > p.cash then return false, ('You need $%d of heist money to set up this heist.'):format(fee) end
         p.cash = p.cash - fee
         p.paid = true
@@ -253,10 +294,22 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
         exports.pd_property:handOff(member)
     end
     -- (home: everyone comes back into this apartment when they leave the run, tools/heist/PLAN.md M3 H2)
-    local sid, why = exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
+    local home = { owner = inst.owner, slot = inst.slot, property = inst.property }
+    local called, sid, why = pcall(function() return exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
                                                                  botAuto = bots == 'auto', botSeed = botSeed(cid),
-                                                                 home = { owner = inst.owner, slot = inst.slot, property = inst.property } })
-    if not sid then return false, 'The mission could not start: ' .. tostring(why) end
+                                                                 home = home }) end)
+    if not called or not sid then
+        -- Nobody goes: back into the apartment, all of them, and the fee back.
+        if not called then print(('^1[pd_heist] launch: %s^7'):format(tostring(sid))) end
+        for _, member in ipairs(crew) do
+            if GetPlayerName(member) and not exports.pd_mission:inMission(member) then exports.pd_property:returnFromRun(member, home) end
+        end
+        if fee then
+            p.cash, p.paid = p.cash + fee, false
+            save(cid, p)
+        end
+        return false, called and 'The mission could not start: ' .. tostring(why) or 'The mission could not start. Try again.'
+    end
     local botCount = bots ~= 'none' and exports.pd_mission:botCount(sid) or 0
     runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale,
                   cuts = isFinale and cuts(crew, src, botCount) or nil }
@@ -269,6 +322,36 @@ AddEventHandler('pd_mission:server:finished', function(result)
     runs[result.sid] = nil
     local pass = result.phase == 'passed'
     local leaderP = load(run.leader)
+    -- Each save by itself: one that fails must not take the others' pay, or the leader's progress, with it.
+    local function keep(cid, p)
+        local ok, err = pcall(save, cid, p)
+        if not ok then print(('^1[pd_heist] %s: not saved: %s^7'):format(cid, tostring(err))) end
+    end
+    local before = {}                                    -- (whether each had done it before, for the replay's pay)
+    for _, member in ipairs(result.members) do
+        local cid = run.crew[member.src]
+        local p = cid and load(cid)
+        if p then before[cid] = cid == run.leader and (p.leader[run.root] or 0) or (p.crew[run.root] or 0) end
+    end
+    -- The leader's progress first. The heist is the one that was played: they may have picked another since.
+    local n
+    for k, strand in ipairs(order) do
+        if strand.root == run.root then n = k end
+        for _, setup in ipairs(strand.setups) do if setup.root == run.root then n = k end end
+    end
+    local finished = n and order[n]
+    if pass then
+        if run.finale then
+            leaderP.leader[run.root] = (leaderP.leader[run.root] or 0) + 1
+            if leaderP.heist == n then
+                leaderP.heist = n % #order + 1                 -- the next heist; after the last, the first again
+                leaderP.paid, leaderP.done, leaderP.setups, leaderP.setupsOf = false, {}, nil, nil
+            end
+        elseif leaderP.heist == n then
+            leaderP.done[run.root] = true
+        end
+        keep(run.leader, leaderP)
+    end
     for _, member in ipairs(result.members) do
         local cid = run.crew[member.src]
         local now = cidOf(member.src)
@@ -277,30 +360,20 @@ AddEventHandler('pd_mission:server:finished', function(result)
             local isLeader = cid == run.leader
             local amount
             if run.finale then
-                local before = isLeader and (p.leader[run.root] or 0) or (p.crew[run.root] or 0)
                 amount = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
-                                         replay = before > 0, elapsedMs = result.elapsedMs })
+                                         replay = (before[cid] or 0) > 0, elapsedMs = result.elapsedMs })
             else
                 amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
                                         elapsedMs = result.elapsedMs })
             end
             if amount > 0 then p.cash = p.cash + amount end         -- (the heist-only balance)
             if pass and not isLeader then p.crew[run.root] = (p.crew[run.root] or 0) + 1 end
-            if amount > 0 or (pass and not isLeader) then save(cid, p) end
+            if amount > 0 or (pass and not isLeader) then keep(cid, p) end
             TriggerClientEvent('pd_heist:client:result', member.src, { name = Heist.missions[run.root].name, pass = pass, amount = amount,
                                                                       finale = run.finale, cash = p.cash })
         end
     end
-    local finished = order[leaderP.heist]
     if pass then
-        if run.finale then
-            leaderP.leader[run.root] = (leaderP.leader[run.root] or 0) + 1
-            leaderP.heist = leaderP.heist % #order + 1          -- the next heist; after the last, the first again
-            leaderP.paid, leaderP.done, leaderP.setups, leaderP.setupsOf = false, {}, nil, nil
-        else
-            leaderP.done[run.root] = true
-        end
-        save(run.leader, leaderP)
         if run.finale and GetPlayerName(run.leaderSrc) and cidOf(run.leaderSrc) == run.leader then
             -- Lester's word on the heist just done (their completion call), back in the apartment. The next heist's
             -- offer comes when it is first picked at the console.
@@ -344,19 +417,21 @@ lib.callback.register('pd_heist:console', function(src)
     local setups = {}
     for _, root in ipairs(setupsOf(p)) do setups[#setups + 1] = { root = root, name = Heist.missions[root].name, done = p.done[root] == true } end
     return { cash = p.cash, heist = p.heist, heists = heists, paid = p.paid == true,
-             fee = (p.leader[on.root] or 0) == 0 and on.feeFirstTime or on.entryFee,
+             fee = feeOf(p, p.heist),
              setups = setups, finale = { root = on.root, name = Heist.missions[on.root].name, ready = finaleReady(p) } }
 end)
 
 --- The owner picks heist `n`: the one on stays as it is; another open one becomes the one on, from the start (their
 --- replay: its fee to pay again, its setups to play again). The first time a heist is picked, Lester's offer plays.
-lib.callback.register('pd_heist:pick', function(src, n)
+--- sure: they were told what they lose (the fee paid and the setups done) and picked it again.
+lib.callback.register('pd_heist:pick', function(src, n, sure)
     local inst, cid = atOwnBoard(src)
     if not inst then return false, cid end
     n = tonumber(n)
     local p = load(cid)
     if not n or not unlocked(p, n) then return false, 'That heist is not open yet.' end
     if n ~= p.heist then
+        if (p.paid or next(p.done)) and not sure then return false, nil, true end
         p.heist, p.paid, p.done, p.setups, p.setupsOf = n, false, {}, nil, nil
     end
     local call
