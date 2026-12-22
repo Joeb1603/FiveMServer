@@ -186,6 +186,8 @@ end
 --- explosion from heavy explosive damage at 4000 health or more.
 local function setupVehicle(v, d)
     if not d or setUpHere(v) then return end
+    -- (how many it seats: the server's bots go by it, server/bots.lua)
+    if not Entity(v).state.pdSeats then Entity(v).state:set('pdSeats', GetVehicleMaxNumberOfPassengers(v) + 1, true) end
     local health = d.health or 1000
     SetEntityMaxHealth(v, health)
     if not Entity(v).state.pdMissionSetup then

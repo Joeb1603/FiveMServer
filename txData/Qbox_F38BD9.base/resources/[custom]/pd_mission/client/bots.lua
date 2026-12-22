@@ -46,8 +46,20 @@ local kit, fallBack                     -- (below)
 --- put somewhere instead of walked or driven there.
 local WET_PUT_IN_MS = 45000         -- in the water this long on its way to a vehicle: put in it
 local ENTER_STUCK_MS = 20000        -- close to a vehicle and not in it this long, unseen: put in (A.enter)
+local SEEN_NEAR, SEEN_FAR = 25.0, 150.0      -- another player this near sees it; up to the other, with a clear line to it
 local function unseen(ped)
-    return IsEntityOnScreen(ped) ~= 1 or (M.state and M.state.watch) and true or false
+    if M.state and M.state.watch then return true end
+    if IsEntityOnScreen(ped) == 1 then return false end
+    local p = GetEntityCoords(ped)
+    for src in pairs(M.state and M.state.crew or {}) do
+        local pl = GetPlayerFromServerId(tonumber(src))
+        if pl ~= -1 and pl ~= PlayerId() then
+            local other = GetPlayerPed(pl)
+            local d = #(GetEntityCoords(other) - p)
+            if d < SEEN_NEAR or d < SEEN_FAR and HasEntityClearLosToEntity(other, ped, 17) then return false end
+        end
+    end
+    return true
 end
 local blips = {}                        -- bot id -> blip
 local dressed = {}                      -- ped -> the look applied
@@ -62,10 +74,16 @@ local function entityOf(net)
     return e ~= 0 and DoesEntityExist(e) and e or nil
 end
 
+--- The floor at a place: the one just under it first (indoors, underground), else from well above.
 local function ground(p)
+    local near, nz = GetGroundZFor_3dCoord(p.x + 0.0, p.y + 0.0, p.z + 1.5, false)
+    if near and p.z - nz < 6.0 then return nz end
     local found, z = GetGroundZFor_3dCoord(p.x + 0.0, p.y + 0.0, p.z + 50.0, false)
     return found and z or p.z
 end
+
+--- A boat or jet ski: what keeps bots out of the water doesn't go for it.
+local function isBoat(veh) return veh ~= 0 and GetVehicleClass(veh) == 14 end
 
 local function loadDict(dict)
     if HasAnimDictLoaded(dict) then return true end
@@ -195,10 +213,11 @@ local function scanThreats(s, wanted)
     end
 end
 
-local function threatNear(ped)
+--- inSight: only one it can see (or that can see it).
+local function threatNear(ped, inSight)
     local p = GetEntityCoords(ped)
     for _, e in ipairs(threats) do
-        if #(GetEntityCoords(e) - p) < THREAT_RANGE then return true end
+        if #(GetEntityCoords(e) - p) < THREAT_RANGE and (not inSight or HasEntityClearLosToEntity(ped, e, 17)) then return true end
     end
     return false
 end
@@ -265,7 +284,7 @@ RegisterNetEvent('pd_mission:client:seat', function(pedNet, vehNet, driver)
                 ClearPedTasksImmediately(ped)
                 SetPedIntoVehicle(ped, veh, seat)
             end
-            Wait(250)
+            Wait(100)
         end
     end)
 end)
@@ -310,8 +329,17 @@ local function noSeat(ped, veh, x)
     end
 end
 
---- Into veh: at the wheel (driver) or any passenger seat.
-local function enter(ped, veh, driver, x)
+--- Is the wheel to be had: nobody at it, a body, or somebody who isn't of the crew (pulled out by whoever gets in)?
+local function wheelFree(veh)
+    local p = GetPedInVehicleSeat(veh, -1)
+    if p == 0 or IsPedDeadOrDying(p, true) then return true end
+    if M.crewPed(p) then return false end
+    local info = Entity(p).state.pdMission
+    return info == nil or M.hostileToBots(p)
+end
+
+--- Into veh: at the wheel (driver) or any passenger seat. keep: the rules still use it: left only when it burns.
+local function enter(ped, veh, driver, x, keep)
     local mine = GetVehiclePedIsIn(ped, false)
     if mine == veh then return true end
     -- Not into one about to blow up (on fire, its tank holed, its engine dead), as a player wouldn't; marked wrecked
@@ -319,7 +347,7 @@ local function enter(ped, veh, driver, x)
     -- with the bot just in at its wheel).
     -- (not an aircraft: the Velum must be boarded, whatever it has taken)
     if mine == 0 and GetVehicleClass(veh) ~= 15 and GetVehicleClass(veh) ~= 16
-       and (IsEntityOnFire(veh) or GetVehiclePetrolTankHealth(veh) < 650.0 or GetVehicleEngineHealth(veh) < 0.0) then
+       and (IsEntityOnFire(veh) or not keep and (GetVehiclePetrolTankHealth(veh) < 650.0 or GetVehicleEngineHealth(veh) < 0.0)) then
         if NetworkHasControlOfEntity(veh) and not Entity(veh).state.pdSunk then Entity(veh).state:set('pdSunk', true, true) end
         return false
     end
@@ -329,7 +357,7 @@ local function enter(ped, veh, driver, x)
     -- (not the wheel a player is taking, or has just been given: found 2026-11-21, the bot made way and got
     -- straight back in at the wheel)
     driver = driver and not playerTakingWheel(veh) and not (yielded[ped] and now() - yielded[ped] < 8000)
-    local seat = driver and GetPedInVehicleSeat(veh, -1) == 0 and -1 or freeSeat(veh) or -2
+    local seat = driver and wheelFree(veh) and -1 or freeSeat(veh) or -2
     if seat == -2 then
         -- No seat: stay by it (the brain sees it and chooses again).
         noSeat(ped, veh, x)
@@ -354,17 +382,18 @@ local function enter(ped, veh, driver, x)
         -- its door, trying for minutes): after two tries it is put in its seat, out of sight if it can be,
         -- after a third whatever.
         x.enterTries = x.issued == key and (x.enterTries or 0) + 1 or 0
+        local pull = seat == -1 and GetPedInVehicleSeat(veh, -1) ~= 0      -- (out with whoever is at the wheel first)
         -- The warp tried as well and it is still out (found 2026-11-24: a bots' run, both crew on "enter" 7 m from
         -- the Kuruma on the car park's top deck, each try ending at once, warps too, for ten minutes): put in.
         -- (or out of sight, however far: found 2026-11-26, after the Prison Break finale's jump Crew 3 landed on the
         -- cliffs 220 m above the Buzzard on the beach, every try to get in ending at once, for minutes)
-        if x.enterTries >= 5 and (#(GetEntityCoords(ped) - GetEntityCoords(veh)) < 30.0 or unseen(ped)) then
+        if x.enterTries >= 5 and not pull and (#(GetEntityCoords(ped) - GetEntityCoords(veh)) < 30.0 or unseen(ped)) then
             SetPedIntoVehicle(ped, veh, seat)
             x.issued = nil
             return false
         end
-        local warp = x.enterTries >= 3 or (x.enterTries >= 2 and not IsEntityOnScreen(ped)) or (x.enterTries >= 1 and hot)
-        TaskEnterVehicle(ped, veh, 20000, seat, 2.0, warp and 16 or 1, 0)
+        local warp = not pull and (x.enterTries >= 3 or (x.enterTries >= 2 and unseen(ped)) or (x.enterTries >= 1 and hot))
+        TaskEnterVehicle(ped, veh, 20000, seat, 2.0, warp and 16 or pull and 9 or 1, 0)      -- (8: jacks whoever is in it)
         x.issued = ('enter%d:%d'):format(veh, seat)
     end
     return false
@@ -610,7 +639,7 @@ end
 local function catchUp(ped, leader, veh, x)
     if x.caughtAt and now() - x.caughtAt < 5000 then return end
     local target = veh ~= 0 and veh or leader
-    if not target or #(GetEntityCoords(target) - GetEntityCoords(ped)) < CATCH_UP or IsEntityOnScreen(ped) then return end
+    if not target or #(GetEntityCoords(target) - GetEntityCoords(ped)) < CATCH_UP or not unseen(ped) then return end
     x.caughtAt = now()
     if veh ~= 0 then
         local seat = freeSeat(veh)
@@ -651,7 +680,7 @@ end
 function A.enter(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
-    local driver = GetPedInVehicleSeat(veh, -1)
+    local driver = wheelFree(veh) and 0 or GetPedInVehicleSeat(veh, -1)
     if GetVehiclePedIsIn(ped, false) == veh then
         if it.driver and driver == 0 then takeWheel(ped, veh, x) end
         return
@@ -659,13 +688,13 @@ function A.enter(ped, it, x)
     -- Out of the water first, as a walk (found 2026-11-23: by the LA River channel, Crew 2 stood in the water 8 m
     -- from the crew car on "enter" for 100 s and drowned).
     local here = GetEntityCoords(ped)
-    if not IsPedInAnyVehicle(ped, false) and inWater(here) then
+    if not IsPedInAnyVehicle(ped, false) and inWater(here) and not isBoat(veh) then      -- (a boat is boarded from the water)
         -- (out at sea with no dry land in reach: towards the vehicle, and after WET_PUT_IN_MS in the water put in it;
         -- found 2026-11-26, after the Prison Break finale's jump Crew 1 came down in the sea off the beach and trod
         -- water for minutes, drowning, its snacks keeping it alive till they ran out)
         x.wetSince = x.wetSince or now()
         if now() - x.wetSince > WET_PUT_IN_MS then
-            local seat = (it.driver and driver == 0) and -1 or freeSeat(veh)
+            local seat = (it.driver and GetPedInVehicleSeat(veh, -1) == 0) and -1 or freeSeat(veh)
             if seat then
                 SetPedIntoVehicle(ped, veh, seat)
                 x.wetSince = nil
@@ -683,24 +712,24 @@ function A.enter(ped, it, x)
     x.wetSince = nil
     if x.issued == 'ashore' then x.issued = nil end
     -- Close by and still not in after ENTER_STUCK_MS, with no player to see: put in (as the walk's watchdog).
-    x.enterFor = x.enterFor == it.veh and x.enterFor or it.veh
-    if x.enterFor ~= x.enterSeen then x.enterSeen, x.enterAt = x.enterFor, now() end
-    if now() - x.enterAt > ENTER_STUCK_MS and #(here - GetEntityCoords(veh)) < 30.0 and unseen(ped) then
-        local seat = (it.driver and driver == 0) and -1 or freeSeat(veh)
+    -- (by a clock of its own: `enter` starts x.enterAt again with every try)
+    if x.orderFor ~= it.veh then x.orderFor, x.orderAt = it.veh, now() end
+    if now() - x.orderAt > ENTER_STUCK_MS and #(here - GetEntityCoords(veh)) < 30.0 and unseen(ped) then
+        local seat = (it.driver and GetPedInVehicleSeat(veh, -1) == 0) and -1 or freeSeat(veh)
         if seat then
             SetPedIntoVehicle(ped, veh, seat)
-            x.enterAt = now()
+            x.orderAt = now()
             return
         end
     end
     -- The seat it was going for has been taken (a player got in first): any other.
-    enter(ped, veh, it.driver and driver == 0, x)
+    enter(ped, veh, it.driver and driver == 0, x, it.keep)
 end
 
 function A.ride(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
-    if GetVehiclePedIsIn(ped, false) ~= veh then enter(ped, veh, false, x) end
+    if GetVehiclePedIsIn(ped, false) ~= veh then enter(ped, veh, false, x, it.keep) end
 end
 
 local function brake(ped, veh, x)
@@ -713,7 +742,7 @@ end
 function A.park(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
-    if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x) end
+    if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x, it.keep) end
     local driver = GetPedInVehicleSeat(veh, -1)
     if driver == ped then
         if M.aircraft(veh) then return M.hold(ped, veh, x) end     -- (client/flight.lua)
@@ -731,13 +760,23 @@ end
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
-    if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x) end
+    if GetVehiclePedIsIn(ped, false) ~= veh then return enter(ped, veh, true, x, it.keep) end
     if GetPedInVehicleSeat(veh, -1) ~= ped then
-        if GetPedInVehicleSeat(veh, -1) == 0 then takeWheel(ped, veh, x) end
+        if wheelFree(veh) then takeWheel(ped, veh, x) end
         return
     end
     if yieldWheel(ped, veh) then return end
     if M.aircraft(veh) then return M.fly(ped, veh, it, x) end      -- (client/flight.lua)
+    if isBoat(veh) then                                              -- (GTA's boat driving: the road's takes it nowhere)
+        local at = vec(it.to)
+        if flat(GetEntityCoords(veh), at) <= math.max(it.radius or 4.0, 6.0) then return brake(ped, veh, x) end
+        if x.issued ~= 'boat' or now() - (x.boatAt or 0) > 15000 or stuck(x, veh, 6000) then
+            unstick(x)
+            TaskBoatMission(ped, veh, 0, 0, at.x, at.y, at.z, 4, 25.0, 786469, math.max((it.radius or 4.0) * 0.5, 4.0), 7)
+            x.issued, x.boatAt = 'boat', now()
+        end
+        return
+    end
     -- Wrecked (found 2026-11-23: shot to an engine health of -4000, the crew car was still "driven" for ten minutes
     -- in the Vagos camp): out. (Not one the rules still use, it.keep: server/bots.lua driveTo.)
     if not it.keep and (GetVehicleEngineHealth(veh) <= 0.0 or IsEntityOnFire(veh)) then return abandon(ped, veh, x) end
@@ -871,6 +910,7 @@ end
 function A.escape(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh or GetPedInVehicleSeat(veh, -1) ~= ped then return end
+    if yieldWheel(ped, veh) then return end
     if GetVehicleEngineHealth(veh) <= 0.0 or IsEntityOnFire(veh) then return abandon(ped, veh, x) end   -- (a wreck: out)
     if x.issued ~= 'escape' or stuck(x, veh, 6000) then
         unstick(x)
@@ -892,7 +932,7 @@ local function approach(ped, to, within, x)
     end
     if not x.approachTo or #(x.approachTo - to) > 1.0 then x.approachTo, x.approachAt = to, now() end
     local waited = now() - x.approachAt
-    if waited > 50000 or (waited > 35000 and not IsEntityOnScreen(ped)) then
+    if waited > 50000 or (waited > 35000 and unseen(ped)) then
         ClearPedTasksImmediately(ped)
         SetEntityCoords(ped, to.x, to.y, to.z - 1.0, false, false, false, false)
         x.approachTo, x.approachAt, x.issued = nil, nil, nil
@@ -913,6 +953,27 @@ end
 --- Shoot an object out (the cameras): from where it has a clear line, its gun on it, a single shot at a time. The
 --- shot is GTA's (TaskShootAtCoord, which a ceiling camera can be missed by) with a round sent at the object's
 --- centre alongside it, so a shot that should hit does.
+--- A place on the bot's own floor with a clear line to something it has to hit (a camera up on a wall), the nearest to it.
+local function shootingSpot(ped, e)
+    local tp, here = GetEntityCoords(e), GetEntityCoords(ped)
+    local best, bestD
+    for _, r in ipairs({ 5.0, 8.0, 12.0, 16.0 }) do
+        for a = 0, 330, 30 do
+            local x, y = tp.x + math.cos(math.rad(a)) * r, tp.y + math.sin(math.rad(a)) * r
+            local ok, gz = GetGroundZFor_3dCoord(x, y, here.z + 0.5, false)
+            if ok and math.abs(gz + 1.0 - here.z) < 1.5 then
+                local from = vector3(x, y, gz + 1.6)
+                local to = tp + (from - tp) / #(from - tp) * 0.4                -- (just short of the thing itself)
+                local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, e, 7)
+                local _, hit = GetShapeTestResult(ray)
+                local d = #(vector3(x, y, gz + 1.0) - here)
+                if (hit == 0 or hit == false) and (not bestD or d < bestD) then best, bestD = vector3(x, y, gz + 1.0), d end
+            end
+        end
+    end
+    return best
+end
+
 function A.shoot(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
@@ -921,7 +982,11 @@ function A.shoot(ped, it, x)
     local clear = HasEntityClearLosToEntity(ped, e, 17)
     if d > 22.0 or (not clear and d > 5.0) then
         if x.issued == 'aim' then x.issued = nil end
-        approach(ped, clear and tp or tp, clear and 20.0 or 4.0, x)
+        -- (never to the thing's own place, up on its wall: the walk's last resort put the bot there)
+        if not x.shootFrom or now() - (x.shootAt or 0) > 20000 then
+            x.shootFrom, x.shootAt = shootingSpot(ped, e) or vector3(tp.x, tp.y, GetEntityCoords(ped).z), now()
+        end
+        approach(ped, x.shootFrom, 1.2, x)
         return
     end
     if HasPedGotWeapon(ped, RIFLE, false) then SetCurrentPedWeapon(ped, RIFLE, true) end
@@ -1043,7 +1108,10 @@ end
 --- Crowd control: close to the witnesses, its gun on one after another (each bot starts on a different one).
 function A.crowd(ped, it, x)
     local at = vec(it.at)
-    if not approach(ped, at, 9.0, x) and x.issued ~= 'aiming' then return end
+    if not approach(ped, at, 9.0, x) and x.issued ~= 'aiming' then
+        x.aimAt = nil                                   -- (its gun up again when it is back, the last witness's too)
+        return
+    end
     local list = {}
     for _, net in ipairs(it.targets or {}) do
         local e = entityOf(net)
@@ -1082,7 +1150,9 @@ function A.work(ped, it, x)
             local len = math.max(#from, 0.1)
             spot = op + from / len * 0.9
         end
-        x.spot = vector3(spot.x, spot.y, GetEntityCoords(ped).z)
+        -- (on the floor the object is on, not the bot's: it may be sent there from another one)
+        local ok, gz = GetGroundZFor_3dCoord(spot.x, spot.y, op.z + 0.5, false)
+        x.spot = vector3(spot.x, spot.y, ok and op.z - gz < 3.0 and gz + 1.0 or GetEntityCoords(ped).z)
     end
     if x.issued ~= 'working' then
         if x.issued ~= 'facing' then
@@ -1156,7 +1226,7 @@ end
 --- way somewhere is moved along the road network toward it at a car's or a runner's speed, a hop a tick, each on
 --- the nearest road node ahead (straight on where there is none), held still in between. GTA streams no collision
 --- that far from every player, so its own driving can't run there (found 2026-11-21: the Kuruma froze 4 km out).
-local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0 }
+local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0, boat = 18.0 }
 local AIR_HOP_HEIGHT = 150.0                -- an aircraft travelling off-screen keeps this far over the ground
 local PLANE_LET_GO_SPEED = 50.0             -- a plane let go in the air from the hops flies on at this (m/s)
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
@@ -1165,8 +1235,27 @@ local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has 
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
 
+--- A boat's hop: straight on over the water, turned aside as little as it takes to stay on it.
+local function hopBoat(e, to, step)
+    local p = GetEntityCoords(e)
+    local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
+    for _, turn in ipairs({ 0, 25, -25, 50, -50, 75, -75, 100, -100, 130, -130 }) do
+        local a = math.rad(base + turn)
+        local at = p + vector3(math.cos(a), math.sin(a), 0.0) * step
+        local wet, wz = GetWaterHeight(at.x, at.y, p.z + 10.0)
+        if wet and wz > GetHeightmapBottomZForPosition(at.x, at.y) + 0.5 then
+            SetEntityCoords(e, at.x, at.y, wz + 0.2, false, false, false, false)
+            SetEntityHeading(e, GetHeadingFromVector_2d(math.cos(a), math.sin(a)))
+            return
+        end
+    end
+end
+
 local function hop(e, to, speed, air)
     local p = GetEntityCoords(e)
+    if IsEntityAVehicle(e) and isBoat(e) then
+        return hopBoat(e, to, math.min(speed * TICK_MS / 1000, #(vector2(p.x, p.y) - vector2(to.x, to.y))))
+    end
     local step = speed * TICK_MS / 1000
     local left = #(vector2(p.x, p.y) - vector2(to.x, to.y))
     -- (on foot, the last few metres land on the goal itself, at its own height: found 2026-11-23, the ground probe
@@ -1259,7 +1348,7 @@ end
 local function farGoal(ped, it)
     local veh = GetVehiclePedIsIn(ped, false)
     if (it.act == 'drive' or it.act == 'move') and it.to then
-        return vec(it.to), veh ~= 0 and (M.aircraft(veh) and 'air' or 'car') or 'foot'
+        return vec(it.to), veh ~= 0 and (M.aircraft(veh) and 'air' or isBoat(veh) and 'boat' or 'car') or 'foot'
     end
     if it.act == 'enter' or it.act == 'ride' or it.act == 'park' then
         local v = entityOf(it.veh)
@@ -1276,8 +1365,30 @@ end
 --- A bot far from the player whose client owns it: collision is streamed around it and its vehicle (their
 --- SET_ENTITY_LOAD_COLLISION_FLAG) and it is held still while none has loaded, so it never drops through the map;
 --- meanwhile it travels off-screen (above). One that fell anyway is put on the nearest road. False while held.
+-- What is held (and what has no collision meanwhile) is marked on the entity: another game that comes to own it lets it go.
+local function markHeld(e, on) if Entity(e).state.pdBotHeld ~= (on or nil) then Entity(e).state:set('pdBotHeld', on or nil, true) end end
+local function markGhost(e, on) if Entity(e).state.pdBotGhost ~= (on or nil) then Entity(e).state:set('pdBotGhost', on or nil, true) end end
+
 function grounded(ped, x, it)
     local veh = GetVehiclePedIsIn(ped, false)
+    -- A player's to drive or fly, whoever rides along: never held, hopped or set down.
+    local pilot = veh ~= 0 and GetPedInVehicleSeat(veh, -1) or 0
+    if pilot ~= 0 and IsPedAPlayer(pilot) then
+        if (x.held == veh or Entity(veh).state.pdBotHeld) and NetworkHasControlOfEntity(veh) then
+            if x.ghost == veh or Entity(veh).state.pdBotGhost then SetEntityCollision(veh, true, true) markGhost(veh, false) end
+            FreezeEntityPosition(veh, false)
+            markHeld(veh, false)
+        end
+        if x.held == veh then x.held, x.ghost = nil, nil end
+        return true
+    end
+    -- Held by the game that had it until now.
+    local mineNow = veh ~= 0 and veh or ped
+    if not x.held and Entity(mineNow).state.pdBotHeld then
+        if not NetworkHasControlOfEntity(mineNow) then NetworkRequestControlOfEntity(mineNow) return false end
+        x.held = mineNow
+        if Entity(mineNow).state.pdBotGhost then x.ghost = mineNow end
+    end
     -- Told to go on foot while still in a vehicle, out of sight: out at once (off-screen the hops would move the car,
     -- and A.move's getting out never runs while it is held: found 2026-11-23, Wet Work's City Hall team sat 15
     -- minutes in the crew car 9 m from the deposition, which is picked up on foot).
@@ -1290,6 +1401,7 @@ function grounded(ped, x, it)
         SetEntityCoords(ped, side.x, side.y, ok and gz or p.z, false, false, false, false)
         if x.held == veh then
             FreezeEntityPosition(veh, false)                    -- (a bot still aboard holds it again)
+            markHeld(veh, false)
             x.held = nil
         end
         veh = 0
@@ -1336,8 +1448,14 @@ function grounded(ped, x, it)
     -- Velum while the bot was held on foot; the hops then moved a plane nobody had frozen, it fell between them and
     -- hit the ground 60 s after take-off): the old one let go, the new one held.
     if x.held and x.held ~= e then
-        if DoesEntityExist(x.held) and NetworkHasControlOfEntity(x.held) then FreezeEntityPosition(x.held, false) end
-        if x.ghost and DoesEntityExist(x.ghost) then SetEntityCollision(x.ghost, true, true) end
+        if DoesEntityExist(x.held) and NetworkHasControlOfEntity(x.held) then
+            FreezeEntityPosition(x.held, false)
+            markHeld(x.held, false)
+        end
+        if x.ghost and DoesEntityExist(x.ghost) then
+            SetEntityCollision(x.ghost, true, true)
+            markGhost(x.ghost, false)
+        end
         x.held, x.ghost = nil, nil
     end
     if far or not HasCollisionLoadedAroundEntity(e) then
@@ -1346,6 +1464,7 @@ function grounded(ped, x, it)
         -- hops then moved a plane nobody held, it fell between them and hit the ground a minute after take-off)
         if NetworkHasControlOfEntity(e) and (not x.held or IsEntityPositionFrozen(e) ~= 1) then
             FreezeEntityPosition(e, true)
+            markHeld(e, true)
             x.held = e
         end
         -- An aircraft held in the air has no collision while it is (found 2026-11-26: frozen, or hopped, off-screen
@@ -1360,9 +1479,11 @@ function grounded(ped, x, it)
             local high = here.z - GetHeightmapTopZForPosition(here.x, here.y) > GHOST_ABOVE
             if high and x.ghost ~= e then
                 SetEntityCollision(e, false, false)
+                markGhost(e, true)
                 x.ghost = e
             elseif not high and x.ghost == e then
                 SetEntityCollision(e, true, true)
+                markGhost(e, false)
                 x.ghost = nil
                 return false                            -- (a tick held with it before anything else)
             end
@@ -1426,12 +1547,16 @@ function grounded(ped, x, it)
     if x.held then
         -- (its collision back first, a tick before it is let go or set down)
         if x.ghost then
-            if DoesEntityExist(x.ghost) then SetEntityCollision(x.ghost, true, true) end
+            if DoesEntityExist(x.ghost) then
+                SetEntityCollision(x.ghost, true, true)
+                markGhost(x.ghost, false)
+            end
             x.ghost = nil
             return false
         end
         if DoesEntityExist(x.held) then
             FreezeEntityPosition(x.held, false)
+            markHeld(x.held, false)
             -- A plane let go in the air flies on: its engine on and at a cruising speed (found 2026-11-26, a bots'
             -- run of the Prison Break finale: hopped off-screen towards Sandy Shores, the Velum was let go 60 m over
             -- the city as the watcher's camera came near, with no speed, and fell; the run failed on it).
@@ -1492,11 +1617,13 @@ function grounded(ped, x, it)
     return true
 end
 
+local BLIND_FIGHT_MS = 10000
 local COMBAT_OK = { idle = true, hold = true, follow = true, ride = true, park = true, move = false }
 
 local function reset(x)
     dropProp(x)
-    local keep = { setup = x.setup, held = x.held, ghost = x.ghost, collisionVeh = x.collisionVeh, bailed = x.bailed }
+    local keep = { setup = x.setup, held = x.held, ghost = x.ghost, collisionVeh = x.collisionVeh, bailed = x.bailed,
+                   sawAt = x.sawAt, passBy = x.passBy }
     for k in pairs(x) do x[k] = nil end
     for k, v in pairs(keep) do x[k] = v end
 end
@@ -1618,6 +1745,9 @@ local function body(ped, bag)
     kit(ped, x, bag)
     fallBack(ped, x)
     local it = Entity(ped).state.pdBotIntent
+    -- (indoors: no car is made for it there, server/bots.lua crewCar)
+    local indoors = GetInteriorFromEntity(ped) ~= 0 or nil
+    if Entity(ped).state.pdIndoors ~= indoors then Entity(ped).state:set('pdIndoors', indoors, true) end
     -- Out of a car that is going under, as a player gets out (found 2026-11-22: the crew car went into the Alamo Sea
     -- and the three bots in it drowned in their seats).
     local inVeh = GetVehiclePedIsIn(ped, false)
@@ -1634,8 +1764,8 @@ local function body(ped, bag)
     -- ground (found 2026-11-26: two bots of the finale's ground team died together in one blast at Sandy Shores
     -- Airfield, the sheriffs having shot up the crew car they sat in).
     if inVeh ~= 0 and not IsEntityInAir(inVeh) and GetVehicleClass(inVeh) ~= 14 and GetVehicleClass(inVeh) ~= 15
-       and GetVehicleClass(inVeh) ~= 16 and (IsEntityOnFire(inVeh) or GetVehicleEngineHealth(inVeh) < 0.0
-       or GetVehiclePetrolTankHealth(inVeh) < 650.0) then
+       and GetVehicleClass(inVeh) ~= 16 and (IsEntityOnFire(inVeh) or not (it and it.keep and entityOf(it.veh) == inVeh)      -- (one the rules use: only burning)
+       and (GetVehicleEngineHealth(inVeh) < 0.0 or GetVehiclePetrolTankHealth(inVeh) < 650.0)) then
         if x.bailed ~= inVeh or now() - (x.bailedAt or 0) > 5000 then
             TaskLeaveVehicle(ped, inVeh, 4160)
             x.bailed, x.bailedAt, x.issued = inVeh, now(), nil
@@ -1649,8 +1779,10 @@ local function body(ped, bag)
     if inVeh == 0 and (x.fleeUntil or 0) < now() then
         local p = GetEntityCoords(ped)
         for _, v in ipairs(GetGamePool('CVehicle')) do
-            if #(GetEntityCoords(v) - p) < 12.0 and not IsEntityDead(v)
-                and (IsEntityOnFire(v) or GetVehicleEngineHealth(v) < 0.0 or GetVehiclePetrolTankHealth(v) < 650.0) then
+            -- (burning: one only shot up may stand there for good, and the bot ran from it over and over; and never from
+            -- the one it is told to board)
+            if #(GetEntityCoords(v) - p) < 12.0 and not IsEntityDead(v) and IsEntityOnFire(v)
+                and not (it and it.veh and entityOf(it.veh) == v) then
                 TaskSmartFleeCoord(ped, GetEntityCoords(v), 30.0, 4000, false, false)
                 x.fleeUntil, x.issued = now() + 4000, nil
                 return
@@ -1704,7 +1836,17 @@ local function body(ped, bag)
     -- A fight with what threatens the crew, when the intent allows: a driver keeps driving.
     local veh = GetVehiclePedIsIn(ped, false)
     local driving = veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped
-    if it.combat and COMBAT_OK[it.act] and not driving and threatNear(ped) then
+    -- (one it can't see, behind a wall, holds it BLIND_FIGHT_MS; then it goes on, and only one in sight stops it again)
+    local fightNow = it.combat and COMBAT_OK[it.act] and not driving and threatNear(ped)
+    if fightNow then
+        if threatNear(ped, true) then x.sawAt, x.passBy = now(), nil end
+        x.sawAt = x.sawAt or now()
+        if now() - x.sawAt > BLIND_FIGHT_MS then x.passBy = true end
+        if x.passBy then fightNow = false end
+    else
+        x.sawAt, x.passBy = nil, nil
+    end
+    if fightNow then
         if not x.fighting then
             weaponFor(ped)
             -- (held about where it was, in the cover there, not drawn out after them; on foot only: a passenger
@@ -1762,6 +1904,7 @@ local function clearAll()
     end
     for _, x in pairs(st) do dropProp(x) end
     blips, st, dressed, yielded = {}, {}, {}, {}
+    walked, wedged = {}, {}                              -- (the game reuses entity numbers)
 end
 
 --- Bot ped by bot id (negative), or nil (client/peds.lua: a ped a bot collected follows it).
@@ -1860,7 +2003,8 @@ CreateThread(function()
                 if veh ~= 0 then
                     local best, bestD
                     for door, seat in pairs(DOOR_SEATS) do
-                        if seat < GetVehicleMaxNumberOfPassengers(veh) and (IsVehicleSeatFree(veh, seat) or seat == -1) then
+                        if seat < GetVehicleMaxNumberOfPassengers(veh) and (IsVehicleSeatFree(veh, seat)
+                            or seat == -1 and not IsPedAPlayer(GetPedInVehicleSeat(veh, -1))) then      -- (the bot makes way; a player doesn't)
                             local d = #(GetEntryPositionOfDoor(veh, door) - p)
                             if d < 3.0 and (not bestD or d < bestD) then best, bestD = seat, d end
                         end
@@ -1877,7 +2021,9 @@ CreateThread(function()
                         -- it is taken)
                         t = GetGameTimer()
                         while seat == -1 and GetPedInVehicleSeat(veh, -1) ~= 0 and GetGameTimer() - t < 4000 do Wait(50) end
-                        if DoesEntityExist(veh) and not IsPedInAnyVehicle(PlayerPedId(), false) then
+                        -- (still somebody at it: not this door, or the player would go for them)
+                        local taken = seat == -1 and DoesEntityExist(veh) and M.crewPed(GetPedInVehicleSeat(veh, -1))
+                        if DoesEntityExist(veh) and not taken and not IsPedInAnyVehicle(PlayerPedId(), false) then
                             ClearPedTasks(PlayerPedId())
                             TaskEnterVehicle(PlayerPedId(), veh, 10000, seat, 1.0, 1, 0)
                             enterLog.stage, enterLog.at = 'task', GetGameTimer()
