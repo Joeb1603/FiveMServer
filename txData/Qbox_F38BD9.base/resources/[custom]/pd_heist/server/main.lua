@@ -321,8 +321,16 @@ AddEventHandler('pd_mission:server:finished', function(result)
     if not run then return end
     runs[result.sid] = nil
     local pass = result.phase == 'passed'
-    local leaderP = load(run.leader)
-    -- Each save by itself: one that fails must not take the others' pay, or the leader's progress, with it.
+    -- Each read and save by itself: one that fails must not take the others' pay, or the leader's progress, with it.
+    local function read(cid)
+        for _ = 1, 3 do
+            local ok, p = pcall(load, cid)
+            if ok then return p end
+            print(('^1[pd_heist] %s: not read: %s^7'):format(cid, tostring(p)))
+            Wait(1000)
+        end
+    end
+    local leaderP = read(run.leader)
     local function keep(cid, p)
         local ok, err = pcall(save, cid, p)
         if not ok then print(('^1[pd_heist] %s: not saved: %s^7'):format(cid, tostring(err))) end
@@ -330,7 +338,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
     local before = {}                                    -- (whether each had done it before, for the replay's pay)
     for _, member in ipairs(result.members) do
         local cid = run.crew[member.src]
-        local p = cid and load(cid)
+        local p = cid and read(cid)
         if p then before[cid] = cid == run.leader and (p.leader[run.root] or 0) or (p.crew[run.root] or 0) end
     end
     -- The leader's progress first. The heist is the one that was played: they may have picked another since.
@@ -340,7 +348,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
         for _, setup in ipairs(strand.setups) do if setup.root == run.root then n = k end end
     end
     local finished = n and order[n]
-    if pass then
+    if pass and leaderP then
         if run.finale then
             leaderP.leader[run.root] = (leaderP.leader[run.root] or 0) + 1
             if leaderP.heist == n then
@@ -355,8 +363,8 @@ AddEventHandler('pd_mission:server:finished', function(result)
     for _, member in ipairs(result.members) do
         local cid = run.crew[member.src]
         local now = cidOf(member.src)
-        if cid and (now == cid or not now) then            -- (nil: just dropped; it is still theirs)
-            local p = load(cid)
+        local p = cid and (now == cid or not now) and read(cid)        -- (now nil: just dropped; it is still theirs)
+        if p then
             local isLeader = cid == run.leader
             local amount
             if run.finale then

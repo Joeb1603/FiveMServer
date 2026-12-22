@@ -731,7 +731,6 @@ local function launch()
         DoScreenFadeIn(500)
         -- (the console is still switched on behind it: back to its list, where the player can go on or get out)
         if console then
-            LocalPlayer.state:set('invBusy', true, true)
             TriggerEvent('pd_heist:client:consoleBoardClosed')
             Wait(600)
         end

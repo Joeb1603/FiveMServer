@@ -133,6 +133,7 @@ end)
 -- The board was closed (Backspace): back to the heist's list, or out for a guest.
 AddEventHandler('pd_heist:client:consoleBoardClosed', function()
     if not open then return end
+    LocalPlayer.state:set('invBusy', true, true)           -- (a launch that failed had let go of it)
     CreateThread(function()
         local c = fetch()
         if not c then return end
