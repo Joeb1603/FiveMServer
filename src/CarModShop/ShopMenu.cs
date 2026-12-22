@@ -50,6 +50,7 @@ namespace CarModShop
         private int nextRequest = 1;
         private Row pendingRow;
         private int pendingSince, pendingTimeout;
+        private readonly Dictionary<int, Row> late = new Dictionary<int, Row>();   // given up on, may still be bought
         private const int AnswerTimeout = 20000;                 // a request with no answer by then is given up
         private string notice = "";
 
@@ -109,6 +110,7 @@ namespace CarModShop
                 backup = null;
                 previewing = null;
                 pending = 0;
+                late.Clear();
                 lastShown = null;
                 lastSelection = -1;
                 Push(root, null);
@@ -148,6 +150,7 @@ namespace CarModShop
         private void GiveUpWaiting()
         {
             if (pending == 0 || GetGameTimer() - pendingSince < pendingTimeout) return;
+            if (pendingRow != null) late[pending] = pendingRow;
             pending = 0;
             pendingRow = null;
             Notify("The shop didn't answer. Try again.");
@@ -378,12 +381,29 @@ namespace CarModShop
 
         private void OnResult(dynamic requestArg, dynamic okArg, dynamic messageArg, dynamic cashArg, dynamic bankArg)
         {
-            if (!Answered(requestArg)) return;
             bool ok = (bool)okArg;
+            Row row;
+            int request = Int(requestArg);
+            if (late.TryGetValue(request, out row))
+            {
+                // The answer to a purchase the menu had stopped waiting for: it was charged and recorded, so the
+                // part goes on the car (also when the player has left the menu since).
+                late.Remove(request);
+                if (!ok) return;
+                if (!open)
+                {
+                    if (DoesEntityExist(veh)) CarState.Apply(veh, row.Effect);
+                    return;
+                }
+            }
+            else
+            {
+                if (!Answered(requestArg)) return;
+                row = pendingRow;
+                pendingRow = null;
+            }
             if (cashArg != null) cash = Int(cashArg);
             if (bankArg != null) bank = Int(bankArg);
-            var row = pendingRow;
-            pendingRow = null;
             if (ok && row != null)
             {
                 if (previewing != row) { Unpreview(); CarState.Apply(veh, row.Effect); }
