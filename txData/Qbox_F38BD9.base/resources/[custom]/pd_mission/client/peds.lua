@@ -292,6 +292,12 @@ local function relationsOf(info, ped)
     return out, worst
 end
 
+--- Is this mission ped an enemy of this team?
+function M.hostileTo(ped, team)
+    local info = Entity(ped).state.pdMission
+    return info ~= nil and info.kind == 'peds' and relationsOf(info, ped)[(team or 0) + 1] == R.HATE
+end
+
 --- Is this mission ped an enemy of a team the run's bots play (client/bots.lua)?
 function M.hostileToBots(ped)
     local info = Entity(ped).state.pdMission

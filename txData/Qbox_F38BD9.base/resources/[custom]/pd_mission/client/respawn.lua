@@ -61,11 +61,12 @@ RegisterNetEvent('pd_mission:client:respawn', function(sid)
         ClearPedBloodDamage(ped)
         M.respawns = (M.respawns or 0) + 1
         if held then exports.pd_core:respawnDone() end
-        TriggerServerEvent('pd_mission:server:respawned')
         local t = GetGameTimer()
         while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 5000 do Wait(0) end
         Wait(250)
         if M.place == mine then DoScreenFadeIn(FADE_MS) end
+        -- (last: the server may start a cutscene that waited for this player, and the screen is the cutscene's then)
+        TriggerServerEvent('pd_mission:server:respawned')
     end)
 end)
 
