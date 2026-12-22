@@ -23,7 +23,7 @@ The plan is `tools/robbery/PLAN.md` (its "Status" section says what was built, c
   - Aiming is the demand in every kind of shop; E is for the bag.
   - Ours: every other till of the shop can be emptied by hand any time during a hold-up, once per robbery and till, with the first till's by-hand scene and money (`pd_robbery:tillsStart(id, x, y, z)` / `tillsGrab(id, key)`, `server:tillsEnd`, `server:tillProp` for the scene till it makes; published as `tills`: key -> 'busy' | 'empty'). The server takes a till where the client says it stands if that is inside the post's region, not the clerk's till, within 2 m of the robber, and at most `Rob.MAX_TILLS` (4) a robbery. The robber stands 0.5 m behind it (theirs), `reach` behind a post's till where its desk is deeper (the Ponsonbys, 0.9 m).
   - **Out of the robber's way (ours, Joe 2026-11-29):** in the 24/7s the second till is along the narrow aisle past the clerk, and with his hands up he blocked it. A player behind the counter (the clerk's side of the till) within 1.5 m of him has him walk along the counter, away from them, to the farthest clear spot up to 2.4 m off (a ray at hip height), and put his hands up again there facing them (`stepAside` in client/holdup.lua).
-  - A wary clerk serves again 1 s after the robber's weapon is away (the server checks it), else `WARY_MS`. Only the Ponsonbys' assistant had no scene before their till was added; the plain flow (`simpleEmptying`: walk to the till, the hands-in-the-drawer loop, a stressed face, squaring up again if pushed off it) is left for a post whose map has no till.
+  - A wary clerk serves again 1 s after the last armed player here puts their weapon away (the server checks each who reported one, `post.drawn`), else `WARY_MS`. Only the Ponsonbys' assistant had no scene before their till was added; the plain flow (`simpleEmptying`: walk to the till, the hands-in-the-drawer loop, a stressed face, squaring up again if pushed off it) is left for a post whose map has no till.
 
 | File | Job |
 |---|---|
@@ -65,6 +65,8 @@ The plan is `tools/robbery/PLAN.md` (its "Status" section says what was built, c
   - `SetEntityHealth(clerk, 0)` doesn't kill a clerk held by their scene (their flags let only weapon damage interrupt it): dev kills are done before the scene.
   - Two virtual pads at once (one holding LT in the background, one pressing RT) don't fire at what the first aims at: a test that shoots needs one pad.
   - The first `till_scan.py` round tripped `GetRoomKeyFromEntity` on some tattoo-parlour objects (a native exception): it isn't read.
+
+- **From the code review of 2026-12-22:** the public state also carries `run` (which robbery this is) and `phase` (how full the bag is), so a client that takes the clerk over goes on where he was and forgets the last robbery. Reports and takings from a heist run or another routing bucket are refused (`robber`). The mask stall is outdoors, where every ped's room key is 0: "in the shop" there is 5 m round it. Tested with two players: two armed at once, dying while emptying a till, the stall.
 
 ## Known issues
 

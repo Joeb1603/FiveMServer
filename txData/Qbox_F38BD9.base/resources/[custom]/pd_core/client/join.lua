@@ -2,6 +2,38 @@
 -- One character per player: load it and spawn at the PD, or send a new player
 -- into the police-station character creator.
 
+--- Nothing more can be done from here: the server drops the player with a message (server/join.lua), so they try again
+--- instead of standing in the world with no character.
+local function giveUp(what)
+    print(('^1[pd_core] joining: %s^7'):format(what))
+    TriggerServerEvent('pd_core:server:joinFailed')
+end
+
+--- This player's characters, or nil when the server can't tell (its database is still starting, or an error): an
+--- empty answer means a new player, so the two must not be mixed up.
+local function getCharacters()
+    for _ = 1, 10 do
+        local ok, characters = pcall(lib.callback.await, 'qbx_core:server:getCharacters', false)
+        if ok and type(characters) == 'table' then return characters end
+        Wait(3000)
+    end
+    return nil
+end
+
+--- Logs a character in. qbx_core's callback answers nothing either way: ours tells whether they are.
+function PD.login(citizenid)
+    pcall(lib.callback.await, 'qbx_core:server:loadCharacter', false, citizenid)
+    local ok, loaded = pcall(lib.callback.await, 'pd_core:loaded', false)
+    return ok and loaded == citizenid
+end
+
+--- Has the character (nil: the one logged in) a saved look? nil when the server can't tell.
+function PD.hasLook(citizenid)
+    local ok, has = pcall(lib.callback.await, 'pd_core:hasLook', false, citizenid)
+    if ok and type(has) == 'boolean' then return has end
+    return nil
+end
+
 local function startJoinFlow()
     PD.fadeOut(0)
     -- The game's own loading screen (the GTA V artwork) goes now, under ours (pd_loadscreen, closed at the spawn):
@@ -9,14 +41,19 @@ local function startJoinFlow()
     ShutdownLoadingScreen()
     pcall(function() exports.spawnmanager:setAutoSpawn(false) end)
 
-    local characters = lib.callback.await('qbx_core:server:getCharacters', false) or {}
+    local characters = getCharacters()
+    if not characters then return giveUp('no answer about the characters') end
     local character = characters[1]
+    PD.lookFor = nil
 
-    if character then
-        lib.callback.await('qbx_core:server:loadCharacter', false, character.citizenid)
+    -- A character saved without a look (the game crashed right after it was made) gets the creator again, for the
+    -- look alone: client/creator_bridge.lua.
+    if character and PD.hasLook(character.citizenid) ~= false then
+        if not PD.login(character.citizenid) then return giveUp('the character did not load') end
         PD.spawnAtPd()
         return
     end
+    if character then PD.lookFor = character.citizenid end
 
     -- New player: go to the mugshot room and open the custom creator.
     -- The creator takes over fades/cameras and fires CharacterCreator:finished.
@@ -24,6 +61,11 @@ local function startJoinFlow()
     PD.teleport(PD.config.creatorRoom)
     PD.shutdownLoadingScreen()
     TriggerEvent('OpenCharacterCreator')
+    -- Only the look is missing: their name is filled in (it asks for one before it can be saved) and stays as it is.
+    local info = character and character.charinfo
+    if info and info.firstname then
+        SetTimeout(2000, function() TriggerEvent('CharacterCreator:setName', info.firstname, info.lastname) end)
+    end
 end
 
 CreateThread(function()

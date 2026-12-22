@@ -18,7 +18,7 @@ local function roll(post)
     local fix = forced[post.id] or {}
 
     -- Their attack roll: out of 10, the store's own chance plus one for every store robbed just before (up to 4).
-    local chance = post.def.attack + math.min(R.successionAttackMax, rob.by and Rob.streakBefore(rob.by) or 0)
+    local chance = post.def.attack + math.min(R.successionAttackMax, rob.by and Rob.streakBefore(rob.by, post) or 0)
     rob.armed = math.random(0, 9) < chance
     if post.def.kind == 'clothes' then
         rob.armed = false                               -- a clothes shop assistant never has a gun

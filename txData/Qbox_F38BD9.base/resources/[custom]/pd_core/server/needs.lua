@@ -22,6 +22,12 @@ for key, value in pairs(PINNED) do
     end)
 end
 
+-- At login qbx_core sets the bags before there is a player to write to, so the handler above comes too early.
+RegisterNetEvent('QBCore:Server:OnPlayerLoaded', function()
+    local src = source
+    for key in pairs(PINNED) do pin(src, key) end
+end)
+
 -- players already in when pd_core (re)starts
 CreateThread(function()
     for _, player in pairs(exports.qbx_core:GetQBPlayers()) do

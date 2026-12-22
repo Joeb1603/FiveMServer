@@ -12,9 +12,17 @@ local applied                       -- "sid:team:rule" the settings below were a
 local ruleAt = 0
 local given                         -- the level this rule gave (kept up while cantLose)
 
+local held                          -- the max wanted level pd_core holds for us, or nil
+
 local function override(max)
+    held = max
     if GetResourceState('pd_core') == 'started' then exports.pd_core:policeOverride(max) end
 end
+
+-- pd_core restarted in the middle of a run: it has forgotten.
+AddEventHandler('onClientResourceStart', function(res)
+    if res == 'pd_core' and held then SetTimeout(500, function() if held then override(held) end end) end
+end)
 
 local function setWanted(level)
     local pid = PlayerId()

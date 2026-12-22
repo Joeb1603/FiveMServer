@@ -33,6 +33,8 @@ end
 local function robber(src, post, range)
     local player = exports.qbx_core:GetPlayer(src)
     if not player then return nil end
+    -- The shops are in the shared world: not from inside a property's or a heist run's copy of it.
+    if GetPlayerRoutingBucket(src) ~= 0 or Player(src).state.pdMission ~= nil then return nil end
     local ped = GetPlayerPed(src)
     if ped == 0 or GetEntityHealth(ped) <= 0 then return nil end
     if #(GetEntityCoords(ped) - post.def.clerk.xyz) > (range or CLAIM_RANGE) then return nil end
@@ -144,11 +146,13 @@ local function wanted(src, post)
 end
 
 --- How many stores this player robbed in a row before this one (for the clerk's attack roll).
-function Rob.streakBefore(src)
+function Rob.streakBefore(src, post)
     local player = exports.qbx_core:GetPlayer(src)
     local streak = player and succession[player.PlayerData.citizenid]
     if not streak or GetGameTimer() - streak.last > R.successionMs then return 0 end
-    return math.max(0, streak.count - 1)
+    -- This store counts itself only once the police have heard of it (sendStars): in a quiet hold-up not yet.
+    local part = post and post.rob and post.rob.wanted[src]
+    return math.max(0, streak.count - (part and part.streak and 1 or 0))
 end
 
 local function deleteProp(post, name)
@@ -234,6 +238,7 @@ function Clerks.onReopen(post)
         if entity ~= 0 and DoesEntityExist(entity) then DeleteEntity(entity) end
     end
     post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
+    post.drawn = nil
     post.robber, post.rate, post.bag, post.till, post.cue, post.arms = nil, nil, nil, nil, nil, nil
     post.scene, post.scene2, post.open, post.tills = nil, nil, nil, nil
 end
@@ -268,6 +273,8 @@ local claims = {}
 --- A weapon is out in the store: he gets wary. During a robbery it makes its holder part of it.
 function claims.armed(post, src, ped)
     if not armed(ped) then return end
+    post.drawn = post.drawn or {}
+    post.drawn[src] = GetGameTimer()
     if post.state == 'idle' then
         post.robber, post.waryUntil, post.waryAt = src, GetGameTimer() + WARY_MS, GetGameTimer()
         cue(post, 'scared')
@@ -413,16 +420,26 @@ local function tickPost(post, now, dt)
     if post.state == 'wary' then
         -- The weapon put away: he serves again a moment later, not WARY_MS after the last time a client said a
         -- weapon was out (feedback 2026-11-17: there seemed to be a delay). The server sees the weapon itself.
-        local rp = post.robber and GetPlayerPed(post.robber)
-        if rp and rp ~= 0 and armed(rp) then
+        -- Anyone here who drew and still has it out keeps him wary, not only the first who did.
+        local holder
+        for src, at in pairs(post.drawn or {}) do
+            local ped = GetPlayerPed(src)
+            if now - at > WARY_MS or ped == 0 then post.drawn[src] = nil
+            elseif armed(ped) and (not holder or src == post.robber) then holder = src end
+        end
+        if holder then
             post.unarmedAt = nil
+            if holder ~= post.robber then          -- he watches whoever holds it
+                post.robber = holder
+                Clerks.publish(post)
+            end
         else
             post.unarmedAt = post.unarmedAt or now
             if now - post.unarmedAt >= 1000 then post.waryUntil = now end
         end
         if now >= (post.waryUntil or 0) then
             post.unarmedAt = nil
-            post.robber = nil
+            post.robber, post.drawn = nil, nil
             Clerks.setState(post, 'idle')
         end
         return
@@ -453,8 +470,9 @@ local function tickPost(post, now, dt)
             Clerks.publish(post)
         end
         local shown = math.floor(rate * 20 + 0.5) / 20
-        if shown ~= post.rate then
-            post.rate = shown
+        local step = math.floor(rob.phase * 10)
+        if shown ~= post.rate or step ~= rob.step then
+            post.rate, rob.step = shown, step
             Clerks.publish(post)
         end
         if rob.phase >= R.sceneDone then finishEmptying(post) end
@@ -496,7 +514,13 @@ lib.callback.register('pd_robbery:takeBag', function(src, id)
     local rob = post and post.rob
     if not rob or post.bag ~= 'ready' or post.state == 'emptying' then return false end
     local player, ped = robber(src, post)
-    if not player or #(GetEntityCoords(ped) - post.def.scene.xyz) > R.bagRange then return false end
+    if not player then return false end
+    -- From the bag itself, as the client's prompt (1.9 m): it can land 2.6 m from the scene's point.
+    local net = post.props and post.props.bag
+    local bag = net and NetworkGetEntityFromNetworkId(net) or 0
+    local from, range = post.def.scene.xyz, R.bagRange + 1.5
+    if bag ~= 0 and DoesEntityExist(bag) then from, range = GetEntityCoords(bag), R.bagRange end
+    if #(GetEntityCoords(ped) - from) > range then return false end
     post.bag = 'taken'      -- before anything can yield: nobody takes it twice
     post.takenAt = GetGameTimer()
     deleteProp(post, 'bag')
@@ -670,7 +694,18 @@ AddEventHandler('playerDropped', function()
     lastClaim[src] = nil
     for _, post in pairs(Clerks.posts) do
         releaseTill(post, src)
-        if post.rob then post.rob.aim[src] = nil end
+        if post.drawn then post.drawn[src] = nil end
+        if post.rob then
+            post.rob.aim[src] = nil
+            local freed = false
+            for _, till in pairs(post.rob.tills) do
+                if till.by == src then
+                    till.by, freed = nil, true
+                    till.state = till.grabs >= R.tillGrabs and 'empty' or 'full'
+                end
+            end
+            if freed then publishTills(post) end
+        end
     end
 end)
 

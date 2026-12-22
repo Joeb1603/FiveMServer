@@ -65,7 +65,10 @@ function Regions.bounds(region)
         points[#points + 1] = { box.a, box.width / 2 }
         points[#points + 1] = { box.b, box.width / 2 }
     end
-    for _, sphere in ipairs(region.spheres or {}) do points[#points + 1] = { sphere.c, sphere.r } end
+    for _, sphere in ipairs(region.spheres or {}) do
+        -- a cylinder reaches its rim at the top
+        points[#points + 1] = { sphere.c, sphere.h and math.sqrt(sphere.r * sphere.r + sphere.h * sphere.h) or sphere.r }
+    end
     for _, p in ipairs(points) do sx, sy, sz, n = sx + p[1].x, sy + p[1].y, sz + p[1].z, n + 1 end
     if n == 0 then return nil, 0 end
     local centre, reach = vec3(sx / n, sy / n, sz / n), 0.0
@@ -75,7 +78,8 @@ function Regions.bounds(region)
 end
 
 if not IsDuplicityVersion() then
-    local hashes = {}   -- model list -> { [hash] = name }
+    -- model list -> { [hash] = name }. Weak: a call through the export brings a new copy of its list every time.
+    local hashes = setmetatable({}, { __mode = 'k' })
 
     local function modelSet(models)
         local set = hashes[models]

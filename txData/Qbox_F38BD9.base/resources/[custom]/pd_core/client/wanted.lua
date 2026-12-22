@@ -1,36 +1,10 @@
 -- You can get a wanted level and cops will come, but nothing ever tells you:
 -- no stars, no cop blips on the radar, no flashing minimap, no wanted music or police scanner.
 
--- HUD colours the wanted flash uses (from the old basic-gamemode script).
--- 6 = RED, 9 = BLUE, 25/26 = radar flash colours.
-local FLASH_COLOURS = { 6, 9, 25, 26 }
-local originals = {}
-
-for _, idx in ipairs(FLASH_COLOURS) do
-    local r, g, b, a = GetHudColour(idx)
-    originals[idx] = { r, g, b, a }
-end
-
-local hidden = false
-
-local function hideFlash()
-    if hidden then return end
-    hidden = true
-    ReplaceHudColourWithRgba(6, 140, 140, 140, 0)
-    ReplaceHudColourWithRgba(9, 140, 140, 140, 0)
-    -- Make both flash colours the normal minimap border colour so nothing visibly flashes.
-    local o = originals[26]
-    ReplaceHudColourWithRgba(25, o[1], o[2], o[3], o[4])
-    ReplaceHudColourWithRgba(26, o[1], o[2], o[3], o[4])
-end
-
-local function restoreColours()
-    if not hidden then return end
-    hidden = false
-    for idx, c in pairs(originals) do
-        ReplaceHudColourWithRgba(idx, c[1], c[2], c[3], c[4])
-    end
-end
+-- The minimap's red and blue wanted flash, off: SET_BLOCK_WANTED_FLASH (FiveM's Lua has no name for it). Until
+-- 2026-12-22 the HUD's red, blue and radar colours were blanked instead, and everything else drawn in them went too
+-- (a mission's red text, enemy blips).
+local function blockFlash(on) Citizen.InvokeNative(0xD1942374085C8469, on) end
 
 -- Test menu debug switch (this client only, off again after a resource restart or reconnect).
 -- showWanted: stars, police radar blips and the minimap flash come back (audio stays off).
@@ -65,17 +39,12 @@ CreateThread(function()
     while true do
         if PD.debugHud.showWanted then
             SetPoliceRadarBlips(true)
-            restoreColours()
+            blockFlash(false)
         else
             -- Every frame, wanted or not, so the first frame of a new wanted level can't leak.
             HideHudComponentThisFrame(1) -- WANTED_STARS
             SetPoliceRadarBlips(false)
-
-            if GetPlayerWantedLevel(PlayerId()) > 0 then
-                hideFlash()
-            else
-                restoreColours()
-            end
+            blockFlash(true)
         end
 
         Wait(0)
@@ -84,6 +53,6 @@ end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then
-        restoreColours()
+        blockFlash(false)
     end
 end)
