@@ -120,8 +120,12 @@ function Rob.unretain(entity)
     if entity then retained[entity] = nil end
 end
 
+local STALL_RANGE = 5.0
+
 --- Is a ped in the store's main room (where the counter is)?
 function Rob.inMainRoom(post, ped)
+    -- The mask stall is outdoors: no room to go by (and everyone outdoors is in room 0), so it is the ground round it.
+    if post.rooms.main == 0 then return #(GetEntityCoords(ped) - post.clerk.xyz) <= STALL_RANGE end
     local room = GetRoomKeyFromEntity(ped) & 0xFFFFFFFF
     return room == post.rooms.main or (post.rooms.main2 ~= 0 and room == post.rooms.main2)
 end

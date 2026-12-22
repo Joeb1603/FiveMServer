@@ -59,6 +59,11 @@ CreateThread(function()
     end
 end)
 
+-- pd_core restarted in the middle of a run: it has forgotten, so it is asked again (within 200 ms, above).
+AddEventHandler('onClientResourceStart', function(res)
+    if res == 'pd_core' then held = false end
+end)
+
 AddEventHandler('onResourceStop', function(res)
     if res == GetCurrentResourceName() and held and GetResourceState('pd_core') == 'started' then exports.pd_core:releaseRespawn() end
 end)

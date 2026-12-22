@@ -61,13 +61,24 @@ AddEventHandler('CharacterCreator:finished', function(firstname, lastname, gende
 
     PD.fadeOut(500)
 
-    local newData = lib.callback.await('qbx_core:server:createCharacter', false, {
-        firstname = capitalise(firstname or ''),
-        lastname = capitalise(lastname or ''),
-        nationality = PD.config.defaultNationality,
-        gender = gender or 0,
-        birthdate = PD.config.defaultBirthdate, -- not asked for; Qbox requires one
-    })
+    local newData
+    if PD.lookFor then
+        -- The character is there already, only its look is missing (client/join.lua): its name stays.
+        newData = PD.login(PD.lookFor)
+        if not newData then
+            finishing = false
+            TriggerServerEvent('pd_core:server:joinFailed')
+            return
+        end
+    else
+        newData = lib.callback.await('qbx_core:server:createCharacter', false, {
+            firstname = capitalise(firstname or ''),
+            lastname = capitalise(lastname or ''),
+            nationality = PD.config.defaultNationality,
+            gender = gender or 0,
+            birthdate = PD.config.defaultBirthdate, -- not asked for; Qbox requires one
+        })
+    end
 
     if not newData then
         -- Server refused (bad name etc). Put them back in the creator.
@@ -80,8 +91,15 @@ AddEventHandler('CharacterCreator:finished', function(firstname, lastname, gende
 
     -- Save the look the player built, read straight off the ped.
     local appearance = exports['illenium-appearance']:getPedAppearance(PlayerPedId())
-    TriggerServerEvent('illenium-appearance:server:saveAppearance', appearance)
-    Wait(500) -- let the DB write land before illenium re-reads it on OnPlayerLoaded
+    -- Until it is there: illenium re-reads it on OnPlayerLoaded. Sent again if the write failed; if it never lands
+    -- they play on in the look they made, and are asked for it again on the next join.
+    for _ = 1, 5 do
+        TriggerServerEvent('illenium-appearance:server:saveAppearance', appearance)
+        Wait(500)
+        if PD.hasLook() then break end
+        Wait(1000)
+    end
+    PD.lookFor = nil
 
     PD.inCreator = false
     SetEntityInvincible(PlayerPedId(), false)

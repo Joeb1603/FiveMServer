@@ -56,7 +56,7 @@ local function teleportTo(coords)
     -- Snap to the ground if the stored z is a little off (outdoor spots); interiors are left alone.
     local found, groundZ = GetGroundZFor_3dCoord(coords.x, coords.y, coords.z + 2.0, false)
     if found and math.abs(groundZ - coords.z) < 3.0 then
-        SetEntityCoordsNoOffset(entity, coords.x, coords.y, groundZ + (entity == ped and 0.0 or 0.5), false, false, false)
+        SetEntityCoordsNoOffset(entity, coords.x, coords.y, groundZ + (entity == ped and 1.0 or 0.5), false, false, false)
     end
     PD.fadeIn(300)
 end

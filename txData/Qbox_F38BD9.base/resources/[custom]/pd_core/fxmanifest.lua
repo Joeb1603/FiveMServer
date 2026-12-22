@@ -26,6 +26,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/testmode.lua',
     'server/needs.lua',
+    'server/join.lua',
 }
 
 client_scripts {

@@ -129,6 +129,8 @@ local TWO_HANDED_GROUPS = {
 local LAW_TYPES = { [6] = true, [27] = true, [29] = true }
 
 local busy = false
+local current = nil   -- the jack under way, once it holds the car and driver: { veh, driver } (let go if we stop)
+local killed = false  -- the player died since the jack began: pd_core respawns them at once, so the dead ped is easily missed
 local last = nil   -- what the last jack did (dev export)
 
 --- Which set this jack plays for what the player holds: '1h', '2h', a character's unarmed set, or nil (the engine's:
@@ -182,8 +184,22 @@ local function draggable(driver)
     return not (GetPedConfigFlag(driver, 26, true) or GetPedConfigFlag(driver, 398, true) or Entity(driver).state.noJack)
 end
 
+AddEventHandler('pd_core:client:localPlayerDied', function() killed = true end)
+local function gone(ped) return killed or IsEntityDead(ped) end
+
+--- How far a point is from a vehicle's body (its model's box).
+local function bodyDistance(veh, pos)
+    local min, max = GetModelDimensions(GetEntityModel(veh))
+    local o = GetOffsetFromEntityGivenWorldCoords(veh, pos.x, pos.y, pos.z)
+    local dx = math.max(min.x - o.x, 0.0, o.x - max.x)
+    local dy = math.max(min.y - o.y, 0.0, o.y - max.y)
+    local dz = math.max(min.z - o.z, 0.0, o.z - max.z)
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
 --- The car this jack would take: the nearest one with an NPC driver whose driver door the player is near and on
---- the driver's side of. nil when the engine should have F.
+--- the driver's side of. nil when the engine should have F: also when a vehicle this jack isn't for (the player's
+--- own parked car, a bike) is nearer, since F is meant for that one then.
 local function target(ped)
     local pos = GetEntityCoords(ped)
     local best, bestDist
@@ -201,8 +217,19 @@ local function target(ped)
             end
         end
     end
+    if not best then return nil end
+    local reach = bodyDistance(best, pos)
+    for _, veh in ipairs(GetGamePool('CVehicle')) do
+        if veh ~= best and #(GetEntityCoords(veh) - pos) < REACH + 10.0 and not IsEntityDead(veh) then
+            local driver = GetPedInVehicleSeat(veh, -1)
+            if (driver == 0 or IsPedAPlayer(driver)) and bodyDistance(veh, pos) < reach then return nil end
+        end
+    end
     return best
 end
+
+-- Emergency vehicles (class 18) that aren't the law's.
+local NOT_LAW = { [joaat('AMBULANCE')] = true, [joaat('FIRETRUK')] = true, [joaat('LGUARD')] = true, [joaat('BLAZER2')] = true }
 
 --- CWanted::WorkOutPolicePresence: a live cop, or a police car, within the crime's immediate detection range.
 local function policeNear(pos)
@@ -212,7 +239,7 @@ local function policeNear(pos)
         end
     end
     for _, v in ipairs(GetGamePool('CVehicle')) do
-        if GetVehicleClass(v) == 18 and #(GetEntityCoords(v) - pos) < DETECTION_RANGE then return true end
+        if GetVehicleClass(v) == 18 and not NOT_LAW[GetEntityModel(v)] and #(GetEntityCoords(v) - pos) < DETECTION_RANGE then return true end
     end
     return false
 end
@@ -286,7 +313,7 @@ local function followHand(veh, ped, ratio, phase, hinge, sign, reach)
 end
 
 local function jack(ped, veh, g)
-    busy = true
+    busy, killed = true, false
     last = { started = GetGameTimer(), steps = {} }
     local function step(s) last.steps[#last.steps + 1] = ('%d %s'):format(GetGameTimer() - last.started, s) end
     local driver = GetPedInVehicleSeat(veh, -1)
@@ -326,9 +353,9 @@ local function jack(ped, veh, g)
         end
         Wait(0)
         SetPedCurrentWeaponVisible(ped, true, true, true, true)
-        if IsEntityDead(ped) or IsControlJustPressed(0, 32) or IsControlJustPressed(0, 33) then
+        if gone(ped) or IsControlJustPressed(0, 32) or IsControlJustPressed(0, 33) then
             step('walk abandoned')
-            ClearPedTasks(ped)
+            if not killed then ClearPedTasks(ped) end
             busy = false
             return
         end
@@ -340,13 +367,24 @@ local function jack(ped, veh, g)
             return
         end
     end
+    -- Something is in the way (a fence, a wall): the scene would put them at the door from wherever they stand. The
+    -- engine's own jack finds a way round, or doesn't.
+    local short = #(GetEntityCoords(ped).xy - entry.xy)
+    if short > 0.6 then
+        step(('engine (blocked, %.1f m short)'):format(short))
+        engineJack(ped, veh)
+        busy = false
+        return
+    end
     if not (control(driver, 1000) and control(veh, 1000)) then
         step('engine (control)')
         engineJack(ped, veh)
         busy = false
         return
     end
+    if gone(ped) then busy = false return end
     step('scene')
+    current = { veh = veh, driver = driver }
     SetEntityAsMissionEntity(driver, true, true)
     SetVehicleForwardSpeed(veh, 0.0)
     FreezeEntityPosition(veh, true)
@@ -382,9 +420,16 @@ local function jack(ped, veh, g)
                 end
                 if phase >= 0.99 then break end
             end
-            if IsEntityDead(ped) then break end
+            if gone(ped) then break end
         end
         step('door open')
+    end
+    if gone(ped) then                                  -- killed as the door opened: the driver stays where he is
+        FreezeEntityPosition(veh, false)
+        SetPedAsNoLongerNeeded(driver)
+        current = nil
+        busy = false
+        return
     end
     local vs = NetworkCreateSynchronisedScene(seat.x, seat.y, seat.z, rot.x, rot.y, rot.z, 2, true, false, 1.0, 0.0, 1.0)
     NetworkAddPedToSynchronisedScene(driver, vs, set.dict, clips.victim, 8.0, -8.0,
@@ -415,7 +460,7 @@ local function jack(ped, veh, g)
         if localVs == -1 then localVs = NetworkGetLocalSceneFromNetworkId(vs) end
         SetPedCurrentWeaponVisible(ped, true, true, true, true)
         DisableControlAction(0, INPUT_ENTER, true)
-        if IsEntityDead(ped) then step('player died') break end
+        if gone(ped) then step('player died') break end
         local phase = localPs ~= -1 and IsSynchronizedSceneRunning(localPs) and GetSynchronizedScenePhase(localPs) or nil
         if phase then
             if set.opensDoor then
@@ -458,7 +503,8 @@ local function jack(ped, veh, g)
         SetPedAsNoLongerNeeded(driver)
     end
     NetworkStopSynchronisedScene(ps)
-    if IsEntityDead(ped) then busy = false return end
+    current = nil
+    if gone(ped) or #(GetEntityCoords(ped) - GetEntityCoords(veh)) > 6.0 then busy = false return end
     -- seated: into the car for real, then pull the door shut (the layout's d_close_in, the door following it)
     if GetPedInVehicleSeat(veh, -1) == 0 or GetPedInVehicleSeat(veh, -1) == ped then
         SetPedIntoVehicle(ped, veh, -1)
@@ -507,6 +553,13 @@ CreateThread(function()
         end
         Wait(sleep)
     end
+end)
+
+-- Stopped in the middle of one: the car moves again and the driver is the game's.
+AddEventHandler('onResourceStop', function(name)
+    if name ~= GetCurrentResourceName() or not current then return end
+    if DoesEntityExist(current.veh) then FreezeEntityPosition(current.veh, false) end
+    if DoesEntityExist(current.driver) then SetPedAsNoLongerNeeded(current.driver) end
 end)
 
 -- Dev hooks (devexec): the last jack's steps, and a jack on a given car as if F had been pressed.

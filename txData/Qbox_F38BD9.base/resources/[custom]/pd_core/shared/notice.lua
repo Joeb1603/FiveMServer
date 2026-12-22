@@ -11,7 +11,14 @@ local helpUntil, helpText = 0, nil
 
 local function drawHelp(text, beep)
     BeginTextCommandDisplayHelp('STRING')
-    for i = 1, #text, 99 do AddTextComponentSubstringPlayerName(text:sub(i, i + 98)) end   -- 99 a component
+    -- 99 bytes a component, never cut inside a letter of several bytes (UTF-8 continuation bytes are 0x80-0xBF).
+    local i = 1
+    while i <= #text do
+        local e = math.min(#text, i + 98)
+        while e > i and e < #text and text:byte(e + 1) >= 0x80 and text:byte(e + 1) <= 0xBF do e = e - 1 end
+        AddTextComponentSubstringPlayerName(text:sub(i, e))
+        i = e + 1
+    end
     EndTextCommandDisplayHelp(0, false, beep, -1)
 end
 

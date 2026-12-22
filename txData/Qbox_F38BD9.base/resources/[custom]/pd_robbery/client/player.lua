@@ -29,6 +29,11 @@ local shotUntil = 0         -- a shot was fired: watch for it landing near the c
 local busy = false          -- a request to the server is on its way, or the till scene is running
 local shownHelp = {}        -- help texts shown this session
 local devAimUntil = 0       -- dev: pretend to be aiming until then
+local deaths = 0            -- the player's deaths: pd_core respawns them at once, so a dead ped is easily missed
+AddEventHandler('pd_core:client:localPlayerDied', function() deaths = deaths + 1 end)
+
+--- On a heist run or in a property's own copy of the world: the shops' robberies are none of theirs.
+local function elsewhere() return LocalPlayer.state.pdMission ~= nil or LocalPlayer.state.pdProperty ~= nil end
 
 --- Extra things to do every frame near a clerk (client/extras.lua): function(ctx) with ctx = { post, state,
 --- ped, pos, clerk, alive, weapon, aiming, now }. One that returns true has shown its own prompt.
@@ -179,6 +184,7 @@ local function grabTill(post, till)
     busy = true
     CreateThread(function()
         local main = not till or till.main
+        local life = deaths
         local state = Rob.state(post)
         local openKey = main and 'main' or till.key
         local wasOpen = (state.open or {})[openKey]
@@ -197,6 +203,12 @@ local function grabTill(post, till)
         RequestAnimDict(DICT)
         local deadline = GetGameTimer() + 3000
         while not (HasAnimDictLoaded(TILL_DICT) and HasAnimDictLoaded(DICT)) and GetGameTimer() < deadline do Wait(0) end
+        if deaths ~= life or IsEntityDead(ped) then                -- killed before it began: the till is let go
+            if main then TriggerServerEvent('pd_robbery:server:tillEnd', post.id)
+            else TriggerServerEvent('pd_robbery:server:tillsEnd', post.id, key) end
+            busy = false
+            return
+        end
 
         -- Their scene: stand at the till facing it, weapon away, enter / loop / exit, a hand-held camera
         -- drifting round for six seconds; money on two beats of every loop.
@@ -263,7 +275,7 @@ local function grabTill(post, till)
         SetCamActiveWithInterp(camTo, camFrom, 6000, 1, 1)
 
         local started, grabbing, inBeat = GetGameTimer(), false, false
-        while GetGameTimer() - started < 6000 and not IsEntityDead(ped) do
+        while GetGameTimer() - started < 6000 and deaths == life and not IsEntityDead(ped) do
             DisableAllControlActions(0)
             if IsEntityPlayingAnim(ped, TILL_DICT, 'loop', 3) then
                 local t = GetEntityAnimCurrentTime(ped, TILL_DICT, 'loop')
@@ -290,7 +302,7 @@ local function grabTill(post, till)
         DestroyCam(camTo, false)
         SetGameplayCamRelativeHeading(0.0)
         SetGameplayCamRelativePitch(0.0, 1.0)
-        if not IsEntityDead(ped) then
+        if deaths == life and not IsEntityDead(ped) then
             ClearPedTasks(ped)
             if weapon ~= joaat('WEAPON_UNARMED') then SetCurrentPedWeapon(ped, weapon, true) end
             SetPedUsingActionMode(ped, true, -1, 0)
@@ -336,7 +348,9 @@ local function prompts(post, state, ped, pos)
         local count = 0
         for _ in pairs(taken) do count = count + 1 end
         for _, till in ipairs(Rob.tills(post)) do
-            if not till.main and not taken[till.key] and count < Rob.MAX_TILLS and atSpot(pos, Rob.behind(till.at, till.heading)) then
+            -- 'full' again: somebody was cut short at it, and what is left can be taken.
+            local was = taken[till.key]
+            if not till.main and (was == 'full' or not was and count < Rob.MAX_TILLS) and atSpot(pos, Rob.behind(till.at, till.heading)) then
                 help('FHU_MANR')
                 if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post, till) end
                 return
@@ -371,7 +385,7 @@ CreateThread(function()
         local post, clerk = Rob.near()
         local ped = cache.ped
         local pos = GetEntityCoords(ped)
-        if not post or #(pos - post.clerk.xyz) > ACT_RANGE or IsEntityDead(ped) then
+        if not post or #(pos - post.clerk.xyz) > ACT_RANGE or IsEntityDead(ped) or elsewhere() then
             stopHeadAnim(ped)
             Wait(400)
         else

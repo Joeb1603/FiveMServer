@@ -28,6 +28,7 @@ local LINES = {
 
 local said = {}       -- post id -> { cue -> how many times this client has heard it raised }
 local lastState = {}  -- post id -> the state this client last saw
+local lastRun = {}    -- post id -> the robbery (state.run) this client last saw
 
 local function loadDict(dict)
     if HasAnimDictLoaded(dict) then return true end
@@ -615,7 +616,8 @@ function behaviours.emptying(ped, post, state)
     if starting[post.id] and GetGameTimer() - starting[post.id] < 3000 then return end
     -- Never the fill again from the start (Joe, 2026-12-11): a scene lost half way goes on where it was, and once
     -- the bag has left his hands he waits for the server's hands up.
-    local was = reached[post.id]
+    local was = math.max(reached[post.id] or 0.0, state.phase or 0.0)      -- the server's clock: this client may be new to it
+    if was <= 0.0 then was = nil end
     if was and was >= BAG_GONE then return end
     if not IsPedRagdoll(ped) then startScene(ped, post, state, was) end
 end
@@ -721,6 +723,14 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
             heard[name] = count
             if owner and clerk and not IsEntityDead(clerk) and LINES[name] then Rob.say(clerk, post, LINES[name]) end
         end
+    end
+
+    -- Another robbery than the one this client last saw here (it reopened while the player was away): what it
+    -- remembers of the old one doesn't count.
+    if state.run and state.run ~= lastRun[id] then
+        lastRun[id] = state.run
+        starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = nil, nil, nil, nil, nil
+        thrown[id], reached[id] = nil, nil
     end
 
     if state.state == 'idle' then
