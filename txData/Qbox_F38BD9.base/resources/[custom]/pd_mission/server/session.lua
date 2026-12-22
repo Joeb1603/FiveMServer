@@ -111,7 +111,13 @@ function Session:removeMember(src, why)
     -- A run with bots: a bot takes over the role of a player who leaves part-way (Joe's default, PLAN.md "Bots").
     if self.botFill and self.phase == 'running' and next(self.members) ~= nil and not self:teamPlayed(was.team) then
         log(self, 'a bot takes over team %d from player %d', was.team, src)
-        CreateThread(function() Bots.add(self, was.team, at or Session.startPoint(self, was.team, 0)) end)
+        local veh = ped ~= 0 and GetVehiclePedIsIn(ped, false) or 0
+        local wheel = veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped
+        if veh == 0 and at and GetEntityVelocity(ped).z < -4.0 then at = nil end        -- (falling: at the team's start)
+        CreateThread(function()
+            local b = Bots.add(self, was.team, at or Session.startPoint(self, was.team, 0))
+            if veh ~= 0 and b.ped and DoesEntityExist(veh) then Bots.seat(b.ped, veh, wheel) end
+        end)
     end
     Sessions.bySource[src] = nil
     if self.arriving then self.arriving[src] = nil end

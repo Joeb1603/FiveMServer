@@ -384,7 +384,8 @@ local function cascoOut(veh)
         ShakeCam(cam, 'HAND_SHAKE', 0.1)
         RenderScriptCams(true, false, 0, true, false)
     end
-    last.casco = { cam = cam ~= nil }
+    local casco = { cam = cam ~= nil }                      -- (`last` is another cutscene's by the time this ends)
+    last.casco = casco
     CreateThread(function()
         local t0, pushed, step = GetGameTimer(), false, 0
         local held = true                                  -- their LBOOL7_PRISON_BREAK_CARGO_SCENE_TRIGGERED
@@ -411,7 +412,7 @@ local function cascoOut(veh)
                         cam = nil
                     end
                     held = false
-                    last.casco.handedBackMs = GetGameTimer() - t0
+                    casco.handedBackMs = GetGameTimer() - t0
                 end
             end
             if not pushed then
@@ -425,7 +426,7 @@ local function cascoOut(veh)
                     elseif step == 0 and inEdge or step == 1 then
                         ApplyForceToEntity(veh, 0, 0.0, 0.0, 4.5, 0.0, 1.2, 0.0, 0, true, true, true, false, true)
                         if step == 0 then step = 1 elseif not inEdge then pushed = true end
-                        last.casco.pushes = (last.casco.pushes or 0) + 1
+                        casco.pushes = (casco.pushes or 0) + 1
                     end
                 end
             end
@@ -443,7 +444,7 @@ local function cascoOut(veh)
             ModifyVehicleTopSpeed(veh, 0.0)
             SetEntityProofs(veh, false, true, false, true, false, false, false, false)
         end
-        last.casco.endedMs = GetGameTimer() - t0
+        casco.endedMs = GetGameTimer() - t0
     end)
 end
 

@@ -186,6 +186,8 @@ end
 --- explosion from heavy explosive damage at 4000 health or more.
 local function setupVehicle(v, d)
     if not d or setUpHere(v) then return end
+    -- (how many it seats: the server's bots go by it, server/bots.lua)
+    if not Entity(v).state.pdSeats then Entity(v).state:set('pdSeats', GetVehicleMaxNumberOfPassengers(v) + 1, true) end
     local health = d.health or 1000
     SetEntityMaxHealth(v, health)
     if not Entity(v).state.pdMissionSetup then
@@ -529,6 +531,30 @@ local function provoked(ped, myPed, shooting, d)
 end
 
 -- The local player's shots are noticed every frame (a shot lasts one), the rest twice a second below.
+--- A vehicle a player drives now is theirs to move: parked by a bot (client/flight.lua), or held off-screen for one
+--- (client/bots.lua grounded) by a game that may not have it any more.
+function M.freeForPlayer(v)
+    M.unpark(v)
+    local bag = Entity(v).state
+    if bag.pdBotGhost then
+        SetEntityCollision(v, true, true)
+        bag:set('pdBotGhost', nil, true)
+    end
+    if bag.pdBotHeld then
+        FreezeEntityPosition(v, false)
+        bag:set('pdBotHeld', nil, true)
+    end
+end
+
+-- The crew's stand-in cars are no mission vehicle (the loop below goes through those): the local player's own is looked at.
+CreateThread(function()
+    while true do
+        Wait(500)
+        local v = M.state and GetVehiclePedIsIn(PlayerPedId(), false) or 0
+        if v ~= 0 and GetPedInVehicleSeat(v, -1) == PlayerPedId() and NetworkHasControlOfEntity(v) then M.freeForPlayer(v) end
+    end
+end)
+
 local shotAt = 0
 local provokeSent = {}
 CreateThread(function()
@@ -602,7 +628,7 @@ CreateThread(function()
                     drowned(v)
                     -- (a plane a bot parked, flown by a player now: theirs to move; client/flight.lua M.park)
                     local driver = GetPedInVehicleSeat(v, -1)
-                    if driver ~= 0 and IsPedAPlayer(driver) then M.unpark(v) end
+                    if driver ~= 0 and IsPedAPlayer(driver) then M.freeForPlayer(v) end
                 elseif v then
                     mine[v] = nil
                 end
