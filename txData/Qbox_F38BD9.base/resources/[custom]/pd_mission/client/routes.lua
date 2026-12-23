@@ -14,6 +14,8 @@ local HANG_UNDER = -6.5             -- a lifted vehicle's place under the Cargob
 local ROPE_MS = 4000
 
 local tasked = {}                   -- ped -> the target it was last given (to give a task once, not every look)
+local HANG_MS = 2500
+local hangs = {}                    -- ped -> since when it hangs still short of its point, though told to fly there
 local lifting = {}                  -- vehicle index -> { at, hard } while this client hangs it under the Cargobob
 
 --- Their TASK_PED_GOTO_ANY_MEANS for a pilot (FM_Mission_Controller_Peds_Body): with the mission's heli settings
@@ -130,6 +132,16 @@ local function waitingCar(s, here)
     return best
 end
 
+--- A helicopter pilot still on its route isn't to be put into combat (client/peds.lua): found 2026-12-23, the Signal's
+--- pilot dived at the crew for two seconds with its police on the ropes. A looping route ends in a fight, as theirs.
+function M.flyingRoute(ped, d)
+    local v = d and d.route and not d.route.loop and (d.vehicle or -1) >= 0 and (d.seat or -1) == -1
+              and M.mission.vehicles[d.vehicle + 1]
+    if not v or v.type ~= 'heli' or GetVehiclePedIsIn(ped, false) == 0 then return false end
+    local at = Entity(ped).state.pdMissionRoute
+    return not (at and at.ended)
+end
+
 local function pilot(d, ped, s)
     local heli = d.vehicle >= 0 and M.entity('vehicles', d.vehicle)
     if not heli or GetPedInVehicleSeat(heli, -1) ~= ped or IsPedDeadOrDying(ped, true) then return end
@@ -211,7 +223,21 @@ local function pilot(d, ped, s)
             return
         end
     end
-    if carry(ped, heli, key, target, speed, height, d.route.heli) then return end
+    if carry(ped, heli, key, target, speed, height, d.route.heli) then hangs[ped] = nil return end
+    -- (told, and hanging still short of the point: told again. Found 2026-12-23: let go 230 m off, the Signal's second
+    -- police helicopter hung there for good)
+    if GetEntitySpeed(heli) > 1.0 then
+        hangs[ped] = nil
+    elseif tasked[ped] == key then
+        hangs[ped] = hangs[ped] or GetGameTimer()
+        if GetGameTimer() - hangs[ped] > HANG_MS then
+            hangs[ped], tasked[ped] = nil, nil
+            ClearPedTasks(ped)
+            SetVehicleEngineOn(heli, true, true, false)
+            SetHeliBladesFullSpeed(heli)
+            SetVehicleForwardSpeed(heli, 5.0)
+        end
+    end
     if tasked[ped] ~= key then
         tasked[ped] = key
         fly(ped, heli, target, speed, height, d.route.heli)
@@ -262,7 +288,7 @@ CreateThread(function()
             for idx, by in pairs(s.lifted or {}) do lift(tonumber(idx), by) end
             Wait(400)
         else
-            tasked, lifting, stillAt = {}, {}, {}
+            tasked, lifting, stillAt, hangs = {}, {}, {}, {}
             Wait(1000)
         end
     end

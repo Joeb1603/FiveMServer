@@ -306,17 +306,18 @@ local function onRoute(s, b, d, ped)
     b.out = getsOut(b, d, vtype)
     b.leave = nil
     -- (one that ropes down goes once its helicopter hangs over the place: theirs from 80 m, held up by the task itself.
-    -- Down, it is there)
+    -- Down, it is there: one that was told to, as this server reads a crew just made as out of its vehicle at first)
     local roped = bd.rope and b.k ~= 'sec'
+    local down = roped and veh == 0 and b.roped
     if roped and veh ~= 0 and #(GetEntityCoords(ped) - target) >= ROPE_RANGE then return end
-    if not roped and #(GetEntityCoords(ped) - target) >= arriveSize(b, d, vtype) then return end
+    if not down and not (roped and veh ~= 0) and #(GetEntityCoords(ped) - target) >= arriveSize(b, d, vtype) then return end
     if b.k == 'sec' then
         b.atSec = true
         return choose(s, b, d, ped)
     end
     local pt = d.route.points[b.n + 1]
     if bd.rope and veh ~= 0 and vtype == 'heli' then
-        b.leave = 'rope'                                -- (their TASK_RAPPEL_FROM_HELI, client/brain.lua)
+        b.leave, b.roped = 'rope', true           -- (their TASK_RAPPEL_FROM_HELI, client/brain.lua)
         return
     end
     if (hasBit(pt.bits, PT.EXIT_VEHICLE) or b.out) and veh ~= 0 then

@@ -362,6 +362,7 @@ local function behave(ped, info, collector)
     local aware = rel ~= R.HATE or M.aware(ped)
     -- Near a drop-off it runs, once it would fight or while it goes somewhere (their CHECK_FOR_DROP_OFF_FLEE).
     local drop = not collector and rel ~= R.LIKE and (going or M.aware(ped)) and Entity(ped).state.pdDropFlee or nil
+    going = going or M.flyingRoute(ped, d)
     local key = ('%s:%s:%s:%s:%d:%s:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going), M.gunOf(ped, d), tostring(aware),
                                                tostring(drop ~= nil))
     if applied[ped] == key or d and d.brain and d.brain.rope and M.roping(ped) then return end
