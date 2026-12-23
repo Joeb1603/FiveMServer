@@ -387,6 +387,8 @@ end
 --- the watcher's camera 650 m off at Sandy Shores. Back as their file has it (guardPed) once a player is near.
 local WARD_FAR = 250.0
 local warded = {}
+local SOFT_MS = 6000
+local softUntil, softened = {}, {}                      -- ped -> until when no fall hurts it; whether that is set
 local function ward(ped, leader, d)
     local p = GetEntityCoords(ped)
     local far = leader ~= nil and leader ~= PlayerPedId() and #(GetFinalRenderedCamCoord() - p) > WARD_FAR
@@ -395,6 +397,16 @@ local function ward(ped, leader, d)
             local pp = GetPlayerPed(player)
             if pp ~= 0 and #(GetEntityCoords(pp) - p) < WARD_FAR then far = false break end
         end
+    end
+    -- (nor by a fall: with no ground loaded about it, it drops through as it gets out; found 2026-12-23, Avi Schwartzman
+    -- died of one at the landing by Paleto Bay, out of the camera's sight. A while longer, for the ground to come in.)
+    if leader ~= nil and leader ~= PlayerPedId() and (far or not HasCollisionLoadedAroundEntity(ped)) then
+        softUntil[ped] = GetGameTimer() + SOFT_MS
+    end
+    local soft = GetGameTimer() < (softUntil[ped] or 0)
+    if soft ~= softened[ped] then
+        SetEntityInvincible(ped, soft)
+        softened[ped] = soft
     end
     if far == warded[ped] then return end              -- (nil: this game has just come to own it)
     SetEntityOnlyDamagedByPlayer(ped, far or (d ~= nil and d.playerDamageOnly == true))
@@ -626,7 +638,7 @@ CreateThread(function()
                         ward(ped, leader, M.mission and M.mission.peds[i + 1])
                         seat(ped, i)
                     else
-                        applied[ped], mine[ped], guarded[ped], warded[ped] = nil, nil, nil, nil
+                        applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped] = nil, nil, nil, nil, nil
                     end
                 end
             end
@@ -653,7 +665,7 @@ CreateThread(function()
                 if DoesEntityExist(ped) then FreezeEntityPosition(ped, false) end
             end
             applied, seated, settling, under, stillSince, putFrozen, warded = {}, {}, {}, {}, {}, {}, {}
-            mine, guarded = {}, {}
+            mine, guarded, softUntil, softened = {}, {}, {}, {}
             Wait(1000)
         end
     end
