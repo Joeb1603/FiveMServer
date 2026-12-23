@@ -458,6 +458,7 @@ end
 function Session:deleteEntities()
     Chase.clear(self)
     Waves.clear(self)
+    Scenery.clear(self)
     for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
         for i, e in pairs(self.ents[kind]) do
             if DoesEntityExist(e) then DeleteEntity(e) end

@@ -92,6 +92,7 @@ class Builder:
         self.ignore = e["FMMC_PRIORITY_IGNORE"]
         rs = json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8"))
         self.finales = {f["root"] for f in rs["payouts"]["finale"]}
+        self.pickup_types = {}                  # PICKUP_* value -> name (pickup())
         self.creator = {}                       # ciSELECTION_* value -> their controller's rule type
         for (name,) in self.constants("ciSELECTION_"):
             value = e.get(name)
@@ -172,6 +173,8 @@ class Builder:
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
                "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])],
+               # What is placed about it: props, loose props, pickups, zones, pieces of the map (client/scenery.lua).
+               "scenery": self.scenery(g, e, len(teams), doc["name"]),
                # Their dummy blips (sDummyBlips): map blips with nothing under them, shown on one rule of one team.
                "dummyBlips": self.dummy_blips(e),
                "critical": self.critical(g, e, len(teams)),
@@ -1064,6 +1067,150 @@ class Builder:
         return {"model": d["mnDoorModel"], "pos": d["vPos"], "locked": bool(d["bLocked"]), "free": bool(d["bSwingFree"]),
                 "ratio": d["sDoorConfigs"][0]["fOpenRatio"], "team": d["iUpdateTeam"], "rule": d["iUpdateRule"],
                 "freeUpdated": bool(d["bSwingFreeUpdate"]), "ratioUpdated": d["sDoorConfigs"][1]["fOpenRatio"]}
+
+    # ---- what is placed about a mission ------------------------------------------------------------------------------
+
+    def when(self, x, first, second, third, fourth):
+        """The rules that bring a prop (or set it off): [team, rule, mode] each, any of them enough; none: from the start."""
+        if not x[first] or x["iAssociatedObjective"] < 0 or x["iAssociatedTeam"] < 0:
+            return []
+        out = [[x["iAssociatedTeam"], x["iAssociatedObjective"], x[first]]]
+        for n, field in (("Second", second), ("Third", third), ("Fourth", fourth)):
+            if x[field] and x[f"i{n}AssociatedTeam"] > -1 and x[f"i{n}AssociatedObjective"] > -1:
+                out.append([x[f"i{n}AssociatedTeam"], x[f"i{n}AssociatedObjective"], x[field]])
+        return out
+
+    def placed(self, p, bits, prefix) -> dict:
+        """What every placed prop has: where it is, the rules that bring it and take it away (SHOULD_PROP_SPAWN_NOW,
+        SHOULD_CLEANUP_PROP)."""
+        out = {"model": p["mn"], "pos": p["vPos"], "heading": p["fHead"]}
+        if any(p["vRot"]):
+            out["rot"] = p["vRot"]
+        when = self.when(p, "iAssociatedSpawn", "iSecondAssociatedSpawn", "iThirdAssociatedSpawn", "iFourthAssociatedSpawn")
+        if when:
+            out["when"] = when
+        if p["iCleanupTeam"] > -1 and p["iCleanupObjective"] > -1:
+            out["gone"] = {"team": p["iCleanupTeam"], "rule": p["iCleanupObjective"]}
+            if self.bit(p, bits, prefix + "CleanupAtMidpoint"):
+                out["gone"]["mid"] = True
+            if p["iCleanupRange"] > 0:
+                out["gone"]["range"] = p["iCleanupRange"]
+        return out
+
+    ALARM_SETS = {15: "DLC_HEISTS_GENERIC_SOUNDS", 16: "DLC_PRISON_BREAK_HEIST_SOUNDS", 17: "DLC_PRISON_BREAK_HEIST_SOUNDS"}
+
+    def prop(self, p):
+        """A placed prop, each game's own (SET_UP_FMMC_PROP_RC). False: one of the old consoles' only."""
+        if self.bit(p, "iPropBitset", "ciFMMC_PROP_LGSpawnOnly"):
+            return False
+        c, mn = self.script.enums, p["mn"]
+        out = self.placed(p, "iPropBitset", "ciFMMC_PROP_")
+        lod = self.script.call("GET_PROP_LOD_OVERRIDE_DISTANCE", mn)
+        lod = lod if lod != -1 else p["iLODDistance"]
+        if lod > 0:
+            out["lod"] = lod
+        if self.script.call("IS_PROP_WATER_TYPE", mn) or mn == fmmc.signed_hash("prop_flare_01"):
+            out["loose"] = True                             # (not frozen where it is put)
+        if mn == fmmc.signed_hash("prop_ld_alarm_01") or self.bit(p, "iPropBitset", "ciFMMC_PROP_SetInvisible"):
+            out["unseen"] = True
+        start = self.when(p, "iAssociatedActionStart", "iSecondActionStart", "iThirdActionStart", "iFourthActionStart")
+        if mn == fmmc.signed_hash("prop_ld_alarm_01"):
+            n = p["iAlarmSound"]
+            out["alarm"] = {"sound": self.script.call("GET_FMMC_ALARM_SOUND_FROM_SELECTION", n),
+                            "set": self.ALARM_SETS.get(n, "ALARMS_SOUNDSET"),
+                            "bank": self.script.call("GET_FMMC_ALARM_BANK_FROM_SELECTION", n) or False,
+                            "once": n in (c["ciALARM_SOUND_GATE_OPEN"], c["ciALARM_SOUND_GATE_CLOSE"]),
+                            "delay": p["iAlarmDelay"], "when": start}
+            # (iAlarmTeam came after 2015: no heist file has it, and every team hears them)
+        if mn == fmmc.signed_hash("prop_flare_01"):
+            out["flare"] = {"rule": p["iAssociatedObjective"], "underwater": p["iFlareVFX"] == c["ciFLARE_VFX_UNDERWATER"]}
+        return out
+
+    def loose_prop(self, p):
+        """One of the props that can be knocked about: shared by the crew, so the server makes it (server/scenery.lua)."""
+        out = self.placed(p, "iDynopropBitset", "ciFMMC_DYNOPROP_")
+        if self.script.call("SHOULD_THIS_MODEL_BE_FROZEN", p["mn"]):
+            out["frozen"] = True
+        return out
+
+    REGENERATES = {0: 10000, 1: 20000, 2: 30000, 3: 40000, 4: 50000, 5: 60000, 6: 9600000}
+
+    def pickup(self, w, respawn):
+        """A pickup to walk into (HAS_PLAYER_CREATED_MISSION_PICKUPS), with its map blip."""
+        if not self.pickup_types:
+            types = {self.script.enums.get(n): n for (n,) in self.constants("PICKUP_")}
+            self.pickup_types.update({k: n for k, n in types.items() if isinstance(k, int)})
+
+        def weapon(pt):
+            name = self.pickup_types.get(pt, "").replace("PICKUP_", "", 1).replace("DLC_", "")
+            return fmmc.signed_hash(name.lower()) if name.startswith("WEAPON_") else 0
+        self.script.natives["CONVERT_OLD_PICKUP_TYPE_TO_NEW"] = lambda sc, v, c: v[0]
+        self.script.natives["GET_WEAPON_TYPE_FROM_PICKUP_TYPE"] = lambda sc, v, c: weapon(v[0])
+        health, armour = (self.script.enums[n] for n in ("PICKUP_HEALTH_STANDARD", "PICKUP_ARMOUR_STANDARD"))
+        moved, turned = (self.bit(w, "iPlacedBitset", "ciFMMC_WEP_" + n) for n in ("Position_Override", "Rotation_Override"))
+        out = {"type": w["pt"], "pos": w["vPos"], "clips": 0 if w["pt"] in (health, armour) or not weapon(w["pt"]) else w["iClips"],
+               "weapon": weapon(w["pt"]), "wait": self.REGENERATES.get(respawn, 30000),
+               "sprite": self.script.call("GET_CORRECT_BLIP_SPRITE_FMMC", w["pt"])}
+        if w["pt"] in (health, armour):
+            out["ammo"] = 500
+            out["colour"] = 2 if w["pt"] == health else 3
+        if moved or turned:
+            out["exact"] = w["vRot"]
+        if turned:
+            out["still"] = True
+        if self.bit(w, "iPlacedBitset", "ciFMMC_WEP_Grounded"):
+            out["grounded"] = True
+        if self.bit(w, "iPlacedBitset", "ciFMMC_WEP_Can_Pickup_in_vehicle"):
+            out["inVehicle"] = True
+        if self.bit(w, "iPlacedBitset", "ciFMMC_WEP_Hide_Blip"):
+            del out["sprite"]
+        if w["iAssociatedObjective"] != -1 and w["iAssociatedSpawn"] and w["iAssociatedTeam"] > -1:
+            out["when"] = [[w["iAssociatedTeam"], w["iAssociatedObjective"], w["iAssociatedSpawn"]]]
+        if w["iCleanupObjective"] != -1 and w["iCleanupTeam"] != -1:
+            out["gone"] = {"team": w["iCleanupTeam"], "rule": w["iCleanupObjective"]}
+        return out
+
+    ZONES = {0: "all", 1: "peds", 2: "vehicles", 5: "cover", 6: "rockets", 7: "gps", 8: "respawn", 9: "water"}
+
+    def zone(self, z, teams, roads):
+        """One of their placed zones (Zones.sch), or False for a kind that does nothing here (personal vehicles, players)."""
+        kind = self.ZONES.get(z["iType"])
+        if not kind:
+            return False
+        (ax, ay, az), (bx, by, bz) = z["vPos"][0], z["vPos"][1]
+        out = {"kind": kind, "min": [min(ax, bx), min(ay, by), min(az, bz)], "max": [max(ax, bx), max(ay, by), max(az, bz)],
+               "from": [z["iZoneStartPriority"][t] for t in range(teams)], "to": [z["iZoneEndPriority"][t] for t in range(teams)]}
+        for key, name in (("keep", "DONT_CLEAR_AREA"), ("mid", "ACTIVATE_ON_MIDPOINT"), ("everyone", "APPLY_TO_ALL_TEAMS")):
+            if self.bit(z, "iZoneBS", "ciFMMC_ZONEBS_" + name):
+                out[key] = True
+        if z["iZoneDelay"] > 0:
+            out["delay"] = z["iZoneDelay"]
+        if kind in ("all", "vehicles") and roads:
+            out["roads"] = True
+        if kind == "water":
+            out["waves"], out["ocean"] = z["fZoneValue"], z["fZoneValue2"]
+        return out
+
+    # (their SET_VEHICLE_GENERATORS_AND_ROADS_INACTIVE_FOR_ZONE leaves these two missions' roads open)
+    ROADS_OPEN = ("Pacific Standard - Bikes", "Prison Break - Plane")
+
+    def scenery(self, g, e, teams, name) -> dict:
+        c = self.script.enums
+        big = [fmmc.signed_hash(n) for n in ("prop_gate_airport_01", "prop_gate_military_01", "prop_dock_bouy_1", "prop_dock_bouy_2")]
+        zones = [self.zone(e["sPlacedZones"][i], teams, name not in self.ROADS_OPEN) for i in range(e["iNumberOfZones"])]
+        out = {"props": [self.prop(e["sPlacedProp"][i]) for i in range(e["iNumberOfProps"])],
+               "loose": [self.loose_prop(e["sPlacedDynoProp"][i]) for i in range(e["iNumberOfDynoProps"])],
+               "pickups": [self.pickup(e["sPlacedWeapon"][i], e["iWeaponRespawnTime"]) for i in range(e["iNumberOfWeapons"])],
+               "hidden": [{"model": w["mn"], "pos": w["vPos"], "radius": 8.0 if w["mn"] in big else 0.1}
+                          for w in (e["sWorldProps"][i] for i in range(e["iNumberOfWorldProps"])) if w["mn"] and self.bit(w, "iBitset", "ciFMMC_WorldPropHidden")],
+               "zones": [z for z in zones if z]}
+        out["props"] = [p for p in out["props"] if p]
+        if any(z["kind"] == "rockets" for z in out["zones"]):
+            out["rockets"] = [e["vFMMCZoneRocketPositions"][i] for i in range(e["iNumberOfRocketPositions"])]
+        out["map"] = {k: True for k, field, bit in (("carrier", "iIPLOptions", "IPL_CARRIER"), ("yacht", "iIPLOptions", "IPL_YACHT_CHUMASH"),
+                                                    ("gatesOpen", "iIPLOptions", "IPL_FORT_ZANCUDO_GATES"), ("farmhouse", "iInteriorBS", "INTERIOR_FARMHOUSE"))
+                      if self.bit(g, field, bit)}
+        return out
 
     def end_mocap(self, g):
         """Their end cutscene: the mocap of the mission whose name ends in _EXT (their exit scenes), with the

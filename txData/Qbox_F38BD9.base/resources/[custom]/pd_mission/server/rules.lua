@@ -1777,6 +1777,7 @@ function Rules.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
     Waves.tick(s)
+    Scenery.tick(s)
     watchHeld(s)
     sendWhere(s)
     Brain.tick(s)

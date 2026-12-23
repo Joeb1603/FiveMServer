@@ -30,7 +30,14 @@ local function spotNear(pos, interior)
     for _ = 1, 8 do
         local a, d = math.random() * 2 * math.pi, 20.0 + math.random() * 20.0
         local found, safe = GetSafeCoordForPed(pos.x + math.cos(a) * d, pos.y + math.sin(a) * d, pos.z, true, 16)
-        if found and #(safe - pos) < 80.0 and math.abs(safe.z - pos.z) < 15.0 then return safe end
+        if found and #(safe - pos) < 80.0 and math.abs(safe.z - pos.z) < 15.0 and not M.noRespawn(safe) then return safe end
+    end
+    -- Where nobody is to come back (a placed zone): the nearest road outside it.
+    if M.noRespawn(pos) then
+        for n = 1, 60 do
+            local ok, at = GetNthClosestVehicleNode(pos.x, pos.y, pos.z, n, 1, 3.0, 0.0)
+            if ok and not M.noRespawn(at) then return at end
+        end
     end
     local found, node = GetNthClosestVehicleNode(pos.x, pos.y, pos.z, 3, 1, 3.0, 0.0)
     if found and #(node - pos) < 120.0 then return node end
