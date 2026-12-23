@@ -220,7 +220,10 @@ local function trigger(i, d)
         showHelp(d.root)
         return true
     end
-    if bit(d.bits, B.QUICK_MASK) or bit(d.bits2, B2.REMOVE_MASK_PROMPT) then return true end   -- (the mask prompt is the rule's here)
+    if bit(d.bits, B.QUICK_MASK) or bit(d.bits2, B2.REMOVE_MASK_PROMPT) then
+        M.askMask(bit(d.bits, B.QUICK_MASK) and 'mask' or 'remove')          -- (client/mask.lua)
+        return true
+    end
     if bit(d.bits2, B2.LIGHTS_OFF) and d.vehicle >= 0 then
         local veh = M.entity('vehicles', d.vehicle)
         if veh and NetworkHasControlOfEntity(veh) then

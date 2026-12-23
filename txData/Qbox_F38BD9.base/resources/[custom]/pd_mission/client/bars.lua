@@ -18,7 +18,11 @@ local function text(str, scale, wrapEnd, x, y, red)
     EndTextCommandDisplayText(x, y)
 end
 
---- Draw the bars for this frame, the first of the list lowest: { { label = , value = , red = }, ... }.
+local METER_W, METER_H = 0.069, 0.011           -- Online's meter, at the strip's right end
+local METER_X = RIGHT - 0.008 - METER_W / 2
+
+--- Draw the bars for this frame, the first of the list lowest: { { label = , value = , red = }, ... }, or with a
+--- meter (0 to 1) in place of the value.
 function Bars.draw(list)
     if #list == 0 then return end
     if not HasStreamedTextureDictLoaded('timerbars') then
@@ -29,6 +33,11 @@ function Bars.draw(list)
         local y = FIRST_Y - (n - 1) * STEP
         DrawSprite('timerbars', 'all_black_bg', X, y, WIDTH, HEIGHT, 0.0, 255, 255, 255, 140)
         text(bar.label, 0.288, RIGHT - 0.062, X, y - 0.011, bar.red)
-        text(bar.value, 0.425, RIGHT - 0.008, X, y - 0.0165, bar.red)
+        if bar.meter then
+            DrawRect(METER_X, y, METER_W, METER_H, 100, 100, 100, 255)
+            DrawRect(METER_X - METER_W * (1.0 - bar.meter) / 2, y, METER_W * bar.meter, METER_H, 240, 240, 240, 255)
+        else
+            text(bar.value, 0.425, RIGHT - 0.008, X, y - 0.0165, bar.red)
+        end
     end
 end

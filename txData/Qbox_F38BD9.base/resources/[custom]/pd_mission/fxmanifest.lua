@@ -18,6 +18,7 @@ server_scripts {
     'server/chase.lua',
     'server/deliver.lua',
     'server/world.lua',
+    'server/skip.lua',
     'server/spook.lua',
     'server/waves.lua',
     'server/bots.lua',
@@ -42,6 +43,7 @@ client_scripts {
     'client/brain.lua',
     'client/mocap.lua',
     'client/respawn.lua',
+    'client/mask.lua',
     'client/tasks.lua',
     'client/bounds.lua',
     'client/chase.lua',
@@ -60,6 +62,8 @@ client_scripts {
     'client/world.lua',
     'client/sky.lua',
     'client/music.lua',
+    'client/options.lua',
+    'client/skip.lua',
 }
 
 files {

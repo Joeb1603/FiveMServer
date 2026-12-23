@@ -277,6 +277,18 @@ end)
 local DIFFICULTY = { easy = true, normal = true, hard = true }
 
 
+--- Has this player done the mission before, as leader or as crew? (`done` is only the heist now on: a heist led to its
+--- end took its setups too.)
+local function hasDone(p, root)
+    if (p.leader[root] or 0) > 0 or (p.crew[root] or 0) > 0 or p.done[root] or p.played and p.played[root] then return true end
+    for _, strand in ipairs(order) do
+        for _, setup in ipairs(strand.setups) do
+            if setup.root == root then return (p.leader[strand.root] or 0) > 0 and (setup.variant or -1) < 0 end
+        end
+    end
+    return false
+end
+
 lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local inst, cid = atOwnBoard(src)
     if not inst then return false, cid end
@@ -320,8 +332,14 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     end
     -- (home: everyone comes back into this apartment when they leave the run, tools/heist/PLAN.md M3 H2)
     local home = { owner = inst.owner, slot = inst.slot, property = inst.property }
+    -- (who has done this one before: the trip skip is only for them)
+    local before = {}
+    for _, member in ipairs(crew) do
+        local ok, theirs = pcall(load, crewCids[member])
+        before[member] = ok and hasDone(theirs, root) or nil
+    end
     local called, sid, why = pcall(function() return exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
-                                                                 played = p.leader[strand.root] or 0,
+                                                                 played = p.leader[strand.root] or 0, before = before,
                                                                  botAuto = bots == 'auto', botSeed = botSeed(cid),
                                                                  home = home }) end)
     if not called or not sid then
@@ -377,8 +395,10 @@ AddEventHandler('pd_mission:server:finished', function(result)
                 leaderP.heist = n % #order + 1                 -- the next heist; after the last, the first again
                 leaderP.paid, leaderP.done, leaderP.setups, leaderP.setupsOf = false, {}, nil, nil
             end
-        elseif leaderP.heist == n then
-            leaderP.done[run.root] = true
+        else
+            leaderP.played = leaderP.played or {}
+            leaderP.played[run.root] = (leaderP.played[run.root] or 0) + 1
+            if leaderP.heist == n then leaderP.done[run.root] = true end
         end
         keep(run.leader, leaderP)
     end
@@ -391,10 +411,10 @@ AddEventHandler('pd_mission:server:finished', function(result)
             local amount
             if run.finale then
                 amount = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
-                                         replay = (before[cid] or 0) > 0, elapsedMs = result.elapsedMs })
+                                         replay = (before[cid] or 0) > 0, tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs })
             else
                 amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
-                                        elapsedMs = result.elapsedMs })
+                                        tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs })
             end
             if amount > 0 then p.cash = p.cash + amount end         -- (the heist-only balance)
             if pass and not isLeader then p.crew[run.root] = (p.crew[run.root] or 0) + 1 end

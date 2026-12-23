@@ -57,7 +57,7 @@ local function ruleText(c)
     end
     if first then
         local names = DEFAULTS[first.kind .. first.logic]
-        if main == '' and first.logic == L.GET_MASKS then      -- everybody has the mask client/tasks.lua puts on: never "buy one"
+        if main == '' and first.logic == L.GET_MASKS then      -- everybody has the mask client/mask.lua puts on: never "buy one"
             local on = GetPedDrawableVariation(c.ped, 1) > 0
             main = M.label(on and 'MC_WAIT_MASK' or 'MC_GET_MASK', '')
         end
@@ -237,6 +237,8 @@ CreateThread(function()
                                 value = tostring(s.lives) }
                 end
                 bars[#bars + 1] = M.boundsBar()
+                for _, bar in ipairs(M.healthBars()) do bars[#bars + 1] = bar end
+                bars[#bars + 1] = M.skipBar()
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
                 for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
                     if ob.logic == L.CAPTURE and ob.progress and not ob.done then

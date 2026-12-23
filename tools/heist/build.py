@@ -162,6 +162,7 @@ class Builder:
                "density": {"cars": self.DENSITY[g["iTraffic"]], "peds": self.DENSITY[g["iPedDensity"]]},
                # the time of day and the weather it is played in
                "sky": self.sky(g), "score": self.music_score(g),
+               "tripSkip": self.trip_skip(g, len(teams)),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -174,6 +175,17 @@ class Builder:
                "critical": self.critical(g, e, len(teams)),
                "arrivals": self.arrivals(g, e, len(teams))}
         return out
+
+    def trip_skip(self, g, teams):
+        """Their trip skip (MANAGE_TRIP_SKIP), or False: per team the place its vehicle is put at, its heading and the
+        camera it is shown from (rot, fov); all: the whole crew skips together, by team 0's. The rules it is on are the
+        team's ruleBits2 (ciBS_RULE2_USE_TRIP_SKIP)."""
+        out = [{"pos": g["vTripSkipPos"][t], "heading": g["fTripSkipHeading"][t], "cam": g["vTripSkipCamPos"][t],
+                "rot": g["vTripSkipCamRot"][t], "fov": g["fTripSkipCamFOV"][t]} if any(g["vTripSkipPos"][t]) else False
+               for t in range(teams)]
+        if not any(out):
+            return False
+        return {"all": self.bit(g, "iOptionsMenuBitSetTwo", "ciTRIP_SKIP_ALL"), "teams": out}
 
     def arrivals(self, g, e, teams) -> list:
         """Per team, the peds whose route ending fails it (iCriticalGoToPedDoubleBS: the Wet Work prosecutors getting
@@ -812,6 +824,9 @@ class Builder:
         if self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_LOCK_ON_RULE") or not self.bit(v, "iVehBitSet", "ciFMMC_VEHICLE_DONTCLEANUPONDELIVER"):
             out["lockDelivered"] = True
         out["blip"] = self.vehicle_blip(v, teams)
+        # a health bar on the rules that show them (ciBS_RULE_ENABLE_HEALTH_BAR), out of these: engine, tank, body
+        if self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_ENABLE_HEALTH_BAR"):
+            out["healthBar"] = [v[f] if v[f] > 0 else 1000.0 for f in ("fEngineHealth", "fPetrolHealth", "fBodyHealth")]
         self.respawns(v, "iVehicleRespawnLives", out)
         self.cleanup(out, self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_CleanupAtMidpoint"), self.bit(v, "iVehBitSet", "ciFMMC_VEHICLE_IgnoreVisCheckCleanup"))
         return out

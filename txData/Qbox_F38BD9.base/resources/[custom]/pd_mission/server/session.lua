@@ -30,7 +30,8 @@ Session.log = log
 
 --- A new run of mission `root` for these players. opts: difficulty ('easy' | 'normal' | 'hard', normal when left
 --- out), teams ({ [source] = team }; left out, the players fill the teams in turn: the first on team 0, the next
---- on team 1... as far as the mission has teams), played (how often the leader has finished the heist), watch (dev: the first player only watches; see addMember).
+--- on team 1... as far as the mission has teams), played (how often the leader has finished the heist), before (the
+--- players who have done this very mission before, { [source] = true }, or true for all: the trip skip asks), watch (dev: the first player only watches; see addMember).
 --- Returns the session or nil, why.
 function Session.start(root, members, opts)
     local m = Mission.load(root)
@@ -56,6 +57,7 @@ function Session.start(root, members, opts)
         Journal[s.id] = s.journal
     end
     s.leader = members[1]
+    s.before = opts and opts.before or nil
     s.replay = opts and (opts.played or 0) > 0 or false       -- (the leader has finished this heist before)
     Rules.notePlaces(s)                -- (while the leader is here: their doors are what some rules end at)
     -- Players fill the teams in turn (the first on team 0, the next on team 1...), passing over a team that already
@@ -516,7 +518,7 @@ function Session:snapshot(src)
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
              attempt = self.attempt or 1, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
-             noticed = Session.noticedOn(self, info and info.team or 0), chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), bots = Bots.snapshot(self), watch = info and info.watch or nil }
+             noticed = Session.noticedOn(self, info and info.team or 0), chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), skip = Skip.snapshot(self, src, info and info.team or 0), bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
 --- The alarm, ped by ped as theirs (PROCESS_FMMC_PED_AGGROED: iPedAggroedBitset, each ped from what it perceives,
@@ -611,7 +613,7 @@ function Session:announce()
     for _, b in pairs(self.bots or {}) do bots[#bots + 1] = { team = b.team, name = b.name } end
     TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = self.phase, reason = self.reason,
                                                  members = members, bots = bots, leader = self.leader, difficulty = self.difficulty,
-                                                 elapsedMs = (os.time() - self.started) * 1000 })
+                                                 tripSkip = self.skipCost or {}, elapsedMs = (os.time() - self.started) * 1000 })
 end
 
 function Session:leave(phase)
@@ -701,7 +703,8 @@ function Session:retry(src, again)
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.spook, self.aggroRules, self.failedBy = nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
-    self.deliver, self.world = nil, nil
+    self.deliver, self.world, self.apart, self.skip = nil, nil, nil, nil
+    if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil
     local cp = self.checkpoint or 0

@@ -160,6 +160,20 @@ local function entityGone(s, kind, i)
     return s.alive[kind][i] == true
 end
 
+--- A rule's checkpoint, taken as the team gets to it, or (their UPDATE_CHECKPOINT_ON_MIDPOINT: the Humane Labs raid's
+--- first rules) only at its midpoint or once it is behind them.
+local CHECKPOINT_ON_MIDPOINT = 28
+local function reachCheckpoint(s, t, r, past)
+    if r < 0 or r >= Mission.MAX_RULES or not s:teamPlayed(t) then return end
+    local tm = s.mission.teams[t + 1]
+    local cp = tm.checkpoint and tm.checkpoint[r + 1] or 0
+    if cp <= (s.checkpoint or 0) then return end
+    local late = (tm.ruleBits3[r + 1] or 0) >> CHECKPOINT_ON_MIDPOINT & 1 == 1
+    if late and not past and not (s.midpoint[t] and s.midpoint[t][r]) then return end
+    s.checkpoint = cp
+    s:log('checkpoint %d reached', cp)
+end
+
 function Rules.recalculate(s)
     local changed = false
     for t = 0, s.mission.teamCount - 1 do
@@ -175,11 +189,8 @@ function Rules.recalculate(s)
             s.rule[t] = best
             s.ruleAt = s.ruleAt or {}
             s.ruleAt[t] = GetGameTimer()
-            local cp = best < Mission.MAX_RULES and s.mission.teams[t + 1].checkpoint and s.mission.teams[t + 1].checkpoint[best + 1] or 0
-            if cp > (s.checkpoint or 0) and s:teamPlayed(t) then
-                s.checkpoint = cp
-                s:log('checkpoint %d reached', cp)
-            end
+            if old and old >= 0 and old < best then reachCheckpoint(s, t, old, true) end
+            reachCheckpoint(s, t, best, false)
             changed = true
             if s:teamPlayed(t) then
                 s:log('team %d: rule %d -> %d (%s)', t, old, best,
@@ -565,6 +576,39 @@ local function atDrop(s, team, r, entity)
     end
     local p = GetEntityCoords(entity)
     return Mission.inDrop(d, p)
+end
+
+--- Their ARE_ALL_PLAYERS_IN_SEPARATE_VEHICLES_AND_LOCATE (Weed's two Bensons): on a rule of ALL_IN_SEPARATE_VEHICLES
+--- nothing is delivered until everybody the rule waits for is at the drop-off at the same time, in one of its vehicles
+--- each; once they have been, it stays so for the rule.
+local SEPARATE_VEHICLES = 3
+local function allApart(s, t, r)
+    local tm = s.mission.teams[t + 1]
+    if (tm.ruleBits3[r + 1] or 0) >> SEPARATE_VEHICLES & 1 == 0 then return true end
+    s.apart = s.apart or {}
+    s.apart[t] = s.apart[t] or {}
+    if s.apart[t][r] then return true end
+    local w = tm.vehWait[r + 1]
+    local teams = w and w[1] or 0
+    if teams == 0 then teams = 1 << t end
+    local wanted, left = {}, 0
+    for _, ob in ipairs(Rules.objectivesFor(s, t)) do
+        local e = ob.kind == 'vehicles' and not ob.done and s:entity('vehicles', ob.i)
+        if e then wanted[e], left = true, left + 1 end
+    end
+    local there, taken = 0, {}
+    for tt = 0, s.mission.teamCount - 1 do
+        for _, a in ipairs(teams >> tt & 1 == 1 and s:actors(tt) or {}) do
+            local veh = GetVehiclePedIsIn(a.ped, false)
+            if wanted[veh] and not taken[veh] and atDrop(s, t, r, veh) then
+                taken[veh], there = true, there + 1
+            end
+        end
+    end
+    if there < math.min(playing(s, teams), left) then return false end
+    s.apart[t][r] = true
+    s:log('team %d rule %d: everybody is at the drop-off', t, r)
+    return true
 end
 
 local unsupported = {}
@@ -1007,7 +1051,7 @@ local function complete(s, t, r, kind, i, logic)
                 for _, a in ipairs(s:actors()) do
                     if GetVehiclePedIsIn(a.ped, false) == e then
                         Rules.midpoint(s, t, r)
-                        return atDrop(s, t, r, e) and Deliver.done(s, t, r, e)
+                        return atDrop(s, t, r, e) and allApart(s, t, r) and Deliver.done(s, t, r, e)
                     end
                 end
                 return false
@@ -1195,8 +1239,10 @@ end
 --- The team's current rule has reached its midpoint (their iObjectiveMidPointBitset): its objective is held.
 function Rules.midpoint(s, team, r)
     s.midpoint[team] = s.midpoint[team] or {}
-    if not s.midpoint[team][r] then s:broadcast() end           -- (dialogue triggers wait for it on the clients)
+    if s.midpoint[team][r] then return end
     s.midpoint[team][r] = true
+    if s.rule[team] == r then reachCheckpoint(s, team, r, false) end
+    s:broadcast()                                               -- (dialogue triggers wait for it on the clients)
 end
 
 --- Their SERVER_PROCESS_TEAM_PROGRESSION_DUE_TO_OTHER_TEAMS: does another team's progress end this team's rule?
@@ -1532,6 +1578,7 @@ function Rules.tick(s)
     if Spook.tick(s) then return end
     Chase.tick(s)
     Deliver.tick(s)
+    Skip.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
     Waves.tick(s)
