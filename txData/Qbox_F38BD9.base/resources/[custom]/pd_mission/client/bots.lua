@@ -861,7 +861,8 @@ function A.drive(ped, it, x)
     -- drop-off (it.flat: the Cargobob 15 m over its field) the ground there.
     local tz = it.flat and ground(to) or to.z
     -- there on the map and at its height (not on a bridge over it); a vehicle drop-off on the map only
-    if d <= math.max(it.radius or 4.0, 3.0) and (it.flat or math.abs(p.z - tz) < 4.0) then return brake(ped, veh, x) end
+    -- (it.stop: nearer still, for a drop-off that small, server/bots.lua dropStop)
+    if d <= (it.stop or math.max(it.radius or 4.0, 3.0)) and (it.flat or math.abs(p.z - tz) < 4.0) then return brake(ped, veh, x) end
     -- Close to it and no nearer in ROUND_MS, going round and round (found 2026-12-22: Pacific Standard - Bikes ends in a
     -- yard 8 m under the street, and GTA's road driving circled the block for good): put there where no player sees it,
     -- and with none aboard, as the walk is.
@@ -994,8 +995,15 @@ function A.drive(ped, it, x)
             x.retaskAt = now() + 8000
         else
             local z = tz
-            TaskVehicleDriveToCoord(ped, veh, to.x, to.y, z, phase == 'near' and (d > 90.0 and 20.0 or 14.0) or 6.0, 0, GetEntityModel(veh), STYLE_DIRECT,
-                                    math.max((it.radius or 4.0) * 0.5, 1.5), 0.0)
+            -- (GTA's driving has arrived when the car's nose has, found 2026-12-23: the Casco stopped 2.3 m short of a
+            -- drop-off 2 m wide, its nose on it. For one that small it aims past it by the nose's length.)
+            local ax, ay = to.x, to.y
+            if it.stop and phase == 'close' and d > 0.5 then
+                local _, front = GetModelDimensions(GetEntityModel(veh))
+                ax, ay = to.x + (to.x - p.x) / d * front.y, to.y + (to.y - p.y) / d * front.y
+            end
+            TaskVehicleDriveToCoord(ped, veh, ax, ay, z, phase == 'near' and (d > 90.0 and 20.0 or 14.0) or it.stop and 4.0 or 6.0, 0, GetEntityModel(veh), STYLE_DIRECT,
+                                    it.stop and it.stop * 0.5 or math.max((it.radius or 4.0) * 0.5, 1.5), 0.0)
             x.retaskAt = now() + 5000
         end
         x.issued = 'drive'

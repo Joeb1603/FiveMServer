@@ -53,6 +53,7 @@ local WORK_RANGE = 2.6                    -- at the object (a player's hold: 2 m
 local PHOTO_RANGE = 20.0
 local LIFT_RANGE = 120.0                  -- a destination further than this: get a lift (a player's vehicle, a run's vehicle)
 local DRIVE_ARRIVE = 4.0
+local DROP_STOP = 0.6                       -- a vehicle's drop-off smaller than that: driven to within this share of it
 local WALK_RANGE = 80.0                   -- nearer than this from a parked car: on foot
 local CARGOBOB = { [joaat('cargobob')] = true, [joaat('cargobob2')] = true, [joaat('cargobob3')] = true, [joaat('cargobob4')] = true }
 
@@ -606,14 +607,16 @@ end
 
 --- Take the wheel of the vehicle the bot sits in (or drives) towards `to`, once the crew is aboard. Arrived is on
 --- the map and at its height (found 2026-11-21: parked on the bridge straight over Lester's factory yard), but for
---- `flatOnly` (a vehicle drop-off: the Cargobob hovers 15 m over its field).
-local function driveTo(s, veh, to, radius, ped, flatOnly)
+--- `flatOnly` (a vehicle drop-off: the Cargobob hovers 15 m over its field). `stop`: the car itself this near
+--- (dropStop, below), not DRIVE_ARRIVE.
+local function driveTo(s, veh, to, radius, ped, flatOnly, stop)
     local p = GetEntityCoords(ped)
     -- An aircraft is there inside the drop-off's own cylinder (Rules atDrop: as tall as it is wide), so a small
     -- one on a runway means landed and a wide one in the sky (the Prison Break skydive: 320 m) is flown into.
     local air = GetVehicleType(veh) == 'plane' or GetVehicleType(veh) == 'heli'
     local high = air and math.max(radius, 4.0) or 4.0
-    if flat(p, to) <= math.max(radius, DRIVE_ARRIVE) and (flatOnly or math.abs(p.z - to.z) <= high) then
+    local d = stop and flat(GetEntityCoords(veh), to) or flat(p, to)
+    if d <= (stop or math.max(radius, DRIVE_ARRIVE)) and (flatOnly or math.abs(p.z - to.z) <= high) then
         return { act = 'park', veh = netOf(veh) }
     end
     local team
@@ -623,7 +626,17 @@ local function driveTo(s, veh, to, radius, ped, flatOnly)
     if waitingFor(s, veh, team, to) then return { act = 'park', veh = netOf(veh), waiting = true } end
     -- (keep: one the rules still use is never given up as wedged or wrecked, client/bots.lua A.drive)
     return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil,
-             keep = needed(s, veh) or nil }
+             stop = stop, keep = needed(s, veh) or nil }
+end
+
+--- How near a car taken to its drop-off has to stop, when that is smaller than DRIVE_ARRIVE (nil: as anywhere). Found
+--- 2026-12-23: the Station's last one counts within 2 m, and the Casco was parked 2.1 m from it.
+local function dropStop(s, team, veh)
+    local d = Rules.drop(s, team, s.rule[team])
+    if not d or d.radius >= DRIVE_ARRIVE or (d.type ~= Mission.DROP.CYLINDER and d.type ~= Mission.DROP.SPHERE) then return nil end
+    local kind = GetVehicleType(veh)
+    if kind == 'plane' or kind == 'heli' or kind == 'boat' then return nil end     -- (their own ways of stopping)
+    return d.radius * DROP_STOP
 end
 
 --- The nearest vehicle of the run within `range` with room for one more (the run's own: never a stranger's).
@@ -1306,7 +1319,7 @@ local function execute(s, b, ob)
         local driver = driverOf(s, e)
         -- (a plane's drop-off on the ground: where it lands later to take people aboard, below)
         if to and GetVehicleType(e) == 'plane' and not flatOnly and radius <= LAND_SPOT then b.landAt = { at = to, radius = radius, veh = e } end
-        if to and (driver == ped or driver == 0) then return driveTo(s, e, to, radius, ped, flatOnly) end
+        if to and (driver == ped or driver == 0) then return driveTo(s, e, to, radius, ped, flatOnly, dropStop(s, team, e)) end
         return { act = 'ride', veh = netOf(e), combat = true }
     end
     if logic == L.GET_AND_DELIVER then
@@ -1710,9 +1723,19 @@ local function push(s, b, intent)
     -- (one the rules still use: not given up for damage it can still be driven with, client/bots.lua)
     if its and its ~= 0 and DoesEntityExist(its) and needed(s, its) then cmp.keep = true end
     local was = b.intent
-    if was and was.act == intent.act and intent.to and was.to then
-        if flat(Mission.vec(intent.to), Mission.vec(was.to)) < 15.0 then cmp.to = was.to end
+    -- (but another place, however near, when the rule has moved on, or once the bot stands at the old one, still
+    -- not at this one: found 2026-12-23, the Station's last drop-off is 7 m from the one before, and the Casco waited at that
+    -- one for good)
+    local rule = s.rule and s.rule[b.team]
+    if was and was.act == intent.act and intent.to and was.to and b.toRule == rule then
+        local old = Mission.vec(was.to)
+        local veh = GetVehiclePedIsIn(b.ped, false)
+        -- (stands: not on its way behind a moving one, which would be a new order every tick)
+        local there = flat(GetEntityCoords(b.ped), old) <= math.max(was.radius or 0.0, DRIVE_ARRIVE)
+                      and #GetEntityVelocity(veh ~= 0 and veh or b.ped) < 1.0
+        if not there and flat(Mission.vec(intent.to), old) < 15.0 then cmp.to = was.to end
     end
+    b.toRule = rule
     if was and was.act == intent.act and intent.at and was.at then
         if #(Mission.vec(intent.at) - Mission.vec(was.at)) < 3.0 then cmp.at = was.at end
         -- A fight goes on while its target moves about (found 2026-11-22: every 3 m a Vago ran restarted the bot's
