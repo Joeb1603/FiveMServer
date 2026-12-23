@@ -382,13 +382,29 @@ local function noSeat(ped, veh, x)
     end
 end
 
---- Is the wheel to be had: nobody at it, a body, or somebody who isn't of the crew (pulled out by whoever gets in)?
+--- Is the wheel to be had: nobody at it, a body, or somebody who isn't with the crew (pulled out by whoever gets in; the
+--- same as the server's driverOf)? One who is only wary of them too: found 2026-12-23, two bots sat behind the convoy
+--- truck's own driver, who hadn't noticed them yet, waiting for him to drive it to the drop-off.
 local function wheelFree(veh)
     local p = GetPedInVehicleSeat(veh, -1)
     if p == 0 or IsPedDeadOrDying(p, true) then return true end
     if M.crewPed(p) then return false end
     local info = Entity(p).state.pdMission
-    return info == nil or M.hostileToBots(p)
+    for _, rel in ipairs(info and info.relation or {}) do
+        if rel == Mission.RELATION.LIKE then return false end
+    end
+    return true
+end
+
+--- The seat to put a bot in where nobody sees it: the wheel when it is to drive (whoever isn't with the crew put out of
+--- it first), else a passenger seat. nil: none, or not this moment.
+local function seatUnseen(veh, drive)
+    if not drive or not wheelFree(veh) then return freeSeat(veh) end
+    local p = GetPedInVehicleSeat(veh, -1)
+    if p == 0 then return -1 end
+    if IsPedDeadOrDying(p, true) or not NetworkHasControlOfEntity(p) then return freeSeat(veh) end
+    ClearPedTasksImmediately(p)
+    return GetPedInVehicleSeat(veh, -1) == 0 and -1 or nil
 end
 
 --- Into veh: at the wheel (driver) or any passenger seat. keep: the rules still use it: left only when it burns.
@@ -749,7 +765,7 @@ function A.enter(ped, it, x)
         -- water for minutes, drowning, its snacks keeping it alive till they ran out)
         x.wetSince = x.wetSince or now()
         if now() - x.wetSince > WET_PUT_IN_MS then
-            local seat = (it.driver and GetPedInVehicleSeat(veh, -1) == 0) and -1 or freeSeat(veh)
+            local seat = seatUnseen(veh, it.driver)
             if seat then
                 SetPedIntoVehicle(ped, veh, seat)
                 x.wetSince = nil
@@ -770,7 +786,7 @@ function A.enter(ped, it, x)
     -- (by a clock of its own: `enter` starts x.enterAt again with every try)
     if x.orderFor ~= it.veh then x.orderFor, x.orderAt = it.veh, now() end
     if now() - x.orderAt > ENTER_STUCK_MS and #(here - GetEntityCoords(veh)) < 30.0 and unseen(ped) then
-        local seat = (it.driver and GetPedInVehicleSeat(veh, -1) == 0) and -1 or freeSeat(veh)
+        local seat = seatUnseen(veh, it.driver)
         if seat then
             SetPedIntoVehicle(ped, veh, seat)
             x.orderAt = now()
@@ -1771,8 +1787,7 @@ function grounded(ped, x, it)
         -- (hops only while it is off its goal: inside it, it only waits for the collision)
         if to and (off or v) and NetworkHasControlOfEntity(e) and not IsEntityOnScreen(e) then
             if v and #(GetEntityCoords(v) - p) < 6.0 then
-                local seat = freeSeat(v)
-                if GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') then seat = -1 end
+                local seat = seatUnseen(v, it.driver or it.act == 'park')
                 if seat then
                     SetPedIntoVehicle(ped, v, seat)
                     x.noSeatAt = nil
@@ -1801,7 +1816,7 @@ function grounded(ped, x, it)
                 -- stood three minutes by the LA River channel, 62 m from Crew 2's car across it).
                 if x.hopStill and now() - x.hopStill > HOP_STUCK_MS then
                     x.hopStill, x.hopBest = nil, nil
-                    local seat = v and (GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') and -1 or freeSeat(v))
+                    local seat = v and seatUnseen(v, it.driver or it.act == 'park')
                     if v and seat then
                         SetPedIntoVehicle(ped, v, seat)
                     elseif how == 'boat' then
