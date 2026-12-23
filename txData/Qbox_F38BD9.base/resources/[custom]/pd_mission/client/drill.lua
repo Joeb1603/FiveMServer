@@ -412,17 +412,17 @@ local function fx(d)
         UseParticleFxAsset(PTFX)
         d.debris = StartNetworkedParticleFxLoopedOnEntity('scr_drill_debris', obj, FX_OFFSET.x, FX_OFFSET.y, FX_OFFSET.z,
                                                           FX_ROT.x, FX_ROT.y, FX_ROT.z, 1.0, false, false, false)
-        SetParticleFxLoopedEvolution(d.debris, 'power', 0.0, false)
+        M.evolve(d.debris, 'power', 0.0)
     else
-        SetParticleFxLoopedEvolution(d.debris, 'power', g.inSweet and g.power or 0.0, false)
+        M.evolve(d.debris, 'power', g.inSweet and g.power or 0.0)
     end
     if not d.overheat then
         UseParticleFxAsset(PTFX)
         d.overheat = StartNetworkedParticleFxLoopedOnEntity('scr_drill_overheat', obj, FX_OFFSET.x, FX_OFFSET.y, FX_OFFSET.z,
                                                             FX_ROT.x, FX_ROT.y, FX_ROT.z, 1.0, false, false, false)
-        SetParticleFxLoopedEvolution(d.overheat, 'heat', 0.0, false)
+        M.evolve(d.overheat, 'heat', 0.0)
     else
-        SetParticleFxLoopedEvolution(d.overheat, 'heat', g.posY > g.sweetMax and g.power > 0.0 and g.heat or 0.0, false)
+        M.evolve(d.overheat, 'heat', g.posY > g.sweetMax and g.power > 0.0 and g.heat or 0.0)
     end
 end
 

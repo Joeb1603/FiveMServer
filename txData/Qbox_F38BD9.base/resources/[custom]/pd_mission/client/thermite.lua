@@ -222,7 +222,7 @@ local function dripOut(d)
             local part = (GetGameTimer() - t0) / DRIP_MS
             local moved = M.linkedRatio and math.abs(M.linkedRatio(GetEntityCoords(d.object))) > 0.02
             if part >= 1.0 or moved or not DoesEntityExist(d.object) then break end
-            SetParticleFxLoopedEvolution(d.drip, 'DIE_OFF', part, false)
+            M.evolve(d.drip, 'DIE_OFF', part)
             Wait(0)
         end
         stopFx(d, 'drip')
@@ -382,7 +382,7 @@ local function run(d)
         end
         if not IsEntityDead(ped) then shield(ped, d) else d.covering, d.stopped = nil, nil end
         if since > BURN_MS - DIE_MS then
-            if d.spark then SetParticleFxLoopedEvolution(d.spark, 'DieOff', math.min(1.0, (since - BURN_MS + DIE_MS) / DIE_MS), false) end
+            if d.spark then M.evolve(d.spark, 'DieOff', math.min(1.0, (since - BURN_MS + DIE_MS) / DIE_MS)) end
             if not broke then
                 broke = true
                 local at = GetEntityCoords(d.object)

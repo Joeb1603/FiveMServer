@@ -18,6 +18,18 @@ end)
 -- still under way compares it after each wait and leaves the player alone once it has changed.
 M.place = 0
 
+local EVOLVE_MS = 250
+local evolved = {}
+--- Changes a networked looping effect: every frame here, four times a second for everyone else. Each change that is sent
+--- is a network event of its own, and one a frame fills the game's pool of 510 in seconds: it crashes.
+function M.evolve(fx, name, value)
+    SetParticleFxLoopedEvolution(fx, name, value + 0.0, true)
+    local now = GetGameTimer()
+    if now < (evolved[name] or 0) then return end
+    evolved[name] = now + EVOLVE_MS
+    SetParticleFxLoopedEvolution(fx, name, value + 0.0, false)
+end
+
 --- The screen to black, whatever fade is running (one asked for during a fade in can be lost), 3 s at most.
 function M.black()
     local t = GetGameTimer()
