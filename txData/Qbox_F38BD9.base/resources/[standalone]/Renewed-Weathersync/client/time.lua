@@ -41,7 +41,7 @@ AddStateBagChangeHandler('syncWeather', ('player:%s'):format(cache.serverId), fu
         if not timeFrozen then
             NetworkOverrideClockMillisecondsPerGameMinute(timeScale)
         end
-    else
+    elseif not playerState.pdSky then -- pd_core: a heist mission holds the clock itself (pd_mission/client/sky.lua)
         NetworkOverrideClockMillisecondsPerGameMinute(99999999)
         NetworkOverrideClockTime(21, 0, 0)
     end

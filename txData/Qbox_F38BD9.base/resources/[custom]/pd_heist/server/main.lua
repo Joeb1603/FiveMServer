@@ -321,6 +321,7 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     -- (home: everyone comes back into this apartment when they leave the run, tools/heist/PLAN.md M3 H2)
     local home = { owner = inst.owner, slot = inst.slot, property = inst.property }
     local called, sid, why = pcall(function() return exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
+                                                                 played = p.leader[strand.root] or 0,
                                                                  botAuto = bots == 'auto', botSeed = botSeed(cid),
                                                                  home = home }) end)
     if not called or not sid then

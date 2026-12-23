@@ -160,6 +160,8 @@ class Builder:
                           "clearOnDeath": self.bit(g, "iOptionsMenuBitSet", "ciWANTED_CLEARED_ON_DEATH")},
                # how much traffic and how many people are about, 0 to 1 (a rule can change it: the teams' `density`)
                "density": {"cars": self.DENSITY[g["iTraffic"]], "peds": self.DENSITY[g["iPedDensity"]]},
+               # the time of day and the weather it is played in
+               "sky": self.sky(g),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -913,6 +915,22 @@ class Builder:
             if c["tlCutsceneHandle"] and c["iType"] in (0, 1, 2) and c["iIndex"] >= 0:
                 entities.append({"handle": c["tlCutsceneHandle"], "type": c["iType"], "index": c["iIndex"]})
         return {"name": name, "entities": entities}
+
+    def sky(self, g):
+        """Their PROCESS_MISSION_TIME_OF_DAY_EVERY_FRAME: the clock held at a time of its own or at one of four named
+        ones (iTimeOfDay; "off" leaves the session's), or let run from it (ciPROGRESS_TIME_OF_DAY); and the weather
+        (SET_WEATHER_FOR_FMMC_MISSION; 0 leaves the session's)."""
+        named = {self.script.enums["TIME_MORNING"]: [6, 0], self.script.enums["TIME_NOON"]: [12, 0],
+                 self.script.enums["TIME_NIGHT"]: [21, 0], self.script.enums["TIME_MIDNIGHT"]: [0, 0]}
+        types = {"SUNNY": "EXTRASUNNY", "RAINING": "RAIN", "SNOW": "SNOW", "SMOG": "SMOG", "CLEAR": "CLEAR", "CLOUDS": "CLOUDS",
+                 "OVERCAST": "OVERCAST", "THUNDER": "THUNDER", "FOGGY": "FOGGY", "RAIN_THUNDER": "THUNDER"}
+        assert not self.bit(g, "iOptionsMenuBitSetTwelve", "ciLOCK_WEATHER_FIRST_PLAY_ONLY")
+        own = self.bit(g, "iOptionsMenuBitSetTwo", "ciFORCE_SPECIFIC_TOD")
+        return {"time": [g["iTODOverrideHours"], g["iTODOverrideMinutes"]] if own else named.get(g["iTimeOfDay"], False),
+                "runs": self.bit(g, "iOptionsMenuBitSetTwo", "ciPROGRESS_TIME_OF_DAY"),
+                # (only while the leader has never finished the heist: ciLOCK_TOD_FIRST_PLAY_ONLY)
+                "first": self.bit(g, "iOptionsMenuBitSetTwo", "ciLOCK_TOD_FIRST_PLAY_ONLY"),
+                "weather": {self.script.enums["ciFMMC_WEATHER_OPTION_" + k]: v for k, v in types.items()}.get(g["iWeather"], False)}
 
     def mocaps(self, g) -> list:
         """Every mocap of the mission (sMocapCutsceneData), in their order: the name, their bits (ci_CSBS_*), the

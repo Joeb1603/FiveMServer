@@ -58,6 +58,7 @@ client_scripts {
     'client/wall.lua',
     'client/kit.lua',
     'client/world.lua',
+    'client/sky.lua',
 }
 
 files {
