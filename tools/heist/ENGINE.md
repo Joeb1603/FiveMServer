@@ -472,7 +472,7 @@ Rockstar's `FM_Mission_Controller_GangChase.sch`, for the nine kinds of chasers 
 - **Ground far from every player** is loaded about a ped on its way (`ground` in `client/brain.lua`, 15 at most, as theirs), or it stands still.
 - **Sent to a vehicle, a ped gets into it** (`brain.enter`, `boards` in `client/brain.lua`): within 15 m with both nearly still, in the seat its file names or the first free one. Then an enemy fights from it, unless `calm`.
 - **Going somewhere:** alarmed ones may sprint (`sprint`); some are hostile as soon as their tasks start (`alertOnStart`); an alarmed one on foot with no way there fights for 30 s first, and a defensive one may come forward (`pushes`); the Bus's ped 0 leaves a car that can't get to a road and runs (`bails`, bag `pdStuck`).
-- **Collected peds** follow as their file says (`walks`: beside the leader, spacing, seat).
+- **Collected peds** follow as their file says (`walks`: beside the leader, spacing, seat, `ready` to fight). They are collected within 4 m on foot, 12 m from a vehicle and 20 m from a plane. With a player (`followers` in `client/peds.lua`, every frame) they take cover when the player stops, are ready to fight when the player is, and run for the car.
 - **Near a drop-off** (`fleesDrop`, 150 m, 350 m in the air) an enemy that would fight, or is on its way, runs from it (`pdDropFlee`).
 - **Killed counts as arrived** (`diesArrived`): Key Codes ped 0, Wet Work ped 22.
 - **Ours:** a guard that sets off at the alarm and passes "the current rule" by arriving (Signal's cop who confronts Avi, one in Hack) passes only the rule its tasks are for. Theirs would skip "Take out the cops" when the crew reaches Avi first.

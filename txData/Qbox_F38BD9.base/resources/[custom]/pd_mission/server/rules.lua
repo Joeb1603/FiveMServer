@@ -12,7 +12,14 @@ Rules = {}
 
 local L = Mission.LOGIC
 local TICK_MS = 250
-local COLLECT_RANGE = 4.0           -- how near a player has to be to collect a ped (on foot or in a vehicle)
+local COLLECT_RANGE, COLLECT_CAR, COLLECT_PLANE = 4.0, 12.0, 20.0      -- how near a player has to be to collect a ped
+
+local function collectRange(ped)
+    local v = GetVehiclePedIsIn(ped, false)
+    if v == 0 then return COLLECT_RANGE end
+    return GetVehicleType(v) == 'plane' and COLLECT_PLANE or COLLECT_CAR
+end
+
 local GARAGE_RADIUS = 6.0           -- a leader's-garage drop-off: their garage entrance marker, at least this wide
 local APARTMENT_RADIUS = 5.0        -- a location that is "the heist apartment": this near the leader's front door
 local CUTSCENE_PAD_MS = 1500        -- the fades around a cutscene's shots
@@ -975,7 +982,7 @@ local function complete(s, t, r, kind, i, logic)
                     -- (near, or in the same vehicle: a plane's cabin is longer than COLLECT_RANGE)
                     local ride = GetVehiclePedIsIn(e, false)
                     for _, m in ipairs(members) do
-                        if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= COLLECT_RANGE
+                        if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= collectRange(m.ped)
                            or ride ~= 0 and GetVehiclePedIsIn(m.ped, false) == ride then
                             s:setCollected(i, m.src)
                             Rules.midpoint(s, t, r)

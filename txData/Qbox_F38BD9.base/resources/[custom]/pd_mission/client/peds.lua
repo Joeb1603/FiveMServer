@@ -407,6 +407,54 @@ local function behave(ped, info, collector)
     end
 end
 
+--- The rest of their PROCESS_PED_GROUPING as one joins: its post is dropped, armed (or told to) it goes about ready to
+--- fight, and it doesn't leave a car by itself or fall over at a knock.
+local TELEPORT_TO_CAR = 268         -- PCF_TeleportToLeaderVehicle
+local followers = {}                -- ped -> its file, while it follows this game's player
+local function joined(ped, d, w)
+    local armed = GetBestPedWeapon(ped, false) ~= joaat('WEAPON_UNARMED')
+    RemovePedDefensiveArea(ped, true)
+    if not armed then SetBlockingOfNonTemporaryEvents(ped, true) end
+    if armed or w.ready then SetPedUsingActionMode(ped, true, -1, 'DEFAULT_ACTION') end
+    if not IsPedInAnyVehicle(ped, false) then ClearPedTasks(ped) end
+    SetPedCombatAttributes(ped, 3, false)                      -- CA_LEAVE_VEHICLES
+    SetPedConfigFlag(ped, TELEPORT_TO_CAR, true)
+    if not (d and d.setup and d.setup.noRagdoll) then SetRagdollBlockingFlags(ped, 1 | 16) end      -- RBF_BULLET_IMPACT, RBF_PLAYER_IMPACT
+end
+
+-- Theirs every frame for a ped with the player (PROCESS_PED_BODY_EVERY_FRAME): it takes cover when they stop, is ready to
+-- fight when they are, runs for their car while it has a seat, and one that walks beside them only walks.
+CreateThread(function()
+    local alert = false
+    while true do
+        if next(followers) then
+            local me = PlayerPedId()
+            local aware = IsPlayerBattleAware(PlayerId())
+            aware = aware == true or aware == 1
+            local car = GetVehiclePedIsIn(me, false)
+            for ped, d in pairs(followers) do
+                if not DoesEntityExist(ped) or not IsPedInGroup(ped) then
+                    followers[ped] = nil
+                elseif NetworkHasControlOfEntity(ped) then
+                    local w, walks = d.walks or {}, d.brain and d.brain.walk
+                    SetPedResetFlag(ped, 358, true)            -- PRF_IfLeaderStopsSeekCover
+                    if aware ~= alert and not w.ready then SetPedUsingActionMode(ped, aware, -1, 'DEFAULT_ACTION') end
+                    if car ~= 0 then
+                        if (not walks or IsPedInCombat(me, 0)) and AreAnyVehicleSeatsFree(car) then SetPedMinMoveBlendRatio(ped, 2.0) end
+                    elseif w.beside and walks then
+                        SetPedMaxMoveBlendRatio(ped, 1.0)
+                    end
+                end
+            end
+            alert = aware
+            Wait(0)
+        else
+            alert = false
+            Wait(500)
+        end
+    end
+end)
+
 --- leader: the ped it follows (the local player, or a bot this client owns: client/bots.lua), or nil.
 local function follow(ped, leader, d)
     local group = GetPedGroupIndex(leader or PlayerPedId())
@@ -418,6 +466,7 @@ local function follow(ped, leader, d)
         if not IsPedGroupMember(ped, group) then
             SetPedAsGroupMember(ped, group)
             SetPedNeverLeavesGroup(ped, true)
+            if leader == PlayerPedId() then followers[ped] = d or {} end
             SetGroupSeparationRange(group, 999.0)
             SetPedCanTeleportToGroupLeader(ped, group, true)
             -- (how near it keeps, their GROUP_FOLLOW: beside its leader, with the seat next to them, or behind)
@@ -428,6 +477,7 @@ local function follow(ped, leader, d)
             end
             SetGroupFormationSpacing(group, (w.spacing or (w.beside and 2.5 or 6.0)) + 0.0, -1.0, -1.0)
             if w.seat then SetPedGroupMemberPassengerIndex(ped, w.seat) end
+            joined(ped, d, w)
         end
     elseif IsPedInGroup(ped) then                      -- (the player's, or the group of a bot that delivered it)
         RemovePedFromGroup(ped)

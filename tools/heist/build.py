@@ -454,6 +454,8 @@ class Builder:
         walks = {}
         if self.bit(p, "iPedBitset", "ciPED_BS_GroupAlongSide"):
             walks["beside"] = True
+        if self.bit(p, "iPedBitsetFour", "ciPED_BSFour_AlwaysUseActionModeWhenInGroup"):
+            walks["ready"] = True
         if p["iGroupFollowRange"] != 0:
             walks["spacing"] = float(p["iGroupFollowRange"])
         seat = {c["ciFMMC_SeatPreference_Passenger"]: 0, c["ciFMMC_SeatPreference_Front_Seats"]: 0, c["ciFMMC_SeatPreference_Rear_Left"]: 1,
