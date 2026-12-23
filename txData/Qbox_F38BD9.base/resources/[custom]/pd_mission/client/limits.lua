@@ -4,6 +4,8 @@
 local L = Mission.LOGIC
 local EXIT = 75                      -- INPUT_VEH_EXIT
 local NO_DRAG = 398                  -- PCF_PlayersDontDragMeOutOfCar
+local BOAT_SLOW = 2.5                -- m/s
+local ANCHORED_DRIVEN = 0xE3EBAAE484798530      -- SET_BOAT_REMAINS_ANCHORED_WHILE_PLAYER_IS_DRIVER
 local NEAR_DROP, NEAR_DROP_UP = 10.0, 2.0
 
 -- What still works with the controls off: looking round, talking, the radio and the horn, the landing gear, the map, the
@@ -64,6 +66,16 @@ local function stopHere(c)
     end
 end
 
+--- Is there a place of the rule to be in, and the player outside it? With the controls off for the whole rule they
+--- could never get there (Lester's factory: a car that rolled on past the drop-off stood there for good).
+local function outsidePlace(c)
+    for _, ob in ipairs(c.s.objectives or {}) do
+        local d = ob.kind == 'locations' and not ob.done and ob.logic == L.GO_TO and c.m.locations[ob.i + 1]
+        if d and not ob.places and not M.inLocation(c, d) then return true end
+    end
+    return false
+end
+
 local lock, frozen, stop             -- locked in; no controls; { veh, key, at, till } the vehicle being stopped
 local dragged = false
 
@@ -71,6 +83,10 @@ local function letGo()
     if stop and DoesEntityExist(stop.veh) then
         StopBringVehicleToHalt(stop.veh)
         SetVehicleHandbrake(stop.veh, false)
+        if stop.anchored then
+            Citizen.InvokeNative(ANCHORED_DRIVEN, stop.veh, false)
+            SetBoatAnchor(stop.veh, false)
+        end
     end
     stop = nil
 end
@@ -85,7 +101,7 @@ CreateThread(function()
             if key ~= rule then rule, ruleAt = key, now end
             lock = lockedIn(c)
             local ms = c.team.noControl[c.r + 1]
-            frozen = ms == -1 or ms > 0 and now - ruleAt < ms
+            frozen = ms == -1 and not outsidePlace(c) or ms > 0 and now - ruleAt < ms
             local how, where = stopHere(c)
             if how and not stop and stopped ~= where then
                 stop = { veh = c.veh, key = where, at = now, hold = how[2] }
@@ -94,6 +110,11 @@ CreateThread(function()
                 BringVehicleToHalt(c.veh, how[1] + 0.0, math.max(1, how[2] // 1000), false)
             end
             if not how then stopped = nil end           -- (driven off again)
+            if stop and not stop.anchored and IsThisModelABoat(GetEntityModel(stop.veh)) and GetEntitySpeed(stop.veh) < BOAT_SLOW then
+                stop.anchored = true                       -- (a boat is anchored once it is slow, as theirs)
+                SetBoatAnchor(stop.veh, true)
+                Citizen.InvokeNative(ANCHORED_DRIVEN, stop.veh, true)
+            end
             if stop then
                 -- Held until the place has counted it, for as long as the place says, 8 s at most when it doesn't come off.
                 local over = stop.key ~= where and now - stop.at > stop.hold or now - stop.at > stop.hold + 8000

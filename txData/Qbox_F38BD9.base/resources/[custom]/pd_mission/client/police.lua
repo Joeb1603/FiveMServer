@@ -50,7 +50,10 @@ function areaStars(w)
     for _, k in ipairs({ 'a', 'b' }) do
         local area = b and b[k]
         if area and (area.stars or area.keep) and not (w and w.suppress) then       -- (no police on the rule: none here either)
-            local inside = not IsEntityDead(ped) and Mission.inShape(area, GetEntityCoords(ped))
+            -- (one that moves with something is round where that is now, and gone with it)
+            local with = area.follow and M.entity(area.follow[1], area.follow[2])
+            local inside = not IsEntityDead(ped) and (not area.follow or with ~= nil)
+                           and Mission.inShape(area, GetEntityCoords(ped), with and GetEntityCoords(with) or nil)
             local veh, stars, wanted = GetVehiclePedIsIn(ped, false), area.stars or 0, GetPlayerWantedLevel(PlayerId())
             -- (dressed for it: nobody is given a mission outfit here yet, so everybody counts as wearing theirs)
             local safe = area.safeOutfit ~= nil and not area.safeIn

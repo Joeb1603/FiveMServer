@@ -59,7 +59,12 @@ RegisterNetEvent('pd_mission:client:respawn', function(sid)
             SetFocusPosAndVel(c.x, c.y, c.z, 0.0, 0.0, 0.0)           -- (its ground and pavements loaded, to find a spot)
             RequestCollisionAtCoord(c.x, c.y, c.z)
             local t = GetGameTimer()
-            while GetGameTimer() - t < 1500 and M.place == mine do Wait(0) end
+            while GetGameTimer() - t < 1500 and not off() do Wait(0) end
+            if off() then                      -- (over, or started again, while it loaded: as above)
+                ClearFocus()
+                if M.place == mine then DoScreenFadeIn(FADE_MS) end
+                return
+            end
             at = M.spotIn(area)
             ClearFocus()
             heading = look and GetHeadingFromVector_2d(look.x - at.x, look.y - at.y)

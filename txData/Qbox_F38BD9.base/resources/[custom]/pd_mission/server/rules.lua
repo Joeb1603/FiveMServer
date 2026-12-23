@@ -773,6 +773,7 @@ end
 -- A location's own bits (their ciLoc_BS_*).
 local CUSTOM_TEAMS_BIT, ON_FOOT_BIT = 12, 30
 local STOPPED = 0.6                  -- m/s: a vehicle brought to a halt (their 0.1, seen from the server)
+local STOPPED_BOAT = 2.5             -- (theirs: the waves never let one lie still)
 
 --- Is this member in the place as the location wants it: in its team's vehicle or on foot, and a driver at a place
 --- that stops vehicles (client/limits.lua) once it has?
@@ -782,7 +783,7 @@ local function atPlace(d, t, m)
     if (d.bits or 0) >> ON_FOOT_BIT & 1 == 1 and veh ~= 0 then return false end
     local model = d.look.vehicle and d.look.vehicle[t + 1] or 0
     if model ~= 0 and (veh == 0 or GetEntityModel(veh) & 0xFFFFFFFF ~= model & 0xFFFFFFFF) then return false end
-    return not d.stop or veh == 0 or GetPedInVehicleSeat(veh, -1) ~= m.ped or #GetEntityVelocity(veh) < STOPPED
+    return not d.stop or veh == 0 or GetPedInVehicleSeat(veh, -1) ~= m.ped or #GetEntityVelocity(veh) < (GetVehicleType(veh) == 'boat' and STOPPED_BOAT or STOPPED)
 end
 
 --- Are as many at a location as it takes (their iWholeTeamAtLocation: 0 anyone of the team, 1 all of it, 2 everybody,
