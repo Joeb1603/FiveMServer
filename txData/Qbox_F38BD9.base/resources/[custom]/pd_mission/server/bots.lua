@@ -412,7 +412,7 @@ function Bots.restart(s, places)
         s.crewCars[t] = nil
     end
     for _, b in pairs(s.bots or {}) do
-        b.mask, b.dead, b.deaths = nil, nil, nil
+        b.mask, b.dead, b.deaths, b.braves = nil, nil, nil, nil
         b.standOffSince, b.skipThreat, b.deliverRule, b.deliverFight, b.comingFor, b.landAt, b.intent, b.intentPed, b.mateWait =
             nil, nil, nil, nil, nil, nil, nil, nil, nil
         local base = #s:teamMembers(b.team)
@@ -1047,8 +1047,17 @@ local function stillFighting(b, range)
     return e
 end
 
---- Hang back STAND_OFF from pos on the bot's own side, then fight the threat from there.
-local function standOff(s, b, pos)
+--- Hang back STAND_OFF from pos on the bot's own side, then fight the threat from there. Nil once that and fighting its
+--- way in have both had their time on this rule: it goes, whoever is there (found 2026-12-23: up on the hillside over the
+--- Fleeca bank, after a cop it couldn't get to, a bot never went to the Kuruma the crew waited in).
+local function standOff(s, b, pos, always)
+    local rule = s.rule[b.team]
+    if always then b.braves = nil end                       -- (an aircraft still on the ground among them: left alone)
+    if b.braves == rule and rule then return nil end
+    if not always and b.standOffSince and GetGameTimer() - b.standOffSince > STAND_OFF_MS * 2 then
+        b.braves = rule
+        return nil
+    end
     -- Waiting on guard, out of it, not joining the fight: it fights back only if attacked (the body's own
     -- self-defence, `combat`). Found 2026-11-22: fighting from 60 m off the Velum, among the camp's outer Vagos,
     -- the pilot was the first to die.
@@ -1250,7 +1259,8 @@ local function execute(s, b, ob)
         -- back and fight as hands-on work.
         if logic == L.GO_TO and radius < HOT_RANGE and flat(me, at) > radius then
             local n = hostilesNear(s, team, at, HOT_RANGE)
-            if n >= 2 then return standOff(s, b, at) end
+            local off = n >= 2 and standOff(s, b, at)
+            if off then return off end
         end
         local go = travel(s, b, at, math.max(radius * 0.6, 1.5))
         -- Arrived at a mission place means level with it too, as the rules' cylinder (found 2026-11-23: off-screen
@@ -1273,12 +1283,14 @@ local function execute(s, b, ob)
         local d0 = s.mission.vehicles[i + 1] or {}
         local grounded = (d0.type == 'plane' or d0.type == 'heli') and d0.pos and #(pos - Mission.vec(d0.pos)) < 60.0
             and GetEntitySpeed(e) < 3.0
-        if grounded and hostilesNear(s, team, pos, AIRCRAFT_CLEAR) >= 2 then return standOff(s, b, pos) end
+        local off = grounded and hostilesNear(s, team, pos, AIRCRAFT_CLEAR) >= 2 and standOff(s, b, pos, true)
+        if off then return off end
         if veh ~= e then
             -- (already at its door, in: found 2026-11-22, the alarm up as the pilot reached the Velum, the stand-off
             -- sent it running back out through the gunfire)
             local n = hostilesNear(s, team, pos, HOT_RANGE)
-            if n >= 2 and #(pos - me) > 15.0 then return standOff(s, b, pos) end
+            off = n >= 2 and #(pos - me) > 15.0 and standOff(s, b, pos, grounded)
+            if off then return off end
             -- (from one boat to another: alongside first; found 2026-12-23, the Signal's crew left theirs 260 m short
             -- of the Seasharks and swam)
             if veh ~= 0 and flat(me, pos) > ALONGSIDE and GetVehicleType(veh) == 'boat' and GetVehicleType(e) == 'boat'
@@ -1488,7 +1500,8 @@ local function execute(s, b, ob)
     end
     if logic == L.MINIGAME then
         local n = hostilesNear(s, team, pos, HOT_RANGE)
-        if n >= 2 then return standOff(s, b, pos) end
+        local off = n >= 2 and standOff(s, b, pos)
+        if off then return off end
         local holder = s.workBy and s.workBy['objects' .. i]
         if holder and holder ~= b.id and (holder > 0 and s.members[holder] or s.bots and s.bots[holder]) then
             return withCrew(s, b)                    -- somebody else is at it: cover them
