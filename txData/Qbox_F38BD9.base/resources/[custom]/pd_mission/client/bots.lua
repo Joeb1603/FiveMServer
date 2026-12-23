@@ -1444,6 +1444,7 @@ local FAR_RANGE = 250.0                     -- beyond this from the camera and t
 local ESCORT_ABOVE = 35.0                   -- a helicopter guarding a vehicle off-screen is put this far over it
 local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has no collision while it is
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
+local AIR_CAM_NEAR = 150.0                  -- what stands on the map has loaded round the camera this far
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
 
 --- A boat's hop: straight along its leg of the way over the water (client/sea.lua: open water, by maps that need nothing
@@ -1478,7 +1479,9 @@ local function hop(e, to, speed, air)
         local z = to.z
         if onFoot then
             local ok, gz = GetGroundZFor_3dCoord(to.x, to.y, to.z + 1.0, false)
-            if ok then z = gz end
+            -- (far below it with no camera near, what it stands on has not loaded: kept at its height, held there till
+            -- it has, see grounded; found 2026-12-23, the Station's crane posts came out on the dock 45 m below)
+            if ok and (to.z - gz < 3.0 or #(GetFinalRenderedCamCoord() - to) < AIR_CAM_NEAR) then z = gz end
         end
         SetEntityCoords(e, to.x, to.y, z, false, false, false, false)
         return
@@ -1756,7 +1759,11 @@ function grounded(ped, x, it)
         if wet and ok and gz < wz - 1.5 and p.z < wz + 3.0 then
             if p.z < wz - 1.0 then SetEntityCoords(e, p.x, p.y, wz - 0.5, false, false, false, false) end
         elseif not ok or p.z - gz > 3.0 then
-            x.airAt = x.airAt or now()
+            -- (counted only with this game's camera near: further off only the bare map's collision loads, never the
+            -- ship or the crane; found 2026-12-23, with the watcher 2 km away the Station's ship team was set from its
+            -- posts on the crane down on the dock, and from the ship's deck on the seabed under it)
+            local near = #(GetFinalRenderedCamCoord() - p) < AIR_CAM_NEAR
+            x.airAt = near and x.airAt or now()
             if now() - x.airAt < 20000 then
                 RequestCollisionAtCoord(p.x, p.y, p.z)
                 return false

@@ -687,7 +687,10 @@ local function runVehicleNear(s, pos, range, team, boats)
            and GetVehiclePetrolTankHealth(e) > LIFT_TANK_MIN and not Entity(e).state.pdSunk then
             local d = #(GetEntityCoords(e) - pos)
             local d0 = s.mission.vehicles[i + 1]
-            if d <= math.max(range, WANTED_RANGE) and d0 and d0.type ~= 'heli' and d0.type ~= 'plane'
+            -- (nor one still shut in its container: found 2026-12-23, a bot of the Station's ship team that wanted a lift
+            -- before the lock was shot got the Casco, was carried off the ship in it and into the sea)
+            local shut = d0 and d0.inObject and not (s.opened and s.opened[d0.inObject])
+            if d <= math.max(range, WANTED_RANGE) and d0 and not shut and d0.type ~= 'heli' and d0.type ~= 'plane'
                and (boats == nil or (d0.type == 'boat') == boats) then
                 -- (the one the rules want soonest: Lester's car at rule 8 before the Granger at 9; found
                 -- 2026-11-22: parked further than 60 m from the bank, the bot holding Lester set off on foot)
