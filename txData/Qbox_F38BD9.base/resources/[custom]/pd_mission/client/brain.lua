@@ -19,7 +19,7 @@ local TGCAM = { IGNORE_VEHICLE_HEALTH = 1, CONSIDER_ALL_NEARBY_VEHICLES = 2, PRO
                 REMAIN_IN_VEHICLE_AT_DESTINATION = 8, NEVER_ABANDON_VEHICLE = 16, NEVER_ABANDON_VEHICLE_IF_MOVING = 32,
                 USE_AI_TARGETING_FOR_THREATS = 64 }
 local PT = { EXIT_VEHICLE = 0, FORCENAVMESH = 3, IGNORE_NAVMESH = 4, NOSLOWDOWN = 5 }
-local MISSION_GOTO = 4
+local MISSION_GOTO, MISSION_ESCORT_REAR, MISSION_PROTECT = 4, 12, 23
 
 local function truthy(v) return v == true or v == 1 end
 local function hasBit(v, b) return ((v or 0) >> b) & 1 == 1 end
@@ -346,20 +346,72 @@ local function escortOf(ped, d, t)
     local range = d and d.brain and d.brain.escort
     if not range or t.st ~= 'goto_target' then return nil end
     local veh = GetVehiclePedIsIn(ped, false)
-    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped or IsThisModelAHeli(GetEntityModel(veh)) or IsThisModelAPlane(GetEntityModel(veh)) then return nil end
+    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped or IsThisModelAPlane(GetEntityModel(veh)) then return nil end
     local e = targetEntity(t.target)
     local ahead = e and (IsEntityAVehicle(e) and e or IsEntityAPed(e) and GetVehiclePedIsIn(e, false)) or 0
     if ahead == 0 or ahead == veh then return nil end
-    return ahead, #(GetOffsetFromEntityInWorldCoords(veh, 0.0, 2.0, 0.0) - GetEntityCoords(ahead)), veh, math.max(range + 0.0, 15.0)
+    -- (theirs keeps behind who is in it)
+    local who = IsEntityAPed(e) and e or GetPedInVehicleSeat(ahead, -1)
+    if who == 0 or IsPedDeadOrDying(who, true) then return nil end
+    return ahead, #(GetOffsetFromEntityInWorldCoords(veh, 0.0, 2.0, 0.0) - GetEntityCoords(ahead)), veh, math.max(range + 0.0, 15.0), who
+end
+
+local CHASE_CAREFUL = DF.STOPFORCARS | DF.DriveIntoOncomingTraffic | DF.UseSwitchedOffNodes
+local CHASE_TASK = joaat('SCRIPT_TASK_VEHICLE_MISSION')
+local chasing = {}                  -- ped -> who it drives after
+
+--- A driver sent to somebody, or to a vehicle with somebody driving it, goes after them wherever they go, its speed by how
+--- far off it is (their TASK_PED_GENERAL_GOTO). Told only the place they were at, the Convoy's escorts drove there, stopped
+--- and were left behind (found 2026-12-23).
+local function follows(ped, d, t)
+    local e = t.st == 'goto_target' and targetEntity(t.target)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if not e or veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped then chasing[ped] = nil return false end
+    local m = GetEntityModel(veh)
+    if IsThisModelAPlane(m) or IsThisModelABoat(m) then return false end
+    local who = IsEntityAPed(e) and e or IsEntityAVehicle(e) and GetPedInVehicleSeat(e, -1) or 0
+    if who == 0 or who == ped or IsPedDeadOrDying(who, true) then
+        if chasing[ped] then chasing[ped], given[ped] = nil, nil end
+        return false
+    end
+    local range = d.brain and d.brain.escort
+    local dist, theirs = #(GetEntityCoords(ped) - GetEntityCoords(e)), GetEntitySpeed(who)
+    local near = range or 10
+    local speed = theirs
+    if dist >= near + 20 then speed = math.max(theirs + 20.0, (d.brain and d.brain.driveSpeed or -1) + 0.0)
+    elseif dist >= near + 10 then speed = theirs + 10.0
+    elseif dist >= near then speed = theirs + 5.0 end
+    if IsThisModelAHeli(m) then
+        if chasing[ped] ~= who or GetScriptTaskStatus(ped, CHASE_TASK) == 7 then
+            chasing[ped] = who
+            initPlane(veh)
+            SetPedCombatAttributes(ped, 1, true)                   -- CA_USE_VEHICLE
+            SetPedCombatAttributes(ped, 52, false)                 -- CA_USE_VEHICLE_ATTACK
+            SetBlockingOfNonTemporaryEvents(ped, true)
+            local own = d.brain and d.brain.driveSpeed or -1
+            TaskHeliMission(ped, veh, 0, who, 0.0, 0.0, 0.0, MISSION_PROTECT, (own ~= -1 and own or 60) + 0.0, 25.0, -1.0, 35, 35, -1.0, 0)
+        end
+        return true
+    end
+    if chasing[ped] ~= who or GetScriptTaskStatus(ped, CHASE_TASK) == 7 then
+        chasing[ped] = who
+        local careful = not t.spooked and dist < (range and range + 30.0 or 40.0)
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        TaskVehicleMissionPedTarget(ped, veh, who, MISSION_GOTO, speed, careful and CHASE_CAREFUL or ESCORT_STYLE, 8.0, 10.0, true)
+        SetPedKeepTask(ped, true)
+    else
+        SetDriveTaskCruiseSpeed(ped, speed)
+    end
+    return true
 end
 
 --- Behind its target already (nothing more to be told)? A fight takes it out of the escort (M.brainGoing).
 local function escort(ped, d, t)
-    local ahead, dist, veh, range = escortOf(ped, d, t)
+    local ahead, dist, veh, range, who = escortOf(ped, d, t)
     if not ahead then escorting[ped] = nil return false end
     if escorting[ped] == ahead then
         if dist > range + ESCORT_DROPPED then
-            escorting[ped], given[ped] = nil, nil
+            escorting[ped], given[ped], chasing[ped] = nil, nil, nil
             return false
         end
         local speed = GetEntitySpeed(ahead)
@@ -367,10 +419,54 @@ local function escort(ped, d, t)
         return true
     end
     if dist > range then return false end
-    escorting[ped] = ahead
-    TaskVehicleEscort(ped, veh, ahead, -1, GetEntitySpeed(ahead), ESCORT_STYLE, range, 0, 5.0)
+    escorting[ped], chasing[ped] = ahead, nil
+    if IsThisModelAHeli(GetEntityModel(veh)) then
+        TaskHeliMission(ped, veh, 0, who, 0.0, 0.0, 0.0, MISSION_ESCORT_REAR, GetEntitySpeed(ahead), 0.0, -1.0, 30, 15, -1.0, 0)
+    else
+        TaskVehicleEscort(ped, veh, who, -1, GetEntitySpeed(ahead), ESCORT_STYLE, d.brain.escort + 0.0, 20, 5.0)
+    end
     SetPedKeepTask(ped, true)
     return true
+end
+
+local GROUND_MAX = 15               -- ciCOLLISION_STREAMING_MAX
+local grounded, groundedN = {}, 0   -- ped -> true while the ground is loaded about it
+local meshed = false                -- one region of walking ground asked for
+
+--- One on its way with no ground loaded about it has it loaded (their LOAD_COLLISION_ON_PED_IF_POSSIBLE, and walking ground
+--- for a group of more than five), let go once it has stopped going anywhere.
+local function ground(ped, t)
+    local going = t and (GOING[t.st] or t.st == 'attack' or t.st == 'combat') and not IsPedDeadOrDying(ped, true)
+    if grounded[ped] then
+        if not going then
+            SetEntityLoadCollisionFlag(ped, false)
+            grounded[ped], groundedN = nil, groundedN - 1
+        end
+        return
+    end
+    if not going or groundedN >= GROUND_MAX then return end
+    local veh = GetVehiclePedIsIn(ped, false)
+    if not IsEntityWaitingForWorldCollision(ped) and (veh == 0 or not IsEntityWaitingForWorldCollision(veh)) then return end
+    SetEntityLoadCollisionFlag(ped, true)
+    grounded[ped], groundedN = true, groundedN + 1
+    if meshed then return end
+    local p, n, mine = GetEntityCoords(ped), 0, GetPedRelationshipGroupHash(ped)
+    for idx in pairs(M.state.net.peds) do
+        local o = M.entity('peds', tonumber(idx))
+        if o and o ~= ped and GetPedRelationshipGroupHash(o) == mine and #(GetEntityCoords(o) - p) < 50.0 then n = n + 1 end
+    end
+    if n > 5 then
+        AddNavmeshRequiredRegion(p.x, p.y, 125.0)
+        meshed = true
+    end
+end
+
+local function ungroundAll()
+    for ped in pairs(grounded) do
+        if DoesEntityExist(ped) then SetEntityLoadCollisionFlag(ped, false) end
+    end
+    grounded, groundedN = {}, 0
+    if meshed then RemoveNavmeshRequiredRegions() meshed = false end
 end
 
 local ENTER_NEAR, ENTER_SPEED = 15.0, 5.0
@@ -500,7 +596,7 @@ local function farFlight(ped, t)
         held[veh] = GetGameTimer()
         ghosted[veh] = GetEntityCollisionDisabled(veh) and true or nil
     end
-    local to = (t.st == 'defend' or t.st == 'attack') and targetPos(t.target) or nil
+    local to = (t.st == 'defend' or t.st == 'attack' or t.st == 'goto_target') and targetPos(t.target) or nil
     if not to and not held[veh] then return false end
     local p = GetEntityCoords(veh)
     -- (one already let go and flying is taken back only from AIR_FAR_FLYING: found 2026-11-23, held again at 267 m
@@ -634,11 +730,11 @@ CreateThread(function()
                 if ped and NetworkHasControlOfEntity(ped) and brainPed(s, idx, ped, d) then
                     local t = Entity(ped).state.pdMissionTask
                     local flying = t and t.v and farFlight(ped, t)
-                    if flying == 'released' then given[ped] = nil end
+                    if flying == 'released' then given[ped], chasing[ped], escorting[ped] = nil, nil, nil end
                     local g = given[ped]
                     if t and t.v and t.spooked and escorting[ped] and M.brainGoing(ped) == false then
                         escorting[ped] = nil                    -- (client/peds.lua has it fight)
-                    elseif t and t.v and flying ~= true and not isBarred(ped, t) and not escort(ped, d, t) and not boards(ped, d, t) then
+                    elseif t and t.v and flying ~= true and not isBarred(ped, t) and not escort(ped, d, t) and not boards(ped, d, t) and not follows(ped, d, t) then
                         local stalled = g and g.v == t.v and GOING[t.st] and not t.wait and now - g.at > STALL_MS
                                         and #(GetEntityCoords(ped) - g.from) < 1.0 and not IsPedInCombat(ped, 0)
                         -- an aircraft pilot's defend or attack changes task with its distance and flight
@@ -660,10 +756,12 @@ CreateThread(function()
                             if #(GetEntityCoords(ped) - g.from) >= 1.0 then g.from, g.at = GetEntityCoords(ped), now end
                         end
                     end
+                    ground(ped, t)
                     if t and t.v then wayBarred(ped, d, t) end
                     crashIfBroken(ped)
                 elseif ped then
-                    given[ped] = nil
+                    given[ped], chasing[ped] = nil, nil
+                    if grounded[ped] then grounded[ped], groundedN = nil, groundedN - 1 end
                     -- An aircraft another game is moving along off-screen, in sight of this player: this game flies it now.
                     local veh = GetVehiclePedIsIn(ped, false)
                     if veh ~= 0 and not NetworkHasControlOfEntity(veh) and Entity(veh).state.pdAirHeld
@@ -676,7 +774,8 @@ CreateThread(function()
             end
             Wait(500)
         else
-            given, held, ghosted, crashing, escorting, boarding, pushed, barred = {}, {}, {}, {}, {}, {}, {}, {}
+            ungroundAll()
+            given, held, ghosted, crashing, escorting, boarding, pushed, barred, chasing = {}, {}, {}, {}, {}, {}, {}, {}, {}
             Wait(1000)
         end
     end
