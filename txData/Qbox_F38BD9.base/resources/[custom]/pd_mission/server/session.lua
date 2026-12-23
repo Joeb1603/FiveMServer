@@ -266,6 +266,10 @@ function Session:spawn(kind, i)
     -- One that comes back (server/waves.lua): where a player's game found room.
     local again = self.comeAt and self.comeAt[kind .. i]
     if again then p, h = again.xyz, again.w end
+    -- One of a vehicle's crew: made at its vehicle and put in it (their CREATE_NET_PED_IN_VEHICLE), wherever it is placed: found
+    -- 2026-12-23, the Signal's police who rope down are placed where they come out, 25 m up, and fell to their deaths.
+    local car = kind == 'peds' and (d.vehicle or -1) >= 0 and self:entity('vehicles', d.vehicle)
+    if car then p, h = GetEntityCoords(car) + vec3(0.0, 0.0, 1.0), GetEntityHeading(car) end
     local e
     if kind == 'peds' then
         e = CreatePed(4, d.model, p.x, p.y, p.z, h, true, true)
@@ -288,6 +292,7 @@ function Session:spawn(kind, i)
     end
     if self:stale(attempt) then DeleteEntity(e) return end
     SetEntityRoutingBucket(e, self.bucket)
+    if car and DoesEntityExist(car) then SetPedIntoVehicle(e, car, d.seat or -1) end
     SetEntityOrphanMode(e, 2)
     SetEntityDistanceCullingRadius(e, self:piloted(kind, i) and AIR_CULL_RADIUS or CULL_RADIUS)
     if kind == 'objects' then
@@ -678,6 +683,7 @@ function Session:retry(src, again)
     self.spawned = { peds = {}, vehicles = {}, objects = {} }
     self.released = { peds = {}, vehicles = {}, objects = {} }
     self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
+    self.crewWait = nil
     self.deaths = { all = 0, team = {} }
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.spook, self.aggroRules, self.failedBy = nil, nil, nil

@@ -61,6 +61,16 @@ local function gotoFlags(d, t)
     return f
 end
 
+--- The aircraft this ped flies (it is at the controls), and whether it is a plane.
+local function aircraftOf(ped)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped then return nil end
+    local model = GetEntityModel(veh)
+    if IsThisModelAPlane(model) then return veh, true end
+    if IsThisModelAHeli(model) then return veh, false end
+    return nil
+end
+
 --- Their TASK_PED_GOTO_ANY_MEANS to a place.
 local function goTo(ped, d, t, to, pt, prev)
     local b = d.brain or {}
@@ -105,6 +115,10 @@ local function goTo(ped, d, t, to, pt, prev)
         -- tasked in the car standing at its spawn, got out, and walked to City Hall ahead of it).
         if GetEntitySpeed(veh) >= 2.0 then return false end
         local driver = GetPedInVehicleSeat(veh, -1)
+        -- (in the air with its pilot alive it only sits there, as theirs: found 2026-12-23, given the task in a helicopter
+        -- just made, 450 m off, the Signal's police were put at the place itself, 25 m up, and fell to their deaths)
+        local model = GetEntityModel(veh)
+        if (IsThisModelAHeli(model) or IsThisModelAPlane(model)) and driver ~= 0 and not IsPedDeadOrDying(driver, true) then return false end
         local dt = driver ~= 0 and not IsPedDeadOrDying(driver, true) and Entity(driver).state.pdMissionTask
         if dt and dt.st == 'goto' and dist > 12.0 then return false end
         TaskGoToCoordAnyMeansExtraParams(ped, to.x, to.y, to.z, speed, veh, dist >= 300.0, DF.AVOIDCARS | DF.UseSwitchedOffNodes
@@ -152,16 +166,6 @@ end
 local AIR_RANGE = 298.0
 local MISSION_CRASH = 21
 local COMBAT_VEHICLES = M.combatVehicles
-
---- The aircraft this ped flies (it is at the controls), and whether it is a plane.
-local function aircraftOf(ped)
-    local veh = GetVehiclePedIsIn(ped, false)
-    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped then return nil end
-    local model = GetEntityModel(veh)
-    if IsThisModelAPlane(model) then return veh, true end
-    if IsThisModelAHeli(model) then return veh, false end
-    return nil
-end
 
 --- Their INIT_PLANE: physics on, engine and rotors running.
 local function initPlane(veh)

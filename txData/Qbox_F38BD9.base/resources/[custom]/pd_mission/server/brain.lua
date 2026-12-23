@@ -248,6 +248,18 @@ local function rightRule(s, bd, t, failCheck)
     return now == pr
 end
 
+--- A guard that sets off at the alarm and passes "the current rule" means the one its tasks are for. Ours: found
+--- 2026-12-23, the Signal's crew reached Avi while the cop who confronts them was still walking, or before he saw them,
+--- and his arrival passed "Take out the cops" with every cop alive.
+local function lateAlarm(s, d, t)
+    local bd = d.brain or {}
+    if not (d.aggro and d.aggro.tasks) or (bd.progresses and bd.progresses[t + 1] or -2) >= 0 then return false end
+    for _, a in ipairs(bd.activate or {}) do
+        if a[1] == t then return s.rule[t] ~= a[2] end
+    end
+    return false
+end
+
 --- Their MANAGE_PED_ARRIVAL_RESULTS, when a ped has finished its route: it fails a team it is critical to (the
 --- Wet Work prosecutors reaching their office), or moves a team on (its current rule, a rule ahead, or every rule
 --- up to one).
@@ -260,7 +272,7 @@ local function arrivalResults(s, i, d)
             if listed(a.fail, i) and rightRule(s, bd, t, true) then
                 s:log('team %d failed: ped %d got where it was going', t, i)
                 return Rules.fail(s, t, 'LPEDARV')
-            elseif listed(a.pass, i) and rightRule(s, bd, t, false) then
+            elseif listed(a.pass, i) and rightRule(s, bd, t, false) and not lateAlarm(s, d, t) then
                 local now, pr = s.rule[t] or -1, bd.progresses and bd.progresses[t + 1] or -2
                 if now < Mission.MAX_RULES then
                     if pr ~= -1 and pr >= 0 and now ~= pr then

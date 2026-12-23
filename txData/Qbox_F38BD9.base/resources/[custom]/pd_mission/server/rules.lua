@@ -238,6 +238,8 @@ function Rules.reached(s, mode, team, rule)
     return false                     -- scores, kills: not yet (logged by the coverage list)
 end
 
+local CREW_WAIT_MS = 15000
+
 function Rules.shouldSpawn(s, d)
     return Rules.reached(s, d.mode, d.team, d.rule)
 end
@@ -274,11 +276,22 @@ local function stillUsed(s, d)
     return false
 end
 
+--- One of a vehicle's crew is made once its vehicle is there (found 2026-12-23: the Signal's police who rope down are placed
+--- where they come out, 25 m up, and fell to their deaths before their helicopter had been made for them to sit in).
+local function awaitsVehicle(s, d)
+    local v = d.vehicle or -1
+    local vd = v >= 0 and s.mission.vehicles[v + 1]
+    if not vd or s.ents.vehicles[v] or not Rules.shouldSpawn(s, vd) then return false end
+    s.crewWait = s.crewWait or {}
+    s.crewWait[v] = s.crewWait[v] or GetGameTimer()
+    return GetGameTimer() - s.crewWait[v] < CREW_WAIT_MS       -- (one that can't be made: they come without it)
+end
+
 function Rules.spawnsAndCleanups(s)
     for kind in pairs(s.ents) do
         for i, d in ipairs(s.mission[kind] or {}) do
             local idx = i - 1
-            if not s.spawned[kind][idx] and Rules.shouldSpawn(s, d) then
+            if not s.spawned[kind][idx] and Rules.shouldSpawn(s, d) and not (kind == 'peds' and awaitsVehicle(s, d)) then
                 CreateThread(function() s:spawn(kind, idx) end)
             end
             if not s.released[kind][idx] and s.spawned[kind][idx] and Rules.cleanupDue(s, d) and not stillUsed(s, d) then

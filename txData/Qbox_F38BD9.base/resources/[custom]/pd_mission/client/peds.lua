@@ -550,9 +550,13 @@ local function seat(ped, i)
     if Entity(ped).state.pdSeated or IsPedDeadOrDying(ped, true) then seated[ped] = true return end
     local v = M.entity('vehicles', d.vehicle)
     if not v then return end
-    seated[ped] = true
-    Entity(ped).state:set('pdSeated', true, true)
-    if not IsPedInVehicle(ped, v, false) then SetPedIntoVehicle(ped, v, d.seat or -1) end
+    -- (put in until it is seen in it)
+    if IsPedInVehicle(ped, v, false) or not IsVehicleSeatFree(v, d.seat or -1) then
+        seated[ped] = true
+        Entity(ped).state:set('pdSeated', true, true)
+    else
+        SetPedIntoVehicle(ped, v, d.seat or -1)
+    end
 end
 
 --- A stand-in until mission pilots fly: a helicopter the mission places in the air stays there, rotors turning
