@@ -631,6 +631,10 @@ CreateThread(function()
                         NetworkRequestControlOfEntity(ped)
                     end
                     if NetworkHasControlOfEntity(ped) then
+                        -- (told to the server, which may never have read its health: server/rules.lua entityGone)
+                        if GetEntityHealth(ped) <= 0 and not Entity(ped).state.pdDead then
+                            Entity(ped).state:set('pdDead', true, true)
+                        end
                         setupPed(ped, M.mission and M.mission.peds[i + 1])
                         behave(ped, info, collector)
                         follow(ped, leader)
