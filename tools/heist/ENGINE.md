@@ -426,4 +426,18 @@ Compared with their controller function by function; what the 33 missions never 
 - **The leader's doors and garages** (pd_property's entrances) are ground-level marker spots: drawn as they are (the old code sank them a metre).
 - **A carried item** lies hidden where it was picked up, so its blip goes on its carrier. **A retry** is the same run (`attempt`): the enemies' blip memory starts over.
 - **Text:** the second text (`text1`) for whoever has the thing or rides along, the third (`text2`) only once everything is held, 1.25 s after the pick-up. An empty text gets their default for that kind of objective.
-- **Not built:** the mission's bounds (their timer, blip and hidden blips outside them), gang chases (their blips and text), Quick GPS, the two-step garage route at two of the buildings.
+- **Not built:** gang chases (their blips and text), Quick GPS, the two-step garage route at two of the buildings.
+
+## What finishes and fails a rule, as Rockstar's (2026-12-23)
+
+- **Mission areas** (their `sBoundsStruct` / `sBoundsStruct2`, two a rule; `bounds` in the mission files): an area to stay in (`play`) or to get out of (`leave`), with its own time. `server/bounds.lua` keeps each player's clock and fails the run (`LOOB` / `LLVELOC`, or the rule's own reason); `client/bounds.lua` shows the message, the "Leaving Heist" bar, the countdown sound and the blip back. While out, the rule's own text, blips and markers are gone. The map's edge is one too (10 s). Bots, watchers, the dead and anybody in a scripted cutscene are exempt: a bot has nobody to warn.
+  - The same areas say **where a dead player comes back** (`spawn`: `always`, or `inside` when they fell in it; `M.respawnArea`, `M.spotIn`), facing `look`.
+  - And **give a wanted level** (`stars`, once each time in, not in the vehicle that belongs there) or keep it from being lost (`keep`): `areaStars` in `client/police.lua`. Nobody wears a mission outfit here yet, so an area that lets the right outfit through (the Station's) lets everybody through.
+- **How many must be at a place** (`iWholeTeamAtLocation`): anyone, the whole team, everybody, the teams named, or a number (`enoughAt` in `server/rules.lua`). Whoever is waiting to come back isn't waited for. The place may also want a vehicle, or to be on foot.
+- **Places that stop the car** (`stop`; `client/limits.lua`): the handbrake, then `BringVehicleToHalt`, counted once the driver has stopped inside. Without the handbrake a car rolled out of a 3 m place.
+- **Locked in, or no controls** (`noExit*`, `noControl`; `client/limits.lua`).
+- **A lost ped, vehicle or object** fails the run only on a rule marked for it (`failLost`, their `iTeamFailBitset`) or when it is mission-critical; else it is an objective less. Before, any one of Signal's four boats or the Valkyrie base's helicopters did. Crowd control's peds still fail it always: their own check isn't built.
+- **Wanted on a rule that forbids it** (`failWanted`) fails after 1 s, naming who the cops saw. Entering the prison on foot is five stars and so a fail, as their data has it.
+- **A rule's own fail reason** (`failReason`: "Popov escaped") comes before the general one.
+- `SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME` has no name in FiveM: `Citizen.InvokeNative(0x4669B3ED80F24B4E, PlayerId())`.
+- For tests: `devLimits()`, `devPolice()` and `devHud().now` (`bounds`, `bar`) on the client.

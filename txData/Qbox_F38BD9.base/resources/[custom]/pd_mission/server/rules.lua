@@ -1402,6 +1402,8 @@ local function wantedCheck(s, t, r)
     for src, info in pairs(s.members) do
         if info.team == t and not info.watch then
             if (Player(src).state.pdWanted or 0) > 0 then
+                -- (its clock is the try's own: one left from the try before failed the retry at once)
+                if info.wantedTry ~= s.attempt then info.wantedAt, info.wantedTry = nil, s.attempt end
                 info.wantedAt = info.wantedAt or GetGameTimer()
                 if GetGameTimer() - info.wantedAt >= WANTED_FAIL_MS then
                     s:log('team %d rule %d: %s is wanted', t, r, s:actorName(src))
