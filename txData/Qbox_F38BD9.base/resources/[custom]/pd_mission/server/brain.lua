@@ -15,7 +15,6 @@ local STYLE = { AGGRESSIVE = 0, DEFENSIVE = 1, BERSERK = 2 }
 local PT = { EXIT_VEHICLE = 0, IGNORE_NAVMESH = 4, ACHIEVEHEADING = 6, PLANETAXI = 7 }    -- PED_ASSOCIATED_GOTO_TASK_TYPE_*
 local R = Mission.RELATION
 local TICK_MS = 500
-local SEEN_RANGE = 80.0             -- a "hate" ped this near a member of the team it hates is taken to be in combat
 local UNARMED = joaat('WEAPON_UNARMED')
 
 local function hasBit(v, b) return ((v or 0) >> b) & 1 == 1 end
@@ -36,18 +35,15 @@ local function vehicleOf(ped)
 end
 
 --- Their SHOULD_PED_START_COMBAT, judged on the server: the ped would be fighting (the alarm has reached it and it is
---- wary of or hostile to a team, or it hates a team and one of that team is close), and its combat style lets it.
+--- wary of or hostile to a team, or it hates a team and has seen one of it), and its combat style lets it.
 local function startsCombat(s, d, ped)
     local b = d.brain or {}
     local fighting = false
     for t = 0, s.mission.teamCount - 1 do
         local rel = d.relation and d.relation[t + 1]
         if s.aggroed(ped) and (rel == R.HATE or rel == R.DISLIKE) then fighting = true break end
-        if rel == R.HATE then
-            for _, a in ipairs(s:actors(t)) do
-                if #(GetEntityCoords(a.ped) - GetEntityCoords(ped)) < SEEN_RANGE then fighting = true break end
-            end
-        end
+        -- (it has seen its enemy: its owner's word, client/spook.lua)
+        if rel == R.HATE and Entity(ped).state.pdAware then fighting = true end
         if fighting then break end
     end
     if not fighting then return false end

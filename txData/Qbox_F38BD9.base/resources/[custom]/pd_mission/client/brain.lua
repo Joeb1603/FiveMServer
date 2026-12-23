@@ -151,10 +151,7 @@ end
 -- targets within 299 m (an attacking pilot goes for the target's driver itself: TASK_PED_COMBAT_PED).
 local AIR_RANGE = 298.0
 local MISSION_CRASH = 21
-local COMBAT_VEHICLES = {}
-for _, name in ipairs({ 'RHINO', 'LAZER', 'BUZZARD', 'ANNIHILATOR', 'SAVAGE', 'TAMPA3', 'HUNTER', 'VALKYRIE', 'THRUSTER' }) do
-    COMBAT_VEHICLES[joaat(name)] = true
-end
+local COMBAT_VEHICLES = M.combatVehicles
 
 --- The aircraft this ped flies (it is at the controls), and whether it is a plane.
 local function aircraftOf(ped)

@@ -1501,6 +1501,7 @@ function Rules.tick(s)
     end
     if s.hack and s.hack.state == 'find' then hackFindPlayer(s) end
     if Bounds.tick(s) then return end
+    if Spook.tick(s) then return end
     Chase.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)

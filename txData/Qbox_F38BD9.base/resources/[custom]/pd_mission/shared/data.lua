@@ -21,6 +21,19 @@ Mission.LOGIC = byName(Mission.fmmc.logic, 'FMMC_OBJECTIVE_LOGIC_')        -- GO
 Mission.SPAWN = byName(Mission.fmmc.spawn, 'ciOBJECTIVE_SPAWN_LIMIT_')     -- OFF = 0, ON = 1...
 Mission.DROP = byName(Mission.fmmc.dropOff, 'ciFMMC_DROP_OFF_TYPE_')       -- CYLINDER, VEHICLE, LEADER_GARAGE...
 Mission.RELATION = byName(Mission.fmmc.relation, 'ciPED_RELATION_SHIP_')   -- HATE = 0, DISLIKE = 1, LIKE = 2
+--- Their SHOULD_AGRO_FAIL_FOR_TEAM: does a ped with this `aggro` watch for a team at this rule (0-based)?
+function Mission.aggroOn(a, team, rule, midpoint)
+    local on = a.on[team + 1]
+    if not on then return false end
+    local at, when, mid = on[1], on[2], on[3]
+    if rule == at then
+        if not mid then return true end
+        if when == 1 then return midpoint end
+        return not midpoint
+    end
+    return when == 1 and rule > at or when == 2 and rule < at
+end
+
 Mission.logicName = {}
 for name, value in pairs(Mission.LOGIC) do Mission.logicName[value] = name end
 

@@ -267,6 +267,28 @@ RegisterNetEvent('pd_mission:server:aggro', function(idx)
     s:raiseAlarm(GetEntityCoords(e), GetPlayerName(source) or tostring(source))
 end)
 
+-- A mission ped that watches for the crew noticed something (client/spook.lua: the game that owns it, or the player it
+-- noticed). A noise or a touch sends it to look first, as theirs.
+RegisterNetEvent('pd_mission:server:spook', function(idx, why, by)
+    local s = sessionOf(source)
+    local i = tonumber(idx)
+    if not (s and s.phase == 'running') or not i or type(why) ~= 'string' or #why > 16 then return end
+    local e = s.ents.peds[i]
+    if not e or not DoesEntityExist(e) or Entity(e).state.pdAggro then return end
+    local me = GetPlayerPed(source)
+    local owns = NetworkGetEntityOwner(e) == source
+    if me == 0 or (not owns and #(GetEntityCoords(me) - GetEntityCoords(e)) > 350.0) then return end
+    -- (who gave it away: only the owner may name another)
+    by = tonumber(by)
+    if not owns then by = source elseif by and not (s.members[by] or s.bots and s.bots[by]) then by = nil end
+    local d = s.mission.peds[i + 1]
+    if (why == 'heard' or why == 'touch') and not (d.brain and d.brain.stayOnAggro) and GetVehiclePedIsIn(e, false) == 0 then
+        if not Entity(e).state.pdHunt then Entity(e).state:set('pdHunt', { by = by }, true) end
+        return
+    end
+    Spook.noticed(s, i, why, by)
+end)
+
 RegisterNetEvent('pd_mission:server:retry', function(again)
     local s = sessionOf(source)
     if s then s:retry(source, again == true) end

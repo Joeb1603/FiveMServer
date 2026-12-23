@@ -168,6 +168,18 @@ local function setUpHere(e)
     return false
 end
 
+--- A ped with a place in a vehicle is set up once it sits there, as theirs is made in it (what it flies, whether it has a
+--- place on foot to keep). Not for ever: its vehicle may be gone, or the ped out of it again.
+local SEAT_WAIT = 5000
+local seatSince = {}
+local function seatPending(ped, d)
+    if (d.vehicle or -1) < 0 or IsPedInAnyVehicle(ped, false) or Entity(ped).state.pdMissionArmed or IsPedDeadOrDying(ped, true) then
+        return false
+    end
+    seatSince[ped] = seatSince[ped] or GetGameTimer()
+    return GetGameTimer() - seatSince[ped] < SEAT_WAIT
+end
+
 local function setupPed(ped, d)
     guardPed(ped, d)
     -- Their water death: at once in deep water, unless the mission says not or it is in a boat (found 2026-12-23: Avi
@@ -177,9 +189,9 @@ local function setupPed(ped, d)
         SetPedDiesInWater(ped, dies)
         SetPedDiesInstantlyInWater(ped, dies)
     end
-    if not d or setUpHere(ped) then return end
+    if not d or seatPending(ped, d) or setUpHere(ped) then return end
     local diff = DIFFICULTY[M.state and M.state.difficulty or 'normal'] or 1.0
-    local health = math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))
+    local health = d.setup and d.setup.oneHit and 101 or math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))
     SetEntityMaxHealth(ped, health)
     if not Entity(ped).state.pdMissionSetup then
         SetEntityHealth(ped, health)
@@ -191,6 +203,7 @@ local function setupPed(ped, d)
     SetPedAccuracy(ped, math.max(0, math.min(100, accuracy)))
     SetPedCombatAbility(ped, a[2])
     if M.state and M.state.difficulty == 'easy' and not IsPedInAnyPlane(ped) then SetPedShootRate(ped, 60) end
+    M.setUpPed(ped, d)
 end
 
 --- Their SET_UP_FMMC_VEH_RC, the parts that make a mission vehicle hold up: its entity health (iHealth percent of
@@ -273,19 +286,23 @@ local function settle(v, d)
     end
 end
 
+--- The gun a ped has from the mission: its own, or the one it was handed on a rule (client/setup.lua gunOnRule).
+function M.gunOf(ped, d)
+    local handed = d and d.setup and d.setup.gunOnRule
+    if handed and Entity(ped).state.pdGunGiven then return handed.weapon end
+    return d and d.weapon or 0
+end
+
 --- A ped that fights: its gun in its hands (the mission's `gun`; given here if the server's didn't reach it), its
 --- accuracy, and after every player in range. A ped the brain has on its way somewhere (client/brain.lua) keeps
 --- going, armed, and shoots from where it is (theirs: a spooked ped's goto shoots at threats on the way).
 local function fight(ped, d, going)
-    local weapon = d and d.weapon or 0
+    local weapon = M.gunOf(ped, d)
     if weapon ~= 0 then
         if not HasPedGotWeapon(ped, weapon, false) then GiveWeaponToPed(ped, weapon, 250, false, true) end
         SetCurrentPedWeapon(ped, weapon, true)
     end
-    SetPedCombatAttributes(ped, 46, true)              -- fight to the end
-    SetPedCombatAttributes(ped, 5, true)               -- fights armed peds when unarmed too
-    SetPedFleeAttributes(ped, 0, false)
-    SetPedDropsWeaponsWhenDead(ped, false)
+    M.toCombat(ped, d)
     if not going then TaskCombatHatedTargetsAroundPed(ped, COMBAT_RANGE, 0) end
 end
 
@@ -326,11 +343,11 @@ local UNARMED = joaat('WEAPON_UNARMED')
 --- A ped the alarm turned against the crew with no gun of its own (the Fleeca tellers and customers, whom crowd
 --- control holds): theirs don't take on armed robbers with their fists, they cower where they are. (Found the
 --- hard way: fighting to the end, three of them punched the driller to death at the deposit box.)
-local function cowers(info, d)
+local function cowers(ped, info, d)
     for t = 1, M.mission and M.mission.teamCount or 1 do
         if (info.relation and info.relation[t] or R.DISLIKE) ~= R.DISLIKE then return false end
     end
-    local weapon = d and d.weapon or 0
+    local weapon = M.gunOf(ped, d)
     return (weapon == 0 or weapon == UNARMED)
 end
 
@@ -338,9 +355,10 @@ local function behave(ped, info, collector)
     local rels, rel = relationsOf(info, ped)
     local group = groupOf(rels)
     local d = M.mission and M.mission.peds[(info.i or 0) + 1]
-    local scared = rel == R.HATE and cowers(info, d)
+    local scared = rel == R.HATE and cowers(ped, info, d)
     local going = M.brainGoing and M.brainGoing(ped) or false
-    local key = ('%s:%s:%s:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going))
+    local aware = rel ~= R.HATE or M.aware(ped)
+    local key = ('%s:%s:%s:%s:%d:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going), M.gunOf(ped, d), tostring(aware))
     if applied[ped] == key then return end
     applied[ped] = key
     SetPedRelationshipGroupHash(ped, group)
@@ -349,6 +367,9 @@ local function behave(ped, info, collector)
         SetBlockingOfNonTemporaryEvents(ped, true)
         TaskCower(ped, -1)
         SetPedKeepTask(ped, true)
+    elseif rel == R.HATE and not aware then
+        -- (it keeps its post until it notices someone, as theirs: GTA's own senses, client/setup.lua)
+        if not going then SetBlockingOfNonTemporaryEvents(ped, false) end
     elseif rel == R.HATE then
         fight(ped, d, going)
     elseif rel == R.LIKE then
@@ -579,6 +600,12 @@ CreateThread(function()
     end
 end)
 
+--- One that notices for itself (client/spook.lua).
+local function watches(i)
+    local a = M.mission and M.mission.peds[i + 1].aggro
+    return a ~= nil and M.aggroOn(a, M.state.team)
+end
+
 local shotAt = 0
 local provokeSent = {}
 CreateThread(function()
@@ -607,7 +634,7 @@ CreateThread(function()
                     local info = ped and Entity(ped).state.pdMission
                     -- (each ped the alarm hasn't reached yet: it goes up around that one, once a second at most)
                     if info and info.relation and info.relation[s.team + 1] == R.DISLIKE and not IsPedDeadOrDying(ped, true)
-                        and not Entity(ped).state.pdAggro and GetGameTimer() - (provokeSent[idx] or 0) > 1000
+                        and not Entity(ped).state.pdAggro and not watches(tonumber(idx)) and GetGameTimer() - (provokeSent[idx] or 0) > 1000
                         and provoked(ped, myPed, shooting, M.mission and M.mission.peds[tonumber(idx) + 1]) then
                         provokeSent[idx] = GetGameTimer()
                         TriggerServerEvent('pd_mission:server:aggro', tonumber(idx))
@@ -635,12 +662,13 @@ CreateThread(function()
                         if GetEntityHealth(ped) <= 0 and not Entity(ped).state.pdDead then
                             Entity(ped).state:set('pdDead', true, true)
                         end
+                        seat(ped, i)
                         setupPed(ped, M.mission and M.mission.peds[i + 1])
+                        M.tendPed(ped, M.mission and M.mission.peds[i + 1])
                         behave(ped, info, collector)
                         follow(ped, leader)
                         keepUp(ped, leader)
                         ward(ped, leader, M.mission and M.mission.peds[i + 1])
-                        seat(ped, i)
                     else
                         applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped] = nil, nil, nil, nil, nil
                     end
@@ -670,6 +698,8 @@ CreateThread(function()
             end
             applied, seated, settling, under, stillSince, putFrozen, warded = {}, {}, {}, {}, {}, {}, {}
             mine, guarded, softUntil, softened = {}, {}, {}, {}
+            seatSince = {}
+            M.clearSetup()
             Wait(1000)
         end
     end

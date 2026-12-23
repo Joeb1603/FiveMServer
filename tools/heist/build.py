@@ -13,6 +13,7 @@ A field the sparse files leave out is its declared starting value (fmmc's schema
 """
 import gzip
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -116,6 +117,8 @@ class Builder:
         g = View(self.schema, "FMMC_GLOBAL_STRUCT", doc["fmmc"].get("g_FMMC_STRUCT"))
         e = View(self.schema, "FMMC_GLOBAL_STRUCT_ENTITIES", doc["fmmc"].get("g_FMMC_STRUCT_ENTITIES"))
         extra = self.extras(g)
+        self.voices = self.speakers(g)
+        self.ped_names = e["tlCustomPedName"]
         teams = [self.team(g, t, g["iMaxNumberOfTeams"] or 1) for t in range(g["iMaxNumberOfTeams"] or 1)]
         out = {"version": VERSION, "root": doc["root"], "name": doc["name"], "type": doc["type"],
                "players": {"min": g["iMinNumParticipants"], "max": g["iNumParticipants"],
@@ -438,7 +441,131 @@ class Builder:
         if any(proofs.values()):
             out["proofs"] = {k: True for k, v in proofs.items() if v}
         out["blip"] = self.ped_blip(p, teams)
+        setup = self.ped_setup(p)
+        if setup:
+            out["setup"] = setup
+        aggro = self.ped_aggro(p, teams)
+        if aggro:
+            out["aggro"] = aggro
         return out
+
+    def ped_aggro(self, p, teams):
+        """What a ped that watches for the crew does once it notices them (iAgroFailPriority and the Aggro bits; server and
+        client spook.lua): on[team] = [rule, when (0 on it, 1 from it on, 2 up to it), whether its midpoint turns it], or None."""
+        bit = lambda field, name: self.bit(p, field, name)
+        if all(p["iAgroFailPriority"][t] < 0 for t in range(teams)):
+            return None
+        on = []
+        for t in range(teams):
+            rule = p["iAgroFailPriority"][t]
+            when = 1 if bit("iPedBitsetTwo", f"ciPED_BSTwo_AggroAfterAndInclRuleT{t}") else 2 if bit("iPedBitsetTwo", f"ciPED_BSTwo_AggroBeforeAndInclRuleT{t}") else 0
+            on.append([rule, when, bit("iPedBitsetEight", f"ciPED_BSEight_Aggro_SwitchesOnMidpoint_T{t}")] if rule > -1 else False)
+        out = {"on": on, "fails": not bit("iPedBitsetTwo", "ciPED_BSTwo_AggroDoesntFail"), "blast": p["fExplosionPerceptionRadius"]}
+        for key, field, name in (("delay", "iPedBitsetThree", "ciPED_BSThree_AggroFailHasDelay"), ("all", "iPedBitsetFive", "ciPED_BSFive_AggroAlertsAllOtherAggroPeds"),
+                                 ("deaf", "iPedBitsetFive", "ciPED_BSFive_BlockAggroAlertBroadcast"), ("hurt", "iPedBitsetFive", "ciPED_BSFive_AggroWhenHurtOrKilled"),
+                                 ("wanted", "iPedBitsetFive", "ciPED_BSFive_AggroOnWanted"), ("weapon", "iPedBitsetTwo", "ciPED_BSTwo_AggroIncludeWeaponEquipped"),
+                                 ("noBlock", "iPedBitsetTwo", "ciPED_BSTwo_AggroIgnoreBlockingVehicleMovemt"), ("sound", "iPedBitsetTwo", "ciPED_BSTwo_AggroWithSound"),
+                                 ("npc", "iPedBitsetTwo", "ciPED_BSTwo_AggroIncludesNPCs"), ("tasks", "iPedBitsetTwo", "ciPED_BSTwo_TriggerTasksOnAggro"),
+                                 ("body", "iPedBitsetThree", "ciPED_BSThree_AggroOnSeeingDeadBody")):
+            if bit(field, name):
+                out[key] = True
+        for key, field, name in (("noTouch", "iPedBitsetTwo", "ciPED_BSTwo_AggroIgnoreTouchingT"), ("noRunover", "iPedBitsetThree", "ciPED_BSThree_AggroIgnorePotentialRunoverT")):
+            v = [bit(field, f"{name}{t}") for t in range(teams)]
+            if any(v):
+                out[key] = v
+        if p["iCustomPedName"] > -1 and self.ped_names[p["iCustomPedName"]]:
+            out["name"] = self.ped_names[p["iCustomPedName"]]
+        return out
+
+    # setup key -> the bit of theirs behind it (their SET_UP_FMMC_PED_RC and TASK_PED_GENERAL_COMBAT)
+    SETUP_BITS = {
+        "farSight": ("iPedBitset", "ciPED_BS_ExtendedLOS"), "farSightInCombat": ("iPedBitsetFive", "ciPED_BSFive_ExtendLOSOnCombat"),
+        "free": ("iPedBitset", "ciPED_BS_FreeMovementInCombat"), "vehicleGun": ("iPedBitset", "ciPED_BS_RocketPedsAndVehicles"),
+        "deadSeen": ("iPedBitsetThree", "ciPED_BSThree_AggroOnSeeingDeadBody"), "lowRate": ("iPedBitsetThree", "ciPED_BSThree_LoweredShootRate"),
+        "vehicleRockets": ("iPedBitsetThree", "ciPED_BSThree_UseRocketsInJets"), "noDive": ("iPedBitsetThree", "ciPED_BSThree_DisableEvasiveDive"),
+        "noSilenced": ("iPedBitsetFour", "ciPED_BSFour_PreventReactingToSilencedCloneBullets"), "noScreams": ("iPedBitsetFour", "ciPED_BSFour_DisableScreams"),
+        "noRagdoll": ("iPedBitsetFour", "ciPED_BSFour_DisableRagdolling"), "gunSafe": ("iPedBitsetFour", "ciPED_BSFour_Stop_Weapon_Firing_When_Dropped"),
+        "noBlindFire": ("iPedBitsetFive", "ciPED_BSFive_DontBlindFireFromCover"), "strictAim": ("iPedBitsetFive", "ciPED_BSFive_UseStrictLOSAimChecks"),
+        "noDriveBy": ("iPedBitsetFive", "ciPED_BSFive_DontDoDriveBys"), "informFar": ("iPedBitsetFive", "ciPED_BSFive_UseInformRangeWhenReceivingEvents"),
+        "noHorn": ("iPedBitsetFive", "ciPED_BSFive_DontPlayHeadOnHornAnimWhenDiesInVeh"), "keepVehicle": ("iPedBitsetFive", "ciPED_BSFive_CanUseVehiclesForTasks"),
+        "onFoot": ("iPedBitsetFive", "ciPED_BSFive_DontFleeInvehicle"), "ignoreExplosions": ("iPedBitsetFive", "ciPED_BSFive_IgnoreExplosions"),
+        "runFromFire": ("iPedBitsetFive", "ciPED_BSFive_RunFromFiresAndExplosions"), "ignoreAmbient": ("iPedBitsetFive", "ciPED_BSFive_BlockAggroDueToAmbientPeds"),
+        "oneHit": ("iPedBitsetFive", "ciPED_BSFive_OneHitKill"), "noDragOut": ("iPedBitsetFive", "ciPED_BSFive_DontAllowToBeDraggedOutOfVehicle"),
+        "areaMoves": ("iPedBitsetSix", "ciPED_BSSix_DefensiveAreaMovesWithGotos"), "torch": ("iPedBitsetSix", "ciPED_BSSix_FlashlightsNGOnly"),
+    }
+
+    def ped_setup(self, p) -> dict:
+        """How a ped fights and what it notices (their SET_UP_FMMC_PED_RC, APPLY_PED_COMBAT_STYLE,
+        SET_UP_FMMC_PED_DEFENSIVE_AREA): only what isn't their default. Beside SETUP_BITS: style (1 defensive, 2 berserk;
+        aggressive without), area (the radius round its place it fights from), holstered, inform (metres it warns its
+        friends within), sight (range, whole angle, peripheral angle), shootRange, airFirst, voice, money, gunOnRule
+        (team, rule, weapon, from the midpoint, holstered, ready stance), dead (anim dict, name, how far down) and look (its
+        clothes: components, then props; a drawable of -1 takes the prop off)."""
+        c = self.script.enums
+        bit = lambda field, name: bool(p[field] >> c[name] & 1)
+        out = {k: True for k, (field, name) in self.SETUP_BITS.items() if bit(field, name)}
+        if p["iCombatStyle"] != c["ciPED_AGRESSIVE"]:
+            out["style"] = p["iCombatStyle"]
+        if p["fRange"] != c["cfMAX_PATROL_RANGE"] and p["gun"] not in [c["WEAPONTYPE_" + n] for n in ("KNIFE", "BAT", "UNARMED", "DLC_BOTTLE")]:
+            out["area"] = max(p["fRange"], 0.75)
+        if p["iWepHolstered"] == c["ciPED_WEAPON_HOLSTERED_ON"]:
+            out["holstered"] = True
+        inform = 5 if bit("iPedBitsetThree", "ciPED_BSThree_AggroFailHasDelay") else p["iInformRange"]
+        if inform:
+            out["inform"] = inform
+        sight = p["iPedPerceptionSettings"]
+        if sight != c["ciPED_PERCEPTION_DEFAULT"]:
+            out["sight"] = [self.script.call("GET_FMMC_PED_PERCEPTION_RANGE", -1, sight, p["fPedPerceptionCentreRange"]),
+                            self.script.call("GET_FMMC_PED_PERCEPTION_FOV", sight, p["fPedPerceptionCentreAngle"]),
+                            self.script.call("GET_FMMC_PED_PERIPHERAL_EXTREME", sight)]
+        if p["iMaxShootingRange"]:
+            out["shootRange"] = p["iMaxShootingRange"]
+        if bit("iPedBitsetSix", "ciPED_BSSix_PreferAirCombat") or bit("iPedBitsetSix", "ciPED_BSSix_PreferNonAircraftTargets"):
+            out["airFirst"] = True
+        if p["iAmbientVoice"] > -1 and self.voices[p["iAmbientVoice"]]:
+            out["voice"] = self.voices[p["iAmbientVoice"]]
+        if p["iPedCashAmount"] != -1:
+            out["money"] = p["iPedCashAmount"]
+        if p["iGunOnRuleTeam"] != -1 and p["iGunOnRuleRule"] != -1 and p["wtGunOnRule"] not in (0, c["WEAPONTYPE_UNARMED"]):
+            out["gunOnRule"] = {"team": p["iGunOnRuleTeam"], "rule": p["iGunOnRuleRule"], "weapon": p["wtGunOnRule"],
+                                "mid": bit("iPedBitsetThree", "ciPED_BSThree_GunOnRule_OnMidpoint"),
+                                "holstered": bit("iPedBitsetThree", "ciPED_BSThree_GunOnRule_Holstered"),
+                                "ready": bit("iPedBitsetFour", "ciPED_BSFour_UseActionModeWhenArmedByGOR")}
+        if bit("iPedBitsetFive", "ciPED_BSFive_StartDead"):
+            down = {c["ci_DEAD_PED_ANIM_FBI_CPR_IDLE"]: 1.025, c["ci_DEAD_PED_ANIM_IAA_MORGUE_SEARCH"]: 2.06}
+            out["dead"] = [self.script.call("GET_DEAD_PED_ANIM_DICT_NAME", p["iDeadAnim"]), self.script.call("GET_DEAD_PED_ANIM_NAME", p["iDeadAnim"]),
+                           down.get(p["iDeadAnim"], 0.0)]
+        look = self.ped_look(p["mn"], p["iModelVariation"])
+        if look:
+            out["look"] = look
+        return out
+
+    def ped_look(self, model, variation):
+        """The clothes their FMMC_SET_PED_VARIATION gives a model: what it calls, recorded. Where they pick one at random,
+        so do we, but once and for all (seeded)."""
+        if not hasattr(self, "looks"):
+            self.looks = {}
+            calls = self.look_calls = []
+            keep = lambda name: lambda script, v, c: calls.append((name, [int(x) for x in v[1:4]])) or 0
+            self.script.natives.update({n: keep(n) for n in ("SET_PED_COMPONENT_VARIATION", "SET_PED_PROP_INDEX", "CLEAR_PED_PROP", "GIVE_PED_HELMET")})
+            self.script.natives["GET_RANDOM_INT_IN_RANGE"] = lambda script, v, c: self.dice.randrange(int(v[0]), max(int(v[1]), int(v[0]) + 1))
+            self.script.natives["DEBUG_PRINTCALLSTACK"] = lambda *a: 0
+        if (model, variation) not in self.looks:
+            self.look_calls.clear()
+            self.dice = random.Random(model * 31 + variation)
+            self.script.call("FMMC_SET_PED_VARIATION", 1, model, variation)
+            parts, props = [], []
+            for name, v in self.look_calls:
+                if name == "SET_PED_COMPONENT_VARIATION":
+                    parts.append((v + [0, 0])[:3])
+                elif name == "SET_PED_PROP_INDEX":
+                    props.append((v + [0, 0])[:3])
+                elif name == "CLEAR_PED_PROP":
+                    props.append([v[0], -1, 0])
+                else:
+                    raise SystemExit(f"{name} in the look of model {model}: not carried over")
+            self.looks[model, variation] = [parts, props] if parts or props else None
+        return self.looks[model, variation]
 
     def brain(self, p) -> dict:
         """What their ped brain (FM_Mission_Controller_Peds_Brain.sch) needs to know of a ped: when its tasks

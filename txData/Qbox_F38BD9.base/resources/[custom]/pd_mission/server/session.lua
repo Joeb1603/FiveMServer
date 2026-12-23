@@ -304,7 +304,8 @@ function Session:spawn(kind, i)
     Entity(e).state:set('pdMission', { sid = self.id, kind = kind, i = i, relation = d.relation }, true)
     self.ents[kind][i] = e
     -- (made after an alarm went up within earshot of where it stands: aggroed from the start)
-    if kind == 'peds' then
+    if kind == 'peds' then Spook.made(self, i) end
+    if kind == 'peds' and not self:watching(i) then
         local here = GetEntityCoords(e)
         for _, at in ipairs(self.alarms or {}) do
             if #(here - at) <= 100.0 then Entity(e).state:set('pdAggro', true, true) break end
@@ -503,8 +504,8 @@ function Session:raiseAlarm(pos, why)
     local fresh = {}
     while #todo > 0 do
         local at = table.remove(todo)
-        for _, e in pairs(self.ents.peds) do
-            if DoesEntityExist(e) and GetEntityHealth(e) > 0 and not Entity(e).state.pdAggro then
+        for i, e in pairs(self.ents.peds) do
+            if DoesEntityExist(e) and GetEntityHealth(e) > 0 and not Entity(e).state.pdAggro and not self:watching(i) then
                 local p = GetEntityCoords(e)
                 if #(p - at) <= AGGRO_HEAR then
                     Entity(e).state:set('pdAggro', true, true)
@@ -523,6 +524,24 @@ function Session:raiseAlarm(pos, why)
         self:broadcast()
     end
     return n
+end
+
+--- Does this ped notice for itself (server/spook.lua), so that no alarm reaches it?
+function Session:watching(i)
+    local a = self.mission.peds[i + 1].aggro
+    if not a then return false end
+    for t = 0, self.mission.teamCount - 1 do
+        local r = self.rule[t]
+        if r and r < Mission.MAX_RULES and Mission.aggroOn(a, t, r, self.midpoint[t] ~= nil and self.midpoint[t][r] == true) then return true end
+    end
+    return false
+end
+
+--- A ped that watches noticed a team on its rule (their iObjectivePedAggroedBitset).
+function Session:aggroedOn(t)
+    self.aggroRules = self.aggroRules or {}
+    self.aggroRules[t] = self.aggroRules[t] or {}
+    if self.rule[t] then self.aggroRules[t][self.rule[t]] = true end
 end
 
 --- Has the alarm reached this ped?
@@ -643,6 +662,7 @@ function Session:retry(src, again)
     self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
     self.deaths = { all = 0, team = {} }
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
+    self.spook, self.aggroRules, self.failedBy = nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil

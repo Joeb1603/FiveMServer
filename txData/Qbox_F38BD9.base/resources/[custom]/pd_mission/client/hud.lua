@@ -201,6 +201,16 @@ CreateThread(function()
                         if s.failedBy.id == M.serverId() then why = 'GNWTDLYOU'
                         else why = GetLabelText(why):gsub('~a~', function() return s.failedBy.name end) end
                     end
+                    -- (who alerted a guard, and whom: their WAGGRO* labels)
+                    if why == 'WAGGROPED' or why == 'WAGGROCUST' or why == 'WBODYCUST' then
+                        local by = s.failedBy or {}
+                        local you = by.id == M.serverId()
+                        local names = { by.ped }
+                        if why == 'WAGGROPED' and by.id then why, names = you and 'WAGGROYOU' or 'WAGGROPART', { by.name }
+                        elseif why == 'WAGGROCUST' and by.id then why, names = you and 'WAGYUCUST' or 'WAGRPRTC', you and { by.ped } or { by.name, by.ped } end
+                        local n = 0
+                        why = GetLabelText(why):gsub('~a~', function() n = n + 1 return names[n] or '' end)
+                    end
                     if why ~= '' and DoesTextLabelExist(why) then why = GetLabelText(why) end
                     bigMessage('~r~MISSION FAILED', why)
                 end
