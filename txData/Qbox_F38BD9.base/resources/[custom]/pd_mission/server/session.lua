@@ -514,7 +514,8 @@ function Session:snapshot(src)
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, failedBy = self.failedBy, chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), bots = Bots.snapshot(self), watch = info and info.watch or nil }
+             attempt = self.attempt or 1, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
+             noticed = Session.noticedOn(self, info and info.team or 0), chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
 --- The alarm, ped by ped as theirs (PROCESS_FMMC_PED_AGGROED: iPedAggroedBitset, each ped from what it perceives,
@@ -567,7 +568,15 @@ end
 function Session:aggroedOn(t)
     self.aggroRules = self.aggroRules or {}
     self.aggroRules[t] = self.aggroRules[t] or {}
-    if self.rule[t] then self.aggroRules[t][self.rule[t]] = true end
+    if self.rule[t] and not self.aggroRules[t][self.rule[t]] then
+        self.aggroRules[t][self.rule[t]] = true
+        self:broadcast()                       -- (some rules give their stars only then: client/police.lua)
+    end
+end
+
+--- Has an enemy noticed the team on the rule it is on?
+function Session.noticedOn(s, t)
+    return s.aggroRules ~= nil and s.aggroRules[t] ~= nil and s.aggroRules[t][s.rule[t]] == true
 end
 
 --- Has the alarm reached this ped?
@@ -691,7 +700,7 @@ function Session:retry(src, again)
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.spook, self.aggroRules, self.failedBy = nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
-    self.deliver = nil
+    self.deliver, self.world = nil, nil
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil
     local cp = self.checkpoint or 0
@@ -702,7 +711,7 @@ function Session:retry(src, again)
         if restart and restart.rule and restart.rule > 0 then from[t] = restart.rule end
     end
     for src2, info in pairs(self.members) do
-        info.dead, info.deaths, info.work = nil, nil, nil
+        info.dead, info.deaths, info.work, info.downAt = nil, nil, nil, nil
         local tm = self.mission.teams[info.team + 1]
         places[src2] = cp > 0 and tm.restart and tm.restart[cp]
     end
@@ -750,6 +759,7 @@ function Session:holding()
     if next(self.arriving) ~= nil and GetGameTimer() < self.arriveBy then return true end
     self.arriving = nil
     for t in pairs(self.ruleAt or {}) do self.ruleAt[t] = GetGameTimer() end
+    self:broadcast()
     return false
 end
 

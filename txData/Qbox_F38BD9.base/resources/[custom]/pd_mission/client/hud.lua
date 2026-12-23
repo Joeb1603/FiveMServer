@@ -219,9 +219,21 @@ CreateThread(function()
             -- Lives left, as Online's bar (their label MBOX_LIVES0), while the run is on and lives are counted.
             if s.phase == 'running' and not M.hideBars then               -- (a minigame's own screen hides them)
                 local bars = {}
+                -- the time left, lowest (their DRAW_GENERIC_TIMER at HUDORDER_BOTTOM, label MC_TIMEOL): the rule's own and
+                -- the one over several rules, red for the last half minute; not on a rule that hides them
+                local team = M.mission and M.mission.teams[s.team + 1]
+                if team and not (s.rule < team.rules and team.noHud[s.rule + 1]) then
+                    for _, which in ipairs({ 'limit', 'clock' }) do
+                        local ms = M.timeLeft(which)
+                        if ms then
+                            bars[#bars + 1] = { label = GetLabelText('MC_TIMEOL'), value = ('%02d:%02d'):format(ms // 60000, ms // 1000 % 60),
+                                                red = ms < 30000 }
+                        end
+                    end
+                end
                 -- theirs titles it with the team's name (label MBOX_LIVES0 is just "~a~"); Online's heists read TEAM LIVES
                 if s.lives and s.lives >= 0 then
-                    bars[1] = { label = M.mission and M.mission.livesMode == 'player' and GetLabelText('MBOX_YOUR') or 'TEAM LIVES',
+                    bars[#bars + 1] = { label = M.mission and M.mission.livesMode == 'player' and GetLabelText('MBOX_YOUR') or 'TEAM LIVES',
                                 value = tostring(s.lives) }
                 end
                 bars[#bars + 1] = M.boundsBar()

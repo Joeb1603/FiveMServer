@@ -1626,7 +1626,7 @@ local function decide(s, b, claims)
             -- (only players are wanted: with none of them aboard there is nobody to get away; it waits for them)
             local wantedAboard, wantedOut = false, false
             for _, h in ipairs(humans(s)) do
-                if (Player(h.src).state.pdWanted or 0) > 0 then
+                if Mission.wantedLevel(Player(h.src).state) > 0 then
                     if h.veh == veh then wantedAboard = true
                     elseif h.veh == 0 and #(GetEntityCoords(h.ped) - GetEntityCoords(ped)) < 200.0 then wantedOut = true end
                 end

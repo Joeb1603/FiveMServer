@@ -148,6 +148,7 @@ local function playShots(shots, on)
             NewLoadSceneStop()
         end
         SetCamActive(a, true)
+        M.inShots = true
         RenderScriptCams(true, false, 0, true, false)
         if n == 1 then DoScreenFadeIn(FADE_MS) end
         local ms = math.max(shot.ms or 0, 500)
@@ -157,6 +158,7 @@ local function playShots(shots, on)
         if last and on() then M.black() end
     end
     RenderScriptCams(false, false, 0, true, false)
+    M.inShots = nil
     for _, cam in ipairs(cams) do DestroyCam(cam, false) end
     ClearFocus()
     FreezeEntityPosition(ped, false)

@@ -90,6 +90,8 @@ class Builder:
         e = self.script.enums
         self.max_rules = e["FMMC_MAX_RULES"]
         self.ignore = e["FMMC_PRIORITY_IGNORE"]
+        rs = json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8"))
+        self.finales = {f["root"] for f in rs["payouts"]["finale"]}
         self.creator = {}                       # ciSELECTION_* value -> their controller's rule type
         for (name,) in self.constants("ciSELECTION_"):
             value = e.get(name)
@@ -148,6 +150,16 @@ class Builder:
                # each speaker number of the conversations.
                "speakers": self.speakers(g), "dialogue": self.dialogue(g, len(teams)),
                "endMocap": self.end_mocap(g),
+               "finale": doc["root"] in self.finales,
+               # The police of the whole mission: the most stars it can give (iPolice), the prison's alarm with the first
+               # of them (ciTRIGGER_ALARMS_ON_WANTED), and whether a death takes them away for good
+               # (ciWANTED_CLEARED_ON_DEATH: otherwise they are given back at the respawn).
+               "police": {"max": g["iPolice"] - 1 if 2 <= g["iPolice"] <= 6 else 5,
+                          "alarm": self.bit(g, "iOptionsMenuBitSet", "ciTRIGGER_ALARMS_ON_WANTED")
+                          and not self.bit(g, "iOptionsMenuBitSetSeven", "ciTURN_OFF_PRISON_YARD_AMB"),
+                          "clearOnDeath": self.bit(g, "iOptionsMenuBitSet", "ciWANTED_CLEARED_ON_DEATH")},
+               # how much traffic and how many people are about, 0 to 1 (a rule can change it: the teams' `density`)
+               "density": {"cars": self.DENSITY[g["iTraffic"]], "peds": self.DENSITY[g["iPedDensity"]]},
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -1024,6 +1036,19 @@ class Builder:
                             for c in range(2)],
                 # their GET_FMMC_OBJECTIVE_TIME_FROM_SELECTION: the menu choice as milliseconds (0: no limit)
                 "timeLimitMs": [self.time_ms(ec["iObjectiveTimeLimitRule"][r]) for r in range(n)],
+                # Their clock over several rules (iTimerStart, iTimerStop): the ms it starts with on this rule, -1 where it
+                # stops, 0 where it goes on as it was. Out of time fails the run.
+                "clock": [-1 if self.on_mask(g["iTimerStop"][t], r) else
+                          self.time_ms(ec["iTimeLimit"][r]) if self.on_mask(g["iTimerStart"][t], r) else 0 for r in range(n)],
+                "noHud": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_HIDE_HUD", r) for r in range(n)],
+                # the last ten seconds of the rule's own limit are counted down aloud
+                "tenSeconds": [self.rule_bit(ec, "iRuleBitsetTwo", "ciBS_RULE2_COUNTDOWN_TIMER_SOUND_TENSECOND", r) for r in range(n)],
+                # the traffic and the people from this rule on, 0 to 1 (-1: as they were)
+                "density": [[self.DENSITY[ec[f][r]] if ec[f][r] >= 0 else -1 for f in ("iRuleTraffic", "iRulePedDensity")]
+                            for r in range(n)],
+                # ms into the rule at which the lights go out (iArtificalLightTimer; 0: they don't), and night vision on
+                "lightsOut": [max(ec["iArtificalLightTimer"][r], 0) for r in range(n)],
+                "nightVision": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_NIGHT_VISION_ON", r) for r in range(n)],
                 "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],
                 "text": per_rule("tl63Objective"), "text1": per_rule("tl63Objective1"), "text2": per_rule("tl63Objective2"),
                 "dropOff": per_rule("vDropOff"), "dropOff2": per_rule("vDropOff2"), "dropOffRadius": per_rule("fDropOffRadius"),
@@ -1173,6 +1198,13 @@ class Builder:
                            not self.rule_bit(ec, "iRuleBitsetThree", "ciBS_RULE3_HIDE_BLIP_ON_BOUNDS_2_FAIL", r)]
         return out
 
+    # Their MC_SET_PED_AND_TRAFFIC_DENSITIES: the menu's choice as a multiplier.
+    DENSITY = {0: 0.0, 1: 0.2, 2: 0.5, 3: 1.0, 4: 0.85, 5: 0.1}
+
+    @staticmethod
+    def on_mask(mask, r) -> bool:
+        return bool((mask & 0xFFFFFFFF) >> r & 1)
+
     @staticmethod
     def on_rule(ec, field, r) -> bool:
         return bool((ec[field] & 0xFFFFFFFF) >> r & 1)
@@ -1181,7 +1213,9 @@ class Builder:
         """A rule's police settings (their PROCESS_WANTED_CHANGE_FOR_OBJECTIVE and CURRENT_OBJECTIVE_LOSE_COPS):
         set / add: the wanted level given once the rule's delay is up (their iWantedChange menu value through
         GET_WANTED_CHANGE_FROM_MENU_SELECTION: SET_0..5, UP_1..5, DOWN_1..4; set is -1 for none), force (stars,
-        whatever the level was), suppress (no police at all on this rule), lose (the rule waits while the team is
+        whatever the level was), atMid / aggro (only once the rule is at its midpoint / once an enemy has noticed the
+        team on it), fake (stars that bring no police: how many, and its own mid and aggro), noHelis (no police
+        helicopters), suppress (no police at all on this rule), lose (the rule waits while the team is
         wanted), endOnLost (the rule ends once they aren't), coop (every team's wanted level counts), cantLose."""
         e = self.script.enums
         change = ec["iWantedChange"][r]
@@ -1196,6 +1230,11 @@ class Builder:
         out["suppress"] = bool((ec["iSurpressWantedBitset"] & 0xFFFFFFFF) >> r & 1)
         out["lose"] = bool((ec["iLoseWantedBitset"] & 0xFFFFFFFF) >> r & 1)
         out["atMid"] = bool((ec["iWantedAtMidBitset"] & 0xFFFFFFFF) >> r & 1)      # (lose: only from the rule's midpoint)
+        out["aggro"] = self.on_rule(ec, "iWantedOnAggroBitset", r)
+        if ec["iFakeWantedLevel"][r] > 0:
+            out["fake"] = {"level": ec["iFakeWantedLevel"][r], "mid": self.on_rule(ec, "iFakeWantedAtMidBitset", r),
+                           "aggro": self.on_rule(ec, "iFakeWantedOnAggroBitset", r)}
+        out["noHelis"] = self.rule_bit(ec, "iRuleBitsetTwo", "ciBS_RULE2_DISABLE_HELI_RESPONSE", r)
         out["team"] = bool(bits >> e["ciBS_RULE_WANTED_TEAM_OBJ"] & 1)             # a teammate's level holds the text up too
         out["endOnLost"] = bool(bits >> e["ciBS_RULE_WANTED_END_OBJ"] & 1)
         out["coop"] = bool(bits >> e["ciBS_RULE_WANTED_COOP_TEAMS_OBJ"] & 1)

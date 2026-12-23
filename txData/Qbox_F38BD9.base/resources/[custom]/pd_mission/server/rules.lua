@@ -1156,17 +1156,25 @@ end
 --- (the team, or every team with the coop bit) has a wanted level, which holds the rule's objectives up and
 --- shows "Lose the Cops"; 'lost' when the rule is one that ends once nobody is (ciBS_RULE_WANTED_END_OBJ) and
 --- they were wanted on it, or the grace time passed with nobody wanted. Each client shares its level as the
---- player state bag pdWanted (pd_core).
+--- player state bag pdWanted (pd_core); stars that bring no police don't count (Mission.wantedLevel).
+local BACK_MS = 3000                -- a player who died gets the stars back this long after the respawn at the latest
 function Rules.loseCops(s, team, r)
     local w = s.mission.teams[team + 1].wanted
     w = w and w[r + 1]
     if not w or not w.lose then return false end
     if w.atMid and not (s.midpoint[team] and s.midpoint[team][r]) then return false end
-    local wanted = false
+    local wanted, down = false, false
     for src, info in pairs(s.members) do
-        if not info.watch and (w.coop or info.team == team) and (Player(src).state.pdWanted or 0) > 0 then wanted = true end
+        if not info.watch and (w.coop or info.team == team) then
+            if Mission.wantedLevel(Player(src).state) > 0 then wanted = true end
+            local ped = GetPlayerPed(src)
+            if ped ~= 0 and GetEntityHealth(ped) <= 0 then info.downAt = GetGameTimer() end
+            if info.downAt and GetGameTimer() - info.downAt < BACK_MS then down = true end
+        end
     end
     s.wantedSeen[team] = s.wantedSeen[team] or {}
+    -- (nothing is lost by dying: theirs waits for the dead, whose stars come back with them)
+    if down and s.wantedSeen[team][r] and not s.mission.police.clearOnDeath then return 'wanted' end
     if wanted then
         s.wantedSeen[team][r] = true
         return 'wanted'
@@ -1428,7 +1436,7 @@ local function wantedCheck(s, t, r)
     if not s.mission.teams[t + 1].failWanted[r + 1] then return end
     for src, info in pairs(s.members) do
         if info.team == t and not info.watch then
-            if (Player(src).state.pdWanted or 0) > 0 then
+            if Mission.wantedLevel(Player(src).state) > 0 then
                 -- (its clock is the try's own: one left from the try before failed the retry at once)
                 if info.wantedTry ~= s.attempt then info.wantedAt, info.wantedTry = nil, s.attempt end
                 info.wantedAt = info.wantedAt or GetGameTimer()
@@ -1452,6 +1460,8 @@ function Rules.tick(s)
     if s.phase ~= 'running' or s:holding() then return end
     local failed, why = failChecks(s)
     if failed then return Rules.fail(s, failed, why) end
+    local late = World.tick(s)
+    if late then return Rules.fail(s, late, 'LTIMEEXP') end
     local anyTeam, allDone = false, true
     for t = 0, s.mission.teamCount - 1 do
         if s:teamPlayed(t) then

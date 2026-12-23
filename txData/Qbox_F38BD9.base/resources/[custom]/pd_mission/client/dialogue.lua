@@ -260,9 +260,9 @@ end
 local function watchWanted(s)
     local now = {}
     for src, team in pairs(s.crew or {}) do
-        if (Player(tonumber(src)).state.pdWanted or 0) > 0 then now[team] = true end
+        if Mission.wantedLevel(Player(tonumber(src)).state) > 0 then now[team] = true end
     end
-    if not s.watch and GetPlayerWantedLevel(PlayerId()) > 0 then now[s.team] = true end
+    if not s.watch and M.realWanted() > 0 then now[s.team] = true end
     for t = 0, M.mission.teamCount - 1 do
         local rule = s.rules and s.rules[tostring(t)]
         if rule ~= ruleOf[t] then

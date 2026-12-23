@@ -34,6 +34,13 @@ function Mission.aggroOn(a, team, rule, midpoint)
     return when == 1 and rule > at or when == 2 and rule < at
 end
 
+--- A player's real wanted level, from their state bags: 0 while the stars are a rule's `fake` ones, which bring no
+--- police and needn't be lost (client/police.lua shares those as pdFakeWanted).
+function Mission.wantedLevel(bag)
+    local level = bag.pdWanted or 0
+    return level ~= (bag.pdFakeWanted or 0) and level or 0
+end
+
 Mission.logicName = {}
 for name, value in pairs(Mission.LOGIC) do Mission.logicName[value] = name end
 

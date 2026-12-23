@@ -17,6 +17,7 @@ server_scripts {
     'server/bounds.lua',
     'server/chase.lua',
     'server/deliver.lua',
+    'server/world.lua',
     'server/spook.lua',
     'server/waves.lua',
     'server/bots.lua',
@@ -56,6 +57,7 @@ client_scripts {
     'client/watch.lua',
     'client/wall.lua',
     'client/kit.lua',
+    'client/world.lua',
 }
 
 files {
