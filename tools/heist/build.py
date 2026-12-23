@@ -715,6 +715,49 @@ class Builder:
         out["mode"] = mode
         return out
 
+    # Their GIVE_PLAYER_STARTING_MISSION_WEAPONS (net_rank_rewards.sch): what each choice of the creator's menu gives.
+    KIT = {
+        "PISTOL": ("WEAPON_PISTOL",), "COMBAT_PISTOL": ("WEAPON_COMBATPISTOL",), "AP_PISTOL": ("WEAPON_APPISTOL",),
+        "MICRO_SMG": ("WEAPON_MICROSMG",), "SMG": ("WEAPON_SMG",), "HEAVY_SNIPER": ("WEAPON_HEAVYSNIPER",),
+        "PUMP_SHOT_GUN": ("WEAPON_PUMPSHOTGUN",), "GRENADE": ("WEAPON_GRENADE",), "STICKY_BOMB": ("WEAPON_STICKYBOMB",),
+        "PETROL_CAN": ("WEAPON_PETROLCAN",), "KNIFE": ("WEAPON_KNIFE",), "BASEBALL_BAT": ("WEAPON_BAT",),
+        "SPECIAL_CARBINE": ("WEAPON_SPECIALCARBINE",), "PISTOL_SILENCER": ("WEAPON_PISTOL", "COMPONENT_AT_PI_SUPP_02"),
+        "PUMP_SHOTGUN_SILENCER": ("WEAPON_PUMPSHOTGUN", "COMPONENT_AT_SR_SUPP"),
+        "SPECIAL_CARBINE_SILENCER": ("WEAPON_SPECIALCARBINE", "COMPONENT_AT_AR_SUPP_02"), "PARACHUTE_BLACK": ("GADGET_PARACHUTE",),
+        "SNIPER_RIFLE_SILENCER": ("WEAPON_SNIPERRIFLE", "COMPONENT_AT_AR_SUPP_02"), "FLARE_GUN": ("WEAPON_FLAREGUN",),
+        "ASSUALT_SHOT_GUN_SUPPRESSOR": ("WEAPON_ASSAULTSHOTGUN", "COMPONENT_AT_AR_SUPP"), "NIGHTSTICK": ("WEAPON_NIGHTSTICK",),
+        "PISTOL_SUPPRESSOR_FLASHLIGHT": ("WEAPON_PISTOL", "COMPONENT_AT_PI_SUPP_02", "COMPONENT_AT_PI_FLSH"),
+        "AP_PISTOL_EXTENDED": ("WEAPON_APPISTOL", "COMPONENT_APPISTOL_CLIP_02"),
+    }
+
+    def kit(self, one, two, ammo) -> list:
+        """The guns a team is given: [{ weapon, parts, ammo }], or "armour". ammo: their number of it (-3 no end, 31-60
+        that many rounds less 30, up to 100 so many clips, over 100 so many clips for whoever has the gun, 0 what a new
+        gun comes with)."""
+        out = []
+        bits = (one & 0xFFFFFFFF) | (two & 0xFFFFFFFF) << 32
+        names = {self.script.enums["ciSTARTING_WEAPON_" + n]: n for n in ("ARMOUR", *self.KIT)}
+        for n in range(64):
+            if not bits >> n & 1:
+                continue
+            if n not in names:
+                raise SystemExit(f"starting inventory {n} is not in KIT")
+            if names[n] == "ARMOUR":
+                out.append("armour")
+            else:
+                weapon, *parts = self.KIT[names[n]]
+                out.append({"weapon": weapon, "parts": parts, "ammo": ammo[n]})
+        return out
+
+    def kit_mid(self, g, ec):
+        """More of them once a team gets to a rule (restart: only on a restart from a checkpoint), or False."""
+        kit = self.kit(ec["iMidMissionInventory"], ec["iMidMissionInventoryTwo"], ec["iMidMissionInventoryAmmo"])
+        team, rule = ec["iMidMissionInventoryGiveOnTeam"], ec["iMidMissionInventoryGiveOnTeamRule"]
+        if not kit or team < 0 or rule < 0:
+            return False
+        return {"team": team, "rule": rule, "kit": kit, "restart": self.bit(g, "iOptionsMenuBitSetTwo", "ciMID_MISSION_INVENTORY_ON_RESTART"),
+                "only": self.bit(g, "iOptionsMenuBitSetFour", "ciMID_MISSION_INVENTORY_REMOVE_WEAPONS")}
+
     def drop_stop(self, ec, r):
         """What a delivery does to the vehicle it comes in (their IS_MY_VEHICLE_STOPPED and what follows it), or 0 when it
         may drive on: [metres to stop in, who gets out (0 nobody, 1 everybody, 2 everybody but at the last one), ms it is
@@ -993,6 +1036,8 @@ class Builder:
                 "needed": per_rule("iRequiredDeliveries"),
                 # The drop-off's GPS (their iGPSDrop: -1 none, over 0 only further off than that; never on a rule of
                 # iDropOffGPSBitSet) and marker (small, exact: its real size; air: a ring; hook: under the Cargobob).
+                "kit": self.kit(ec["iStartingInventory"], ec["iStartingInventoryTwo"], ec["iStartingInventoryAmmo"]),
+                "kitMid": self.kit_mid(g, ec),
                 "dropStop": [self.drop_stop(ec, r) for r in range(n)],
                 "dropGps": [-1 if self.on_rule(ec, "iDropOffGPSBitSet", r) else ec["iGPSDrop"][r] for r in range(n)],
                 "dropLook": [("air" if self.on_rule(ec, "iDropOffBitSet", r) else

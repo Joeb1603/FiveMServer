@@ -55,6 +55,7 @@ client_scripts {
     'client/hack.lua',
     'client/watch.lua',
     'client/wall.lua',
+    'client/kit.lua',
 }
 
 files {
