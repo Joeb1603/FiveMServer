@@ -1,0 +1,142 @@
+-- What a rule keeps the player from doing (their PROCESS_DISABLED_CONTROLS): getting out of the vehicle, or doing
+-- anything at all. And a place that stops whoever drives into it (their IS_MY_VEHICLE_STOPPED, ciLoc_BS_StopVehicle).
+
+local L = Mission.LOGIC
+local EXIT = 75                      -- INPUT_VEH_EXIT
+local NO_DRAG = 398                  -- PCF_PlayersDontDragMeOutOfCar
+local NEAR_DROP, NEAR_DROP_UP = 10.0, 2.0
+
+-- What still works with the controls off: looking round, talking, the radio and the horn, the landing gear, the map, the
+-- phone and the pause menu (their DISABLE_PLAYER_CONTROLS_THIS_FRAME).
+local STAYS = {}
+for _, c in ipairs({ 0, 1, 2, 79, 80, 46, 245, 249, 81, 82, 85, 86, 113, 20, 48, 27, 19, 217 }) do STAYS[c] = true end
+for c = 166, 181 do STAYS[c] = true end                 -- (F5 to F8, the phone)
+for c = 187, 210 do STAYS[c] = true end                 -- (the frontend's own)
+
+local DRIVING = { 71, 72, 76, 73, 59, 60, 75, 80, 68, 69, 70, 74, 86, 81, 82, 114, 107, 110, 89, 90, 87, 88, 113, 99, 100, 122, 115, 116,
+                  129, 136, 131, 132, 123, 126, 128, 130, 133, 134 }
+
+local function on(list, r) return list and list[r + 1] end
+
+--- The mission vehicle this is (0-based), or nil.
+local function missionVehicle(veh)
+    local info = veh ~= 0 and Entity(veh).state.pdMission
+    return info and info.kind == 'vehicles' and info.i or nil
+end
+
+local function nearDrop(c)
+    local drop = c.s.drop
+    if not drop then return false end
+    for _, p in ipairs(drop.garages or { drop.pos }) do
+        local at = Mission.vec(p)
+        if #(c.at.xy - at.xy) <= (drop.radius or 3.0) + NEAR_DROP and math.abs(c.at.z - at.z) <= math.max(drop.radius or 3.0, 3.0) + NEAR_DROP_UP then return true end
+    end
+    return false
+end
+
+--- Is the player locked in their vehicle now?
+local function lockedIn(c)
+    if c.veh == 0 or not IsVehicleDriveable(c.veh, false) or IsEntityInWater(c.veh) and IsPedOnAnyBike(c.ped) then return false end
+    local mine = missionVehicle(c.veh)
+    local which = c.team.noExit[c.r + 1]
+    if which ~= 0 and (not on(c.team.noExitMid, c.r) or c.mid) and (which == -1 or mine and which >> mine & 1 == 1) then return true end
+    if on(c.team.noExitDrop, c.r) and mine and nearDrop(c) then return true end
+    -- The next rule locks them in, and this one was about getting in: it holds already.
+    if mine and c.r + 1 < c.team.rules and c.team.noExit[c.r + 2] ~= 0 then
+        for _, ob in ipairs(c.s.objectives or {}) do
+            if ob.kind == 'vehicles' and ob.logic == L.GO_TO and ob.i == mine then return true end
+        end
+        if c.mid and c.s.drop and c.s.drop.type == Mission.DROP.VEHICLE and c.s.drop.vehicle == mine then return true end
+    end
+    return M.state.lifted ~= nil and M.state.lifted[tostring(mine)] ~= nil      -- (hung under a Cargobob)
+end
+
+--- The place the player has just driven into that stops them, as [metres, ms held], or nil. A vehicle still up in the air
+--- (a helicopter coming in) isn't stopped: it has to land.
+local function stopHere(c)
+    if c.veh == 0 or GetPedInVehicleSeat(c.veh, -1) ~= c.ped then return nil end
+    for _, ob in ipairs(c.s.objectives or {}) do
+        local d = ob.kind == 'locations' and not ob.done and ob.logic == L.GO_TO and c.m.locations[ob.i + 1]
+        if d and d.stop and not ob.places and Mission.inShape(d, c.at) and M.inNeededVehicle(c, d) then
+            if IsEntityInAir(c.veh) then return nil end
+            return d.stop, ('%s:%d:%d'):format(c.s.sid, c.r, ob.i)
+        end
+    end
+end
+
+local lock, frozen, stop             -- locked in; no controls; { veh, key, at, till } the vehicle being stopped
+local dragged = false
+
+local function letGo()
+    if stop and DoesEntityExist(stop.veh) then
+        StopBringVehicleToHalt(stop.veh)
+        SetVehicleHandbrake(stop.veh, false)
+    end
+    stop = nil
+end
+
+CreateThread(function()
+    local rule, ruleAt, stopped
+    while true do
+        local c = M.context()
+        if c then
+            local now = GetGameTimer()
+            local key = ('%s:%s:%s:%s'):format(c.s.sid, c.s.attempt, c.t, c.r)
+            if key ~= rule then rule, ruleAt = key, now end
+            lock = lockedIn(c)
+            local ms = c.team.noControl[c.r + 1]
+            frozen = ms == -1 or ms > 0 and now - ruleAt < ms
+            local how, where = stopHere(c)
+            if how and not stop and stopped ~= where then
+                stop = { veh = c.veh, key = where, at = now, hold = how[2] }
+                -- (the handbrake first, as theirs: without it a car rolled out of a 3 m place before it stopped, 2026-12-23)
+                SetVehicleHandbrake(c.veh, true)
+                BringVehicleToHalt(c.veh, how[1] + 0.0, math.max(1, how[2] // 1000), false)
+            end
+            if not how then stopped = nil end           -- (driven off again)
+            if stop then
+                -- Held until the place has counted it, for as long as the place says, 8 s at most when it doesn't come off.
+                local over = stop.key ~= where and now - stop.at > stop.hold or now - stop.at > stop.hold + 8000
+                if over or not DoesEntityExist(stop.veh) or GetVehiclePedIsIn(c.ped, false) ~= stop.veh then
+                    stopped = stop.key
+                    letGo()
+                end
+            end
+        else
+            rule, lock, frozen = nil, false, false
+            if stop then letGo() end
+        end
+        if lock ~= dragged then
+            dragged = lock and true or false
+            SetPedConfigFlag(PlayerPedId(), NO_DRAG, dragged)
+        end
+        Wait(c and 100 or 500)
+    end
+end)
+
+CreateThread(function()
+    while true do
+        if lock or frozen or stop then
+            if lock then DisableControlAction(0, EXIT, true) end
+            if stop then
+                for _, k in ipairs(DRIVING) do DisableControlAction(0, k, true) end
+            end
+            if frozen then
+                for k = 0, 360 do
+                    if not STAYS[k] then DisableControlAction(0, k, true) end
+                end
+            end
+            Wait(0)
+        else
+            Wait(50)
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    letGo()
+    if dragged then SetPedConfigFlag(PlayerPedId(), NO_DRAG, false) end
+end)
+
+exports('devLimits', function() return { lock = lock and true or false, frozen = frozen and true or false, stopping = stop ~= nil } end)

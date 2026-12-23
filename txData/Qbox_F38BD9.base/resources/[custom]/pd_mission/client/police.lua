@@ -12,6 +12,7 @@ local applied                       -- "sid:team:rule" the settings below were a
 local ruleAt = 0
 local given                         -- the level this rule gave (kept up while cantLose)
 
+local areaStars                     -- (below)
 local held                          -- the max wanted level pd_core holds for us, or nil
 
 local function override(max)
@@ -33,6 +34,48 @@ local function setWanted(level)
     end
     SetPlayerWantedLevelNow(pid, false)
 end
+
+-- The areas that give a wanted level (their PROCESS_WANTED_BOUNDS, the rule's `bounds`): going in gives it, once each
+-- time, unless in the vehicle that belongs there (dressed for it); in one that keeps it, it can't be lost.
+local entered = {}                   -- "a" / "b" -> this rule's entry of it has been taken
+local enteredRule
+local keep = false                   -- in an area whose stars can't be lost, now
+
+function areaStars(w)
+    local b, s = M.ruleBounds(), M.state
+    local rule = s and ('%s:%s:%s'):format(s.sid, s.attempt, s.rule)
+    if rule ~= enteredRule then enteredRule, entered = rule, {} end
+    keep = false
+    local ped = PlayerPedId()
+    for _, k in ipairs({ 'a', 'b' }) do
+        local area = b and b[k]
+        if area and (area.stars or area.keep) and not (w and w.suppress) then       -- (no police on the rule: none here either)
+            local inside = not IsEntityDead(ped) and Mission.inShape(area, GetEntityCoords(ped))
+            local veh, stars, wanted = GetVehiclePedIsIn(ped, false), area.stars or 0, GetPlayerWantedLevel(PlayerId())
+            -- (dressed for it: nobody is given a mission outfit here yet, so everybody counts as wearing theirs)
+            local safe = area.safeOutfit ~= nil and not area.safeIn
+                         or area.safeIn ~= nil and veh ~= 0 and GetEntityModel(veh) & 0xFFFFFFFF == area.safeIn & 0xFFFFFFFF
+            if not inside then
+                entered[k] = nil
+            elseif not safe and (not entered[k] or area.keep) then
+                entered[k] = true
+                if wanted < stars then setWanted(stars) end
+            end
+            if inside and area.keep then keep = true end
+        end
+    end
+end
+
+CreateThread(function()
+    while true do
+        if keep and M.state then
+            Citizen.InvokeNative(0x4669B3ED80F24B4E, PlayerId())          -- SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME
+            Wait(0)
+        else
+            Wait(200)
+        end
+    end
+end)
 
 CreateThread(function()
     local key, done, suppressed, watching
@@ -82,11 +125,11 @@ CreateThread(function()
                     given = w.set              -- (wanted that much already: held at the rule's level all the same)
                 end
             end
-            -- cantLose: the level comes straight back if it drops (their SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME
-            -- has no name in this runtime).
+            -- cantLose: the level comes straight back if it drops
             if w.cantLose and given and given > 0 and not w.suppress and GetPlayerWantedLevel(PlayerId()) < given then
                 setWanted(given)
             end
+            areaStars(w)
             Wait(200)
             applied = key
         else
@@ -97,7 +140,8 @@ CreateThread(function()
                     override(nil)
                 end
             end
-            Wait(500)
+            if s and s.phase == 'running' and not watch then areaStars(nil) else keep = false end
+            Wait(team and 200 or 500)
         end
     end
 end)
@@ -107,5 +151,5 @@ AddEventHandler('onResourceStop', function(res)
 end)
 
 exports('devPolice', function()
-    return { applied = applied, given = given, wanted = GetPlayerWantedLevel(PlayerId()), max = GetMaxWantedLevel() }
+    return { applied = applied, given = given, keep = keep, wanted = GetPlayerWantedLevel(PlayerId()), max = GetMaxWantedLevel() }
 end)

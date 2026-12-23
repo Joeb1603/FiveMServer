@@ -105,7 +105,8 @@ function M.context()
     c.enough = needed <= 1 or c.held >= needed
     c.collecting = c.deliver ~= nil and not c.carry
     c.lose = losing(c)
-    c.blocked = c.lose ~= nil and not (c.collecting and bit(c.bits3, OVERRIDE_COLLECTION_TEXT))
+    c.bounds = M.bounds                               -- on the wrong side of the mission area (client/bounds.lua)
+    c.blocked = c.bounds ~= nil or c.lose ~= nil and not (c.collecting and bit(c.bits3, OVERRIDE_COLLECTION_TEXT))
     return c
 end
 
@@ -127,11 +128,7 @@ local function inRules(c, b)
     return to == -1 or c.r < to or c.r == to and not (bit(b.toMid, c.t) and c.mid)
 end
 
-local function inLocation(c, d)
-    local p = Mission.vec(d.pos)
-    local radius = (d.radius or 3.0) + 0.0
-    return #(c.at.xy - p.xy) <= radius and math.abs(c.at.z - p.z) <= math.max(radius, 3.0)
-end
+local function inLocation(c, d) return Mission.inShape(d, c.at) end
 M.inLocation = inLocation
 
 --- In the vehicle the location wants its team in (none for most)?
@@ -390,6 +387,7 @@ local function dress(b, w, have)
         ShowOutlineIndicatorOnBlip(b, w.second == true)
     end
     if changed('flash') then SetBlipFlashes(b, w.flash == true) end
+    if changed('short') then SetBlipAsShortRange(b, w.short == true) end
     if changed('cone') then SetBlipShowCone(b, w.cone == true) end
     if (sprite or changed('name')) and w.name then
         BeginTextCommandSetBlipName('STRING')
@@ -448,6 +446,8 @@ function M.refreshBlips(c)
         objectBlips(c, want)
         deliveryBlip(c, want)
         dummyBlips(c, want)
+        local back, short = M.boundsAt()
+        if back then want.bounds = { pos = back, colour = YELLOW, priority = PRIORITY_HIGHEST, short = short } end
         oneRoute(c, want)
     else
         for i in pairs(ai) do dropAi(i) end
@@ -593,6 +593,7 @@ exports('devHud', function()
         out.ai[tostring(i)] = b ~= 0 and DoesBlipExist(b) and true or false
     end
     local c = M.context()
-    if c then out.now = { rule = c.r, carry = c.carry, with = c.with, held = c.held, wants = c.wants, waits = c.waits, lose = c.lose, blocked = c.blocked } end
+    if c then out.now = { rule = c.r, carry = c.carry, with = c.with, held = c.held, wants = c.wants, waits = c.waits, lose = c.lose, blocked = c.blocked, bounds = c.bounds,
+                                 bar = M.boundsBar() } end
     return out
 end)
