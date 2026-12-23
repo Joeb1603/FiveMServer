@@ -426,7 +426,20 @@ Compared with their controller function by function; what the 33 missions never 
 - **The leader's doors and garages** (pd_property's entrances) are ground-level marker spots: drawn as they are (the old code sank them a metre).
 - **A carried item** lies hidden where it was picked up, so its blip goes on its carrier. **A retry** is the same run (`attempt`): the enemies' blip memory starts over.
 - **Text:** the second text (`text1`) for whoever has the thing or rides along, the third (`text2`) only once everything is held, 1.25 s after the pick-up. An empty text gets their default for that kind of objective.
-- **Not built:** gang chases (their blips and text), Quick GPS, the two-step garage route at two of the buildings.
+- **Quick GPS** (`M.quickGps`, their `HINT_CAM_AND_QUICK_GPS_PROCESSING`): the drop-off while it is on the map, else the nearest thing of the rule. The Interaction Menu's row on a run (pd_interaction) reads `quickGps()` and `setQuickGps()`; its text is the rule's own name for its target. Not built: the hint camera that proc also runs.
+- **The garage route by way of a point** (`GARAGE_VIA`): at buildings 2 and 4 the garage door faces away from the road the plain route ends on. Only Scope Out's last rule has the leader's garage as its drop-off.
+
+## Gang chases (2026-12-23)
+
+Rockstar's `FM_Mission_Controller_GangChase.sch`, for the nine kinds of chasers the 33 missions use (17 missions, `chase` per rule in the mission files; `CHASERS` in `build.py`).
+
+- **`server/chase.lua`** decides: up to five cars at once over every team, each 3 s after its place came free and 1.5 s after the team's last, while the rule's number at once (`n`) and in all (`max`, 0 no end) allow. A rule may wait for its midpoint (`mid`) and for a chased player to be inside or outside an area (`area`, `side`; once is enough).
+- **Who is chased:** everybody of the team, but on a delivery with somebody holding the thing, only who holds it or rides along; nobody within 200 m of the drop-off. **Only players:** bots are not chased themselves, but they fight whoever chases the crew (`M.chasers`).
+- **Where a car appears** is found by the chased player's game (`client/chase.lua`, `FIND_SPAWN_POINT_IN_DIRECTION`, 220 m off, ahead for the rule's `forward` percent when driving) and checked by the server.
+- **They go** when more than 300 m away, 250 m for 10 s, dead, or without a target; within `flee` m of the drop-off (200 by default) they turn and flee. One that is given up on stays until no player is within 150 m.
+- **`lose`** (Convoy, Insurgents): from the first car of the run on, nothing of the rule goes on until they are gone (`Chase.losing`), with "Escape" or "Take out ..." as the text and the rule's blips away.
+- **Found the hard way:** `FindSpawnPointInDirection` takes nine numbers: given vectors, its last argument lands in the wrong place and the native crashes (a script error, not the game). A car made 220 m off never gets its road's collision by itself: it stood frozen for good until `SetEntityLoadCollisionFlag` (and it is let go after 4 s whatever happens).
+- For tests: `devChase(src)` on the server, `devChase()` on the client.
 
 ## What finishes and fails a rule, as Rockstar's (2026-12-23)
 

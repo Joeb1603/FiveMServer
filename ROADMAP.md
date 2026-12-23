@@ -296,9 +296,9 @@ Not started. The order: the robbery reports in section 3 fixed and checked, then
   - Prison Break - Bus can't be finished by bots alone (without Auto's simulation): they stop at "Take out the aerial escort" (team 0 rule 3) for good, sitting in their vehicles near 1920, 2603 and 1840, 2683 with the helicopter 80-240 m off (2026-12-23, one run).
   - The Kuruma setup's third vehicle ended up a deck lower in the car park in three runs of three.
 - **Our heists against Rockstar's code, one area at a time (Joe, 2026-12-23: "Every single line for heists in the source code should have an equivalent in our code"):** list what the 33 missions use, mark what is missing or different in ours, fix it, check it on screen as a player.
-  - Markers, map blips, GPS routes and objective text: done (2026-12-23, `tools/heist/ENGINE.md`, "The map and the markers"). Still missing: gang chases (17 missions), Quick GPS, the garage route in two steps at two of the buildings.
+  - Markers, map blips, GPS routes and objective text: done (2026-12-23, `tools/heist/ENGINE.md`, "The map and the markers"). Gang chases (17 missions), Quick GPS and the garage route by way of a point: done (2026-12-23, "Gang chases" there).
   - What finishes and fails an objective: mission areas, whole-team places, needed vehicles, stopping places, locked exits, fail on wanted, what a lost entity fails: done (2026-12-23, `ENGINE.md`, "What finishes and fails a rule").
-  - **"Fix everything until everything is perfect please" (Joe, 2026-12-23).** Next, a pull request each: gang chases, Quick GPS and the garage route; the rules' other options (starting weapons, traffic, night vision and blackout, countdown sound, health bars, how a delivery stops and empties the car); the enemies (what they do and when they come); then the minigames that are still a held button.
+  - **"Fix everything until everything is perfect please" (Joe, 2026-12-23).** Next, a pull request each: the rules' other options (starting weapons, traffic, night vision and blackout, countdown sound, health bars, how a delivery stops and empties the car); the enemies (what they do and when they come); then the minigames that are still a held button.
 
 ---
 
