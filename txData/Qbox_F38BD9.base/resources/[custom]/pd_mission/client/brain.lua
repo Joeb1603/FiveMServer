@@ -433,6 +433,31 @@ local GROUND_MAX = 15               -- ciCOLLISION_STREAMING_MAX
 local grounded, groundedN = {}, 0   -- ped -> true while the ground is loaded about it
 local meshed = false                -- one region of walking ground asked for
 
+--- What of it the game holds still for want of ground (its vehicle, or itself), or nil.
+local function waitsFor(ped)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 then return IsEntityWaitingForWorldCollision(veh) and veh or nil end
+    return IsEntityWaitingForWorldCollision(ped) and ped or nil
+end
+
+-- The flag alone doesn't free one the game has already fixed: it loads no ground round a fixed entity, and keeps it fixed for
+-- want of ground (found 2026-12-23: with everybody 700 m off at the ambush, the Convoy's truck and escort never left). So
+-- the ground is asked for where it is, every frame until it has it; from there on the flag holds.
+CreateThread(function()
+    while true do
+        local any = false
+        for ped in pairs(grounded) do
+            local e = DoesEntityExist(ped) and NetworkHasControlOfEntity(ped) and waitsFor(ped)
+            if e then
+                local c = GetEntityCoords(e)
+                RequestAdditionalCollisionAtCoord(c.x, c.y, c.z)
+                any = true
+            end
+        end
+        Wait(any and 0 or 500)
+    end
+end)
+
 --- One on its way with no ground loaded about it has it loaded (their LOAD_COLLISION_ON_PED_IF_POSSIBLE, and walking ground
 --- for a group of more than five), let go once it has stopped going anywhere.
 local function ground(ped, t)
@@ -445,8 +470,7 @@ local function ground(ped, t)
         return
     end
     if not going or groundedN >= GROUND_MAX then return end
-    local veh = GetVehiclePedIsIn(ped, false)
-    if not IsEntityWaitingForWorldCollision(ped) and (veh == 0 or not IsEntityWaitingForWorldCollision(veh)) then return end
+    if not waitsFor(ped) and not IsEntityWaitingForWorldCollision(ped) then return end
     SetEntityLoadCollisionFlag(ped, true)
     grounded[ped], groundedN = true, groundedN + 1
     if meshed then return end
