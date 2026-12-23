@@ -175,6 +175,11 @@ class Builder:
                "dummyBlips": self.dummy_blips(e),
                "critical": self.critical(g, e, len(teams)),
                "arrivals": self.arrivals(g, e, len(teams))}
+        # (a door is opened by a minigame alone: the others are the first door, left there by an unset field)
+        game = self.script.enums["FMMC_OBJECTIVE_LOGIC_MINIGAME"]
+        for t, team in enumerate(out["teams"]):
+            team["linkedDoors"] = [d for d in team["linkedDoors"]
+                                   if any([d["rule"], game] in [c[:2] for c in o["chain"][t]] for o in out["objects"] if t < len(o["chain"]))]
         return out
 
     def trip_skip(self, g, teams):
@@ -952,6 +957,21 @@ class Builder:
             return sum(1 << t for t in range(teams) if bits >> (c[prefix + "CUSTOMTEAMS_GOTO_T0"] + t) & 1)
         return 0
 
+    def linked_doors(self, ec, n) -> list:
+        """The doors a rule's minigame opens (their hack doors: iLinkedDoor, iLinkedDoor2), shut and locked until then:
+        {rule, id, model, burnt (what a thermal charge leaves of it), pos, free (it is only unlocked, not swung open)}."""
+        out = []
+        for r in range(n):
+            for field, free in (("iLinkedDoor", "iLinkedDoorSwingFree1"), ("iLinkedDoor2", "iLinkedDoorSwingFree2")):
+                door = ec[field][r]
+                if door == -1 or field == "iLinkedDoor2" and ec["iLinkedDoor"][r] in (-1, door):
+                    continue
+                model, burnt = (self.script.call("GET_FMMC_DOOR_MODEL", door, x) for x in (0, 1))
+                at = self.script.call("GET_FMMC_DOOR_COORDS", door)
+                out.append({"rule": r, "id": door, "model": model, "burnt": burnt if burnt != model else False,
+                            "pos": [at[k] for k in "xyz"], "free": bool(ec[free] >> r & 1)})
+        return out
+
     # Which minigame an object's MINIGAME rule is: the first of these bits set in iLegacyMiniGameBitSet, in the
     # order their controller tests them (FM_Mission_Controller_Objects.sch, "= FMMC_OBJECTIVE_LOGIC_MINIGAME").
     MINIGAMES = ["OPEN_SAFE", "HACK_COMPUTER", "BLOW_DOOR", "HACK_COMPUTER2", "SYNC_UNLOCK", "HUMANE_LABS_SYNC", "CASH_GRAB",
@@ -971,6 +991,8 @@ class Builder:
         game = self.minigame(o["iLegacyMiniGameBitSet"])
         if game:
             out["minigame"] = game
+            if self.bit(o, "iLegacyMiniGameBitSet", "cibsLEGACY_FMMC_MINI_GAME_USE_THERMAL_CHARGE"):
+                out["thermal"] = True
         # Their hack container (PROP_CONTAINER_LD with a minigame: PROCESS_BLOW_OPEN_DOOR shoots its lock off, the
         # Station's Casco is inside): its doors and lock are made beside it (CREATE_AND_ATTACH_CRATE_DOORS).
         if game and o["mn"] == fmmc.signed_hash("prop_container_ld"):
@@ -1223,6 +1245,7 @@ class Builder:
                 "clockText": g["tl63MultiRuleTimerFailString"][t] or "",
                 "text": per_rule("tl63Objective"), "text1": per_rule("tl63Objective1"), "text2": per_rule("tl63Objective2"),
                 "dropOff": per_rule("vDropOff"), "dropOff2": per_rule("vDropOff2"), "dropOffRadius": per_rule("fDropOffRadius"),
+                "linkedDoors": self.linked_doors(ec, n),
                 "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
                 "timeLimit": per_rule("iObjectiveTimeLimitRule"), "wantedReq": per_rule("iWantedLevelReq"),
                 "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset"), "ruleBits2": per_rule("iRuleBitSetTwo"),

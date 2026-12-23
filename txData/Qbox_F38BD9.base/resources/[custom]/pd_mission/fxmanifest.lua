@@ -58,6 +58,7 @@ client_scripts {
     'client/doors.lua',
     'client/drill.lua',
     'client/container.lua',
+    'client/thermite.lua',
     'client/dialogue.lua',
     'client/circuit.lua',
     'client/hack.lua',

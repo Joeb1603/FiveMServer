@@ -50,7 +50,19 @@ local MIN_MS = 20000                                       -- what the server be
 local D                             -- the drill in progress on this client, or nil
 local asked                         -- { i, at }: the server was asked for this object, no answer yet
 local bagBefore                     -- the hand component from before the first drill of the run: { drawable, texture }
+local bagKept = false                -- it has been filled: it stays on the back, a respawn included
 local last = {}                     -- what the last drill did, for the dev export
+
+--- The duffel bag on the back, for the minigames that take things out of it (client/thermite.lua too).
+M.bag = {}
+function M.bag.off(ped)
+    bagBefore = bagBefore or { GetPedDrawableVariation(ped, BAG_SLOT), GetPedTextureVariation(ped, BAG_SLOT) }
+    SetPedComponentVariation(ped, BAG_SLOT, 0, 0, 0)
+end
+function M.bag.on(ped)
+    bagKept = true
+    SetPedComponentVariation(ped, BAG_SLOT, BAG_FULL, 0, 0)
+end
 
 local function cosInterp(a, b, alpha)
     local t = (1.0 - math.cos(alpha * math.pi)) * 0.5
@@ -310,9 +322,11 @@ local function cleanup(d, passed)
                 SetCurrentPedWeapon(ped, d.weapon, true)
             end
             if passed then                                    -- their APPLY_DUFFEL_BAG_HEIST_GEAR: the bag is on the back now
-                SetPedComponentVariation(ped, BAG_SLOT, BAG_FULL, 0, 0)
+                M.bag.on(ped)
                 SetGameplayCamRelativeHeading(0.0)
                 SetGameplayCamRelativePitch(0.0, 1.0)
+            elseif bagKept then
+                M.bag.on(ped)
             elseif bagBefore then
                 SetPedComponentVariation(ped, BAG_SLOT, bagBefore[1], bagBefore[2], 0)
             end
@@ -487,8 +501,7 @@ local function run(d)
             SetPedCurrentWeaponVisible(ped, false, false, false, false)
             intoRoom(extra(d.i, 'wall'), ped)
             intoRoom(extra(d.i, 'door'), ped)
-            bagBefore = bagBefore or { GetPedDrawableVariation(ped, BAG_SLOT), GetPedTextureVariation(ped, BAG_SLOT) }
-            SetPedComponentVariation(ped, BAG_SLOT, 0, 0, 0)
+            M.bag.off(ped)
         end
         if bagOff then
             if not d.hole then
@@ -670,10 +683,10 @@ local function putBagBack()
     if bagBefore and DoesEntityExist(PlayerPedId()) then
         SetPedComponentVariation(PlayerPedId(), BAG_SLOT, bagBefore[1], bagBefore[2], 0)
     end
-    bagBefore = nil
+    bagBefore, bagKept = nil, false
 end
 AddEventHandler('pd_core:client:respawned', function()
-    if M.state and bagBefore and not D and not (last and last.passed) then putBagBack() end
+    if M.state and bagBefore and not D and not bagKept then putBagBack() end
 end)
 
 CreateThread(function()
@@ -685,8 +698,7 @@ CreateThread(function()
             if not D then putBagBack() end
         end
         if not M.state and bagBefore then
-            if DoesEntityExist(PlayerPedId()) then SetPedComponentVariation(PlayerPedId(), BAG_SLOT, bagBefore[1], bagBefore[2], 0) end
-            bagBefore = nil
+            putBagBack()
         end
     end
 end)

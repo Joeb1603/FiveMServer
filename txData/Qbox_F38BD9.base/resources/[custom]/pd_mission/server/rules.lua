@@ -1129,6 +1129,31 @@ local WORK = { objects = { logic = 'MINIGAME', range = 4.0, ms = 9000 }, vehicle
 -- The real minigames (the object's `minigame`): the least time one can take from its start, anything faster is
 -- not believed. The drill: from their start point to their pass point at their top speed, less the four lurches.
 local GAME_MS = { DRILLING = 20000 }
+-- A thermal charge: from its start to its burning at the least, and what the burn does when.
+local CHARGE_MS, MELT_MS, BURN_MS = 6000, 6000, 12000
+local BLAST_RANGE = 200.0
+
+--- The charge on door-object i burns (client/thermite.lua): half way its gate is the molten one, and at the end it is
+--- done, whatever has become of who set it.
+local function burning(s, src, i, team, r)
+    local attempt, key = s.attempt or 1, 'objects' .. i
+    s.burning = s.burning or {}
+    s.burning[key] = true
+    s:log('the thermal charge on object %d burns, set by %d', i, src)
+    SetTimeout(MELT_MS, function()
+        if s:stale(attempt) then return end
+        s.burnt = s.burnt or {}
+        s.burnt[('%d:%d'):format(team, r)] = true
+        s:broadcast()
+    end)
+    SetTimeout(BURN_MS, function()
+        if s:stale(attempt) then return end
+        s.worked = s.worked or {}
+        s.worked[key], s.burning[key] = true, nil
+        if s.workBy then s.workBy[key] = nil end
+        s:broadcast()
+    end)
+end
 
 --- A member's client saw a mission object broken. Only taken for an object some team has to destroy now: a
 --- client can't fail the run by calling a protected object broken.
@@ -1209,6 +1234,19 @@ function Rules.work(s, src, i, what, kind)
     local pri, logic = Mission.current(o.data.chain[info.team + 1], o.cursor[info.team])
     if pri ~= s.rule[info.team] or logic ~= L[w.logic] then return end
     local near = #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) <= w.range
+    if kind == 'objects' and o.data.minigame == 'BLOW_DOOR' and (what == 'done' or what == 'burn' or what == 'blown') then
+        if info.watch or s.worked and s.worked['objects' .. i] then return end
+        if what == 'blown' then                          -- an explosion at it, where no charge is asked for
+            if o.data.thermal or o.data.container or #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) > BLAST_RANGE then return end
+            s.worked = s.worked or {}
+            s.worked['objects' .. i] = true
+            s:log('object %d blown open, told by %d', i, src)
+        elseif what == 'burn' and o.data.thermal and near and info.work and info.work.i == i and GetGameTimer() - info.work.at >= CHARGE_MS then
+            info.work = nil
+            burning(s, src, i, info.team, pri)
+        end
+        return
+    end
     if what == 'photo' then                              -- of its number plate, with the phone (client/trackify.lua)
         if kind ~= 'vehicles' or not near or info.dead or info.watch then return end
         s.worked = s.worked or {}
@@ -1229,7 +1267,7 @@ function Rules.work(s, src, i, what, kind)
     end
     if what == 'start' then
         -- One player at a time (their iObjHackPart): the answer tells the client to go ahead or not.
-        local ok = near and (holder == nil or holder == src) and not info.dead
+        local ok = near and (holder == nil or holder == src) and not info.dead and not (s.burning and s.burning[key])
         if ok then
             info.work = { i = i, kind = kind, at = GetGameTimer() }
             s.workBy[key] = src
@@ -1241,7 +1279,7 @@ function Rules.work(s, src, i, what, kind)
         s.worked[key] = true
         info.work, s.workBy[key] = nil, nil
         s:broadcast()
-    elseif holder == src then
+    elseif holder == src and not (s.burning and s.burning[key]) then
         info.work, s.workBy[key] = nil, nil
         s:broadcast()
     end
