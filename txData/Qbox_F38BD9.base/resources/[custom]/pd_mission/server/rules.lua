@@ -31,6 +31,16 @@ local LOSE_GRACE_MS = 3000          -- a rule that ends once the cops are lost w
 
 -- ---- state ---------------------------------------------------------------------------------------------------
 
+--- Never made on this go: a retry from this checkpoint leaves it out (their WILL_CHECKPOINTS_STOP_THIS_SPAWN: guards and cars
+--- the crew had done with), or it would be cleaned up as it came (WILL_ENTITY_CLEANUP_IMMEDIATELY).
+local function leftOut(s, d)
+    if (s.attempt or 1) < 2 or (s.checkpoint or 0) < 1 or d.respawn then return false end      -- (one that comes back comes)
+    for _, cp in ipairs(d.notAfter or {}) do if cp == s.checkpoint then return true end end
+    local t, r = d.cleanupTeam or -1, d.cleanupRule or -1
+    local from = t >= 0 and r >= 0 and s.startRule and s.startRule[t] or 0
+    return from > 0 and from >= r + (d.cleanup and d.cleanup.mid and 1 or 0)
+end
+
 --- Start the run's rules. `from` ({ [team] = rule }, a retry from a checkpoint): each team starts on that rule,
 --- everything before it counted as done.
 function Rules.init(s, from)
@@ -56,6 +66,15 @@ function Rules.init(s, from)
                     if not pri or pri >= rule then break end
                     o.cursor[t] = o.cursor[t] + 1
                 end
+            end
+        end
+    end
+    s.startRule = from
+    for kind in pairs(s.ents) do
+        for i, d in ipairs(s.mission[kind] or {}) do
+            if leftOut(s, d) then                -- (never made, and nobody's objective)
+                s.spawned[kind][i - 1] = true
+                for t = 0, s.mission.teamCount - 1 do s.obj[kind][i - 1].cursor[t] = #(d.chain[t + 1] or {}) + 1 end
             end
         end
     end
@@ -259,7 +278,8 @@ end
 local CREW_WAIT_MS = 15000
 
 function Rules.shouldSpawn(s, d)
-    return Rules.reached(s, d.mode, d.team, d.rule)
+    local o = d.orSpawn
+    return Rules.reached(s, d.mode, d.team, d.rule) or o ~= nil and Rules.reached(s, o.mode, o.team, o.rule)
 end
 
 local function playersBeyond(s, pos, range)
@@ -1402,14 +1422,21 @@ end
 -- ---- fail checks -----------------------------------------------------------------------------------------------
 
 -- The fail shard's text when an entity is lost (their GET_TEAM_FAIL_REASON for mFail_PED_DEAD / _VEH_DEAD /
--- _OBJ_DEAD; the custom-name forms need a custom ped name, which none of these files' critical entities has).
+-- _OBJ_DEAD), and the one that says what it was, for what the mission has its own name for ("Avi Schwartzman").
 local LOST = { peds = 'LDEADPED', vehicles = 'LDEADVEH', objects = 'LDEADOBJ' }
+local LOST_NAMED = { peds = 'LDEADPCUST', vehicles = 'LDESCUST', objects = 'LDESCUST' }
 
 --- The run fails for this team: by the rule's own words for it when it has some (their tl63FailReason), else `why`.
 function Rules.fail(s, team, why)
     local r, tm = s.rule[team], s.mission.teams[team + 1]
     local own = r and r >= 0 and r < tm.rules and tm.failReason[r + 1]
     return s:finish('failed', own and own ~= '' and own or why)
+end
+
+local function lostText(s, kind, d)
+    if not d.name or d.name == '' then return LOST[kind] end
+    s.failedBy = { ped = d.name:sub(1, 1):upper() .. d.name:sub(2) }
+    return LOST_NAMED[kind]
 end
 
 --- What killed or broke an entity, for the log (as a bot's death is logged).
@@ -1444,7 +1471,7 @@ local function failChecks(s)
                         if s:teamPlayed(t) then
                             local fails = s.mission.teams[t + 1].failLost[pri + 1] or logic == L.CROWD_CONTROL
                             s:log('team %d: %s %d (needed for rule %d) was destroyed%s%s', t, kind, i, pri, lostTo(s, kind, i), fails and '' or ': an objective less')
-                            if fails then return t, LOST[kind] end
+                            if fails then return t, lostText(s, kind, o.data) end
                         end
                         o.cursor[t], moved = (o.cursor[t] or 1) + 1, true
                         pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
@@ -1466,7 +1493,7 @@ local function failChecks(s)
                     if (untilRule < 0 or (s.rule[t] or 0) < untilRule) and not s.released[kind][i] and entityGone(s, kind, i)
                         and not Waves.comesBack(s, kind, i) then
                         s:log('team %d: critical %s %d was destroyed%s', t, kind, i, lostTo(s, kind, i))
-                        return t, LOST[kind]
+                        return t, lostText(s, kind, s.mission[kind][i + 1])
                     end
                 end
             end
@@ -1578,6 +1605,7 @@ function Rules.tick(s)
     if Spook.tick(s) then return end
     Chase.tick(s)
     Deliver.tick(s)
+    Vehicles.tick(s)
     Skip.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)

@@ -215,6 +215,7 @@ local function setupVehicle(v, d)
     if not Entity(v).state.pdSeats then Entity(v).state:set('pdSeats', GetVehicleMaxNumberOfPassengers(v) + 1, true) end
     local health = d.health or 1000
     SetEntityMaxHealth(v, health)
+    M.dressVehicle(v, d, not Entity(v).state.pdMissionSetup)
     if not Entity(v).state.pdMissionSetup then
         SetEntityHealth(v, health)
         Entity(v).state:set('pdMissionSetup', true, true)
@@ -780,6 +781,7 @@ CreateThread(function()
                     local d = M.mission and M.mission.vehicles[tonumber(idx) + 1]
                     settle(v, d)
                     setupVehicle(v, d)
+                    if d then M.tendVehicle(v, d, tonumber(idx)) end
                     hover(v, tonumber(idx))
                     drowned(v)
                     wrecked(v)

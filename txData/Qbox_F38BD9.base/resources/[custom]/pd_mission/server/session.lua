@@ -312,6 +312,7 @@ function Session:spawn(kind, i)
         FreezeEntityPosition(e, true)
         SetVehicleDoorsLocked(e, 2)
     end
+    if kind == 'vehicles' then Vehicles.made(self, i, e) end
     if kind == 'peds' and d.weapon and d.weapon ~= 0 then GiveWeaponToPed(e, d.weapon, 200, false, false) end
     Entity(e).state:set('pdMission', { sid = self.id, kind = kind, i = i, relation = d.relation }, true)
     self.ents[kind][i] = e
@@ -392,6 +393,35 @@ function Session:spawnCrate(i, pos, heading)
     self:keepExtras(i, made, attempt)
 end
 
+--- What vehicle i carries in the back (their niVehicleCrate), in the state's extras under 'v<i>': made below it and held
+--- there until its owner's game has fixed it in place (client/vehicles.lua).
+function Session:spawnCargo(i, car, model, wreck)
+    local attempt, key = self.attempt or 1, 'v' .. i
+    local at = GetEntityCoords(car)
+    local e = CreateObjectNoOffset(model, at.x, at.y, at.z - 8.0, true, true, false)
+    if not e or e == 0 or not waitFor(e) then
+        log(self, 'could not make the load of vehicle %d', i)
+        return
+    end
+    SetEntityRoutingBucket(e, self.bucket)
+    SetEntityOrphanMode(e, 2)
+    SetEntityDistanceCullingRadius(e, CULL_RADIUS)
+    FreezeEntityPosition(e, true)
+    Entity(e).state:set('pdMission', { sid = self.id, kind = 'extras', i = key, part = 'load' }, true)
+    if self:stale(attempt) or not DoesEntityExist(car) then DeleteEntity(e) return end
+    self:dropCargo(key)
+    self.cargoOf = self.cargoOf or {}
+    self.extras[key], self.cargoOf[key] = { load = e }, car
+    if wreck then self.extras[key].wreck = true end
+    self:broadcast()
+end
+
+function Session:dropCargo(key)
+    local parts = self.extras[key]
+    if parts and parts.load and DoesEntityExist(parts.load) then DeleteEntity(parts.load) end
+    self.extras[key] = nil
+end
+
 --- The parts made beside object i are the run's, unless it closed or started again meanwhile.
 function Session:keepExtras(i, made, attempt)
     if not self:stale(attempt) then self.extras[i] = made return end
@@ -436,10 +466,11 @@ function Session:deleteEntities()
     end
     for i, parts in pairs(self.extras) do
         for _, e in pairs(parts) do
-            if DoesEntityExist(e) then DeleteEntity(e) end
+            if e ~= true and DoesEntityExist(e) then DeleteEntity(e) end
         end
         self.extras[i] = nil
     end
+    self.cargoOf = nil
 end
 
 -- ---- collected peds (their GET_AND_DELIVER: the ped follows the player who has it) ---------------------------
@@ -487,7 +518,7 @@ function Session:snapshot(src)
     for i, parts in pairs(self.extras) do
         extras[tostring(i)] = {}
         for name, e in pairs(parts) do
-            if DoesEntityExist(e) then extras[tostring(i)][name] = NetworkGetNetworkIdFromEntity(e) end
+            if e ~= true and DoesEntityExist(e) then extras[tostring(i)][name] = NetworkGetNetworkIdFromEntity(e) end
         end
     end
     local working = {}                       -- 'objects<i>' -> who is at its minigame

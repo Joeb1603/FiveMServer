@@ -120,7 +120,7 @@ class Builder:
         e = View(self.schema, "FMMC_GLOBAL_STRUCT_ENTITIES", doc["fmmc"].get("g_FMMC_STRUCT_ENTITIES"))
         extra = self.extras(g)
         self.voices = self.speakers(g)
-        self.ped_names = e["tlCustomPedName"]
+        self.ped_names, self.vehicle_names, self.object_names = e["tlCustomPedName"], e["tlCustomVehName"], e["tlCustomObjName"]
         teams = [self.team(g, t, g["iMaxNumberOfTeams"] or 1) for t in range(g["iMaxNumberOfTeams"] or 1)]
         out = {"version": VERSION, "root": doc["root"], "name": doc["name"], "type": doc["type"],
                "players": {"min": g["iMinNumParticipants"], "max": g["iNumParticipants"],
@@ -407,8 +407,12 @@ class Builder:
 
     @staticmethod
     def spawn(x) -> dict:
-        return {"team": x["iAssociatedTeam"], "rule": x["iAssociatedObjective"], "mode": x["iAssociatedSpawn"],
-                "cleanupTeam": x["iCleanupTeam"], "cleanupRule": x["iCleanupObjective"], "cleanupRange": x["iCleanupRange"]}
+        out = {"team": x["iAssociatedTeam"], "rule": x["iAssociatedObjective"], "mode": x["iAssociatedSpawn"],
+               "cleanupTeam": x["iCleanupTeam"], "cleanupRule": x["iCleanupObjective"], "cleanupRange": x["iCleanupRange"]}
+        # (or as another team gets to a rule of its own, whichever comes first)
+        if x["iSecondAssociatedTeam"] > -1 and x["iSecondAssociatedObjective"] > -1 and x["iAssociatedSpawn"]:
+            out["orSpawn"] = {"team": x["iSecondAssociatedTeam"], "rule": x["iSecondAssociatedObjective"], "mode": x["iSecondAssociatedSpawn"]}
+        return out
 
     def ped(self, p, extra, teams) -> dict:
         # Health: their GET_PED_HEALTH_FROM_MENU of the menu value, or the precise value over 100 (SET_UP_FMMC_PED_RC);
@@ -547,6 +551,7 @@ class Builder:
                 out[key] = v
         if p["iCustomPedName"] > -1 and self.ped_names[p["iCustomPedName"]]:
             out["name"] = self.ped_names[p["iCustomPedName"]]
+        self.not_after(out, p, "iPedBitsetSix", "ciPED_BSSix_DontSpawnOnCheckpoint_")
         return out
 
     # setup key -> the bit of theirs behind it (their SET_UP_FMMC_PED_RC and TASK_PED_GENERAL_COMBAT)
@@ -827,8 +832,106 @@ class Builder:
         # a health bar on the rules that show them (ciBS_RULE_ENABLE_HEALTH_BAR), out of these: engine, tank, body
         if self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_ENABLE_HEALTH_BAR"):
             out["healthBar"] = [v[f] if v[f] > 0 else 1000.0 for f in ("fEngineHealth", "fPetrolHealth", "fBodyHealth")]
+        look = self.vehicle_look(v, teams)
+        if look:
+            out["look"] = look
+        self.not_after(out, v, "iVehBitsetThree", "ciFMMC_VEHICLE3_DontSpawnOnCheckpoint_")
+        if v["iCustomVehName"] > -1 and self.vehicle_names[v["iCustomVehName"]]:
+            out["name"] = self.vehicle_names[v["iCustomVehName"]]
         self.respawns(v, "iVehicleRespawnLives", out)
         self.cleanup(out, self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_CleanupAtMidpoint"), self.bit(v, "iVehBitSet", "ciFMMC_VEHICLE_IgnoreVisCheckCleanup"))
+        return out
+
+    def not_after(self, out, x, field, prefix):
+        """notAfter: the checkpoints (1, 2) a retry from which leaves this one out (WILL_CHECKPOINTS_STOP_THIS_SPAWN)."""
+        off = [n + 1 for n in range(2) if self.bit(x, field, prefix + str(n))]
+        if off:
+            out["notAfter"] = off
+
+    # What a vehicle carries in the back: their GET_VEHICLE_CRATE_MODEL_RC, _CRATE_BONE, GET_CRATE_OFFSET_FOR_VEHICLE and
+    # _ROTATION_, for the pairs the heists use: bit -> (model, {vehicle: (bone, offset, rotation about each axis)}).
+    CARGO = {
+        "VEHICLE_EXTRA_METAL_CRATE": ("prop_mb_crate_01a_set", {"barracks3": ("chassis_dummy", (0, -0.09, 1.5059), (0, 0, 0))}),
+        "VEHICLE2_EXTRA_MINI_SERVER": ("hei_prop_mini_sever_02", {"gburrito2": ("Prop_MB_crate_01A", (0, 1.1, -0.39), (0, 0, 0))}),
+        "VEHICLE2_EXTRA_MINI_SERVER_2": ("hei_prop_mini_sever_03", {"gburrito2": ("Prop_MB_crate_01A", (0, 1.1, -0.39), (0, 0, 0))}),
+        "VEHICLE2_EXTRA_DRUGS": ("hei_prop_heist_tub_truck", {"mule3": ("chassis_dummy", (0, 0.1, 0), (0, 0, 0))}),
+        "VEHICLE2_EXTRA_AMMO_CRATES_2_SIDE_BY_SIDE": ("hei_prop_hei_ammo_pile_02", {"granger": ("Prop_Box_Ammo03A_2", (0, 0, -0.257), (0, 0, 90))}),
+        "VEHICLE2_EXTRA_WEED_PALLET": ("hei_prop_heist_weed_pallet_02", {"benson": ("exhaust", (0.4, -3, 0.65), (0, 0, 0))}),
+        "VEHICLE2_EXTRA_STATUE_BOX": ("hei_prop_drug_statue_stack", {"gburrito": ("Prop_Box_Ammo03A", (0, -2.5, -0.14), (0, 0, 180))}),
+        "VEHICLE2_EXTRA_TRANSPONDER": ("hei_prop_heist_transponder", {"boxville4": ("chassis_dummy", (0.28, -3.36, 1.52), (90, 0, 180))}),
+        "VEHICLE2_EXTRA_EMP": ("hei_prop_heist_emp", {"insurgent2": ("chassis_dummy", (0, -2.138671, 0.562988), (0, 0, 0))}),
+    }
+    CARGO_LOOSE = {"benson", "gburrito", "gburrito2"}              # SHOULD_CRATE_COLLISION_BE_ENABLED: not in these
+    # GET_VEHICLE_CRATE_DOORS_COUNT: the doors that stay locked on what is inside (LOCK_VEHICLE_DOORS_FOR_CRATES)
+    CARGO_DOORS = {"granger": [5], "benson": [5], "gburrito": [2, 3], "gburrito2": [2, 3], "mule3": [2, 3]}
+
+    def cargo(self, v):
+        for name, (model, on) in self.CARGO.items():
+            if not self.bit(v, "iVehBitSet" if name.startswith("VEHICLE_") else "iVehBitsetTwo", "ciFMMC_" + name):
+                continue
+            veh = next((k for k in on if fmmc.signed_hash(k) == v["mn"]), None)
+            if not veh:
+                raise SystemExit(f"{name} in a vehicle of model {v['mn']}: add it to CARGO")
+            bone, offset, rot = on[veh]
+            out = {"model": fmmc.signed_hash(model), "bone": bone, "offset": list(offset), "rot": list(rot), "solid": veh not in self.CARGO_LOOSE}
+            if "SERVER" in name:
+                if name.endswith("SERVER"):
+                    out["broken"] = fmmc.signed_hash("hei_prop_mini_sever_broken")       # (what is left of it in a wreck)
+            else:
+                out["doors"] = self.CARGO_DOORS.get(veh, [])
+            if name.endswith("_EMP"):
+                out["emp"] = True
+            return out
+        return None
+
+    def vehicle_look(self, v, teams) -> dict:
+        """The rest of their SET_UP_FMMC_VEH_RC, what is at its usual value left out: colour ([first, second], or comb: a
+        combination of the model's own; neither: a random one), livery, extras (a bitset, extra 1 the lowest bit), plain (the
+        mark of a truck without its company's sign), open (doors open from the start), firm (doors that can't come off),
+        lights, siren (light, sound), locked and unlock (the rule its teams must reach), shut (the teams it is locked for),
+        stolen, frail (it blows up easily), engine, tank, body, noMisfire, strong, glass (windows it hasn't), boot (open while
+        it is what a team delivers into), search (its searchlight at night), resist, cargo."""
+        bit, out = self.bit, {}
+        if v["iColour"] != -1:
+            out["colour"] = [v["iColour"], v["iColour2"] if v["iColour2"] != -1 else v["iColour"]]
+        elif v["iColourCombination"] > -1:
+            out["comb"] = v["iColourCombination"]
+        if v["iLivery"] != -1:
+            out["livery"] = v["iLivery"]
+        if bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_USE_CUSTOM_EXTRAS"):
+            out["extras"] = v["iVehicleExtrasBitset"]
+        if bit(v, "iVehBitSet", "ciFMMC_VEHICLE_EXTRA1"):
+            out["plain"] = True
+        doors = [n for n in range(6) if v["iVehBitSet"] >> n & 1]
+        if doors:
+            out["open"] = doors
+        firm = [n for n in range(6) if v["iUnbreakableDoorBitset"] >> n & 1]
+        if firm:
+            out["firm"] = firm
+        flags = {"lights": "VEHICLE_HEADLIGHTS_ON", "sirenLight": "VEHICLE_SIREN_LIGHT", "sirenSound": "VEHICLE_SIREN_SOUND",
+                 "locked": "VEHICLE_DOORS_LOCKED", "stolen": "VEHICLE_STOLEN", "frail": "VEHICLE_EASYEXPLODER", "boot": "VEHICLE_ChangeBootWhenDropOff",
+                 "noMisfire": "VEHICLE3_PreventEngineFromMisfiring", "search": "VEHICLE3_UseSearchLightInDark", "resist": "VEHICLE3_RESIST_EXPLOSIONS"}
+        for key, name in flags.items():
+            if bit(v, "iVehBitsetThree" if name.startswith("VEHICLE3") else "iVehBitSet", "ciFMMC_" + name):
+                out[key] = True
+        shut = [t for t in range(teams) if bit(v, "iVehBitsetTwo", f"ciFMMC_VEHICLE2_RESTRICTED_TEAM{t + 1}")]
+        if shut and not out.get("locked"):
+            out["shut"] = shut
+        if out.get("locked") or shut:
+            whose = [t for t in (v["iAssociatedTeam"], v["iSecondAssociatedTeam"]) if t >= 0]
+            if v["iDoorUnlockRule"] != -1 and whose:
+                out["unlock"] = {"rule": v["iDoorUnlockRule"], "teams": whose}
+        for key, field in (("engine", "fEngineHealth"), ("tank", "fPetrolHealth"), ("body", "fBodyHealth")):
+            if v[field] not in (1000.0, 1001.0):
+                out[key] = v[field]
+        if v["iHealth"] > 4999:
+            out["strong"] = True
+        glass = [n for n, name in enumerate(("FRONT_LEFT", "FRONT_RIGHT", "REAR_LEFT", "REAR_RIGHT")) if bit(v, "iVehBitsetThree", "ciFMMC_VEHICLE3_WINDOW_" + name)]
+        if glass:
+            out["glass"] = glass
+        cargo = self.cargo(v)
+        if cargo:
+            out["cargo"] = cargo
         return out
 
     def wait_teams(self, bits, prefix, team, teams) -> int:
@@ -871,6 +974,9 @@ class Builder:
             out["container"] = True
         out.update(self.goto_range(o["iGotoRange"], o["iObjectBitSet"], "cibsOBJ_IgnoreProximityPrimaryRule"))
         out["blip"] = self.object_blip(o, teams)
+        self.not_after(out, o, "iObjectBitSet", "cibsOBJ_DontSpawnOnCheckpoint_")
+        if o["iCustomObjName"] > -1 and self.object_names[o["iCustomObjName"]]:
+            out["name"] = self.object_names[o["iCustomObjName"]]
         return out
 
     def goto_range(self, rng, bits, base) -> dict:

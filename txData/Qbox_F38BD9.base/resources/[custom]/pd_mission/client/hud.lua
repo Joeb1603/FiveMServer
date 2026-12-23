@@ -202,7 +202,7 @@ CreateThread(function()
                         else why = GetLabelText(why):gsub('~a~', function() return s.failedBy.name end) end
                     end
                     -- (who alerted a guard, and whom: their WAGGRO* labels)
-                    if why == 'WAGGROPED' or why == 'WAGGROCUST' or why == 'WBODYCUST' then
+                    if why == 'WAGGROPED' or why == 'WAGGROCUST' or why == 'WBODYCUST' or why == 'LDEADPCUST' or why == 'LDESCUST' then
                         local by = s.failedBy or {}
                         local you = by.id == M.serverId()
                         local names = { by.ped }
