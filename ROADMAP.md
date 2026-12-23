@@ -209,36 +209,6 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 
 ---
 
-## 3b. Code review fixes not yet seen working (2026-12-22)
-
-The whole-code review of 2026-12-22 found 245 problems; the fixes are merged (pull requests 6 to 13). These ones have not been seen working in the game. Check each, fix what fails, then take it off the list; when the list is empty, move the section to `ROADMAP-done.md`.
-
-### A player beside the heist bots (PR 12)
-- [ ] A bot at the wheel doesn't drive off to lose the cops without the wanted player.
-- [ ] A bot that dies while the player flies comes back in the aircraft.
-- [ ] F at a crewmate's car gets the player in, and doesn't go for the crewmate's seat.
-- [ ] A car held still for a bot is let go when a player takes the wheel.
-- [ ] A bot that waited in its car for over a minute drives on, and isn't put at its goal at once.
-- [ ] A bot shoots a camera out from the spot it picked.
-- [ ] A bot runs from its own car when that burns.
-- [ ] Pacific Standard - Signal to its end (they board the Seasharks and set off; stopped there).
-
-### One player
-- [ ] Dynasty 8 sells the apartment in the style picked (PR 10).
-- [ ] Calling back a missed call (PR 10).
-- [ ] A taxi hail that expires doesn't block the next one (PR 10).
-- [ ] A frightened cab driver reports the player once, with no extra stars (PR 10).
-- [ ] The helmet visor setting is saved (PR 10).
-- [ ] A bot's portrait on the heist board when the game has no free slot: asked again, no hidden peds left (PR 13).
-- [ ] Watching a bots-alone run: it closes by itself after the end cutscene (it hadn't 12 s after the pass, when it was restarted).
-
-### Only when something breaks (has to be forced, as the failed heist launch was)
-- [ ] A database error on joining, on a purchase in each shop, and as a heist pays out.
-- [ ] A shop purchase whose answer never comes: the menu lets go by itself.
-- [ ] A drive out of a garage whose outside car can't be made: everyone stays in the garage (PR 7).
-
----
-
 ## 4. How to play-test so these get caught (what went wrong)
 
 Most of Joe's list comes from tests that checked state instead of play. Fix that before (and while) fixing the list:
@@ -319,6 +289,11 @@ Not started. The order: the robbery reports in section 3 fixed and checked, then
 
 ## 5. The heists: parked (Joe, 2026-12-08)
 - "I think I got ahead of myself, they're further down the line if I even keep working on that at all." What was left is in `FUTURE.md`, "Rockstar's console heists".
+- Seen while checking the code review's fixes (2026-12-23), not fixed or built:
+  - Mission peds in vehicles don't drop their task to fight (Rockstar's `CancelTasksToCombatPlayers`; 11 peds in Convoy, 9 in Plane, some elsewhere): only those on foot do. Needs Joe's OK.
+  - `iWholeTeamAtLocation` (17 missions: a place counts only once the whole team is there) isn't built.
+  - A crewmate far away (over about 420 m) has their wanted level read as none by the dialogue (`client/dialogue.lua` `watchWanted`) and by the bots (`client/bots.lua` `anyoneWanted`).
+  - The Kuruma setup's third vehicle ended up a deck lower in the car park in three runs of three.
 
 ---
 

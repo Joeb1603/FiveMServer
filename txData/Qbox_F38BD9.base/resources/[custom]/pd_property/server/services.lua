@@ -277,8 +277,9 @@ lib.callback.register('pd_property:morsClaims', function(src)
     return out
 end)
 
+--- Takes the money: true, and what gives it back should the claim not be saved.
 local function charge(src, amount)
-    if amount <= 0 then return true end
+    if amount <= 0 then return true, function() end end
     local player = exports.qbx_core:GetPlayer(src)
     local cash, bank = player.PlayerData.money.cash or 0, player.PlayerData.money.bank or 0
     if cash + bank < amount then return false end
@@ -288,7 +289,10 @@ local function charge(src, amount)
         if fromBank > 0 then player.Functions.AddMoney('bank', fromBank, 'pd-property-refund') end
         return false
     end
-    return true
+    return true, function()
+        if fromBank > 0 then player.Functions.AddMoney('bank', fromBank, 'pd-property-refund') end
+        if amount - fromBank > 0 then player.Functions.AddMoney('cash', amount - fromBank, 'pd-property-refund') end
+    end
 end
 
 --- A claim: one car (id) or several (id = a list of them, the menu's Claim All), which all go back to their garages.
@@ -307,12 +311,22 @@ lib.callback.register('pd_property:morsClaim', function(src, id, spot)
         end
     end
     if #claim == 0 then return { ok = false, reason = 'NOT_SAFE' } end
-    if not charge(src, total) then return { ok = false, reason = 'NO_MONEY' } end
+    local paid, giveBack = charge(src, total)
+    if not paid then return { ok = false, reason = 'NO_MONEY' } end
+    -- (all the cars at once: saved, or the money goes back)
+    local ids, marks = { Garage.FLAG_DESTROYED + Garage.FLAG_MUST_PAY + Garage.FLAG_OUT }, {}
+    for i, car in ipairs(claim) do ids[i + 1], marks[i] = car.id, '?' end
+    local okSaved, err = pcall(MySQL.query.await,
+        ('UPDATE pd_property_vehicles SET flags = flags & ~? WHERE vehicle_id IN (%s)'):format(table.concat(marks, ', ')), ids)
+    if not okSaved then
+        print(('^1[pd_property] claim not saved for %s: %s^7'):format(citizenid, tostring(err)))
+        giveBack()
+        return { ok = false, reason = 'NOT_SAFE' }
+    end
     for _, car in ipairs(claim) do
-        MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags & ~? WHERE vehicle_id = ?',
-            { Garage.FLAG_DESTROYED + Garage.FLAG_MUST_PAY + Garage.FLAG_OUT, car.id })
         -- Their claim gives a new car: none of the wreck's damage comes with it.
-        Damage.clear(car.id)
+        local okClear, why = pcall(Damage.clear, car.id)
+        if not okClear then print(('^3[pd_property] car %s claimed, its damage not cleared: %s^7'):format(car.id, tostring(why))) end
         car.props.pdDamage, car.props.windows, car.props.doors, car.props.tyres = nil, {}, {}, {}
         car.props.bodyHealth, car.props.engineHealth, car.props.tankHealth, car.props.dirtLevel = 1000, 1000, 1000, 0
     end

@@ -27,6 +27,7 @@ client_scripts {
     'client/peds.lua',
     'client/bots.lua',
     'client/flight.lua',
+    'client/sea.lua',
     'client/routes.lua',
     'client/brain.lua',
     'client/mocap.lua',

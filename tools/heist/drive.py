@@ -231,6 +231,7 @@ def botrun(args) -> None:
             offset = log_size()
             started = devexec(WATCH % (root, difficulty, "true" if auto else "false"), "server", 30.0)
             v = (started.get("values") or [{}])[0] if started.get("ok") else {}
+            v = v if isinstance(v, dict) else {}     # (a refusal comes back as an empty list: inside a property, say)
             sid = v.get("id")
             if not sid:
                 # (the watcher's game gone: launched again and the run tried again, once)

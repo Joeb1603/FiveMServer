@@ -34,6 +34,17 @@ function PD.hasLook(citizenid)
     return nil
 end
 
+--- PD.hasLook, asked again while the server can't tell (found 2026-12-23: with the looks' table gone the character came in
+--- without one, as Michael, and a shop would have saved that over the look they have).
+local function waitForLook(citizenid)
+    for _ = 1, 10 do
+        local has = PD.hasLook(citizenid)
+        if has ~= nil then return has end
+        Wait(3000)
+    end
+    return nil
+end
+
 local function startJoinFlow()
     PD.fadeOut(0)
     -- The game's own loading screen (the GTA V artwork) goes now, under ours (pd_loadscreen, closed at the spawn):
@@ -48,7 +59,12 @@ local function startJoinFlow()
 
     -- A character saved without a look (the game crashed right after it was made) gets the creator again, for the
     -- look alone: client/creator_bridge.lua.
-    if character and PD.hasLook(character.citizenid) ~= false then
+    local look
+    if character then
+        look = waitForLook(character.citizenid)
+        if look == nil then return giveUp('no answer about the look') end
+    end
+    if look then
         if not PD.login(character.citizenid) then return giveUp('the character did not load') end
         PD.spawnAtPd()
         return

@@ -126,6 +126,19 @@ CreateThread(function()
                 spectating = watched.ped
             end
             Wait(0)
+        elseif was and s and s.watch then
+            -- Passed or failed, till the run closes: out of its bot, and once the end cutscene has played (it needs the
+            -- player free) held still and out of sight where it was. Found 2026-12-23: put back in the picture with
+            -- nothing under it, the watcher fell through the map till the run closed.
+            if attachedTo or spectating then release() end
+            if s.phase ~= 'passed' or not (M.mission and M.mission.endMocap) or M.endSceneDone == s.sid then
+                local ped = PlayerPedId()
+                SetEntityVisible(ped, false, false)
+                SetEntityCollision(ped, false, false)
+                SetEntityInvincible(ped, true)
+                FreezeEntityPosition(ped, true)
+            end
+            Wait(0)
         else
             if was then
                 was = false

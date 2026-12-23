@@ -199,9 +199,11 @@ lib.callback.register('pd_clothing:buy', function(src, key, expectedPrice, versi
             return { false, 'The payment failed.' }
         end
 
-        local inserted = MySQL.insert.await(
+        -- (a database error raises: found 2026-12-23, the money was gone and nothing given back)
+        local done, inserted = pcall(MySQL.insert.await,
             'INSERT IGNORE INTO pd_clothing_owned (citizenid, item, price) VALUES (?, ?, ?)', { citizenid, key, item.price })
-        if inserted == nil then
+        if not done or inserted == nil then
+            if not done then print(('^1[pd_clothing] purchase error for %s: %s^7'):format(citizenid, tostring(inserted))) end
             exports.qbx_core:AddMoney(src, account, item.price, 'clothing purchase refund')
             return { false, 'The purchase failed and you were refunded.' }
         end

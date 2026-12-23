@@ -133,6 +133,25 @@ local function hasRoom(e)
     return false
 end
 
+--- Is there a seat for this bot, those of the people somebody aboard (or on the way in) brings along kept for them?
+local function roomFor(s, e, b)
+    local free = 0
+    for seat = -1, seatsOf(e) - 2 do
+        local p = GetPedInVehicleSeat(e, seat)
+        if not p or p == 0 or not alive(p) then free = free + 1 end
+    end
+    for i, who in pairs(s.collected or {}) do
+        local ped, by = s:entity('peds', i), s:actorPed(who)
+        local bot = s.bots and s.bots[who]
+        local coming = bot and bot.intent and bot.intent.act == 'enter' and bot.intent.veh == NetworkGetNetworkIdFromEntity(e)
+        if ped and alive(ped) and by ~= 0 and who ~= b.id and GetVehiclePedIsIn(ped, false) ~= e
+           and (coming or GetVehiclePedIsIn(by, false) == e) then
+            free = free - 1
+        end
+    end
+    return free > 0
+end
+
 --- Who drives it, or 0: nobody, a body at the wheel, or somebody who isn't of the crew (the prison bus's own driver).
 local function driverOf(s, e)
     local p = GetPedInVehicleSeat(e, -1)
@@ -335,15 +354,19 @@ end
 
 --- Where a bot comes back after dying: behind the nearest player of the run (the body seats it in their vehicle
 --- or stands it on the ground), or at its team's start. Second answer: the aircraft it is seated in, when that player
---- flies one with a seat free (behind it, in the air, it fell to its death).
+--- flies one with a seat free (behind it, in the air, it fell to its death). It is made to the side of that aircraft,
+--- clear of the rotor (found 2026-12-23: 2 m over a Maverick the blades killed it).
+local ROTOR_CLEAR = 12.0
 local function respawnPoint(s, b, near)
     local h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0))
     if h and h.team ~= b.team and aloft(h) then h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0), b.team) end
     if h and aloft(h) and not hasRoom(h.veh) or h and h.veh == 0 and GetEntityVelocity(h.ped).z < -4.0 then h = nil end      -- (or falling)
     if h then
         local p, heading = GetEntityCoords(h.ped), GetEntityHeading(h.ped)
-        if aloft(h) then return vec4(p.x, p.y, p.z + 2.0, heading), h.veh end
         local r = math.rad(heading)
+        if aloft(h) then
+            return vec4(p.x + math.cos(r) * ROTOR_CLEAR, p.y + math.sin(r) * ROTOR_CLEAR, p.z + 1.0, heading), h.veh
+        end
         return vec4(p.x + math.sin(r) * 6.0, p.y - math.cos(r) * 6.0, p.z, heading)
     end
     return Session.startPoint(s, b.team, 0)
@@ -371,6 +394,7 @@ function Bots.died(s, b, why)
     SetTimeout(RESPAWN_MS, function()
         if s.phase == 'running' and (s.attempt or 1) == attempt and s.bots and s.bots[b.id] == b and b.dead then
             local where, inVeh = respawnPoint(s, b, at)
+            b.bornIn = inVeh
             Bots.spawn(s, b, where)
             if inVeh and b.ped then Bots.seat(b.ped, inVeh) end
             Lives.respawned(s, b.id)
@@ -382,7 +406,7 @@ end
 function Bots.restart(s, places)
     local n = {}
     -- (nothing of the attempt before: its clocks, its simulation, its stand-in cars)
-    s.sim, s.holdFireAt, s.noSeat, s.crewCarLost, s.crewCarAt = nil, nil, nil, nil, nil
+    s.sim, s.holdFireAt, s.noSeat, s.crewCarLost, s.crewCarAt, s.landed = nil, nil, nil, nil, nil, nil
     for t, e in pairs(s.crewCars or {}) do
         if DoesEntityExist(e) then DeleteEntity(e) end
         s.crewCars[t] = nil
@@ -463,11 +487,28 @@ local function heldVehicle(s, e)
     return false
 end
 
+--- A place of the rule with no blip (their ciLoc_BS_HideBlip) while another has one: a bot goes where a player is
+--- shown the way (found 2026-12-23: Signal's first rule also ends on the island itself, unmarked, and the bots swam
+--- there past the meeting point and the boats).
+local HIDE_BLIP_BIT = 0
+
+local function unmarked(s, ob, objectives)
+    local function hidden(o)
+        return (s.obj.locations[o.i].data.bits or 0) >> HIDE_BLIP_BIT & 1 == 1
+    end
+    if ob.kind ~= 'locations' or not hidden(ob) then return false end
+    for _, o in ipairs(objectives) do
+        if o.kind == 'locations' and not o.done and not hidden(o) then return true end
+    end
+    return false
+end
+
 --- Where a team's current rule wants it to be (for a bot at the wheel with players aboard), seen from `from`: a
 --- point and a radius.
 function Bots.target(s, team, from)
-    for _, ob in ipairs(Rules.objectivesFor(s, team)) do
-        if not ob.done then
+    local objectives = Rules.objectivesFor(s, team)
+    for _, ob in ipairs(objectives) do
+        if not ob.done and not unmarked(s, ob, objectives) then
             local logic = ob.logic
             if ob.kind == 'locations' and (logic == L.GO_TO or logic == L.CAPTURE) then return placeOf(s, ob) end
             if logic == L.GET_AND_DELIVER then
@@ -620,18 +661,21 @@ end
 
 local LIFT_ENGINE_MIN, LIFT_TANK_MIN = 300.0, 700.0     -- a run vehicle worse than this isn't taken for a lift
 
-local function runVehicleNear(s, pos, range, team)
+--- boats: only those, or none at all (false); nil for whichever there is.
+local function runVehicleNear(s, pos, range, team, boats)
     local best, bestD
     local now = team and s.rule and s.rule[team] or 0
     seatless(s)
     for i, e in pairs(s.ents.vehicles) do
         -- (and not one about to blow up: found 2026-11-26, the prison bus, shot up through the yard fight, was taken
         -- for the lift out three times and blew up with the bot at its wheel each time)
-        if DoesEntityExist(e) and not s.released.vehicles[i] and GetVehicleEngineHealth(e) > LIFT_ENGINE_MIN
+        -- (a boat off an island also when the mission has let go of it: the Signal does at the rule they leave on)
+        if DoesEntityExist(e) and (boats or not s.released.vehicles[i]) and GetVehicleEngineHealth(e) > LIFT_ENGINE_MIN
            and GetVehiclePetrolTankHealth(e) > LIFT_TANK_MIN and not Entity(e).state.pdSunk then
             local d = #(GetEntityCoords(e) - pos)
             local d0 = s.mission.vehicles[i + 1]
-            if d <= math.max(range, WANTED_RANGE) and d0 and d0.type ~= 'heli' and d0.type ~= 'plane' then
+            if d <= math.max(range, WANTED_RANGE) and d0 and d0.type ~= 'heli' and d0.type ~= 'plane'
+               and (boats == nil or (d0.type == 'boat') == boats) then
                 -- (the one the rules want soonest: Lester's car at rule 8 before the Granger at 9; found
                 -- 2026-11-22: parked further than 60 m from the bank, the bot holding Lester set off on foot)
                 local score = d <= range and d or nil
@@ -667,7 +711,8 @@ local function crewCar(s, b, me)
     -- (not for a bot in the air: it is made beside the bot, at its height; found 2026-11-26, two were made 590 m up
     -- beside the finale's jumpers)
     if GetEntityVelocity(b.ped).z < -2.0 then return nil end
-    if Entity(b.ped).state.pdIndoors then return nil end           -- (client/bots.lua: not in a corridor)
+    -- (client/bots.lua: not in a corridor; nor on an island: found 2026-12-23, a Granger on the Signal's)
+    if Entity(b.ped).state.pdIndoors or Entity(b.ped).state.pdNoRoad then return nil end
     s.crewCars, s.crewCarAt = s.crewCars or {}, s.crewCarAt or {}
     local e = s.crewCars[b.team]
     -- (a new car's engine health reads 0 here until a client has synced it: found 2026-11-22, a new crew car every
@@ -721,6 +766,15 @@ local function crewCar(s, b, me)
     return e
 end
 
+local ISLAND_RANGE = 400.0
+local BOAT_STILL_MS = 12000
+
+--- Has this boat put in as near as the water goes to `to`?
+local function landedFor(veh, to)
+    local at = Entity(veh).state.pdLanded
+    return at ~= nil and #(vector2(at[1], at[2]) - vector2(to.x, to.y)) < 50.0
+end
+
 --- Be at `to` (within radius): drive there when at the wheel, ride with whoever drives, take an empty wheel, get a
 --- lift for a long way, else go on foot.
 local function travel(s, b, to, radius, onFoot)
@@ -739,16 +793,29 @@ local function travel(s, b, to, radius, onFoot)
     if veh ~= 0 and wrecked(s, veh) and not playersIn(s, veh) then
         return { act = 'move', to = plain(to), radius = radius }
     end
+    -- A boat put in at the shore, its goal on land: out, and on from there (client/sea.lua M.landed).
+    if veh ~= 0 and landedFor(veh, to) and not playersIn(s, veh) then
+        s.landed = s.landed or {}
+        s.landed[b.team] = to
+        return { act = 'move', to = plain(to), radius = radius }
+    end
     if veh ~= 0 then
         local driver = driverOf(s, veh)
         -- A short way, with nobody waiting on it to drive: out and on foot (into the bank, not parked at its door:
         -- found 2026-11-21).
-        if d < WALK_RANGE and (driver == ped or driver == 0) and not playersIn(s, veh) then
+        -- (from a boat only once it has lain still a while, as near as it gets: found 2026-12-23, 70 m short of its goal on
+        -- open water the bot bringing Avi Schwartzman got out and swam for the shore)
+        local afloat = GetVehicleType(veh) == 'boat'
+        if not afloat or #GetEntityVelocity(veh) > 1.5 or not b.boatStill or b.boatStill.veh ~= veh then
+            b.boatStill = afloat and { veh = veh, at = GetGameTimer() } or nil
+        end
+        local stays = afloat and (d <= radius or GetGameTimer() - b.boatStill.at < BOAT_STILL_MS)
+        if d < WALK_RANGE and (driver == ped or driver == 0) and not stays and not playersIn(s, veh) then
             return { act = 'move', to = plain(to), radius = radius }
         end
         -- A passenger whose way ends close by gets out once the car has stopped there (a bot holding Lester, driven
         -- to the bank by another bot, walks him in).
-        if d < 30.0 and #GetEntityVelocity(veh) < 1.5 and not playersIn(s, veh) then
+        if d < 30.0 and #GetEntityVelocity(veh) < 1.5 and not stays and not playersIn(s, veh) then
             return { act = 'move', to = plain(to), radius = radius }
         end
         if driver == ped or driver == 0 then return driveTo(s, veh, to, radius, ped) end
@@ -777,12 +844,19 @@ local function travel(s, b, to, radius, onFoot)
         for _, o in pairs(s.bots or {}) do
             if o ~= b and o.team == b.team and not o.dead and alive(o.ped) then
                 local ov = GetVehiclePedIsIn(o.ped, false)
-                if ov ~= 0 and not full[ov] and not wrecked(s, ov) and #(GetEntityCoords(ov) - me) < 150.0 then
+                if ov ~= 0 and not full[ov] and not wrecked(s, ov) and #(GetEntityCoords(ov) - me) < 150.0
+                   and not landedFor(ov, to) and roomFor(s, ov, b) then
                     return board(s, ov)
                 end
             end
         end
-        local e = runVehicleNear(s, me, 60.0, b.team)
+        -- On an island (client/bots.lua: no road comes near) a boat, from further off; once ashore for this goal, none.
+        local island = Entity(ped).state.pdNoRoad
+        local boats
+        if island then boats = true
+        elseif s.landed and s.landed[b.team] and flat(s.landed[b.team], to) < 50.0 then boats = false end
+        local e = runVehicleNear(s, me, island and ISLAND_RANGE or 60.0, b.team, boats)
+        if e and landedFor(e, to) then e = nil end
         if e then return board(s, e, true) end
         local car = crewCar(s, b, me)
         if car then return board(s, car, true) end
@@ -873,6 +947,11 @@ local function withCrew(s, b)
         local lv = GetVehiclePedIsIn(lead.ped, false)
         if lv ~= 0 then
             if veh == lv then return { act = 'ride', veh = netOf(lv), combat = true } end
+            -- (a boat without a seat for it, one kept for whoever they bring: its own way there)
+            if GetVehicleType(lv) == 'boat' and not roomFor(s, lv, b) then
+                local to, radius = Bots.target(s, b.team, GetEntityCoords(ped))
+                if to then return travel(s, b, to, radius) end
+            end
             return { act = 'enter', veh = netOf(lv) }
         end
         return { act = 'follow', target = netOf(lead.ped), slot = b.n, combat = true }
@@ -1009,8 +1088,9 @@ end
 local function pick(s, b, claims)
     local me = GetEntityCoords(b.ped)
     local best, bestScore
-    for _, ob in ipairs(Rules.objectivesFor(s, b.team)) do
-        if not ob.done then
+    local objectives = Rules.objectivesFor(s, b.team)
+    for _, ob in ipairs(objectives) do
+        if not ob.done and not unmarked(s, ob, objectives) then
             local key = ob.kind .. ob.i
             local e = (ob.kind == 'peds' or ob.kind == 'vehicles' or ob.kind == 'objects') and s:entity(ob.kind, ob.i)
             local pos = e and GetEntityCoords(e) or ob.kind == 'locations' and placeOf(s, ob) or me
@@ -1108,6 +1188,8 @@ local function protect(s, b, e, pos, kind)
     return { act = 'hold', at = plain(me), combat = true }
 end
 
+local ALONGSIDE = 25.0
+
 local function execute(s, b, ob)
     local ped, team = b.ped, b.team
     local me = GetEntityCoords(ped)
@@ -1186,6 +1268,14 @@ local function execute(s, b, ob)
             -- sent it running back out through the gunfire)
             local n = hostilesNear(s, team, pos, HOT_RANGE)
             if n >= 2 and #(pos - me) > 15.0 then return standOff(s, b, pos) end
+            -- (from one boat to another: alongside first; found 2026-12-23, the Signal's crew left theirs 260 m short
+            -- of the Seasharks and swam)
+            if veh ~= 0 and flat(me, pos) > ALONGSIDE and GetVehicleType(veh) == 'boat' and GetVehicleType(e) == 'boat'
+               and not wrecked(s, veh) then
+                local driver = driverOf(s, veh)
+                if driver == ped or driver == 0 then return driveTo(s, veh, pos, ALONGSIDE * 0.6, ped, true) end
+                return { act = 'ride', veh = netOf(veh), combat = true }
+            end
             return board(s, e)
         end
         if logic == L.GO_TO then return withCrew(s, b) end
@@ -1656,7 +1746,16 @@ function Bots.tick(s)
                 local p = GetEntityCoords(b.ped)
                 local at = vec4(p.x, p.y, p.z, GetEntityHeading(b.ped))
                 b.bornAt = GetGameTimer()
-                CreateThread(function() Bots.spawn(s, b, at) end)
+                -- (one that came back in an aircraft: in it again, not in the air where the last one was)
+                local inVeh
+                if b.bornIn then
+                    at, inVeh = respawnPoint(s, b, p)
+                    b.bornIn = inVeh
+                end
+                CreateThread(function()
+                    Bots.spawn(s, b, at)
+                    if inVeh and b.ped then Bots.seat(b.ped, inVeh) end
+                end)
             end
         end
         if s.phase ~= 'running' then return end

@@ -29,8 +29,7 @@ SHOTS = HERE / "audit"
 STATE = "return exports.pd_phone:devState()"
 KEYS = {"up", "down", "left", "right", "select", "back", "option", "extra"}
 # Their home screen: slot of each app (data/phone.json).
-APPS = {"email": 0, "texts": 1, "contacts": 2, "quickjob": 3, "joblist": 4, "settings": 5, "camera": 6,
-        "internet": 7, "boss": 8}
+APPS = {"email": 0, "texts": 1, "contacts": 2, "settings": 3, "camera": 4, "internet": 5, "gps": 6}
 
 
 def key(name: str, times: int = 1) -> str:

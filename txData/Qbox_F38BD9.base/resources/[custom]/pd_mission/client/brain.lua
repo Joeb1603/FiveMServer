@@ -334,6 +334,7 @@ local function nearestCrew(p)
     end
     return best
 end
+M.nearestCrew = nearestCrew             -- (client/routes.lua carries its helicopters by it too)
 
 local function farFlight(ped, t)
     local veh = aircraftOf(ped)

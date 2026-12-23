@@ -91,6 +91,24 @@ local function stops(s, d)
     return true
 end
 
+--- Their ciPED_BSThree_CancelTasksToCombatPlayers (RUN_PED_BODY_SPOOKED_AND_CANCEL_TASKS_CHECKS): a ped that would
+--- fight, with an enemy near, drops its tasks for good and fights. Found 2026-12-23: the Signal's cops held their guns
+--- on Avi Schwartzman through the whole gunfight about them, and one shot him dead. On foot only: theirs do it at the
+--- wheel too (ROADMAP.md).
+local function cancels(s, d, ped)
+    local near = d.brain and d.brain.cancel or 0
+    if near <= 0 or GetVehiclePedIsIn(ped, false) ~= 0 or not startsCombat(s, d, ped) then return false end
+    if s.aggroed(ped) then return true end
+    for t = 0, s.mission.teamCount - 1 do
+        if (d.relation and d.relation[t + 1]) ~= R.LIKE then
+            for _, a in ipairs(s:actors(t)) do
+                if #(GetEntityCoords(a.ped) - GetEntityCoords(ped)) < near then return true end
+            end
+        end
+    end
+    return false
+end
+
 --- The objective entities of a team at a rule (any entry of their chains), for a ped whose action targets that
 --- rule (their MC_serverBD.iTargetType[rule][team] and GET_PED_OBJECTIVE_TARGET_*): the nearest one there is.
 local function ruleTarget(s, team, rule, from)
@@ -408,13 +426,16 @@ function Brain.tick(s)
                     choose(s, b, d, ped)
                 end
                 local sa = d.brain and d.brain.secondary
-                if not b.sec and sa and Rules.reached(s, sa.start, sa.team, sa.rule) then
+                if not b.sec and not b.cancelled and sa and Rules.reached(s, sa.start, sa.team, sa.rule) then
                     b.sec, b.target = true, nil
                     choose(s, b, d, ped)
                 end
                 if b.active and not b.stopped and stops(s, d) then
                     b.stopped, b.at = true, true
                     choose(s, b, d, ped)
+                elseif b.active and not b.cancelled and b.st ~= 'combat' and cancels(s, d, ped) then
+                    b.cancelled, b.stopped, b.at, b.sec = true, true, true, false
+                    b.st, b.k, b.target, b.waitFrom, b.leave = 'combat', nil, nil, nil, nil
                 end
                 if AT_TARGET[b.st] and b.target and b.target.kind and Rules.lost(s, b.target.kind, b.target.i) then
                     choose(s, b, d, ped)                             -- (theirs: back to choosing once the target is dead or gone)

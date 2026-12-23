@@ -101,7 +101,7 @@ class Builder:
         g = View(self.schema, "FMMC_GLOBAL_STRUCT", doc["fmmc"].get("g_FMMC_STRUCT"))
         e = View(self.schema, "FMMC_GLOBAL_STRUCT_ENTITIES", doc["fmmc"].get("g_FMMC_STRUCT_ENTITIES"))
         extra = self.extras(g)
-        teams = [self.team(g, t) for t in range(g["iMaxNumberOfTeams"] or 1)]
+        teams = [self.team(g, t, g["iMaxNumberOfTeams"] or 1) for t in range(g["iMaxNumberOfTeams"] or 1)]
         out = {"version": VERSION, "root": doc["root"], "name": doc["name"], "type": doc["type"],
                "players": {"min": g["iMinNumParticipants"], "max": g["iNumParticipants"],
                            "perTeam": [g["iNumPlayersPerTeam"][t] for t in range(len(teams))],
@@ -271,6 +271,9 @@ class Builder:
             out["noCrits"] = True
         if bit("iPedBitsetThree", "ciPED_BSThree_OnlyDamagedByPlayers"):
             out["playerDamageOnly"] = True
+        # (the others die the moment they are in deep water, as theirs)
+        if bit("iPedBitset", "ciPed_BS_DoesntDieInWater") or out.get("playerDamageOnly"):
+            out["swims"] = True
         proofs = {k: bit("iPedBitsetFour", "ciPED_BSFour_%sProofFlag" % n) for k, n in
                   (("bullet", "Bullet"), ("flame", "Flame"), ("explosion", "Explosion"), ("collision", "Collision"),
                    ("melee", "Melee"), ("steam", "Steam"), ("smoke", "Smoke"))}
@@ -294,6 +297,10 @@ class Builder:
                "canMove": bit("iPedBitset", "ciPED_BS_CanMoveBeforeCombat"),
                "stayOnAggro": bit("iPedBitsetFour", "ciPED_BSFour_StayInTasks_On_Aggro"),
                "alwaysCover": bit("iPedBitsetFour", "ciPED_BSFour_TakeCover_AlwaysTakeCover"),
+               # how near an enemy has to be for the ped to drop its tasks and fight (0: it never does)
+               "cancel": (100 if bit("iPedBitsetThree", "ciPED_BSThree_CancelTasksWSpookedChecks") else 60)
+                         if bit("iPedBitsetThree", "ciPED_BSThree_CancelTasksToCombatPlayers")
+                         and not bit("iPedBitsetEight", "ciPed_BSEight_ForceTaskMissionBoat") else 0,
                "stayIn": bit("iPedBitset", "ciPED_BS_DontGetOutAtEndOfGoto") or bit("iPedBitsetEight", "ciPed_BSEight_NeverLeaveVehicle"),
                "neverLeave": bit("iPedBitsetEight", "ciPed_BSEight_NeverLeaveVehicle"),
                "keepIfMoving": bit("iPedBitsetSix", "ciPED_BSSix_DontAbandonVehicleOnGoto_IfMoving"),
@@ -363,7 +370,33 @@ class Builder:
         # Casco), locked in it until the container is opened (FMMC_ATTACH_VEHICLE_TO_OBJECT).
         if v["iAttachParentType"] == self.script.enums["CREATION_TYPE_OBJECTS"] and v["iAttachParent"] >= 0:
             out["inObject"] = v["iAttachParent"]
+        # Their GET_VEHICLE_GOTO_TEAMS: whose players all have to be aboard before getting in it counts, or "rule" when
+        # the rule says (the team's vehWait). Left out: the first one in is enough.
+        if v["iVehBitSet"] >> self.script.enums["ciFMMC_VEHICLE_OVERRIDEWRULESETTING_GOTO"] & 1:
+            out["wait"] = "rule"
+        else:
+            waits = [self.wait_teams(v["iVehBitSet"], "ciFMMC_VEHICLE_", t, teams) for t in range(teams)]
+            if any(waits):
+                out["wait"] = waits
+                out["waitAny"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_IGNORE_CHECK_FOR_ON_VEH_RULE"] & 1)
+                # (a full vehicle counts without the rest of the crew, unless this)
+                out["waitFull"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_DISABLE_TEAMINVEH_PASS_ON_FULL_VEH"] & 1)
         return out
+
+    def wait_teams(self, bits, prefix, team, teams) -> int:
+        """Their "wait for" choice of a vehicle or a rule, as a bitset of teams (0: one player is enough)."""
+        c = self.script.enums
+
+        def on(name):
+            return bits >> c[prefix + name] & 1
+
+        if on("ALL_TEAM_GOTO"):
+            return 1 << team
+        if on("ALL_FRIENDLY_GOTO") or on("EVERYONE_GOTO"):         # (a heist's teams all like each other)
+            return (1 << teams) - 1
+        if on("CUSTOMTEAMS_GOTO"):
+            return sum(1 << t for t in range(teams) if bits >> (c[prefix + "CUSTOMTEAMS_GOTO_T0"] + t) & 1)
+        return 0
 
     # Which minigame an object's MINIGAME rule is: the first of these bits set in iLegacyMiniGameBitSet, in the
     # order their controller tests them (FM_Mission_Controller_Objects.sch, "= FMMC_OBJECTIVE_LOGIC_MINIGAME").
@@ -402,7 +435,9 @@ class Builder:
 
     def location(self, loc, extra, teams) -> dict:
         # Their GET_LOCATION_VECTOR: the place is vLoc[0] for every team (the other slots are unused in these files).
+        # jump: per team, the rule getting there takes it to (iJumpToObjectivePass; 0: just the next).
         return {"pos": loc["vLoc"][0], "radius": loc["fRadius"][0], "bits": loc["iLocBS"],
+                "jump": [loc["iJumpToObjectivePass"][t] for t in range(teams)],
                 "chain": self.chain(loc["iPriority"], loc["iRule"], extra, teams)}
 
     def player_rule(self, r, teams) -> dict:
@@ -518,7 +553,7 @@ class Builder:
             return g["tlCustomName"][t]
         return ("COR_TEAM_S_" if singular else "COR_TEAM_") + str(n)
 
-    def team(self, g, t) -> dict:
+    def team(self, g, t, teams) -> dict:
         ec = g["sFMMCEndConditions"][t]
         n = ec["iNumberOfTeamRules"]
 
@@ -536,6 +571,16 @@ class Builder:
                 "wanted": [self.wanted(ec, r) for r in range(n)],
                 # their GET_FMMC_CAPTURE_TIME_FROM_SELECTION: how long a capture rule's place has to be held
                 "captureMs": [self.capture_ms(ec["iTakeoverTime"][r]) for r in range(n)],
+                # Their score per rule: what one finished objective of it gives, and the score that ends it
+                # (iObjectiveScore, iTargetScore; score() says what a negative one is, 0: no target).
+                "points": [self.score(ec["iObjectiveScore"][r]) for r in range(n)],
+                "target": [self.score(ec["iTargetScore"][r]) for r in range(n)],
+                # a vehicle's "wait" when it is "rule": per rule, the teams (a bitset), its waitAny (they count with
+                # no vehicle to get in on their own rule) and its waitFull (iVehRuleWaitForTeamsBS)
+                "vehWait": [[self.wait_teams(g["iVehRuleWaitForTeamsBS"][r][t], "ciFMMC_VehRuleTeamBS_", t, teams),
+                             bool(g["iVehRuleWaitForTeamsBS"][r][t] >> self.script.enums["ciFMMC_VehRuleTeamBS_IGNORE_CHECK_FOR_ON_VEH_RULE"] & 1),
+                             bool(g["iVehRuleWaitForTeamsBS"][r][t] >> self.script.enums["ciFMMC_VehRuleTeamBS_DISABLE_TEAMINVEH_PASS_ON_FULL_VEH"] & 1)]
+                            for r in range(n)],
                 # Their quick restart: the rules that set checkpoint 1 and 2 when the team reaches them
                 # (ciBS_RULE_UPDATE_CHECKPOINT_0, ciBS_RULE3_UPDATE_CHECKPOINT_1), and per checkpoint the rule a
                 # retry starts on (iRestartRule) and where the team stands (vTeamRestartPoint, fTeamRestartHeading).
@@ -606,6 +651,21 @@ class Builder:
         if selection not in self.captures:
             self.captures[selection] = int(self.script.call("GET_FMMC_CAPTURE_TIME_FROM_SELECTION", selection) or 0)
         return self.captures[selection]
+
+    # A score that depends on who plays, resolved by the server (Rules.score).
+    SCORES = {"FMMC_TARGET_SCORE_PLAYER": -1, "FMMC_TARGET_SCORE_PLAYER_HALF": -2, "FMMC_TARGET_SCORE_RULE_ENTITIES": -3}
+
+    def score(self, selection) -> int:
+        """Their GET_FMMC_OBJECTIVE_SCORE_LIMIT_FROM_SELECTION: the menu choice as a number, or one of SCORES: as many as
+        play on the team, half of them, as many as the rule has entities."""
+        for name, value in self.SCORES.items():
+            if selection == self.script.enums[name]:
+                return value
+        if not hasattr(self, "scores"):
+            self.scores = {}
+        if selection not in self.scores:
+            self.scores[selection] = int(self.script.call("GET_FMMC_OBJECTIVE_SCORE_LIMIT_FROM_SELECTION", selection, 1, -1) or 0)
+        return self.scores[selection]
 
     def time_ms(self, selection) -> int:
         if selection is None or selection < 0:

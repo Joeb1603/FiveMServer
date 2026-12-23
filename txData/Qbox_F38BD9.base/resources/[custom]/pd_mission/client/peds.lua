@@ -170,6 +170,13 @@ end
 
 local function setupPed(ped, d)
     guardPed(ped, d)
+    -- Their water death: at once in deep water, unless the mission says not or it is in a boat (found 2026-12-23: Avi
+    -- Schwartzman, who swims out to the boats in the Signal, drowned behind the crew).
+    if d then
+        local dies = not d.swims and not IsPedInAnyBoat(ped)
+        SetPedDiesInWater(ped, dies)
+        SetPedDiesInstantlyInWater(ped, dies)
+    end
     if not d or setUpHere(ped) then return end
     local diff = DIFFICULTY[M.state and M.state.difficulty or 'normal'] or 1.0
     local health = math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))

@@ -296,8 +296,13 @@ local function playEnd(s, scene)
         if not M.restoring then fade(false) end
         return
     end
-    toGround(me, before, place)
-    SetEntityVisible(me, true, false)
+    if s.watch then                                        -- (it hung 2 m under its bot: client/watch.lua holds it here)
+        SetEntityCoordsNoOffset(me, before.x, before.y, before.z + 2.0, false, false, false)
+        FreezeEntityPosition(me, true)
+    else
+        toGround(me, before, place)
+        SetEntityVisible(me, true, false)
+    end
     last.state = last.state == 'playing' and 'played' or last.state
     M.endSceneDone = s.sid
     TriggerServerEvent('pd_mission:server:endSeen')

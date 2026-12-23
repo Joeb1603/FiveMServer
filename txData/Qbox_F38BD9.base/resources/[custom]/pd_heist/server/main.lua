@@ -32,8 +32,28 @@ local function readProgress(cid)
     return p
 end
 
+local unsaved = {}                         -- citizenid -> the state the database wouldn't take yet
+--- Save it, and again until the database takes it (found 2026-12-23: a run's pay and progress written once, in a fault,
+--- were gone when the player left). Their state is this one meanwhile, also if they leave and come back.
+local function keep(cid, p)
+    if unsaved[cid] then unsaved[cid] = p return end
+    local ok, err = pcall(save, cid, p)
+    if ok then return end
+    print(('^1[pd_heist] %s: not saved, trying again: %s^7'):format(cid, tostring(err)))
+    unsaved[cid] = p
+    CreateThread(function()
+        repeat
+            Wait(10000)
+            ok = pcall(save, cid, unsaved[cid])
+        until ok
+        unsaved[cid] = nil
+        print(('[pd_heist] %s: saved after all'):format(cid))
+    end)
+end
+
 local loading = {}                         -- citizenid -> a promise: one read at a time, or the later one took the place of the first
 local function load(cid)
+    if not progress[cid] then progress[cid] = unsaved[cid] end
     if progress[cid] then return progress[cid] end
     if loading[cid] then
         Citizen.Await(loading[cid])
@@ -331,10 +351,6 @@ AddEventHandler('pd_mission:server:finished', function(result)
         end
     end
     local leaderP = read(run.leader)
-    local function keep(cid, p)
-        local ok, err = pcall(save, cid, p)
-        if not ok then print(('^1[pd_heist] %s: not saved: %s^7'):format(cid, tostring(err))) end
-    end
     local before = {}                                    -- (whether each had done it before, for the replay's pay)
     for _, member in ipairs(result.members) do
         local cid = run.crew[member.src]

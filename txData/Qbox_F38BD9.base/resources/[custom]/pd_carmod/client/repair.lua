@@ -97,6 +97,8 @@ AddEventHandler('pd_carmod:lua:repair', function(request, price)
             s.bought = true
             Carmod.mechanicSays(s.shop.id, 'speech:SHOP_SELL_REPAIR')
         end
-        TriggerEvent('pd_carmod:cs:repairResult', request, ok == true, ok and nil or r, ok and r.cash, ok and r.bank)
+        -- (nil balances when it failed: the menu read `false` as no money at all, and refused everything after it)
+        local paid = ok and r or {}
+        TriggerEvent('pd_carmod:cs:repairResult', request, ok == true, not ok and r or nil, paid.cash, paid.bank)
     end)
 end)

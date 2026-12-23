@@ -32,6 +32,85 @@ local function fly(ped, heli, to, speed, height, h)
     SetPedKeepTask(ped, true)
 end
 
+-- Off-screen (ours, as client/brain.lua's off-screen flight): far from every player GTA runs no flying AI or physics
+-- (found 2026-12-23: the Signal's last police helicopter hung where it was made, 560 m off the island, and "Take out the
+-- cops" waited on the four in it for good). One told to fly that doesn't move, beyond CARRY_FAR of the run's players and
+-- this game's camera, is held and moved along its way every frame at the way's own speed; within CARRY_NEAR it is let
+-- go at that speed and flies on.
+local CARRY_FAR, CARRY_NEAR = 250.0, 230.0
+local CARRY_STILL_MS = 2000
+local CARRY_CLIMB = 15.0            -- m/s
+local CARRY_LEAST = 10.0            -- over GTA's heightmap, whatever its way says
+local carried = {}                  -- helicopter -> { ped, key, to, speed, height, h, t }
+local stillAt = {}                  -- helicopter -> since when it hasn't moved
+
+local function letGo(heli, c)
+    carried[heli], stillAt[heli] = nil, nil
+    if not DoesEntityExist(heli) or not NetworkHasControlOfEntity(heli) then return end      -- (its new owner lets it go)
+    Entity(heli).state:set('pdAirHeld', nil, true)
+    FreezeEntityPosition(heli, false)
+    if GetPedInVehicleSeat(heli, -1) ~= c.ped or IsPedDeadOrDying(c.ped, true) then return end
+    SetVehicleEngineOn(heli, true, true, false)
+    SetHeliBladesFullSpeed(heli)
+    local p = GetEntityCoords(heli)
+    if #(vector2(c.to.x, c.to.y) - vector2(p.x, p.y)) > ARRIVE then SetVehicleForwardSpeed(heli, c.speed + 0.0) end
+    fly(c.ped, heli, c.to, c.speed, c.height, c.h)
+    tasked[c.ped] = c.key
+end
+
+--- Is this helicopter being carried to `to` (it is from now on, if it has to be)?
+local function carry(ped, heli, key, to, speed, height, h)
+    local c = carried[heli]
+    if not c then
+        -- (held by the game that had it until now: the hold is on the helicopter)
+        local held = Entity(heli).state.pdAirHeld
+        if not held then
+            if GetEntitySpeed(heli) > 1.0 or M.nearestCrew(GetEntityCoords(heli)) < CARRY_FAR then
+                stillAt[heli] = nil
+                return false
+            end
+            stillAt[heli] = stillAt[heli] or GetGameTimer()
+            if GetGameTimer() - stillAt[heli] < CARRY_STILL_MS then return false end
+        end
+        if not NetworkHasControlOfEntity(heli) then NetworkRequestControlOfEntity(heli) return false end
+        c = { t = GetGameTimer() }
+        carried[heli] = c
+        FreezeEntityPosition(heli, true)
+        if not held then Entity(heli).state:set('pdAirHeld', true, true) end
+    end
+    c.ped, c.key, c.to, c.speed, c.height, c.h = ped, key, to, speed, height, h
+    return true
+end
+
+CreateThread(function()
+    while true do
+        for heli, c in pairs(carried) do
+            if not DoesEntityExist(heli) or not NetworkHasControlOfEntity(heli) or not M.state or M.state.phase ~= 'running'
+               or GetPedInVehicleSeat(heli, -1) ~= c.ped or IsPedDeadOrDying(c.ped, true) then
+                letGo(heli, c)
+            else
+                local p, now = GetEntityCoords(heli), GetGameTimer()
+                local dt = math.min(now - c.t, 500) / 1000
+                c.t = now
+                if M.nearestCrew(p) < CARRY_NEAR then
+                    letGo(heli, c)
+                else
+                    local way = vector2(c.to.x - p.x, c.to.y - p.y)
+                    local left = #way
+                    local at = left > 0.5 and vector2(p.x, p.y) + way / left * math.min(left, c.speed * dt) or vector2(p.x, p.y)
+                    local top = GetHeightmapTopZForPosition(at.x, at.y)
+                    local z = math.max(c.to.z, top + c.height)
+                    z = math.max(p.z + math.max(-CARRY_CLIMB * dt, math.min(CARRY_CLIMB * dt, z - p.z)), top + CARRY_LEAST)
+                    if left < ARRIVE then z = c.to.z end               -- (there: its point's own height)
+                    SetEntityCoordsNoOffset(heli, at.x, at.y, z, false, false, false)
+                    if left > 1.0 then SetEntityHeading(heli, GetHeadingFromVector_2d(way.x, way.y)) end
+                end
+            end
+        end
+        Wait(next(carried) and 0 or 300)
+    end
+end)
+
 local CARGOBOB = { [joaat('cargobob')] = true, [joaat('cargobob2')] = true, [joaat('cargobob3')] = true, [joaat('cargobob4')] = true }
 local PICKUP_RANGE, PICKUP_HEIGHT = 120.0, 10.0
 
@@ -118,6 +197,7 @@ local function pilot(d, ped, s)
             return
         end
     end
+    if carry(ped, heli, key, target, speed, height, d.route.heli) then return end
     if tasked[ped] ~= key then
         tasked[ped] = key
         fly(ped, heli, target, speed, height, d.route.heli)
@@ -168,7 +248,7 @@ CreateThread(function()
             for idx, by in pairs(s.lifted or {}) do lift(tonumber(idx), by) end
             Wait(400)
         else
-            tasked, lifting = {}, {}
+            tasked, lifting, stillAt = {}, {}, {}
             Wait(1000)
         end
     end

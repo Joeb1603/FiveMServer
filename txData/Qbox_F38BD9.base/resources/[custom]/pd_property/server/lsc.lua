@@ -133,6 +133,7 @@ lib.callback.register('pd_property:lscState', function(src, net)   -- the client
     }
 end)
 
+--- Takes the money: true, and what gives it back should the work not be saved.
 local function charge(player, amount)
     local cash, bank = player.PlayerData.money.cash or 0, player.PlayerData.money.bank or 0
     if amount > cash + bank then return false end
@@ -142,7 +143,10 @@ local function charge(player, amount)
         if fromCash > 0 then player.Functions.AddMoney('cash', fromCash, 'pd-property-refund') end
         return false
     end
-    return true
+    return true, function()
+        if fromCash > 0 then player.Functions.AddMoney('cash', fromCash, 'pd-property-refund') end
+        if amount - fromCash > 0 then player.Functions.AddMoney('bank', amount - fromCash, 'pd-property-refund') end
+    end
 end
 
 --- The Tracker: the street car becomes a saved car of yours, in the first free spot of your garages.
@@ -166,7 +170,8 @@ lib.callback.register('pd_property:lscTracker', function(src, net, props)
     end
     if not garage then return { ok = false, label = 'CMOD_NOGAR' } end
     if not display then return { ok = false, label = 'CMOD_FULLGAR' } end
-    if not charge(player, TRACKER_COST) then return { ok = false, label = 'CMOD_AFF' } end
+    local paid, giveBack = charge(player, TRACKER_COST)
+    if not paid then return { ok = false, label = 'CMOD_AFF' } end
     props = Garage.streetProps(veh, props)
     local okCreate, id = pcall(exports.qbx_vehicles.CreatePlayerVehicle, exports.qbx_vehicles,
         { model = model, citizenid = citizenid, garage = 'pd_property', props = props })
@@ -176,11 +181,17 @@ lib.callback.register('pd_property:lscTracker', function(src, net, props)
             { model = model, citizenid = citizenid, garage = 'pd_property', props = props })
     end
     if not okCreate or not id then
-        player.Functions.AddMoney('cash', TRACKER_COST, 'pd-property-refund')
+        giveBack()
         return { ok = false, label = 'CMOD_INVALID' }
     end
-    MySQL.query.await('INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags) VALUES (?, ?, ?, 0)',
+    local okSaved, err = pcall(MySQL.query.await, 'INSERT INTO pd_property_vehicles (vehicle_id, citizenid, display, flags) VALUES (?, ?, ?, 0)',
         { id, citizenid, display })
+    if not okSaved then
+        print(('^1[pd_property] tracker not saved for %s: %s^7'):format(citizenid, tostring(err)))
+        pcall(MySQL.query.await, 'DELETE FROM player_vehicles WHERE id = ?', { id })
+        giveBack()
+        return { ok = false, label = 'CMOD_INVALID' }
+    end
     Entity(veh).state:set('vehicleid', id, true)
     PV.taken(src, citizenid, { id = id }, veh)
     exports.pd_carmod:markOwned(src, id)
@@ -195,8 +206,15 @@ lib.callback.register('pd_property:lscInsure', function(src, net)
     if not record then return { ok = false, label = 'CMOD_NOTRACK' } end
     if has(record.flags, Garage.FLAG_INSURED) then return { ok = false, label = 'CMOD_HAVE_I' } end
     local v = values[modelOf(veh, record)]
-    if not charge(player, v and v.insurance or 0) then return { ok = false, label = 'CMOD_AFF' } end
-    MySQL.query.await('UPDATE pd_property_vehicles SET flags = flags | ? WHERE vehicle_id = ?', { Garage.FLAG_INSURED, record.id })
+    local paid, giveBack = charge(player, v and v.insurance or 0)
+    if not paid then return { ok = false, label = 'CMOD_AFF' } end
+    local okSaved, err = pcall(MySQL.query.await, 'UPDATE pd_property_vehicles SET flags = flags | ? WHERE vehicle_id = ?',
+        { Garage.FLAG_INSURED, record.id })
+    if not okSaved then
+        print(('^1[pd_property] insurance not saved for %s: %s^7'):format(citizenid, tostring(err)))
+        giveBack()
+        return { ok = false, label = 'CMOD_INVALID' }
+    end
     TriggerClientEvent('pd_property:client:contactsChanged', src)     -- Mors Mutual in the phone
     return { ok = true, label = 'CMOD_BUY' }
 end)
