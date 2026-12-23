@@ -549,7 +549,7 @@ function Session:snapshot(src)
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, held = Rules.heldFor(self, info and info.team or 0), carried = carried, rules = rules,
              home = Rules.home(self),
-             dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, burnt = self.burnt, crew = crew, names = names, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
+             dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, burnt = self.burnt, cash = Cash.snapshot(self), crew = crew, names = names, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              points = points, counters = Rules.counters(self, info and info.team or 0),
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
@@ -651,7 +651,7 @@ function Session:announce()
     TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = self.phase, reason = self.reason,
                                                  members = members, bots = bots, leader = self.leader, difficulty = self.difficulty,
                                                  tripSkip = self.skipCost or {}, elapsedMs = (os.time() - self.started) * 1000,
-                                                 elite = self.eliteResult, repair = Elite.repair(self) })
+                                                 elite = self.eliteResult, repair = Elite.repair(self), dropped = Cash.dropped(self) })
 end
 
 function Session:leave(phase)
@@ -750,7 +750,8 @@ function Session:retry(src, again)
     self.deliver, self.world, self.apart, self.skip, self.score = nil, nil, nil, nil, nil
     if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)
     self.brain, self.skipRules, self.opened = nil, nil, nil
-    self.burning, self.burnt = nil, nil
+    self.burning, self.burnt, self.swiped = nil, nil, nil
+    Cash.restart(self)
     self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil
     local cp = self.checkpoint or 0
     local from, places = {}, {}

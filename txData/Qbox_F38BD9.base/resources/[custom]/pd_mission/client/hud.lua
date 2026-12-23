@@ -243,6 +243,9 @@ CreateThread(function()
                 bars[#bars + 1] = M.boundsBar()
                 for _, bar in ipairs(M.healthBars()) do bars[#bars + 1] = bar end
                 bars[#bars + 1] = M.skipBar()
+                bars[#bars + 1] = M.takeBar()
+                local swipe = M.swipeLeft()
+                if swipe then bars[#bars + 1] = { label = GetLabelText('LOCK_TIME'), meter = swipe } end
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
                 for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
                     if ob.logic == L.CAPTURE and ob.progress and not ob.done then

@@ -413,7 +413,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
             local amount
             if run.finale then
                 amount = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
-                                         replay = (before[cid] or 0) > 0, tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs })
+                                         replay = (before[cid] or 0) > 0, tripSkip = result.tripSkip[member.src], dropped = result.dropped, elapsedMs = result.elapsedMs })
             else
                 amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
                                         tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs,

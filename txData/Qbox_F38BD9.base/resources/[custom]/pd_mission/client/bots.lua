@@ -1457,6 +1457,11 @@ function A.work(ped, it, x)
             -- scene node). Found 2026-11-22: from the side it came from, the spot was behind the vault's wall and
             -- the bot walked at it for 20 minutes.
             spot = GetOffsetFromEntityInWorldCoords(e, -0.175, -0.9, 0.0)
+        elseif it.game == 'HUMANE_LABS_SYNC' or it.game == 'BLOW_DOOR' then
+            spot = GetOffsetFromEntityInWorldCoords(e, 0.0, it.game == 'BLOW_DOOR' and -1.0 or -0.7, 0.0)     -- (in front of it, as theirs)
+        elseif it.game == 'CASH_GRAB' then
+            spot = M.trolleySpot(e)                        -- (nil until its animation is loaded: asked again)
+            if not spot then return end
         else
             local from = GetEntityCoords(ped) - op
             from = vector3(from.x, from.y, 0.0)
@@ -1475,7 +1480,11 @@ function A.work(ped, it, x)
             return
         end
         if now() < x.faceUntil then return end
-        if it.game == 'DRILLING' and loadDict(DRILL.dict) then
+        if it.game == 'CASH_GRAB' then
+            local i = it.i
+            M.botGrab(ped, e, i, function() return x.issued == 'working' and x.trolley == i end)
+            x.trolley = i
+        elseif it.game == 'DRILLING' and loadDict(DRILL.dict) then
             local clip
             for _, c in ipairs(DRILL.clips) do
                 if GetAnimDuration(DRILL.dict, c) > 0.0 then clip = c break end

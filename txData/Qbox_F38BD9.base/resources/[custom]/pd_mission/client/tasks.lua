@@ -13,10 +13,8 @@ local WORKS = {
 -- What a hold is called, by the minigame it stands in for (the mission data's `minigame`).
 local GAME_WORDS = {
     DRILLING = { 'Hold ~INPUT_CONTEXT~ to drill.', 'DRILL' },
-    CASH_GRAB = { 'Hold ~INPUT_CONTEXT~ to grab the cash.', 'CASH' },
     HACK_COMPUTER = { 'Hold ~INPUT_CONTEXT~ to hack the computer.', 'HACK' },
     HACK_COMPUTER2 = { 'Hold ~INPUT_CONTEXT~ to hack the computer.', 'HACK' },
-    HUMANE_LABS_SYNC = { 'Hold ~INPUT_CONTEXT~ to use the keycard.', 'KEYCARD' },
 }
 
 local broken = {}                   -- object index -> reported broken

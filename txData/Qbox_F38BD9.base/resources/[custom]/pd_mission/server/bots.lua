@@ -45,12 +45,14 @@ local NAMES = { 'Crew 1', 'Crew 2', 'Crew 3', 'Crew 4', 'Crew 5', 'Crew 6', 'Cre
 local TIME = {
     mask = 2500,
     DRILLING = { 30000, 44000 },          -- their drill run at full power through the four pins took 26.5 s (tested)
+    CASH_GRAB = { 950, 1250 },            -- (a pile: 45 to a trolley, 1.07 s each at the pace nobody taps at)
     work = { 11000, 15000 },              -- the holds that stand in for the other minigames (10 s for a player)
     photo = 3000,
     hack = { easy = { 25000, 40000 }, normal = { 35000, 55000 }, hard = { 45000, 70000 } },
 }
 local WORK_RANGE = 2.6                    -- at the object (a player's hold: 2 m; the drill's start: in front of it)
 local PHOTO_RANGE = 20.0
+local SWIPE_AFTER = 700                   -- its keycard, this long after the first (they have 2.2 s: Rules.swipe)
 local LIFT_RANGE = 120.0                  -- a destination further than this: get a lift (a player's vehicle, a run's vehicle)
 local DRIVE_ARRIVE = 4.0
 local DROP_STOP = 0.6                       -- a drop-off smaller than DRIVE_ARRIVE: driven to within this share of its radius
@@ -66,6 +68,20 @@ local function flat(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) en
 local function plain(v) return { v.x + 0.0, v.y + 0.0, v.z + 0.0 } end
 local function netOf(e) return e and e ~= 0 and DoesEntityExist(e) and NetworkGetNetworkIdFromEntity(e) or nil end
 local function alive(ped) return ped and ped ~= 0 and DoesEntityExist(ped) and GetEntityHealth(ped) > 0 end
+--- Are all the team's keycard readers taken, by bots alone, and each long enough at its own to be ready?
+local function botsReady(s, team)
+    for _, ob in ipairs(Rules.objectivesFor(s, team)) do
+        local data = ob.kind == 'objects' and s.mission.objects[ob.i + 1]
+        if data and data.minigame == 'HUMANE_LABS_SYNC' and not ob.done then
+            local holder = s.workBy and s.workBy['objects' .. ob.i]
+            local o = holder and holder < 0 and s.bots[holder]
+            if not o and #s:actors(team) > 1 then return false end
+            if o and not (o.work and GetGameTimer() - o.work.at >= 3000) then return false end
+        end
+    end
+    return true
+end
+
 local stopWork                            -- (below)
 
 -- ---- who is on the run ----------------------------------------------------------------------------------------
@@ -1685,7 +1701,25 @@ local function progress(s, b, intent)
                 b.work = { key = key, at = now, ms = rand(b, span[1], span[2]) }
                 s.workBy[key] = b.id
                 s:log('bot %d is at %s %d (%s), %.0f s', b.id, intent.kind, intent.i, tostring(intent.game or 'hold'), b.work.ms / 1000)
+                if intent.game == 'CASH_GRAB' then Cash.show(s) end
                 s:broadcast()
+            elseif intent.game == 'CASH_GRAB' then
+                -- One pile after another; what is left of a trolley half emptied by somebody else is all it has to do.
+                b.work.piles = b.work.piles or 0
+                if now - b.work.at >= (b.work.piles + 1) * b.work.ms and Cash.pile(s, b.id, intent.i) then b.work.piles = b.work.piles + 1 end
+                if Cash.empty(s, intent.i) then
+                    Cash.finish(s, intent.i)
+                    s:log('bot %d finished %s %d', b.id, intent.kind, intent.i)
+                    stopWork(s, b)
+                end
+            elseif intent.game == 'HUMANE_LABS_SYNC' then
+                -- Its card in hand: swiped a moment after somebody else's, or first when only bots are at the readers.
+                local w = s.swiped and s.swiped[b.team]
+                if w and not w.by[intent.i] and not w.passed then
+                    if now - w.at >= SWIPE_AFTER then Rules.swipe(s, b.id, intent.i, b.team) end
+                elseif not w and now - b.work.at >= b.work.ms and botsReady(s, b.team) then
+                    Rules.swipe(s, b.id, intent.i, b.team)
+                end
             elseif now - b.work.at >= b.work.ms then
                 s.worked = s.worked or {}
                 s.worked[key] = true

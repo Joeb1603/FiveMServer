@@ -228,6 +228,11 @@ RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end
 end)
 
+RegisterNetEvent('pd_mission:server:cashHit', function(inBag)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Cash.hit(s, source, inBag == true) end
+end)
+
 RegisterNetEvent('pd_mission:server:endLoaded', function()
     local s = sessionOf(source)
     if s then s:endLoaded(source) end

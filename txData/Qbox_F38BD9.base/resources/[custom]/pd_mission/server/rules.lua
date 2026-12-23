@@ -190,6 +190,7 @@ local function reachCheckpoint(s, t, r, past)
     local late = (tm.ruleBits3[r + 1] or 0) >> CHECKPOINT_ON_MIDPOINT & 1 == 1
     if late and not past and not (s.midpoint[t] and s.midpoint[t][r]) then return end
     s.checkpoint = cp
+    Cash.checkpoint(s)
     s:log('checkpoint %d reached', cp)
 end
 
@@ -1225,6 +1226,61 @@ function Rules.lockShot(s, src, i, bot)
 end
 
 --- The hold that stands in for a minigame: started, stopped or done by a member standing at the object.
+-- The Humane Labs keycards (client/keycards.lua): swiped at every reader within SWIPE_MS of the first, else all are
+-- refused. A pass is told PASS_MS after the last, and the readers are done once the card is out again.
+local SWIPE_MS, PASS_MS, OUT_MS = 2200, 1000, 1650
+
+local function tellTeam(s, team, ...)
+    for src, info in pairs(s.members) do
+        if info.team == team then TriggerClientEvent('pd_mission:client:swipe', src, ...) end
+    end
+end
+
+--- Actor `id` (a player, or a bot) has swiped at reader i.
+function Rules.swipe(s, id, i, team)
+    local readers = {}
+    for _, ob in ipairs(Rules.objectivesFor(s, team)) do
+        local data = ob.kind == 'objects' and s.mission.objects[ob.i + 1]
+        if data and data.minigame == 'HUMANE_LABS_SYNC' and not ob.done then readers[#readers + 1] = ob.i end
+    end
+    s.swiped = s.swiped or {}
+    local now, attempt, w = GetGameTimer(), s.attempt or 1, s.swiped[team]
+    if w and w.passed then return end
+    if not w then
+        w = { at = now, first = id, by = {} }
+        s.swiped[team] = w
+        tellTeam(s, team, 'start', SWIPE_MS)
+        SetTimeout(SWIPE_MS, function()
+            if s:stale(attempt) or w.passed then return end
+            if s.swiped[team] == w then s.swiped[team] = nil end
+            s:log('the keycards were not swiped together')
+            tellTeam(s, team, 'fail')
+        end)
+    end
+    w.by[i] = id
+    s:log('%s %d swiped the keycard at reader %d, %d ms after the first', id < 0 and 'bot' or 'player', id, i, now - w.at)
+    -- (one person alone on the team can only be at one)
+    local need, have = math.min(#readers, math.max(1, #s:actors(team))), 0
+    for _, r in ipairs(readers) do if w.by[r] then have = have + 1 end end
+    if have < need then return end
+    w.passed = true
+    SetTimeout(PASS_MS, function()
+        if s:stale(attempt) then return end
+        tellTeam(s, team, 'pass', 0, w.first)
+        SetTimeout(OUT_MS, function()
+            if s:stale(attempt) then return end
+            s.worked = s.worked or {}
+            for _, r in ipairs(readers) do
+                s.worked['objects' .. r] = true
+                if s.workBy then s.workBy['objects' .. r] = nil end
+            end
+            s.swiped[team] = nil
+            s:log('the keycards were swiped together')
+            s:broadcast()
+        end)
+    end)
+end
+
 function Rules.work(s, src, i, what, kind)
     kind = kind == 'vehicles' and 'vehicles' or 'objects'
     local w = WORK[kind]
@@ -1234,6 +1290,14 @@ function Rules.work(s, src, i, what, kind)
     local pri, logic = Mission.current(o.data.chain[info.team + 1], o.cursor[info.team])
     if pri ~= s.rule[info.team] or logic ~= L[w.logic] then return end
     local near = #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) <= w.range
+    if kind == 'objects' and o.data.minigame == 'HUMANE_LABS_SYNC' and (what == 'done' or what == 'swipe') then
+        if what == 'swipe' and near and info.work and info.work.i == i and GetGameTimer() - info.work.at >= 1000
+            and s.workBy and s.workBy['objects' .. i] == src then Rules.swipe(s, src, i, info.team) end
+        return
+    end
+    if kind == 'objects' and o.data.minigame == 'CASH_GRAB' and (what == 'near' or what == 'pile' or what == 'done') then
+        return Cash.work(s, src, i, what, near)
+    end
     if kind == 'objects' and o.data.minigame == 'BLOW_DOOR' and (what == 'done' or what == 'burn' or what == 'blown') then
         if info.watch or s.worked and s.worked['objects' .. i] then return end
         if what == 'blown' then                          -- an explosion at it, where no charge is asked for
@@ -1268,6 +1332,7 @@ function Rules.work(s, src, i, what, kind)
     if what == 'start' then
         -- One player at a time (their iObjHackPart): the answer tells the client to go ahead or not.
         local ok = near and (holder == nil or holder == src) and not info.dead and not (s.burning and s.burning[key])
+            and not Cash.empty(s, kind == 'objects' and i or -1)
         if ok then
             info.work = { i = i, kind = kind, at = GetGameTimer() }
             s.workBy[key] = src

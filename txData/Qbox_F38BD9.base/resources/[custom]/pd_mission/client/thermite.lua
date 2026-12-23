@@ -34,7 +34,7 @@ local function help(label)
 end
 
 local HEELS = { [0] = true, [6] = true, [7] = true, [8] = true, [12] = true, [14] = true }     -- the woman's shoes with a heel
-local function heels(ped)                                  -- (their IS_PED_WEARING_HIGH_HEELS)
+function M.heels(ped)                                        -- (their IS_PED_WEARING_HIGH_HEELS)
     if GetEntityModel(ped) ~= joaat('mp_f_freemode_01') then return false end
     local shoes, colour = GetPedDrawableVariation(ped, 6), GetPedTextureVariation(ped, 6)
     if HEELS[shoes] then return true end
@@ -274,7 +274,7 @@ end
 local function run(d)
     local ped = PlayerPedId()
     d.began, d.attempt, d.stage = GetGameTimer(), M.state.attempt, 'assets'
-    d.dict = heels(ped) and HEELS_DICT or DICT
+    d.dict = M.heels(ped) and HEELS_DICT or DICT
     d.weapon = GetSelectedPedWeapon(ped)
     LocalPlayer.state:set('invBusy', true, true)
     if not loadAssets(d.dict) or not running(d) or IsEntityDead(ped) then return cleanup(d) end
@@ -291,7 +291,7 @@ local function run(d)
 
     d.stage = 'walk'
     if not atStart(ped, d) then
-        TaskFollowNavMeshToCoord(ped, d.goTo.x, d.goTo.y, d.goTo.z + 0.1, 1.0, 20000, 0.2, 8 | 64, d.startRot)
+        TaskFollowNavMeshToCoord(ped, d.goTo.x, d.goTo.y, d.goTo.z + 0.1, 1.0, 20000, 0.2, 512 | 4, d.startRot)
         local t0 = GetGameTimer()
         while not atStart(ped, d) and GetGameTimer() - t0 < 6000 do
             if not frame(d) then return cleanup(d) end

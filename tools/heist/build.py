@@ -163,7 +163,7 @@ class Builder:
                # the time of day and the weather it is played in
                "sky": self.sky(g), "score": self.music_score(g),
                "tripSkip": self.trip_skip(g, len(teams)),
-               "elite": self.elite(g), "track": self.track(g),
+               "elite": self.elite(g), "track": self.track(g), "cashGrab": self.cash_grab(doc["root"], e),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -991,6 +991,13 @@ class Builder:
         game = self.minigame(o["iLegacyMiniGameBitSet"])
         if game:
             out["minigame"] = game
+            # (which of the two readers is the left one: bit 21 in the mission's file. The source calls that bit
+            # OPEN_CONTAINER and has RIGHT_LEFT_POSITIONING at 22: a kind put in between after 2015)
+            if game == "HUMANE_LABS_SYNC" and o["iLegacyMiniGameBitSet"] >> 21 & 1:
+                out["left"] = True
+            if game == "CASH_GRAB":
+                out["grabDifficulty"] = next((d.lower() for d in ("EASY", "HARD")
+                                              if self.bit(o, "iLegacyMiniGameBitSet", "cibsLEGACY_FMMC_MINI_GAME_DIFF_" + d)), "medium")
             if self.bit(o, "iLegacyMiniGameBitSet", "cibsLEGACY_FMMC_MINI_GAME_USE_THERMAL_CHARGE"):
                 out["thermal"] = True
         # Their hack container (PROP_CONTAINER_LD with a minigame: PROCESS_BLOW_OPEN_DOOR shoots its lock off, the
@@ -1314,6 +1321,21 @@ class Builder:
             out["extraction"] = {"ms": g["iHeistRewardMMTimerThreshold"], "team": g["iHeistRewardMMTimerTeam"],
                                  "from": g["iHeistRewardMMTimerStartRule"], "to": g["iHeistRewardMMTimerEndRule"]}
         return out
+
+    def cash_grab(self, root, e):
+        """The money of a mission with cash trolleys (their PROCESS_CASH_GRAB), or False: what a pile is worth and the
+        first `bonuses` of each trolley, the most the take can be and the share of it that can't be dropped, what one
+        hit costs, all on Normal, and how the difficulty changes them; phases: how far the trolley's animation is after
+        each pile. Their tunables' script defaults (net_script_tunables.sch, MP_globals_Tunables.sch); the piles are for
+        a take of a million, and grow with the real one (GET_PACIFIC_STANDARD_TUNABLE_CASH_MULTIPLIER)."""
+        if not any(self.minigame(e["sPlacedObject"][i]["iLegacyMiniGameBitSet"]) == "CASH_GRAB" for i in range(e["iNumberOfObjects"])):
+            return False
+        rs = json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8"))
+        take = next(m["cashValue"] for m in rs["payouts"]["finale"] if m["root"] == root)
+        more = max(take / 1000000, 1.0)
+        return {"pile": int(10000 * more), "bonus": int(20000 * more), "bonuses": 5, "take": take, "keep": 0.65, "drop": [10000, 14000],
+                "difficulty": {d: rs["tunables"]["fheist_difficulty_" + d] for d in ("easy", "normal", "hard")},
+                "phases": [round(self.script.call("GET_ANIMATION_RESUMPTION_PHASE_FROM_INT", n), 6) for n in range(1, 46)]}
 
     def track(self, g):
         """The vehicles and peds whose damage counts (iHeistCSVehDmgTrackBitSet, iHeistCSPedDmgTrackBitSet), or False."""

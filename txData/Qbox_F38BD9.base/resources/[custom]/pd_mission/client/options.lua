@@ -86,7 +86,7 @@ CreateThread(function()
             local r = s.rule + 1
             combat(bit(team.ruleBits2[r], COMBAT_ON), bit(team.ruleBits3[r], COMBAT_OFF))
             slipstream(bit(team.ruleBits2[r], SLIPSTREAM))
-            radar(bit(team.ruleBits[r], HIDE_RADAR))
+            radar(M.hideRadar or bit(team.ruleBits[r], HIDE_RADAR))
             Wait(0)
         else
             if stance or slip or radarOff or next(last) then off() end

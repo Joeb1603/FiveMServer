@@ -104,7 +104,7 @@ function Elite.judge(s)
     if want.pedDamage then part('pedDamage', math.ceil(st.peds) <= want.pedDamage, want.pedDamage, math.ceil(st.peds)) end
     if want.kills then part('kills', st.kills >= want.kills, want.kills, st.kills) end
     if want.noose then part('noose', not s.nooseCalled) end
-    if want.cash then part('cash', s.cashGrabbed ~= false) end
+    if want.cash then part('cash', s.cashGrabbed == true) end
     if want.extraction then
         local ms = st.extraction or st.from and GetGameTimer() - st.from or 0
         part('extraction', ms <= want.extraction.ms, want.extraction.ms, ms)
