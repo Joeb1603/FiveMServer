@@ -307,7 +307,7 @@ function Session:spawn(kind, i)
     Entity(e).state:set('pdMission', { sid = self.id, kind = kind, i = i, relation = d.relation }, true)
     self.ents[kind][i] = e
     -- (their TASK_COMBAT_HATED_TARGETS_AROUND_PED for one that comes back: it knows the crew is there)
-    if again and kind == 'peds' then Entity(e).state:set('pdAware', true, true) end
+    if (again or d.alert) and kind == 'peds' then Entity(e).state:set('pdAware', true, true) end
     if again and kind == 'vehicles' and (d.type == 'heli' or d.type == 'plane') and d.respawn and d.respawn.near then Entity(e).state:set('pdAirborne', true, true) end
     -- (made after an alarm went up within earshot of where it stands: aggroed from the start)
     if kind == 'peds' then Spook.made(self, i) end
@@ -399,7 +399,18 @@ function Session:release(kind, i)
     if self.released[kind][i] then return end
     self.released[kind][i] = true
     local e = self:entity(kind, i)
-    if e then Entity(e).state:set('pdMissionReleased', true, true) end
+    if e then
+        -- Gone at once (their IgnoreVisCheckCleanup), unless one of the crew sits in it; else let go: one that is to flee,
+        -- or was fleeing, runs off (client/peds.lua).
+        local how = self.mission[kind][i + 1].cleanup or {}
+        local used = false
+        for _, a in ipairs(how.now and self:actors() or {}) do used = used or GetVehiclePedIsIn(a.ped, false) == e end
+        if how.now and not used then
+            DeleteEntity(e)
+        else
+            Entity(e).state:set('pdMissionReleased', how.flee and 'flee' or true, true)
+        end
+    end
     self:broadcast()
 end
 

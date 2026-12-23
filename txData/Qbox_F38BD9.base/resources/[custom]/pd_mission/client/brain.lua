@@ -249,6 +249,11 @@ local function act(ped, d, t)
         -- stopped, then TASK_PED_LEAVE_VEHICLE (out, and not back in to fight).
         local veh = GetVehiclePedIsIn(ped, false)
         if veh == 0 then return true end
+        if t.leave == 'rope' then
+            SetBlockingOfNonTemporaryEvents(ped, true)
+            TaskRappelFromHeli(ped, 10.0)
+            return true
+        end
         if GetPedInVehicleSeat(veh, -1) == ped and GetEntitySpeed(veh) > 1.0 then
             TaskVehicleTempAction(ped, veh, 27, 3000)
             return false                                            -- (again on the next look, until stopped)
@@ -434,7 +439,24 @@ RegisterNetEvent('pd_mission:client:take', function(net, pos)
 end)
 
 --- Is this ped the brain's to move (and not another script's)?
+--- Is it on its way down a rope? Left alone then (their PROCESS_CANCELLING_RAPPEL_TASK: it falls when its helicopter is lost).
+function M.roping(ped)
+    return GetScriptTaskStatus(ped, joaat('SCRIPT_TASK_RAPPEL_FROM_HELI')) <= 1
+end
+
+local function ropes(ped, d)
+    if not (d.brain and d.brain.rope) or IsPedDeadOrDying(ped, true) or not M.roping(ped) then return false end
+    local heli = (d.vehicle or -1) >= 0 and M.entity('vehicles', d.vehicle)
+    if IsEntityInAir(ped) and GetVehiclePedIsIn(ped, false) == 0 and (not heli or not IsVehicleDriveable(heli, false)) then
+        ClearPedTasks(ped)
+        SetPedToRagdoll(ped, 10000, 20000, 0, false, true, false)
+        return false
+    end
+    return true
+end
+
 local function brainPed(s, idx, ped, d)
+    if d and ropes(ped, d) then return false end
     if s.collected[idx] or not d then return false end
     if Entity(ped).state.pdMissionCarried then return false end
     local v = d.vehicle and d.vehicle >= 0 and M.mission.vehicles[d.vehicle + 1]

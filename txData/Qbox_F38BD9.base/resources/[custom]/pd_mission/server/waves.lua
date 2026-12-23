@@ -25,7 +25,7 @@ end
 
 --- Is its time over (its cleanup rule), or not come?
 local function inTime(s, d)
-    if d.cleanupRule and d.cleanupRule >= 0 and (d.cleanupTeam or -1) >= 0 and (s.rule[d.cleanupTeam] or -1) >= d.cleanupRule then
+    if Rules.cleanupDue(s, d) then
         -- (with a range, only once every player is out of it)
         local range, near = d.cleanupRange or -1, false
         for src in pairs(range > 0 and s.members or {}) do

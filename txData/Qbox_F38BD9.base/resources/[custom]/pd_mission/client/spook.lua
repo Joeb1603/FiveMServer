@@ -9,7 +9,7 @@ local EVERY = 200
 local UNARMED = joaat('WEAPON_UNARMED')
 local FLARE = 1198879012
 local LOS = 1 | 2 | 4 | 8 | 16 | 256           -- mover, vehicle, ped, ragdoll, object, foliage
-local EV = { damaged = 137, blast = { 22, 23, 60, 88 }, runOver = 61 }      -- (their EVENT_NAMES)
+local EV = { damaged = 137, blast = { 22, 23, 60, 88 }, runOver = 61, shots = { 124, 125, 126 }, threat = 73, aimed = 29 }      -- (their EVENT_NAMES)
 local FAR, TOLD_AGAIN = 300.0, 1000
 local BLOCK_MS, SCRATCH_MAX = 12000, 150
 
@@ -37,6 +37,20 @@ local function startsCombat(ped, d)
     if (d.setup and d.setup.style or 0) ~= 1 then return true end
     local weapon = M.gunOf(ped, d)
     return weapon ~= 0 and weapon ~= UNARMED
+end
+
+--- Their HAS_PED_BEEN_SPOOKED's events: a shot it hears (or answers, for one that ignores those), a blast, a gun on it.
+local function spooked(ped, d)
+    if IsPedDeadOrDying(ped, true) then return false end
+    if d.setup and d.setup.noShots then
+        if has(ped, EV.threat) then return true end
+    else
+        for _, e in ipairs(EV.shots) do if has(ped, e) then return true end end
+    end
+    for _, e in ipairs(EV.blast) do if has(ped, e) then return true end end
+    local p = GetEntityCoords(ped)
+    if IsExplosionInSphere(-1, p.x, p.y, p.z, 32.0) then return true end
+    return has(ped, EV.aimed) and not (d.setup and d.setup.sight and d.setup.sight[1] == 0.0) and sees(ped, PlayerPedId())
 end
 
 local function crewIdOf(ped)
@@ -135,7 +149,14 @@ end
 
 local function ownerLooks(ped, i, d, team)
     local combat = startsCombat(ped, d)
-    if combat and not Entity(ped).state.pdAware then Entity(ped).state:set('pdAware', true, true) end
+    if not Entity(ped).state.pdAware and (combat or spooked(ped, d)) then Entity(ped).state:set('pdAware', true, true) end
+    if d.setup and d.setup.siren and (combat or Entity(ped).state.pdAggro) then
+        local car = GetVehiclePedIsIn(ped, false)
+        if car ~= 0 and GetPedInVehicleSeat(car, -1) == ped and not IsVehicleSirenOn(car) then
+            SetVehicleSiren(car, true)
+            SetVehicleHasMutedSirens(car, false)
+        end
+    end
     local a = d.aggro
     if a and Entity(ped).state.pdAggro then return alarmed(ped, d) end
     if not a or not team then return end

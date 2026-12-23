@@ -359,7 +359,7 @@ local function behave(ped, info, collector)
     local going = M.brainGoing and M.brainGoing(ped) or false
     local aware = rel ~= R.HATE or M.aware(ped)
     local key = ('%s:%s:%s:%s:%d:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going), M.gunOf(ped, d), tostring(aware))
-    if applied[ped] == key then return end
+    if applied[ped] == key or d and d.brain and d.brain.rope and M.roping(ped) then return end
     applied[ped] = key
     SetPedRelationshipGroupHash(ped, group)
     if scared then
@@ -705,4 +705,41 @@ CreateThread(function()
             Wait(1000)
         end
     end
+end)
+
+-- ---- let go (server/session.lua release) -------------------------------------------------------------------------
+
+--- Their CLEANUP_PED_EARLY on what is no longer the mission's: it runs off if it was running or is told to, fights on
+--- otherwise, and takes notice of the world again.
+AddStateBagChangeHandler('pdMissionReleased', '', function(bag, _, how)
+    if not how then return end
+    local ped = GetEntityFromStateBagName(bag)
+    if ped == 0 or not IsEntityAPed(ped) or not NetworkHasControlOfEntity(ped) or IsPedDeadOrDying(ped, true) then return end
+    local veh = GetVehiclePedIsIn(ped, false)
+    local model = veh ~= 0 and GetEntityModel(veh)
+    local flies = model and (IsThisModelAHeli(model) or IsThisModelAPlane(model))
+    if how == 'flee' or IsPedFleeing(ped) then
+        SetPedCombatAttributes(ped, 5, false)                   -- CA_ALWAYS_FIGHT
+        SetPedCombatAttributes(ped, 58, false)                  -- CA_DISABLE_FLEE_FROM_COMBAT
+        SetPedCombatAttributes(ped, 17, true)                   -- CA_ALWAYS_FLEE
+        SetPedCombatAttributes(ped, 6, true)                    -- CA_FLEE_WHILST_IN_VEHICLE
+        SetPedFleeAttributes(ped, 512, false)                   -- FA_NEVER_FLEE
+        SetPedFleeAttributes(ped, 32768, false)                 -- FA_COWER_INSTEAD_OF_FLEE
+        SetPedFleeAttributes(ped, 1024, true)                   -- FA_DISABLE_COWER
+        if flies then
+            ClearPedTasks(ped)
+            SetBlockingOfNonTemporaryEvents(ped, true)
+            local f, p = GetEntityForwardVector(ped), GetEntityCoords(ped)
+            TaskSmartFleeCoord(ped, p.x - f.x * 98.0, p.y - f.y * 98.0, p.z - 19.6, 10000.0, 999999, false, false)
+        end
+    else
+        local info = Entity(ped).state.pdMission
+        local d = info and M.mission and M.mission.peds[(info.i or 0) + 1]
+        if not (d and d.brain and d.brain.flee) then
+            SetPedCombatAttributes(ped, 58, true)
+            SetPedFleeAttributes(ped, 512, true)
+            SetPedFleeAttributes(ped, 1024, true)
+        end
+    end
+    if not flies then SetBlockingOfNonTemporaryEvents(ped, false) end
 end)

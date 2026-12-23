@@ -445,10 +445,21 @@ class Builder:
         if setup:
             out["setup"] = setup
         self.respawns(p, "iPedRespawnLives", out)
+        self.cleanup(out, self.bit(p, "iPedBitset", "ciPED_BS_CleanupAtMidpoint"), self.bit(p, "iPedBitset", "ciPED_BS_IgnoreVisCheckCleanup"),
+                     self.bit(p, "iPedBitsetFive", "ciPED_BSFive_FleeOnCleanup"))
+        if self.bit(p, "iPedBitsetSix", "ciPED_BSSix_SpookOnSpawn"):
+            out["alert"] = True                                 # (knows the crew is there from the start)
         aggro = self.ped_aggro(p, teams)
         if aggro:
             out["aggro"] = aggro
         return out
+
+    @staticmethod
+    def cleanup(out, mid, now, flee=False):
+        """How it is cleaned up at its rule: only from the rule's midpoint, gone at once (else let go), or running off."""
+        how = {k: True for k, v in (("mid", mid), ("now", now), ("flee", flee)) if v}
+        if how and out["cleanupRule"] >= 0:
+            out["cleanup"] = how
 
     @staticmethod
     def respawns(x, field, out):
@@ -508,6 +519,7 @@ class Builder:
         "runFromFire": ("iPedBitsetFive", "ciPED_BSFive_RunFromFiresAndExplosions"), "ignoreAmbient": ("iPedBitsetFive", "ciPED_BSFive_BlockAggroDueToAmbientPeds"),
         "oneHit": ("iPedBitsetFive", "ciPED_BSFive_OneHitKill"), "noDragOut": ("iPedBitsetFive", "ciPED_BSFive_DontAllowToBeDraggedOutOfVehicle"),
         "areaMoves": ("iPedBitsetSix", "ciPED_BSSix_DefensiveAreaMovesWithGotos"), "torch": ("iPedBitsetSix", "ciPED_BSSix_FlashlightsNGOnly"),
+        "noShots": ("iPedBitsetThree", "ciPED_BSThree_StopShotFiredEventsAggroing"), "siren": ("iPedBitsetFour", "ciPED_BSFour_ActivateSiren_On_Aggro"),
     }
 
     def ped_setup(self, p) -> dict:
@@ -606,6 +618,7 @@ class Builder:
                "stayIn": bit("iPedBitset", "ciPED_BS_DontGetOutAtEndOfGoto") or bit("iPedBitsetEight", "ciPed_BSEight_NeverLeaveVehicle"),
                "neverLeave": bit("iPedBitsetEight", "ciPed_BSEight_NeverLeaveVehicle"),
                "keepIfMoving": bit("iPedBitsetSix", "ciPED_BSSix_DontAbandonVehicleOnGoto_IfMoving"),
+               "rope": bit("iPedBitset", "ciPED_BS_RappelAtGoToDest"), "hover": bit("iPedBitset", "ciPED_BS_HoverAtGoToDest"),
                "wander": p["fRange"] == c["cfMAX_PATROL_RANGE"], "flee": p["iFlee"] == c["ciPED_FLEE_ON"],
                "idle": p["iIdleAnim"] != c["ciPED_IDLE_ANIM__NONE"] or p["iSpecialAnim"] != c["ciPED_IDLE_ANIM__NONE"]}
         # HAS_ANY_TEAM_HIT_PED_TASK_ACTIVATION: with no first association the tasks are on at once.
@@ -685,6 +698,7 @@ class Builder:
                 out["waitFull"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_DISABLE_TEAMINVEH_PASS_ON_FULL_VEH"] & 1)
         out["blip"] = self.vehicle_blip(v, teams)
         self.respawns(v, "iVehicleRespawnLives", out)
+        self.cleanup(out, self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_CleanupAtMidpoint"), self.bit(v, "iVehBitSet", "ciFMMC_VEHICLE_IgnoreVisCheckCleanup"))
         return out
 
     def wait_teams(self, bits, prefix, team, teams) -> int:

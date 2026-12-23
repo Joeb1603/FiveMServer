@@ -249,6 +249,15 @@ local function playersBeyond(s, pos, range)
     return true
 end
 
+--- Has the rule come at which this one is cleaned up (or that rule's midpoint)?
+function Rules.cleanupDue(s, d)
+    local t, r = d.cleanupTeam or -1, d.cleanupRule or -1
+    if t < 0 or r < 0 then return false end
+    local now = s.rule[t] or -1
+    if d.cleanup and d.cleanup.mid and now == r then return s.midpoint[t] ~= nil and s.midpoint[t][r] == true end
+    return now >= r
+end
+
 --- Ours: does a team's chain still use this entity, at its current rule or a later one? (Found 2026-11-24: the
 --- Station's police cruiser says cleanup on team 0's rule 0, in their own file too, and rules 3 and 4 of that team
 --- are getting in it and destroying it: let go at once, it stood there as a plain car and the rule waited.)
@@ -272,8 +281,7 @@ function Rules.spawnsAndCleanups(s)
             if not s.spawned[kind][idx] and Rules.shouldSpawn(s, d) then
                 CreateThread(function() s:spawn(kind, idx) end)
             end
-            if d.cleanupRule and d.cleanupRule >= 0 and d.cleanupTeam and d.cleanupTeam >= 0 and not s.released[kind][idx]
-                and s.spawned[kind][idx] and (s.rule[d.cleanupTeam] or -1) >= d.cleanupRule and not stillUsed(s, d) then
+            if not s.released[kind][idx] and s.spawned[kind][idx] and Rules.cleanupDue(s, d) and not stillUsed(s, d) then
                 local e = s:entity(kind, idx)
                 if not e or (d.cleanupRange or -1) <= 0 or playersBeyond(s, GetEntityCoords(e), d.cleanupRange + 0.0) then
                     s:release(kind, idx)

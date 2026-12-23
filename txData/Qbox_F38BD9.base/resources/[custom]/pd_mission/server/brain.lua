@@ -17,6 +17,8 @@ local R = Mission.RELATION
 local TICK_MS = 500
 local UNARMED = joaat('WEAPON_UNARMED')
 
+local ROPE_RANGE = 22.0
+
 local function hasBit(v, b) return ((v or 0) >> b) & 1 == 1 end
 
 local function nearestActor(s, pos)
@@ -291,12 +293,20 @@ local function onRoute(s, b, d, ped)
     local target = b.k == 'sec' and Mission.vec(d.secondary.pos) or Mission.vec(d.route.points[b.n + 1].pos)
     b.out = getsOut(b, d, vtype)
     b.leave = nil
-    if #(GetEntityCoords(ped) - target) >= arriveSize(b, d, vtype) then return end
+    -- (one that ropes down goes once its helicopter hangs over the place: theirs from 80 m, held up by the task itself.
+    -- Down, it is there)
+    local roped = bd.rope and b.k ~= 'sec'
+    if roped and veh ~= 0 and #(GetEntityCoords(ped) - target) >= ROPE_RANGE then return end
+    if not roped and #(GetEntityCoords(ped) - target) >= arriveSize(b, d, vtype) then return end
     if b.k == 'sec' then
         b.atSec = true
         return choose(s, b, d, ped)
     end
     local pt = d.route.points[b.n + 1]
+    if bd.rope and veh ~= 0 and vtype == 'heli' then
+        b.leave = 'rope'                                -- (their TASK_RAPPEL_FROM_HELI, client/brain.lua)
+        return
+    end
     if (hasBit(pt.bits, PT.EXIT_VEHICLE) or b.out) and veh ~= 0 then
         -- Arrived in a car that is to be left: stopped, then out (their TASK_PED_STOP_VEHICLE / TASK_PED_LEAVE_VEHICLE,
         -- client/brain.lua). Found 2026-11-23: left to GTA's own 4 m arrival, the Plane setup's reinforcements

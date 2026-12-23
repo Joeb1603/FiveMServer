@@ -183,6 +183,16 @@ local function pilot(d, ped, s)
         local dx, dy = here.x - target.x, here.y - target.y
         if dx * dx + dy * dy < ARRIVE * ARRIVE and math.abs(here.z - target.z) < ARRIVE_HIGH then
             -- Arrived: wait there if the point says so, then on to the next (round again if the route loops).
+            -- One whose crew ropes down hangs there until they are out and off the ropes (their ciPED_BS_HoverAtGoToDest,
+            -- TASK_PED_HOVER_VEHICLE).
+            if d.brain and d.brain.hover then
+                if tasked[ped] ~= 'hover' then
+                    tasked[ped] = 'hover'
+                    TaskHeliMission(ped, heli, 0, 0, target.x, target.y, target.z, MISSION_GOTO, 1.0, -1.0, -1.0, 10, 10, 5.0, 0)
+                    SetPedKeepTask(ped, true)
+                end
+                if not IsVehicleSeatFree(heli, 1) or not IsVehicleSeatFree(heli, 2) or IsAnyPedRappellingFromHeli(heli) then return end
+            end
             if not at.since then
                 at.since = GetNetworkTimeAccurate()      -- (each game's own timer starts when it was launched)
                 bag:set('pdMissionRoute', at, true)
