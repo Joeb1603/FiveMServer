@@ -161,7 +161,7 @@ class Builder:
                # how much traffic and how many people are about, 0 to 1 (a rule can change it: the teams' `density`)
                "density": {"cars": self.DENSITY[g["iTraffic"]], "peds": self.DENSITY[g["iPedDensity"]]},
                # the time of day and the weather it is played in
-               "sky": self.sky(g), "score": self.score(g),
+               "sky": self.sky(g), "score": self.music_score(g),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -932,7 +932,7 @@ class Builder:
                 "first": self.bit(g, "iOptionsMenuBitSetTwo", "ciLOCK_TOD_FIRST_PLAY_ONLY"),
                 "weather": {self.script.enums["ciFMMC_WEATHER_OPTION_" + k]: v for k, v in types.items()}.get(g["iWeather"], False)}
 
-    def score(self, g) -> str:
+    def music_score(self, g) -> str:
         """The mission's music (iAudioScore): the ending of its mood events' names (their GET_MOOD_NAME_FOR_SONG)."""
         e = self.script.enums
         score = {e["MUSIC_TYPE_HEIST_PREP_NEW"]: "HPREP", e["MUSIC_TYPE_HEIST_FINALE_NEW"]: "HFIN", e["MUSIC_TYPE_HEIST_FINALE_8"]: "8"}
