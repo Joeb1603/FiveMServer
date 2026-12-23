@@ -814,6 +814,9 @@ local LINGER_RANGE, LINGER_MS = 60.0, 30000  -- a boat this long within this far
 
 --- At the wheel to `to`: GTA's long-range road driving while far, then straight at it (a field, a car park), with
 --- a reverse-and-retry when the car hasn't moved for 4 s.
+-- (a truck shuffles further than a car: found 2026-12-23, Weed's Benson went 19 m to and fro at a rock wall, for good)
+local WEDGED_RANGE = 30.0
+
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -911,11 +914,11 @@ function A.drive(ped, it, x)
             -- (the long-range task over with the car standing: no use trying it again here)
             if k == 'far' and GetScriptTaskStatus(ped, 0x93A5526E) == 7 then w.n = math.max(w.n, 3) end
         end
-        -- Wedged: six back-offs within 12 m of the first, counted for the car (each new intent starts x afresh:
+        -- Wedged: six back-offs within WEDGED_RANGE of the first, counted for the car (each new intent starts x afresh:
         -- found 2026-11-23, the crew car stuck in the Vagos camp for 18 minutes, its driver told to drive and to wait
         -- by turns every half minute): given up, and the crew goes on foot or finds another.
         local wg = wedged[veh]
-        if not wg or #(p - wg.from) > 12.0 then
+        if not wg or #(p - wg.from) > WEDGED_RANGE then
             wg = { from = p, n = 0 }
             wedged[veh] = wg
         end
@@ -1659,6 +1662,9 @@ function grounded(ped, x, it)
     -- (and only until it is within its way's radius: found 2026-11-22, hopped on to the very middle of the Plane
     -- setup's first place, 125 m across, the ground team was let go among the Vagos)
     local stopAt = math.max(12.0, (it and (it.act == 'drive' or it.act == 'move') and tonumber(it.radius) or 0) + 0.0)
+    -- (a car as near as it is told to: nothing loads there to drive the rest on; found 2026-12-23, Weed's Technical was
+    -- held 6.6 m from a drop-off 5 m wide for good)
+    if how == 'car' and it and it.act == 'drive' and tonumber(it.radius) then stopAt = math.max(it.radius + 0.0, 2.0) end
     -- (or level with it on the map but far off its height: on a higher roof over the place, server/bots.lua travel)
     local off = to and (#(vector2(p.x, p.y) - vector2(to.x, to.y)) > stopAt
                         or how == 'foot' and p.z - to.z > math.max(stopAt, 3.0)        -- (over it: a higher roof)
