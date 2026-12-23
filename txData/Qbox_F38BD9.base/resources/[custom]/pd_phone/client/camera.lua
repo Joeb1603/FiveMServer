@@ -266,3 +266,6 @@ P.cameraState = function()
     if not cam then return nil end
     return { stage = cam.stage, filter = FILTERS[cam.filter], selfie = cam.selfie, busy = cam.busyUntil ~= nil }
 end
+
+-- Is the phone's camera up (pd_mission takes the night vision off meanwhile, as theirs does)?
+exports('cameraOn', function() return cam ~= nil end)

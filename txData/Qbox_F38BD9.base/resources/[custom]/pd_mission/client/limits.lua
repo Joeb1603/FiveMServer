@@ -156,7 +156,8 @@ CreateThread(function()
         if lock or frozen or stop or still then
             if lock then DisableControlAction(0, EXIT, true) end
             if stop or still then
-                for _, k in ipairs(DRIVING) do DisableControlAction(0, k, true) end
+                -- (one held after its delivery can still be got out of, as theirs)
+                for _, k in ipairs(DRIVING) do if stop or k ~= EXIT then DisableControlAction(0, k, true) end end
             end
             if frozen then
                 for k = 0, 360 do

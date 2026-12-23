@@ -87,7 +87,8 @@ local function nightVision(s, team)
     if key ~= nightRule then nightRule, nightAt = key, night and 0 or GetGameTimer() end      -- (on already: no wait)
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
-    if IsEntityDead(ped) or IsCutsceneActive() or M.inShots or veh ~= 0 and OWN_SIGHTS[GetEntityModel(veh)] then
+    local camera = GetResourceState('pd_phone') == 'started' and exports.pd_phone:cameraOn()
+    if camera or IsEntityDead(ped) or IsCutsceneActive() or M.inShots or veh ~= 0 and OWN_SIGHTS[GetEntityModel(veh)] then
         return setNight(false)
     end
     if GetGameTimer() - nightAt >= NIGHT_MS then setNight(true) end
