@@ -493,12 +493,19 @@ end
 --- killed and never cleaned up, followed the fight to the prison gate and shot the finale's Rashkovsky dead there,
 --- the watcher's camera 650 m off at Sandy Shores. Back as their file has it (guardPed) once a player is near.
 local WARD_FAR = 250.0
+--- So is a friend a bots' run has still to collect (2026-12-23: Avi Schwartzman, waiting on his island, stood in the line
+--- of fire of a cop shooting at the bots, twice). With a player there the job is as theirs: he can be hit.
 local warded = {}
 local SOFT_MS = 6000
 local softUntil, softened = {}, {}                      -- ped -> until when no fall hurts it; whether that is set
 local function ward(ped, leader, d)
     local p = GetEntityCoords(ped)
-    local far = leader ~= nil and leader ~= PlayerPedId() and #(GetFinalRenderedCamCoord() - p) > WARD_FAR
+    local bots = leader ~= nil and leader ~= PlayerPedId()
+    if not leader and next(M.state and M.state.bots or {}) then
+        bots = d ~= nil and #(d.relation or {}) > 0
+        for _, rel in ipairs(d and d.relation or {}) do bots = bots and rel == R.LIKE end
+    end
+    local far = bots and #(GetFinalRenderedCamCoord() - p) > WARD_FAR
     if far then
         for _, player in ipairs(GetActivePlayers()) do
             local pp = GetPlayerPed(player)
