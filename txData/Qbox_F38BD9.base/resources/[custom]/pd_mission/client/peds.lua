@@ -351,6 +351,8 @@ local function cowers(ped, info, d)
     return (weapon == 0 or weapon == UNARMED)
 end
 
+local fledDrop = {}
+
 local function behave(ped, info, collector)
     local rels, rel = relationsOf(info, ped)
     local group = groupOf(rels)
@@ -358,10 +360,27 @@ local function behave(ped, info, collector)
     local scared = rel == R.HATE and cowers(ped, info, d)
     local going = M.brainGoing and M.brainGoing(ped) or false
     local aware = rel ~= R.HATE or M.aware(ped)
-    local key = ('%s:%s:%s:%s:%d:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going), M.gunOf(ped, d), tostring(aware))
+    -- Near a drop-off it runs, once it would fight or while it goes somewhere (their CHECK_FOR_DROP_OFF_FLEE).
+    local drop = not collector and rel ~= R.LIKE and (going or M.aware(ped)) and Entity(ped).state.pdDropFlee or nil
+    local key = ('%s:%s:%s:%s:%d:%s:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going), M.gunOf(ped, d), tostring(aware),
+                                               tostring(drop ~= nil))
     if applied[ped] == key or d and d.brain and d.brain.rope and M.roping(ped) then return end
     applied[ped] = key
     SetPedRelationshipGroupHash(ped, group)
+    if drop then
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        SetPedCombatAttributes(ped, 5, false)          -- CA_ALWAYS_FIGHT
+        SetPedCombatAttributes(ped, 17, true)          -- CA_ALWAYS_FLEE
+        SetPedFleeAttributes(ped, 1024, true)          -- FA_DISABLE_COWER
+        SetPedFleeAttributes(ped, 32768, false)        -- FA_COWER_INSTEAD_OF_FLEE
+        TaskSmartFleeCoord(ped, drop[1] + 0.0, drop[2] + 0.0, drop[3] + 0.0, 5000.0, -1, false, false)
+        fledDrop[ped] = true
+        return
+    elseif fledDrop[ped] then
+        fledDrop[ped] = nil
+        SetPedCombatAttributes(ped, 17, false)
+        SetPedCombatAttributes(ped, 5, true)
+    end
     if scared then
         SetPedFleeAttributes(ped, 0, false)            -- stays in the bank, where crowd control wants them
         SetBlockingOfNonTemporaryEvents(ped, true)

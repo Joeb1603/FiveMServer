@@ -456,7 +456,7 @@ local function ropes(ped, d)
 end
 
 local function brainPed(s, idx, ped, d)
-    if d and ropes(ped, d) then return false end
+    if d and (ropes(ped, d) or Entity(ped).state.pdDropFlee) then return false end
     if s.collected[idx] or not d then return false end
     if Entity(ped).state.pdMissionCarried then return false end
     local v = d.vehicle and d.vehicle >= 0 and M.mission.vehicles[d.vehicle + 1]

@@ -447,6 +447,10 @@ class Builder:
         self.respawns(p, "iPedRespawnLives", out)
         self.cleanup(out, self.bit(p, "iPedBitset", "ciPED_BS_CleanupAtMidpoint"), self.bit(p, "iPedBitset", "ciPED_BS_IgnoreVisCheckCleanup"),
                      self.bit(p, "iPedBitsetFive", "ciPED_BSFive_FleeOnCleanup"))
+        if not self.bit(p, "iPedBitset", "ciPED_BS_DontFleeDropOffs"):
+            out["fleesDrop"] = True                             # (an enemy near a drop-off runs from it)
+        if self.bit(p, "iPedBitset", "ciPED_BS_Ped_Arrived_On_Death"):
+            out["diesArrived"] = True                           # (killed counts as having got where it was going)
         if self.bit(p, "iPedBitsetSix", "ciPED_BSSix_SpookOnSpawn"):
             out["alert"] = True                                 # (knows the crew is there from the start)
         aggro = self.ped_aggro(p, teams)

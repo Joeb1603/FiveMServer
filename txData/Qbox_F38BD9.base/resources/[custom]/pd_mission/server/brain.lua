@@ -406,6 +406,31 @@ local function handOver(s, now)
     end
 end
 
+local DROP_RANGE, DROP_RANGE_AIR = 150.0, 350.0
+
+--- Their iPedNearDropOff: an enemy near where a team is to deliver runs from there (CHECK_FOR_DROP_OFF_FLEE; client/peds.lua),
+--- unless told not to or, in the air, it has somebody to go for.
+local function dropFlee(s, d, ped)
+    local from
+    if d.fleesDrop then
+        local _, vtype = vehicleOf(ped)
+        local flies = vtype == 'heli' or vtype == 'plane'
+        local action = d.brain and d.brain.action or ACTION.NOTHING
+        if not (flies and (action == ACTION.DEFEND or action == ACTION.ATTACK)) then
+            for t = 0, s.mission.teamCount - 1 do
+                local r, rel = s.rule[t], d.relation and d.relation[t + 1]
+                local at = r and r < Mission.MAX_RULES and (rel == R.HATE or rel == R.DISLIKE) and s:teamPlayed(t) and s.mission.teams[t + 1].dropOff[r + 1]
+                if at and not Mission.isZero(at) and #(GetEntityCoords(ped) - Mission.vec(at)) < (flies and DROP_RANGE_AIR or DROP_RANGE) then
+                    from = at
+                    break
+                end
+            end
+        end
+    end
+    local bag = Entity(ped).state
+    if (bag.pdDropFlee ~= nil) ~= (from ~= nil) then bag:set('pdDropFlee', from, true) end
+end
+
 function Brain.tick(s)
     if s.phase ~= 'running' then return end
     local now = GetGameTimer()
@@ -417,6 +442,17 @@ function Brain.tick(s)
         if s.phase ~= 'running' then return end
         local d = s.mission.peds[i + 1]
         local up = d and not s.released.peds[i] and DoesEntityExist(ped) and GetEntityHealth(ped) > 0
+        if up and not s.collected[i] then dropFlee(s, d, ped) end
+        -- (their ciPED_BS_Ped_Arrived_On_Death)
+        if d and d.diesArrived and not up and not s.released.peds[i] and Rules.gone(s, 'peds', i) and not Waves.comesBack(s, 'peds', i) then
+            local b = s.brain[i] or { st = 'nothing', n = 0, i = i }
+            s.brain[i] = b
+            if not b.at and not b.died then
+                b.died = true
+                arrivalResults(s, i, d)
+                if s.phase ~= 'running' then return end
+            end
+        end
         if up and routesFlies(s, d) then
             noteNear(s, d, ped)
         elseif up then
