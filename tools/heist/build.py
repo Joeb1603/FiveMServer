@@ -163,6 +163,7 @@ class Builder:
                # the time of day and the weather it is played in
                "sky": self.sky(g), "score": self.music_score(g),
                "tripSkip": self.trip_skip(g, len(teams)),
+               "elite": self.elite(g), "track": self.track(g),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -1208,6 +1209,11 @@ class Builder:
                 "lightsOut": [max(ec["iArtificalLightTimer"][r], 0) for r in range(n)],
                 "nightVision": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_NIGHT_VISION_ON", r) for r in range(n)],
                 "timerFails": [bool((ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) & fail_bits) for r in range(n)],
+                # what a fail for being out of time says: the rule's own clock, and the one over several rules
+                "timerText": [next((g["tl63ObjectiveTimerFailString"][t][k] for k in range(2)
+                                    if self.rule_bit(ec, "iRuleBitsetThree", f"ciBS_RULE3_OBJECTIVE_TIMER_FAIL{k + 1}", r)
+                                    and g["tl63ObjectiveTimerFailString"][t][k]), "") for r in range(n)],
+                "clockText": g["tl63MultiRuleTimerFailString"][t] or "",
                 "text": per_rule("tl63Objective"), "text1": per_rule("tl63Objective1"), "text2": per_rule("tl63Objective2"),
                 "dropOff": per_rule("vDropOff"), "dropOff2": per_rule("vDropOff2"), "dropOffRadius": per_rule("fDropOffRadius"),
                 "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
@@ -1221,6 +1227,9 @@ class Builder:
                 # iDropOffGPSBitSet) and marker (small, exact: its real size; air: a ring; hook: under the Cargobob).
                 "kit": self.kit(ec["iStartingInventory"], ec["iStartingInventoryTwo"], ec["iStartingInventoryAmmo"]),
                 "kitMid": self.kit_mid(g, ec),
+                # nothing but its own kit: their SHOULD_CURRENT_PLAYER_HAVE_WEAPONS_REMOVED
+                "unarmed": self.bit(g, "iOptionsMenuBitSet", "ciREMOVE_WEAPONS")
+                or bool(g["iWepRestBS"] >> (self.script.enums["REST_TEAM_1"] + t) & 1),
                 "dropStop": [self.drop_stop(ec, r) for r in range(n)],
                 "dropGps": [-1 if self.on_rule(ec, "iDropOffGPSBitSet", r) else ec["iGPSDrop"][r] for r in range(n)],
                 "dropLook": [("air" if self.on_rule(ec, "iDropOffBitSet", r) else
@@ -1248,6 +1257,40 @@ class Builder:
                 "noControl": [(ec["iDisableControlTimer"][r] * 1000 or -1) if self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_DISABLE_CONTROL", r)
                               else 0 for r in range(n)],
                 "hitSound": per_rule("iHitSound")}
+
+    def elite(self, g):
+        """The finale's Elite Challenge (their ADD_HEIST_BONUS_CASH_REWARDS): the bonus each player gets (reward) when all
+        of it is met: time (ms, the whole mission), vehDamage / pedDamage (percent, of what `track` names), kills (at least
+        so many), noose (never called), cash (the grab got something), extraction (ms from one rule of a team to the end of
+        another), noDeaths. False: none."""
+        bits, e = g["iHeistRewardBonusBitset"], self.script.enums
+        on = lambda name: bool(bits >> e["ci_bs_" + name] & 1)
+        if not bits:
+            return False
+        for name in ("PlayerHealth", "RewardsNoHackFails", "RewardsHeadshots", "RewardsLootBagFull"):
+            if on(name):
+                raise SystemExit(f"an elite challenge of a kind that isn't built: {name}")
+        out = {"reward": g["iHeistEliteChallengeReward"]}
+        for key, name, field in (("time", "HeistTimeReward", "iHeistRewardTimeThreshold"),
+                                 ("vehDamage", "VehDamageReward", "iHeistRewardVehDamageThreshold"),
+                                 ("pedDamage", "PedDamageReward", "iHeistRewardPedDamageThreshold"),
+                                 ("kills", "KillsReward", "iHeistRewardKillsThreshold")):
+            if on(name):
+                out[key] = g[field]
+        for key, name in (("noose", "SWATReward"), ("cash", "CashBagReward"), ("noDeaths", "RewardsVoidOnTeamDeath")):
+            if on(name):
+                out[key] = True
+        if on("HeistMMTimerReward"):
+            out["extraction"] = {"ms": g["iHeistRewardMMTimerThreshold"], "team": g["iHeistRewardMMTimerTeam"],
+                                 "from": g["iHeistRewardMMTimerStartRule"], "to": g["iHeistRewardMMTimerEndRule"]}
+        return out
+
+    def track(self, g):
+        """The vehicles and peds whose damage counts (iHeistCSVehDmgTrackBitSet, iHeistCSPedDmgTrackBitSet), or False."""
+        vehicles = [i for i in range(32) if g["iHeistCSVehDmgTrackBitSet"] >> i & 1]
+        words = g["iHeistCSPedDmgTrackBitSet"]
+        peds = [w * 32 + i for w in range(2) for i in range(32) if words[w] >> i & 1]
+        return {"vehicles": vehicles, "peds": peds} if vehicles or peds else False
 
     def rule_bit(self, ec, field, name, r) -> bool:
         return bool((ec[field][r] & 0xFFFFFFFF) >> self.script.enums[name] & 1)

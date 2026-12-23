@@ -18,6 +18,7 @@ server_scripts {
     'server/chase.lua',
     'server/deliver.lua',
     'server/vehicles.lua',
+    'server/elite.lua',
     'server/world.lua',
     'server/skip.lua',
     'server/spook.lua',

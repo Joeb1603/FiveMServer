@@ -157,11 +157,28 @@ local function boot(v, i)
 end
 
 --- For the vehicles this game owns, a few times a second (client/peds.lua).
+local priced = {}
+
+--- The heist's own car: what it would cost to put right, for the server to take off a setup's pay.
+local function repairCost(v, i)
+    local track = M.mission and M.mission.track
+    if not track or not NetworkHasControlOfEntity(v) or GetResourceState('pd_carmod') ~= 'started' then return end
+    if priced[v] and GetGameTimer() - priced[v] < 2000 then return end
+    for _, k in ipairs(track.vehicles) do
+        if k == i then
+            priced[v] = GetGameTimer()
+            local cost = exports.pd_carmod:repairCost(v)
+            if Entity(v).state.pdRepair ~= cost then Entity(v).state:set('pdRepair', cost, true) end
+        end
+    end
+end
+
 function M.tendVehicle(v, d, i)
     if anchored[v] and not IsVehicleSeatFree(v, -1) then
         SetBoatAnchor(v, false)
         anchored[v] = nil
     end
+    if not IsEntityDead(v) then repairCost(v, i) end
     if not d.look or IsEntityDead(v) then return end
     locks(v, d.look)
     if d.look.boot and M.mission then boot(v, i) end

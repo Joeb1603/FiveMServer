@@ -1534,7 +1534,10 @@ function Rules.tick(s)
     local failed, why = failChecks(s)
     if failed then return Rules.fail(s, failed, why) end
     local late = World.tick(s)
-    if late then return Rules.fail(s, late, 'LTIMEEXP') end
+    if late then
+        local text = s.mission.teams[late + 1].clockText
+        return Rules.fail(s, late, text and text ~= '' and text or 'LTIMEEXP')
+    end
     local anyTeam, allDone = false, true
     for t = 0, s.mission.teamCount - 1 do
         if s:teamPlayed(t) then
@@ -1546,7 +1549,10 @@ function Rules.tick(s)
             if limit > 0 and GetGameTimer() - (s.ruleAt and s.ruleAt[t] or GetGameTimer()) >= limit then
                 -- Their objective timer: out of time fails the run when the rule says so (ciBS_RULE3_OBJECTIVE_TIMER_FAIL1/2),
                 -- otherwise the rule is over and the next one starts.
-                if tm.timerFails[r + 1] then return Rules.fail(s, t, 'LTIMEEXP') end
+                if tm.timerFails[r + 1] then
+                    local text = tm.timerText[r + 1]
+                    return Rules.fail(s, t, text ~= '' and text or 'LTIMEEXP')
+                end
                 s:log('team %d rule %d: its %d ms are up', t, r, limit)
                 passRule(s, t, r)
                 r = s.rule[t]
@@ -1606,6 +1612,7 @@ function Rules.tick(s)
     Chase.tick(s)
     Deliver.tick(s)
     Vehicles.tick(s)
+    Elite.tick(s)
     Skip.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)

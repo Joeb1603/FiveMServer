@@ -61,6 +61,7 @@ CreateThread(function()
         if team then
             if started ~= run(s) and not IsEntityDead(PlayerPedId()) then
                 started = run(s)
+                if team.unarmed then RemoveAllPedWeapons(PlayerPedId(), true) end       -- (its own kit, and nothing else)
                 giveAll(team.kit)
             end
             if mid ~= run(s) and midDue(s, team.kitMid) and not IsEntityDead(PlayerPedId()) then

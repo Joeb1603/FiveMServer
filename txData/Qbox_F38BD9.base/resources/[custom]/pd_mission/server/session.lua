@@ -644,7 +644,8 @@ function Session:announce()
     for _, b in pairs(self.bots or {}) do bots[#bots + 1] = { team = b.team, name = b.name } end
     TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = self.phase, reason = self.reason,
                                                  members = members, bots = bots, leader = self.leader, difficulty = self.difficulty,
-                                                 tripSkip = self.skipCost or {}, elapsedMs = (os.time() - self.started) * 1000 })
+                                                 tripSkip = self.skipCost or {}, elapsedMs = (os.time() - self.started) * 1000,
+                                                 elite = self.eliteResult, repair = Elite.repair(self) })
 end
 
 function Session:leave(phase)
@@ -658,6 +659,12 @@ end
 function Session:finish(phase, reason)
     if self.phase == 'passed' or self.phase == 'failed' or self.phase == 'closed' then return end
     self.phase, self.reason, self.passedOrFailed = phase, reason, phase
+    if phase == 'passed' then
+        self.eliteResult = Elite.judge(self)
+        for _, p in ipairs(self.eliteResult and self.eliteResult.parts or {}) do
+            log(self, 'elite challenge: %s %s (%s, target %s)', p.what, p.ok and 'met' or 'missed', tostring(p.actual), tostring(p.target))
+        end
+    end
     log(self, '%s (%s)', phase, tostring(reason))
     local attempt = self.attempt or 1
     if phase == 'failed' and self.leader and self.members[self.leader] and not self.watchRun then   -- (a watched run: no retry)

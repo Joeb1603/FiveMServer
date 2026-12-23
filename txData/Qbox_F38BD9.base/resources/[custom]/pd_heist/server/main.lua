@@ -9,6 +9,8 @@
 -- Not applied: Rockstar's delays before each offer. Cuts are their defaults (the leader can't change them yet).
 
 local order = Heist.data.strands           -- in Lester's order
+-- the setups whose car the crew pays to put right (their iHeistVehRepairCost: the armoured Kuruma's and the Casco's)
+local REPAIRED = { ['Fleeca Job - Kuruma'] = true, ['Prison Break - Station'] = true }
 local progress = {}                        -- citizenid -> { heist, paid, offered, done = { root = true }, setups = { root... }, leader = { finale root = n }, crew = { root = n } }
 local runs = {}                            -- pd_mission session id -> { leader = citizenid, root, crew = { [src] = citizenid } }
 
@@ -414,13 +416,16 @@ AddEventHandler('pd_mission:server:finished', function(result)
                                          replay = (before[cid] or 0) > 0, tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs })
             else
                 amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
-                                        tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs })
+                                        tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs,
+                                        repair = REPAIRED[Heist.missions[run.root].name] and result.repair or 0 })
             end
+            local elite = run.finale and pass and result.elite or nil
+            if elite and elite.done then amount = amount + elite.reward end
             if amount > 0 then p.cash = p.cash + amount end         -- (the heist-only balance)
             if pass and not isLeader then p.crew[run.root] = (p.crew[run.root] or 0) + 1 end
             if amount > 0 or (pass and not isLeader) then keep(cid, p) end
             TriggerClientEvent('pd_heist:client:result', member.src, { name = Heist.missions[run.root].name, pass = pass, amount = amount,
-                                                                      finale = run.finale, cash = p.cash })
+                                                                      finale = run.finale, cash = p.cash, elite = elite })
         end
     end
     if pass then

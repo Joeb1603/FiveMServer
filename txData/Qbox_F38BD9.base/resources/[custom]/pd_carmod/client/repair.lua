@@ -62,6 +62,8 @@ function Carmod.repairCost(veh)
     return total
 end
 
+exports('repairCost', function(veh) return Carmod.repairCost(veh) end)      -- (pd_mission: a heist setup's car)
+
 --- Their repair row for the menu (after it opens, and after a repair).
 function Carmod.sendRepair(s)
     if Carmod.session() ~= s then return end
