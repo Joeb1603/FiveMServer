@@ -375,8 +375,12 @@ local function farFlight(ped, t)
         local left = #flat
         -- (in to AIR_NEAR of its target, inside the player's AIR_FAR when the target is theirs: found 2026-11-23, held
         -- at its 298 m it shadowed the Velum frozen for a minute and a half, never near enough to be let go)
-        if left > AIR_NEAR then
-            local step = math.min(left - AIR_NEAR, AIR_HOP_SPEED * math.min(now - held[veh], 2000) / 1000)
+        -- (nearer, the higher it is: found 2026-12-23, Series A Funding's helicopters held 180 m off and 190 m up, 264 m
+        -- from the crew, and never let go)
+        local up = math.min(math.abs(p.z - to.z), AIR_FAR - 30.0)
+        local stop = math.min(AIR_NEAR, math.sqrt((AIR_FAR - 20.0) ^ 2 - up * up))
+        if left > stop then
+            local step = math.min(left - stop, AIR_HOP_SPEED * math.min(now - held[veh], 2000) / 1000)
             local dir = flat / left
             local at = vector2(p.x, p.y) + dir * step
             local z = math.max(GetHeightmapTopZForPosition(at.x, at.y) + AIR_HOP_HEIGHT, to.z)

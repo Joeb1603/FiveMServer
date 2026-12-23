@@ -137,7 +137,7 @@ local function entityGone(s, kind, i)
     if not DoesEntityExist(e) then return true end
     if kind == 'objects' then return s.broken ~= nil and s.broken[i] == true end
     -- (or gone under water, as their IS_VEHICLE_DRIVEABLE has it: client/peds.lua drowned)
-    if kind == 'vehicles' and Entity(e).state.pdDrowned then return true end
+    if kind == 'vehicles' and (Entity(e).state.pdDrowned or Entity(e).state.pdWrecked) then return true end
     -- (or dead by its owner's word: found 2026-12-23, the server read a cop's health as 0 all the while he was alive, so
     -- his death never counted and Signal's "Take out the cops" stood for good; client/peds.lua)
     if kind == 'peds' and Entity(e).state.pdDead then return true end

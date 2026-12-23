@@ -269,7 +269,8 @@ function Session:spawn(kind, i)
     -- One of a vehicle's crew: made at its vehicle and put in it (their CREATE_NET_PED_IN_VEHICLE), wherever it is placed: found
     -- 2026-12-23, the Signal's police who rope down are placed where they come out, 25 m up, and fell to their deaths.
     local car = kind == 'peds' and (d.vehicle or -1) >= 0 and self:entity('vehicles', d.vehicle)
-    if car then p, h = GetEntityCoords(car) + vec3(0.0, 0.0, 1.0), GetEntityHeading(car) end
+    -- (inside it, not over it: a metre up, the turning rotor killed every crew of a helicopter that had come back)
+    if car then p, h = GetEntityCoords(car), GetEntityHeading(car) end
     local e
     if kind == 'peds' then
         e = CreatePed(4, d.model, p.x, p.y, p.z, h, true, true)
@@ -317,6 +318,8 @@ function Session:spawn(kind, i)
     -- (made after an alarm went up within earshot of where it stands: aggroed from the start)
     if kind == 'peds' then Spook.made(self, i) end
     if kind == 'peds' and not self:watching(i) then
+        -- (one that comes back comes for the crew, though it left them alone before: theirs goes for the disliked too)
+        if again then Entity(e).state:set('pdAggro', true, true) end
         local here = GetEntityCoords(e)
         for _, at in ipairs(self.alarms or {}) do
             if #(here - at) <= 100.0 then Entity(e).state:set('pdAggro', true, true) break end

@@ -141,7 +141,7 @@ function Waves.tick(s)
                     local v = s:entity('vehicles', car)
                     if v and not Rules.gone(s, 'vehicles', car) then
                         local p = GetEntityCoords(v)
-                        comeBack(s, kind, i, vec4(p.x, p.y, p.z + 1.0, GetEntityHeading(v)))
+                        comeBack(s, kind, i, vec4(p.x, p.y, p.z, GetEntityHeading(v)))
                     end
                 else
                     local key = kind .. i

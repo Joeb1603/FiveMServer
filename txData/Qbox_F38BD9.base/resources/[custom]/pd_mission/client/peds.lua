@@ -236,6 +236,14 @@ end
 --- its pilot put back into it on the sea bed over and over, eating its snacks against drowning).
 local DROWN_MS = 5000
 local under = {}
+--- One blown up is lost too, though its engine may still read whole (found 2026-12-23: a police helicopter blown up in the
+--- air, and its crew came back into the wreck for ever). Not by its health alone: the armoured Kuruma drives on at 0.
+local function wrecked(v)
+    if GetEntityHealth(v) <= 0 and not IsVehicleDriveable(v, false) and not Entity(v).state.pdWrecked then
+        Entity(v).state:set('pdWrecked', true, true)
+    end
+end
+
 local function drowned(v)
     if GetVehicleClass(v) == 14 or Entity(v).state.pdDrowned then return end
     if GetEntitySubmergedLevel(v) < 0.95 then under[v] = nil return end
@@ -708,6 +716,7 @@ CreateThread(function()
                     setupVehicle(v, d)
                     hover(v, tonumber(idx))
                     drowned(v)
+                    wrecked(v)
                     -- (a plane a bot parked, flown by a player now: theirs to move; client/flight.lua M.park)
                     local driver = GetPedInVehicleSeat(v, -1)
                     if driver ~= 0 and IsPedAPlayer(driver) then M.freeForPlayer(v) end
