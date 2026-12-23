@@ -647,6 +647,9 @@ class Builder:
         out["future"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateFutureRule_T{t}") for t in range(TEAMS)]
         out["upTo"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateAllRulesUpToAndIncl_T{t}") for t in range(TEAMS)]
         out["onTaskDone"] = bit("iPedBitsetSix", "ciPED_BSSix_PedArrivalResultsTriggerOnTaskCompletion")
+        # how near a driver keeps to what it goes to (0: no escort)
+        if p["iPedEscortRange"] > 0:
+            out["escort"] = p["iPedEscortRange"]
         return out
 
     def heli_goto(self, p):

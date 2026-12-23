@@ -317,6 +317,46 @@ end
 
 local GOING = { ['goto'] = true, goto_target = true, defend = true }
 
+-- Their ciTASK_GOTO_ENTITY for a driver with an escort range (iPedEscortRange: the Convoy's outriders): it drives up to its
+-- target, then keeps behind it at the target's own speed, and drives up again once it has dropped 20 m further back.
+local ESCORT_DROPPED = 20.0
+local ESCORT_STYLE = DF.SwerveAroundAllCars | DF.SteerAroundStationaryCars | DF.SteerAroundObjects | DF.SteerAroundPeds | DF.UseShortCutLinks
+                     | DF.ChangeLanesAroundObstructions | DF.DriveIntoOncomingTraffic | DF.UseSwitchedOffNodes
+                     | DF.AdjustCruiseSpeedBasedOnRoadSpeed | DF.ForceJoinInRoadDirection
+local escorting = {}                -- ped -> the vehicle it keeps behind
+
+--- The road vehicle an escort keeps behind, how far off it is, and the escort's own; nil if it is no such ped.
+local function escortOf(ped, d, t)
+    local range = d and d.brain and d.brain.escort
+    if not range or t.st ~= 'goto_target' then return nil end
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped or IsThisModelAHeli(GetEntityModel(veh)) or IsThisModelAPlane(GetEntityModel(veh)) then return nil end
+    local e = targetEntity(t.target)
+    local ahead = e and (IsEntityAVehicle(e) and e or IsEntityAPed(e) and GetVehiclePedIsIn(e, false)) or 0
+    if ahead == 0 or ahead == veh then return nil end
+    return ahead, #(GetOffsetFromEntityInWorldCoords(veh, 0.0, 2.0, 0.0) - GetEntityCoords(ahead)), veh, math.max(range + 0.0, 15.0)
+end
+
+--- Behind its target already (nothing more to be told)? A fight takes it out of the escort (M.brainGoing).
+local function escort(ped, d, t)
+    local ahead, dist, veh, range = escortOf(ped, d, t)
+    if not ahead then escorting[ped] = nil return false end
+    if escorting[ped] == ahead then
+        if dist > range + ESCORT_DROPPED then
+            escorting[ped], given[ped] = nil, nil
+            return false
+        end
+        local speed = GetEntitySpeed(ahead)
+        SetDriveTaskCruiseSpeed(ped, dist > range and speed * 1.2 or speed)
+        return true
+    end
+    if dist > range then return false end
+    escorting[ped] = ahead
+    TaskVehicleEscort(ped, veh, ahead, -1, GetEntitySpeed(ahead), ESCORT_STYLE, range, 0, 5.0)
+    SetPedKeepTask(ped, true)
+    return true
+end
+
 -- Off-screen flight (ours, as the bots' off-screen travel in client/bots.lua): GTA runs no flying AI or physics far
 -- from every player (found 2026-11-23: the Prison Break finale's Lazer stood on Fort Zancudo's runway for minutes
 -- with the only player 4 km off, and took off at once with them 250 m away). A pilot on its way to defend or attack,
@@ -486,7 +526,9 @@ CreateThread(function()
                     local flying = t and t.v and farFlight(ped, t)
                     if flying == 'released' then given[ped] = nil end
                     local g = given[ped]
-                    if t and t.v and flying ~= true then
+                    if t and t.v and t.spooked and escorting[ped] and M.brainGoing(ped) == false then
+                        escorting[ped] = nil                    -- (client/peds.lua has it fight)
+                    elseif t and t.v and flying ~= true and not (t.v and escort(ped, d, t)) then
                         local stalled = g and g.v == t.v and GOING[t.st] and not t.wait and now - g.at > STALL_MS
                                         and #(GetEntityCoords(ped) - g.from) < 1.0 and not IsPedInCombat(ped, 0)
                         -- an aircraft pilot's defend or attack changes task with its distance and flight
@@ -523,7 +565,7 @@ CreateThread(function()
             end
             Wait(500)
         else
-            given, held, ghosted, crashing = {}, {}, {}, {}
+            given, held, ghosted, crashing, escorting = {}, {}, {}, {}, {}
             Wait(1000)
         end
     end
@@ -532,7 +574,14 @@ end)
 --- The state's own name for client/peds.lua: a ped going somewhere for the brain isn't to be put into combat.
 function M.brainGoing(ped)
     local t = Entity(ped).state.pdMissionTask
-    return t ~= nil and GOING[t.st] == true
+    if t == nil or not GOING[t.st] then return false end
+    -- (an escort with its target that has noticed the crew fights, as theirs)
+    if t.spooked and t.st == 'goto_target' then
+        local info = Entity(ped).state.pdMission
+        local ahead, dist, _, range = escortOf(ped, info and M.mission and M.mission.peds[info.i + 1], t)
+        if ahead and dist <= range + ESCORT_DROPPED then return false end
+    end
+    return true
 end
 
 exports('devBrainBody', function()
