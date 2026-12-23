@@ -151,10 +151,11 @@ end
 --- Load, cast and play one mocap under a black screen, and leave the screen black. cast: the peds for MP_1, MP_2...
 --- in order (their copies play; the real ones are hidden); ready(): tell the server it's loaded; go(): has the
 --- server said go; stillOn(): is the run still on (cut short if it closes meanwhile: a dev end, the last member
---- leaving).
-local function perform(name, entities, cast, ready, go, stillOn)
+--- leaving). x, for the bank's cashier (M.crowdScene): `section` alone of the cutscene, a ped of the mission whose look
+--- its actor `handle` takes and who is out of sight meanwhile, `event` of that actor's animation -> hit(), begun().
+local function perform(name, entities, cast, ready, go, stillOn, x)
     fade(true)
-    RequestCutscene(name, 8)
+    if x and x.section then RequestCutsceneWithPlaybackList(name, x.section, 8) else RequestCutscene(name, 8) end
     local t = GetGameTimer()
     -- The crew slots keep the looks of the peds registered to them: their SET_PLAYER_COMPONENTS_FOR_CUTSCENE
     -- (CES_DONT_STREAM_AND_APPLY_VARIATIONS on each MP_n while it streams). Found 2026-11-21: without it the
@@ -163,6 +164,7 @@ local function perform(name, entities, cast, ready, go, stillOn)
     while not HasCutsceneLoaded() and GetGameTimer() - t < LOAD_MS and stillOn() do
         if not flagged and CanRequestAssetsForCutsceneEntity() then
             for slot = 1, MAX_PLAYERS do SetCutsceneEntityStreamingFlags('MP_' .. slot, 0, 1) end
+            if x and DoesEntityExist(x.ped) then SetCutscenePedComponentVariationFromPed(x.handle, x.ped, 0) end
             flagged = true
         end
         Wait(0)
@@ -222,6 +224,8 @@ local function perform(name, entities, cast, ready, go, stillOn)
         while not IsCutscenePlaying() and GetGameTimer() - t < 5000 do Wait(0) end
         last.state, last.duration = IsCutscenePlaying() and 'playing' or 'did not start', GetCutsceneTotalDuration()
         last.startedNet = GetNetworkTimeAccurate()          -- the session's shared clock: compare across members
+        if x then x.begun() end
+        local rang = false
         fade(false)
         local t0, duration = GetGameTimer(), GetCutsceneTotalDuration()
         local fadingAt
@@ -238,9 +242,18 @@ local function perform(name, entities, cast, ready, go, stillOn)
             for _, m in ipairs(cast) do                                        -- and the bots (their copies play)
                 if m.bot and m.ped ~= 0 and DoesEntityExist(m.ped) then SetEntityLocallyInvisible(m.ped) end
             end
+            if x then
+                if DoesEntityExist(x.ped) then SetEntityLocallyInvisible(x.ped) end
+                local actor = not rang and DoesCutsceneEntityExist(x.handle, 0) and GetEntityIndexOfCutsceneEntity(x.handle, 0) or 0
+                if actor ~= 0 and DoesEntityExist(actor) and HasAnimEventFired(actor, joaat(x.event)) then
+                    rang = true
+                    x.hit()
+                end
+            end
             HideHudAndRadarThisFrame()
             Wait(0)
         end
+        last.rang = rang
         last.ran, last.fadingAt = GetGameTimer() - t0, fadingAt
         fade(true)
         if IsCutscenePlaying() then StopCutsceneImmediately() end
@@ -274,6 +287,28 @@ local function safely(fn, told, ...)
     if M.lastCutscene then M.lastCutscene.done = true end
     told()
     if not M.restoring then fade(false) end
+end
+
+--- The cashier gets to the alarm (client/crowd.lua: their MANAGE_MID_MISSION_CROWD_CONTROL_CUTSCENE): the scene without
+--- the crew, who are where they were after it. done() whatever happens.
+function M.crowdScene(s, scene, ped, begun, hit, done)
+    CreateThread(function()
+        last = { name = scene.name, sid = s.sid, state = 'loading', section = scene.section }
+        local place, attempt = M.place, s.attempt or 1
+        local function on() return M.place == place and M.state ~= nil and M.state.sid == s.sid and M.state.phase == 'running' and (M.state.attempt or 1) == attempt end
+        safely(function()
+            M.holdPlayer(true)
+            SetAudioFlag('AllowPainAndAmbientSpeechToPlayDuringCutscene', true)
+            perform(scene.name, {}, {}, function() end, function() return true end, on,
+                    { section = scene.section, handle = scene.handle, event = scene.event, ped = ped, begun = begun, hit = hit })
+            SetAudioFlag('AllowPainAndAmbientSpeechToPlayDuringCutscene', false)
+            M.releasePlayer()
+            SetEntityVisible(PlayerPedId(), true, false)
+            last.state = last.state == 'playing' and 'played' or last.state
+            if M.place == place then fade(false) end
+            done()
+        end, done)
+    end)
 end
 
 local function playEnd(s, scene)

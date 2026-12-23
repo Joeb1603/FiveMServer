@@ -1558,17 +1558,18 @@ local function execute(s, b, ob)
         return { act = kind == 'objects' and 'shoot' or 'fight', target = netOf(e), at = plain(pos) }
     end
     if logic == L.CROWD_CONTROL then
-        local targets, sum, n = {}, vector3(0.0, 0.0, 0.0), 0
+        local list = {}
         for _, other in ipairs(Rules.objectivesFor(s, team)) do
             local pe = other.logic == L.CROWD_CONTROL and other.kind == 'peds' and s:entity('peds', other.i)
             if pe and GetEntityHealth(pe) > 0 then
-                targets[#targets + 1] = netOf(pe)
-                sum, n = sum + GetEntityCoords(pe), n + 1
+                list[#list + 1] = other.i
             end
         end
-        if n == 0 then return withCrew(s, b) end
-        -- Each bot starts on another witness (its place among the team's bots), then turns from one to the next.
-        return { act = 'crowd', targets = targets, at = plain(sum / n), first = b.n }
+        -- (whom, and whether to let off a shot: server/crowd.lua)
+        local x = #list > 0 and Crowd.wants(s, b, list)
+        local pe = x and s:entity('peds', x.i)
+        if not pe then return withCrew(s, b) end
+        return { act = 'crowd', target = netOf(pe), at = plain(GetEntityCoords(pe)), shot = x.shot == true, turn = x.at }
     end
     if logic == L.MINIGAME then
         local n = hostilesNear(s, team, pos, HOT_RANGE)
@@ -1856,7 +1857,7 @@ local NEVER_ALIVE_MS = 15000
 
 function Bots.tick(s)
     if not s.bots or s.phase ~= 'running' then return end
-    local claims = {}
+    local claims, crowd = {}, {}
     for _, b in pairs(s.bots) do
         if b.ped and not b.dead then
             if not DoesEntityExist(b.ped) then
@@ -1892,11 +1893,13 @@ function Bots.tick(s)
                 if not intent.standOff and not intent.goingIn then b.standOffSince = nil end
                 push(s, b, intent)
                 progress(s, b, intent)
+                if intent.act == 'crowd' then crowd[#crowd + 1] = b else b.crowd = nil end
             elseif not ok then
                 s:log('bot %d brain error: %s', b.id, tostring(intent))
             end
         end
     end
+    Crowd.bots(s, crowd)
 end
 
 -- ---- what bots can't do yet, per role (the planning board warns of it) ---------------------------------------

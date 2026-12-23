@@ -735,7 +735,7 @@ CreateThread(function()
                     local info = ped and Entity(ped).state.pdMission
                     -- (each ped the alarm hasn't reached yet: it goes up around that one, once a second at most)
                     if info and info.relation and info.relation[s.team + 1] == R.DISLIKE and not IsPedDeadOrDying(ped, true)
-                        and not Entity(ped).state.pdAggro and not watches(tonumber(idx)) and GetGameTimer() - (provokeSent[idx] or 0) > 1000
+                        and not Entity(ped).state.pdAggro and not M.crowdHolds(tonumber(idx)) and not watches(tonumber(idx)) and GetGameTimer() - (provokeSent[idx] or 0) > 1000
                         and provoked(ped, myPed, shooting, M.mission and M.mission.peds[tonumber(idx) + 1]) then
                         provokeSent[idx] = GetGameTimer()
                         TriggerServerEvent('pd_mission:server:aggro', tonumber(idx))
@@ -750,6 +750,7 @@ CreateThread(function()
                     local info = Entity(ped).state.pdMission or {}
                     local collector = s.collected[idx]
                     -- Its leader: the local player, or a bot (negative id) whose ped this client owns.
+                    local crowd = M.crowdHolds(i)              -- (a hostage: client/crowd.lua)
                     local leader = collector == me and PlayerPedId() or nil
                     if type(collector) == 'number' and collector < 0 and M.botPed then
                         local bot = M.botPed(collector)
@@ -763,13 +764,15 @@ CreateThread(function()
                         if GetEntityHealth(ped) <= 0 and not Entity(ped).state.pdDead then
                             Entity(ped).state:set('pdDead', true, true)
                         end
-                        seat(ped, i)
-                        setupPed(ped, M.mission and M.mission.peds[i + 1])
-                        M.tendPed(ped, M.mission and M.mission.peds[i + 1])
-                        behave(ped, info, collector)
-                        follow(ped, leader, M.mission and M.mission.peds[i + 1])
-                        keepUp(ped, leader)
-                        ward(ped, leader, M.mission and M.mission.peds[i + 1])
+                        if not crowd then
+                            seat(ped, i)
+                            setupPed(ped, M.mission and M.mission.peds[i + 1])
+                            M.tendPed(ped, M.mission and M.mission.peds[i + 1])
+                            behave(ped, info, collector)
+                            follow(ped, leader, M.mission and M.mission.peds[i + 1])
+                            keepUp(ped, leader)
+                            ward(ped, leader, M.mission and M.mission.peds[i + 1])
+                        end
                     else
                         applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped] = nil, nil, nil, nil, nil
                     end

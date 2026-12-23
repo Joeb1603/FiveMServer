@@ -233,6 +233,27 @@ RegisterNetEvent('pd_mission:server:cashHit', function(inBag)
     if s and s.phase == 'running' then Cash.hit(s, source, inBag == true) end
 end)
 
+--- The hostages (server/crowd.lua): what a player does to them, a blow, a clip of one through, the alarm scene.
+RegisterNetEvent('pd_mission:server:crowdThreat', function(threats, damage, hostile)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.report(s, source, threats, damage, hostile) end
+end)
+RegisterNetEvent('pd_mission:server:crowdBeat', function(i, joint, react)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.beat(s, source, i, joint, react) end
+end)
+RegisterNetEvent('pd_mission:server:crowdStep', function(i, n, what)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.step(s, source, i, n, what) end
+end)
+RegisterNetEvent('pd_mission:server:crowdSeen', function(begun)
+    local s = sessionOf(source)
+    if s then Crowd.seen(s, source, begun == true) end
+end)
+RegisterNetEvent('pd_mission:server:crowdRing', function()
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.ring(s) end
+end)
 RegisterNetEvent('pd_mission:server:endLoaded', function()
     local s = sessionOf(source)
     if s then s:endLoaded(source) end
@@ -353,6 +374,11 @@ exports('devState', function(src)
 end)
 
 --- The lives each team of a mission starts with at a difficulty (-1: unlimited), and whose deaths count.
+exports('devCrowd', function(src, fear)
+    local s = sessionOf(src)
+    if s and fear then Crowd.devFear(s, fear) end
+    return s and Crowd.dev(s) or nil
+end)
 exports('devChase', function(src)
     local s = sessionOf(src)
     return s and Chase.dev(s) or nil

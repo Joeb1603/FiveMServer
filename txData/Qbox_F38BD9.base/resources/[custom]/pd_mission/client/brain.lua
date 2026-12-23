@@ -751,7 +751,7 @@ CreateThread(function()
                 local i = tonumber(idx)
                 local ped = M.entity('peds', i)
                 local d = M.mission.peds[i + 1]
-                if ped and NetworkHasControlOfEntity(ped) and brainPed(s, idx, ped, d) then
+                if ped and not M.crowdHolds(i) and NetworkHasControlOfEntity(ped) and brainPed(s, idx, ped, d) then
                     local t = Entity(ped).state.pdMissionTask
                     local flying = t and t.v and farFlight(ped, t)
                     if flying == 'released' then given[ped], chasing[ped], escorting[ped] = nil, nil, nil end

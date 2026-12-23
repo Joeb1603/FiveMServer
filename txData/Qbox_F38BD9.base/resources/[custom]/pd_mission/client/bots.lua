@@ -1418,24 +1418,24 @@ function A.fight(ped, it, x)
     end
 end
 
---- Crowd control: close to the witnesses, its gun on one after another (each bot starts on a different one).
+--- Crowd control: close to the hostage it is told to keep an eye on, its gun on them; now and then a shot in the air.
+--- Whom, and what that does to them, is the server's (server/crowd.lua).
 function A.crowd(ped, it, x)
-    local at = vec(it.at)
-    if not approach(ped, at, 9.0, x) and x.issued ~= 'aiming' then
-        x.aimAt = nil                                   -- (its gun up again when it is back, the last witness's too)
+    local e = entityOf(it.target)
+    if not e then return end
+    if not approach(ped, GetEntityCoords(e), 5.5, x) then
+        x.aimAt = nil                                   -- (its gun up again when it is back)
         return
     end
-    local list = {}
-    for _, net in ipairs(it.targets or {}) do
-        local e = entityOf(net)
-        if e and not IsPedDeadOrDying(e, true) then list[#list + 1] = e end
-    end
-    if #list == 0 then return end
     if HasPedGotWeapon(ped, RIFLE, false) then SetCurrentPedWeapon(ped, RIFLE, true) end
-    local t = list[((it.first or 1) + math.floor(now() / 4000)) % #list + 1]
-    if x.aimAt ~= t then
-        TaskAimGunAtEntity(ped, t, -1, false)
-        x.aimAt, x.issued = t, 'aiming'
+    if it.shot and x.airShot ~= it.turn then
+        x.airShot, x.aimAt, x.issued = it.turn, nil, 'aiming'
+        x.airTill = now() + 1500
+        local p = GetOffsetFromEntityInWorldCoords(ped, 0.3, 1.2, 3.5)
+        TaskShootAtCoord(ped, p.x, p.y, p.z, 1200, joaat('FIRING_PATTERN_SINGLE_SHOT'))
+    elseif x.aimAt ~= e and now() >= (x.airTill or 0) then
+        TaskAimGunAtEntity(ped, e, -1, false)
+        x.aimAt, x.issued = e, 'aiming'
     end
 end
 

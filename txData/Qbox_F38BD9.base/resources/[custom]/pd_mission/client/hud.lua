@@ -244,6 +244,7 @@ CreateThread(function()
                 for _, bar in ipairs(M.healthBars()) do bars[#bars + 1] = bar end
                 bars[#bars + 1] = M.skipBar()
                 bars[#bars + 1] = M.takeBar()
+                bars[#bars + 1] = M.crowdBar()
                 local swipe = M.swipeLeft()
                 if swipe then bars[#bars + 1] = { label = GetLabelText('LOCK_TIME'), meter = swipe } end
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end

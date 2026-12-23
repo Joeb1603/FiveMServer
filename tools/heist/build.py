@@ -164,6 +164,7 @@ class Builder:
                "sky": self.sky(g), "score": self.music_score(g),
                "tripSkip": self.trip_skip(g, len(teams)),
                "elite": self.elite(g), "track": self.track(g), "cashGrab": self.cash_grab(doc["root"], e),
+               "crowd": self.crowd(g, e, teams),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -431,6 +432,9 @@ class Builder:
                "range": p["fRange"],
                "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
                **self.spawn(p)}
+        # a hostage of the bank: which of the crowd it is (iCrowdControlID: 0 and 1 the cashiers, 2 to 9 the customers)
+        if any(rule[1] == self.script.enums["FMMC_OBJECTIVE_LOGIC_CROWD_CONTROL"] for team in out["chain"] for rule in team):
+            out["crowd"] = p["iCrowdControlID"]
         # Their goto tasks (sAssociatedGotoTaskData): the places the ped goes to in turn (walking, driving or
         # flying), each with a wait, a height above the ground to arrive at (aircraft) and a vehicle speed.
         task = p["sAssociatedGotoTaskData"]
@@ -1321,6 +1325,28 @@ class Builder:
             out["extraction"] = {"ms": g["iHeistRewardMMTimerThreshold"], "team": g["iHeistRewardMMTimerTeam"],
                                  "from": g["iHeistRewardMMTimerStartRule"], "to": g["iHeistRewardMMTimerEndRule"]}
         return out
+
+    def crowd(self, g, e, teams):
+        """The bank whose hostages are to be controlled (server/crowd.lua), or False: the team and the rule it is on, the
+        rules the crowd's fear stands still on, and the rule that opens the way to the first cashier's alarm (the thermal
+        charge on the first gate, their CCDATA_Restricted)."""
+        for t in range(len(teams)):
+            ec = g["sFMMCEndConditions"][t]
+            for r in range(ec["iNumberOfTeamRules"]):
+                bank = next((b for b in ("FLEECA", "ORNATE") if self.rule_bit(ec, "iRuleBitset", f"ciBS_RULE_CUSTOM_CROWD_CONTROL_{b}", r)), None)
+                if not bank:
+                    continue
+                out = {"bank": bank.lower(), "team": t, "rule": r, "calm": []}
+                for t2 in range(len(teams)):
+                    ec2 = g["sFMMCEndConditions"][t2]
+                    out["calm"] += [[t2, r2] for r2 in range(ec2["iNumberOfTeamRules"])
+                                    if self.rule_bit(ec2, "iRuleBitsetTwo", "ciBS_RULE2_DISABLE_CROWD_FEAR", r2)]
+                gates = [(o["iPriority"][t2], t2) for o in (e["sPlacedObject"][i] for i in range(e["iNumberOfObjects"]))
+                         if self.minigame(o["iLegacyMiniGameBitSet"]) == "BLOW_DOOR"
+                         for t2 in range(len(teams)) if o["iRule"][t2] == self.script.enums["FMMC_OBJECTIVE_LOGIC_MINIGAME"]]
+                out["gate"] = [min(gates)[1], min(gates)[0]] if gates else False
+                return out
+        return False
 
     def cash_grab(self, root, e):
         """The money of a mission with cash trolleys (their PROCESS_CASH_GRAB), or False: what a pile is worth and the

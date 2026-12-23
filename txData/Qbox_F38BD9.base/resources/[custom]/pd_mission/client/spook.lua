@@ -276,7 +276,7 @@ CreateThread(function()
             for idx in pairs(s.net.peds) do
                 local i = tonumber(idx)
                 local ped, d = M.entity('peds', i), M.mission.peds[i + 1]
-                if ped and d then
+                if ped and d and not M.crowdHolds(i) then
                     local on
                     for t = 0, d.aggro and M.mission.teamCount - 1 or -1 do
                         if on == nil and M.aggroOn(d.aggro, t) then on = t end

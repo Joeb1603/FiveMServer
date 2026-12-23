@@ -158,7 +158,7 @@ local function validFor(i, d, s, team, ped)
     end
     if bit(d.bits, B.ON_HACK_PASS) and s.hackLast ~= 'done' then return false end
     if bit(d.bits, B.ON_HACK_FAIL) and not bit(d.bits, B.ON_HACK_PASS) and s.hackLast ~= 'failed' then return false end
-    if d.crowdKills > 0 then return false end              -- (witnesses killed in crowd control: not built)
+    if d.crowdKills > 0 and M.crowdDead() ~= d.crowdKills then return false end
     if bit(d.bits2, B2.ONLY_IN_MASK) and GetPedDrawableVariation(ped, MASK_SLOT) <= 0 then return false end
     if d.pedInRange >= 0 then
         local other = M.entity('peds', d.pedInRange)

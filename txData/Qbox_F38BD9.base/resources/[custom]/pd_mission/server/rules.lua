@@ -1018,8 +1018,8 @@ local function complete(s, t, r, kind, i, logic)
         -- Their protect rules never finish by themselves: the rule ends on its timer or when another team's
         -- progress moves this one on (Rules.progressedByOthers); the entity destroyed fails the run (failChecks).
         if logic == L.PROTECT then return false end
-        -- Crowd control lasts until another team's progress ends the rule, like a protect rule. Their fear meter
-        -- (the witnesses turning on the crew when nobody keeps a gun on them) is not built: it can't be failed yet.
+        -- Crowd control lasts until another team's progress ends the rule, like a protect rule, or the crowd is lost
+        -- (server/crowd.lua).
         if logic == L.CROWD_CONTROL then return false end
         -- Their minigames (drilling, hacking): a hold at the object stands in (Rules.work), the real ones come later.
         if logic == L.MINIGAME then return s.worked ~= nil and s.worked[kind .. i] == true end
@@ -1616,8 +1616,8 @@ end
 
 --- Their RUN_TEAM_VEH_FAIL_CHECKS and friends: a ped, vehicle or object lost fails a team it still has something to do
 --- for when that rule is marked so (iTeamFailBitset); on another it is an objective less (one of Signal's four boats,
---- one of the Valkyrie base's helicopters: found 2026-12-23, any of them failed the run here). Crowd control's peds fail it
---- always: their own check for them isn't built. Returns the team and the label.
+--- one of the Valkyrie base's helicopters: found 2026-12-23, any of them failed the run here). How many hostages may die
+--- is crowd control's own (server/crowd.lua). Returns the team and the label.
 local function failChecks(s)
     local moved = false
     for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
@@ -1627,7 +1627,7 @@ local function failChecks(s)
                     local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
                     while pri and pri < Mission.MAX_RULES and logic ~= L.KILL do
                         if s:teamPlayed(t) then
-                            local fails = s.mission.teams[t + 1].failLost[pri + 1] or logic == L.CROWD_CONTROL
+                            local fails = s.mission.teams[t + 1].failLost[pri + 1]
                             s:log('team %d: %s %d (needed for rule %d) was destroyed%s%s', t, kind, i, pri, lostTo(s, kind, i), fails and '' or ': an objective less')
                             if fails then return t, lostText(s, kind, o.data) end
                         end
