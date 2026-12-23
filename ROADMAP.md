@@ -293,7 +293,8 @@ Not started. The order: the robbery reports in section 3 fixed and checked, then
   - Mission peds in vehicles don't drop their task to fight (Rockstar's `CancelTasksToCombatPlayers`; 11 peds in Convoy, 9 in Plane, some elsewhere): only those on foot do. Needs Joe's OK.
   - `iWholeTeamAtLocation` (17 missions: a place counts only once the whole team is there) isn't built.
   - A crewmate far away (over about 420 m) has their wanted level read as none by the dialogue (`client/dialogue.lua` `watchWanted`) and by the bots (`client/bots.lua` `anyoneWanted`).
-  - Prison Break - Station can't be finished by bots alone (without Auto's simulation): the Casco stops 8 m short of its last drop-off (2047, 3184; 2 m wide), at 2042, 3177, with the bot still at the wheel. A player at the wheel isn't affected.
+  - Prison Break - Wet Work fails with bots alone within 2 minutes: Popov gets where he is going (`LPEDARV`) while his team's bots are held near the mansion, out of the watching player's sight, who is with the other team at City Hall (2026-12-23, 5 of 5 runs, two of them on the code before the Station's fixes).
+  - Prison Break - Bus can't be finished by bots alone (without Auto's simulation): they stop at "Take out the aerial escort" (team 0 rule 3) for good, sitting in their vehicles near 1920, 2603 and 1840, 2683 with the helicopter 80-240 m off (2026-12-23, one run).
   - The Kuruma setup's third vehicle ended up a deck lower in the car park in three runs of three.
 
 ---

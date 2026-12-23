@@ -861,7 +861,8 @@ function A.drive(ped, it, x)
     -- drop-off (it.flat: the Cargobob 15 m over its field) the ground there.
     local tz = it.flat and ground(to) or to.z
     -- there on the map and at its height (not on a bridge over it); a vehicle drop-off on the map only
-    if d <= math.max(it.radius or 4.0, 3.0) and (it.flat or math.abs(p.z - tz) < 4.0) then return brake(ped, veh, x) end
+    -- (it.stop: nearer still, for a drop-off that small, server/bots.lua dropStop)
+    if d <= (it.stop or math.max(it.radius or 4.0, 3.0)) and (it.flat or math.abs(p.z - tz) < 4.0) then return brake(ped, veh, x) end
     -- Close to it and no nearer in ROUND_MS, going round and round (found 2026-12-22: Pacific Standard - Bikes ends in a
     -- yard 8 m under the street, and GTA's road driving circled the block for good): put there where no player sees it,
     -- and with none aboard, as the walk is.
@@ -994,8 +995,15 @@ function A.drive(ped, it, x)
             x.retaskAt = now() + 8000
         else
             local z = tz
-            TaskVehicleDriveToCoord(ped, veh, to.x, to.y, z, phase == 'near' and (d > 90.0 and 20.0 or 14.0) or 6.0, 0, GetEntityModel(veh), STYLE_DIRECT,
-                                    math.max((it.radius or 4.0) * 0.5, 1.5), 0.0)
+            -- (GTA's driving has arrived when the car's nose has, found 2026-12-23: the Casco stopped 2.3 m short of a
+            -- drop-off 2 m wide, its nose on it. For one that small it aims past it by the nose's length.)
+            local ax, ay = to.x, to.y
+            if it.stop and phase == 'close' and d > 0.5 then
+                local _, front = GetModelDimensions(GetEntityModel(veh))
+                ax, ay = to.x + (to.x - p.x) / d * front.y, to.y + (to.y - p.y) / d * front.y
+            end
+            TaskVehicleDriveToCoord(ped, veh, ax, ay, z, phase == 'near' and (d > 90.0 and 20.0 or 14.0) or it.stop and 4.0 or 6.0, 0, GetEntityModel(veh), STYLE_DIRECT,
+                                    it.stop and it.stop * 0.5 or math.max((it.radius or 4.0) * 0.5, 1.5), 0.0)
             x.retaskAt = now() + 5000
         end
         x.issued = 'drive'
@@ -1124,6 +1132,72 @@ local NAVMESH_TASK = joaat('SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD')
 
 local BLAST_CLEAR = 14.0                    -- a vehicle is shot to pieces from at least this far
 
+--- A place to shoot a standing car's engine from: on the engine's side of it or beside it (its nose may hang over a
+--- ledge, as the Station's police cruiser does), clear of the blast, with a clear line to the engine. The nearest of those
+--- not tried yet (`tried`), more from the front rather than the side.
+local WRECK_FROM, WRECK_TRY_MS, WRECK_AGAIN_MS = { 17.0, 14.5 }, 12000, 3000
+local WRECK_ANGLES = { 0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100 }
+local function wreckSpot(ped, e, engine, tried)
+    local back = GetOffsetFromEntityGivenWorldCoords(e, engine.x, engine.y, engine.z).y < 0.0 and -1.0 or 1.0
+    local here, best, bestAt, bestKey = GetEntityCoords(ped), nil, nil, nil
+    for _, r in ipairs(WRECK_FROM) do
+        for _, deg in ipairs(WRECK_ANGLES) do
+            local key, a = r * 1000 + deg, math.rad(deg)
+            local at = GetOffsetFromEntityInWorldCoords(e, math.sin(a) * r, math.cos(a) * r * back, 0.0)
+            local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, engine.z + 2.0, false)
+            if not tried[key] and ok and math.abs(gz - engine.z) < 3.0 then
+                local ray = StartExpensiveSynchronousShapeTestLosProbe(at.x, at.y, gz + 1.5, engine.x, engine.y, engine.z, 1 | 16, e, 7)
+                local _, hit = GetShapeTestResult(ray)
+                local spot = vector3(at.x, at.y, gz + 1.0)
+                local cost = #(spot - here) + math.abs(deg) * 0.1
+                if (hit == 0 or hit == false) and (not best or cost < best) then best, bestAt, bestKey = cost, spot, key end
+            end
+        end
+    end
+    if bestKey then tried[bestKey] = true end
+    return bestAt
+end
+
+--- Is anybody alive in the vehicle? (Then it is shot at from where the bot stands, not walked up to.)
+local function manned(e)
+    for s = -1, GetVehicleMaxNumberOfPassengers(e) - 1 do
+        local o = GetPedInVehicleSeat(e, s)
+        if o ~= 0 and not IsPedDeadOrDying(o, true) then return true end
+    end
+    return false
+end
+
+--- A standing car to destroy: its engine shot out, from the engine's side. Only a dead engine counts (server/rules.lua
+--- entityGone), and rounds at the car's middle, or from its other end, never reach it (found 2026-12-23: two bots emptied
+--- their guns into the Station's police cruiser for ten minutes, its bodywork at 0 and its engine at 893). False where
+--- there is no such place.
+local function wreck(ped, e, x)
+    local bone = GetEntityBoneIndexByName(e, 'engine')
+    local engine = bone ~= -1 and GetWorldPositionOfEntityBone(e, bone) or GetOffsetFromEntityInWorldCoords(e, 0.0, 1.5, 0.1)
+    local hp = GetVehicleEngineHealth(e)
+    if not x.wreckHp or hp < x.wreckHp - 1.0 then x.wreckHp, x.wreckAt = hp, now() end
+    -- (none found: looked for again now and then, the ground there may not have loaded yet)
+    if x.wreckSpot == nil or x.wreckSpot and now() - x.wreckAt > WRECK_TRY_MS and x.issued == 'wreck'
+        or x.wreckSpot == false and now() - x.wreckAt > WRECK_AGAIN_MS then
+        -- (nothing coming of it from here: from another side)
+        x.wreckTried = x.wreckTried or {}
+        local spot = wreckSpot(ped, e, engine, x.wreckTried)
+        if not spot then x.wreckTried = {} end                           -- (all tried: round again)
+        x.wreckSpot, x.wreckAt = spot or x.wreckSpot or false, now()
+        if x.wreckSpot then x.issued = nil end
+    end
+    if not x.wreckSpot then return false end
+    if x.issued ~= 'wreck' and not approach(ped, x.wreckSpot, 2.0, x) then
+        x.wreckAt = now()
+        return true
+    end
+    if x.issued ~= 'wreck' or now() - x.fireAt > 3000 then
+        TaskShootAtCoord(ped, engine.x, engine.y, engine.z, 3500, joaat('FIRING_PATTERN_FULL_AUTO'))
+        x.issued, x.fireAt = 'wreck', now()
+    end
+    return true
+end
+
 function A.fight(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
@@ -1151,6 +1225,10 @@ function A.fight(ped, it, x)
             return
         end
         local p, at = GetEntityCoords(ped), GetEntityCoords(e)
+        if not M.aircraft(e) and not isBoat(e) and GetEntitySpeed(e) < 1.0 and GetVehicleEngineHealth(e) > 0.0
+            and flat(p, at) < FIGHT_RANGE and not manned(e) and wreck(ped, e, x) then
+            return
+        end
         if veh == 0 and flat(p, at) < BLAST_CLEAR then
             if x.issued ~= 'clear' or now() - x.clearAt > 5000 then
                 -- (a new way each try, if the last was walled off)
@@ -1366,7 +1444,17 @@ local FAR_RANGE = 250.0                     -- beyond this from the camera and t
 local ESCORT_ABOVE = 35.0                   -- a helicopter guarding a vehicle off-screen is put this far over it
 local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has no collision while it is
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
+local AIR_CAM_NEAR = 150.0                  -- what stands on the map has loaded round the camera this far
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
+
+--- Is what holds a bot up at this place still to load? Far from this game's camera only the bare map's collision does,
+--- never the ship, the crane or the scaffold on it: then something stands that high by GTA's heightmap, which needs
+--- nothing loaded. (Not in a wide place, `wide`: its centre's height is only rough, Wet Work's mansion area floats 15 m
+--- over the hillside, and nothing is there to wait for.)
+local WIDE_PLACE = 20.0
+local function deckToCome(p, wide)
+    return not wide and #(GetFinalRenderedCamCoord() - p) >= AIR_CAM_NEAR and GetHeightmapTopZForPosition(p.x, p.y) > p.z - 5.0
+end
 
 --- A boat's hop: straight along its leg of the way over the water (client/sea.lua: open water, by maps that need nothing
 --- loaded; found 2026-12-23, asked of the water itself that far off, every hop of a Seashark was refused).
@@ -1381,7 +1469,7 @@ local function hopBoat(e, to, step)
     SetEntityHeading(e, GetHeadingFromVector_2d(dir.x, dir.y))
 end
 
-local function hop(e, to, speed, air)
+local function hop(e, to, speed, air, wide)
     local p = GetEntityCoords(e)
     if IsEntityAVehicle(e) and isBoat(e) then
         return hopBoat(e, to, math.min(speed * TICK_MS / 1000, #(vector2(p.x, p.y) - vector2(to.x, to.y))))
@@ -1400,7 +1488,9 @@ local function hop(e, to, speed, air)
         local z = to.z
         if onFoot then
             local ok, gz = GetGroundZFor_3dCoord(to.x, to.y, to.z + 1.0, false)
-            if ok then z = gz end
+            -- (what it stands on not loaded: kept at its height, held there till it has, see grounded; found
+            -- 2026-12-23, the Station's crane posts came out on the dock 45 m below)
+            if ok and (to.z - gz < 3.0 or not deckToCome(to, wide)) then z = gz end
         end
         SetEntityCoords(e, to.x, to.y, z, false, false, false, false)
         return
@@ -1556,6 +1646,7 @@ function grounded(ped, x, it)
     local cam, me = GetFinalRenderedCamCoord(), GetEntityCoords(PlayerPedId())
     -- (only while on its way somewhere: arrived, or with nothing to go to, it acts as usual)
     local to, how, v = farGoal(ped, it or {})
+    if it and it.act == 'move' then x.wide = (tonumber(it.radius) or 0) > WIDE_PLACE end    -- (and once it stands there)
     -- On foot to a goal in water: to the dry ground by it instead (found 2026-11-24: with the goal in the pond east
     -- of McKenzie Field each hop stepped into its shallows and was put back ashore, back and forth for 21 minutes).
     if to and how == 'foot' and not v and inWater(to) then
@@ -1637,7 +1728,7 @@ function grounded(ped, x, it)
                     if not leg or M.landed(e, to, boatReach(it), leg, last) then return false end     -- (not worked out yet, or there)
                     to = leg
                 end
-                hop(e, to, HOP_SPEED[how], how == 'air')
+                hop(e, to, HOP_SPEED[how], how == 'air', x.wide)
                 -- (how long the hops have got no nearer their goal: devBots' hopStill, for the traces. Nearer, not
                 -- moved: found 2026-11-24, stepped into a pond and put back ashore, the bot moved every hop and got
                 -- nowhere for 21 minutes)
@@ -1678,7 +1769,10 @@ function grounded(ped, x, it)
         if wet and ok and gz < wz - 1.5 and p.z < wz + 3.0 then
             if p.z < wz - 1.0 then SetEntityCoords(e, p.x, p.y, wz - 0.5, false, false, false, false) end
         elseif not ok or p.z - gz > 3.0 then
-            x.airAt = x.airAt or now()
+            -- (not counted while what it stands on can't load; found 2026-12-23, with the watcher 2 km away the
+            -- Station's ship team was set from its posts on the crane down on the dock, and from the ship's deck on the
+            -- seabed under it)
+            x.airAt = not deckToCome(p, x.wide) and x.airAt or now()
             if now() - x.airAt < 20000 then
                 RequestCollisionAtCoord(p.x, p.y, p.z)
                 return false
