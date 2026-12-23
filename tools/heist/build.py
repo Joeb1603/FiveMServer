@@ -444,10 +444,26 @@ class Builder:
         setup = self.ped_setup(p)
         if setup:
             out["setup"] = setup
+        self.respawns(p, "iPedRespawnLives", out)
         aggro = self.ped_aggro(p, teams)
         if aggro:
             out["aggro"] = aggro
         return out
+
+    @staticmethod
+    def respawns(x, field, out):
+        """Comes back once dead: how many times (their number is one of a list: 13 is for ever), and where (server/waves.lua)."""
+        n = x[field]
+        if n <= 0:
+            return
+        r = {"lives": {11: 15, 12: 20, 13: -1}.get(n, n)}
+        if x["fRespawnRange"] > 0:
+            r["range"] = x["fRespawnRange"]
+        if x["fRespawnMinRange"] > 0:
+            r["min"] = x["fRespawnMinRange"]
+        if x["iSpawnNearType"] > 0 and x["iSpawnNearEntityID"] > -1:
+            r["near"] = [x["iSpawnNearType"], x["iSpawnNearEntityID"]]
+        out["respawn"] = r
 
     def ped_aggro(self, p, teams):
         """What a ped that watches for the crew does once it notices them (iAgroFailPriority and the Aggro bits; server and
@@ -668,6 +684,7 @@ class Builder:
                 # (a full vehicle counts without the rest of the crew, unless this)
                 out["waitFull"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_DISABLE_TEAMINVEH_PASS_ON_FULL_VEH"] & 1)
         out["blip"] = self.vehicle_blip(v, teams)
+        self.respawns(v, "iVehicleRespawnLives", out)
         return out
 
     def wait_teams(self, bits, prefix, team, teams) -> int:

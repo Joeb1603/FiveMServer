@@ -170,6 +170,11 @@ RegisterNetEvent('pd_mission:server:chaseSpot', function(sid, token, at, forward
     if s and s.id == sid and s.phase == 'running' then Chase.spot(s, source, token, at, forwards) end
 end)
 
+RegisterNetEvent('pd_mission:server:waveSpot', function(sid, token, at)
+    local s = sessionOf(source)
+    if s and s.id == sid and s.phase == 'running' then Waves.spot(s, source, token, at) end
+end)
+
 RegisterNetEvent('pd_mission:server:broken', function(i)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.broken(s, source, i) end

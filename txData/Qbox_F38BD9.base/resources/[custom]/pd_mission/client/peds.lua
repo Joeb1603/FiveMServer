@@ -550,11 +550,13 @@ local function hover(v, i)
     if Entity(v).state.pdMissionHover then return end
     -- (only once the ground there has loaded: found 2026-11-24, the Bus setup's escort, made on its pad while the
     -- player was 1.7 km off, found no ground under it, was held for good and never took off after the bus)
-    if not HasCollisionLoadedAroundEntity(v) then return end
+    -- (one that comes back is made in the air: server/waves.lua)
+    local up = Entity(v).state.pdAirborne == true
+    if not up and not HasCollisionLoadedAroundEntity(v) then return end
     -- (from a metre up: from its own height a pad or a dock right under it isn't found)
     local found, ground = GetGroundZFor_3dCoord(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 1.0, false)
-    if IsVehicleOnAllWheels(v) then return end
-    if found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
+    if not up and IsVehicleOnAllWheels(v) then return end
+    if not up and found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
     FreezeEntityPosition(v, true)
     SetVehicleEngineOn(v, true, true, false)
     SetHeliBladesFullSpeed(v)

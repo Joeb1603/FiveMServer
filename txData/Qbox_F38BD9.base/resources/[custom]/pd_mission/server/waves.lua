@@ -1,0 +1,170 @@
+-- The mission's enemies that come back (their iPedRespawnLives / iVehicleRespawnLives: FM_Mission_Controller_Peds.sch,
+-- RESPAWN_MISSION_PED, RESPAWN_MISSION_VEHICLE). `respawn` in the mission files: how many times (-1 for ever), how far from
+-- its place, and beside what. One comes while the rule it belongs to lasts (Rules.shouldSpawn, its cleanup rule), where
+-- nobody sees it: at its own place, or somewhere near that a player's game finds (client/waves.lua). Those in a vehicle
+-- wait for it to be there. An objective to kill one isn't done until it has no more lives.
+
+Waves = {}
+
+local ASK_MS, AGAIN_MS = 3000, 1000
+local BODY_MS, BODY_RANGE = 30000, 60.0
+local NEAR = { [1] = 'peds', [2] = 'vehicles', [3] = 'objects' }         -- (their ciRULE_TYPE; 5: a player)
+local SLACK = 80.0
+
+local function state(s)
+    s.waves = s.waves or { left = { peds = {}, vehicles = {} }, ask = {}, old = {} }
+    return s.waves
+end
+
+local function left(s, kind, i)
+    local d = s.mission[kind] and s.mission[kind][i + 1]
+    if not d or not d.respawn then return 0 end
+    local n = state(s).left[kind][i] or d.respawn.lives
+    return n < 0 and math.huge or n
+end
+
+--- Is its time over (its cleanup rule), or not come?
+local function inTime(s, d)
+    if d.cleanupRule and d.cleanupRule >= 0 and (d.cleanupTeam or -1) >= 0 and (s.rule[d.cleanupTeam] or -1) >= d.cleanupRule then
+        -- (with a range, only once every player is out of it)
+        local range, near = d.cleanupRange or -1, false
+        for src in pairs(range > 0 and s.members or {}) do
+            local ped = GetPlayerPed(src)
+            near = near or ped ~= 0 and #(GetEntityCoords(ped) - Mission.vec(d.pos)) <= range
+        end
+        if not near then return false end
+    end
+    return Rules.shouldSpawn(s, d)
+end
+
+--- Will this one, dead, be there again?
+function Waves.comesBack(s, kind, i)
+    if kind ~= 'peds' and kind ~= 'vehicles' or left(s, kind, i) <= 0 or s.released[kind][i] then return false end
+    local d = s.mission[kind][i + 1]
+    if not inTime(s, d) then return false end
+    if kind == 'peds' and (d.vehicle or -1) >= 0 then
+        local v = d.vehicle
+        return not Rules.gone(s, 'vehicles', v) and s:entity('vehicles', v) ~= nil or Waves.comesBack(s, 'vehicles', v)
+    end
+    return true
+end
+
+--- Where it is looked for: its own place, or what it comes beside.
+local function centre(s, d)
+    local n = d.respawn.near
+    if n then
+        if n[1] == 5 then
+            local a = s:actors()[1]
+            if a then return GetEntityCoords(a.ped), true end
+        else
+            local e = NEAR[n[1]] and s:entity(NEAR[n[1]], n[2])
+            if e then return GetEntityCoords(e), true end
+        end
+    end
+    return Mission.vec(d.pos), false
+end
+
+local function nearestPlayer(s, p)
+    local best, bestD
+    for src, info in pairs(s.members) do
+        local ped = GetPlayerPed(src)
+        local d = ped ~= 0 and not info.dead and #(GetEntityCoords(ped) - p)
+        if d and (not bestD or d < bestD) then best, bestD = src, d end
+    end
+    return best
+end
+
+local function comeBack(s, kind, i, at)
+    local st = state(s)
+    local d = s.mission[kind][i + 1]
+    st.ask[kind .. i] = nil
+    local n = st.left[kind][i] or d.respawn.lives
+    if n >= 0 then n = n - 1 end
+    st.left[kind][i] = n
+    local e = s.ents[kind][i]
+    if e and DoesEntityExist(e) then
+        Entity(e).state:set('pdMissionReleased', true, true)
+        Entity(e).state:set('pdMission', nil, true)
+        st.old[#st.old + 1] = { e = e, at = GetGameTimer() }
+    end
+    s.ents[kind][i], s.spawned[kind][i] = nil, nil
+    if s.alive and s.alive[kind] then s.alive[kind][i] = nil end
+    if kind == 'peds' then
+        if s.brain then s.brain[i] = nil end
+        if s.collected[i] then s:setCollected(i, nil) end
+    end
+    s.comeAt = s.comeAt or {}
+    s.comeAt[kind .. i] = at
+    s:log('%s %d comes back at %.0f, %.0f, %.0f (%s left)', kind, i, at.x, at.y, at.z, n < 0 and 'endless' or n)
+    CreateThread(function() s:spawn(kind, i) end)
+end
+
+--- A player's game found room for one it was asked about.
+function Waves.spot(s, src, token, at)
+    for key, a in pairs(state(s).ask) do
+        if a.token == token and a.src == src then
+            if type(at) ~= 'table' then a.at = GetGameTimer() - ASK_MS + AGAIN_MS return end
+            local x, y, z, w = tonumber(at[1]), tonumber(at[2]), tonumber(at[3]), tonumber(at[4])
+            if not (x and y and z and w) or x ~= x or y ~= y or z ~= z or w ~= w then return end
+            local p = vec3(x, y, z)
+            local flat = #(p.xy - a.from.xy)
+            if flat > a.range + SLACK or not Rules.gone(s, a.kind, a.i) or not Waves.comesBack(s, a.kind, a.i) then
+                state(s).ask[key] = nil
+                return
+            end
+            return comeBack(s, a.kind, a.i, vec4(x, y, z, w))
+        end
+    end
+end
+
+--- Every tick of the rules.
+function Waves.tick(s)
+    local st, now = state(s), GetGameTimer()
+    for n = #st.old, 1, -1 do
+        local o = st.old[n]
+        if not DoesEntityExist(o.e) then
+            table.remove(st.old, n)
+        elseif now - o.at > BODY_MS then
+            local by = nearestPlayer(s, GetEntityCoords(o.e))
+            if not by or #(GetEntityCoords(GetPlayerPed(by)) - GetEntityCoords(o.e)) > BODY_RANGE then
+                DeleteEntity(o.e)
+                table.remove(st.old, n)
+            end
+        end
+    end
+    for _, kind in ipairs({ 'vehicles', 'peds' }) do
+        for idx, d in ipairs(s.mission[kind]) do
+            local i = idx - 1
+            if d.respawn and s.spawned[kind][i] and Rules.gone(s, kind, i) and Waves.comesBack(s, kind, i) then
+                local car = kind == 'peds' and (d.vehicle or -1) >= 0 and d.vehicle
+                if car then
+                    local v = s:entity('vehicles', car)
+                    if v and not Rules.gone(s, 'vehicles', car) then
+                        local p = GetEntityCoords(v)
+                        comeBack(s, kind, i, vec4(p.x, p.y, p.z + 1.0, GetEntityHeading(v)))
+                    end
+                else
+                    local key = kind .. i
+                    local a = st.ask[key]
+                    if not a or now - a.at > ASK_MS then
+                        local from, beside = centre(s, d)
+                        local to = nearestPlayer(s, from)
+                        if to then
+                            st.token = (st.token or 0) + 1
+                            local range = math.max(d.respawn.range or 0, (d.respawn.min or 0) + 50.0)
+                            st.ask[key] = { token = st.token, src = to, at = now, kind = kind, i = i, from = from, range = range }
+                            TriggerClientEvent('pd_mission:client:waveSpot', to, s.id, st.token,
+                                { from = from, heading = d.heading or 0.0, range = (d.respawn.range or 0) + 0.0, min = (d.respawn.min or 0) + 0.0,
+                                  beside = beside, car = kind == 'vehicles', air = d.type == 'heli' or beside and d.type == 'plane' })
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+function Waves.clear(s)
+    for _, o in ipairs(s.waves and s.waves.old or {}) do if DoesEntityExist(o.e) then DeleteEntity(o.e) end end
+    s.waves, s.comeAt = nil, nil
+end

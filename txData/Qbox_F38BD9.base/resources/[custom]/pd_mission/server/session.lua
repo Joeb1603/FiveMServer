@@ -263,6 +263,9 @@ function Session:spawn(kind, i)
     if kind == 'vehicles' and (self.attempt or 1) > 1 and cp > 0 and d.restartPos and not Mission.isZero(d.restartPos[cp]) then
         p, h = Mission.vec(d.restartPos[cp]), (d.restartHeading[cp] or 0.0) + 0.0
     end
+    -- One that comes back (server/waves.lua): where a player's game found room.
+    local again = self.comeAt and self.comeAt[kind .. i]
+    if again then p, h = again.xyz, again.w end
     local e
     if kind == 'peds' then
         e = CreatePed(4, d.model, p.x, p.y, p.z, h, true, true)
@@ -303,6 +306,9 @@ function Session:spawn(kind, i)
     if kind == 'peds' and d.weapon and d.weapon ~= 0 then GiveWeaponToPed(e, d.weapon, 200, false, false) end
     Entity(e).state:set('pdMission', { sid = self.id, kind = kind, i = i, relation = d.relation }, true)
     self.ents[kind][i] = e
+    -- (their TASK_COMBAT_HATED_TARGETS_AROUND_PED for one that comes back: it knows the crew is there)
+    if again and kind == 'peds' then Entity(e).state:set('pdAware', true, true) end
+    if again and kind == 'vehicles' and (d.type == 'heli' or d.type == 'plane') and d.respawn and d.respawn.near then Entity(e).state:set('pdAirborne', true, true) end
     -- (made after an alarm went up within earshot of where it stands: aggroed from the start)
     if kind == 'peds' then Spook.made(self, i) end
     if kind == 'peds' and not self:watching(i) then
@@ -399,6 +405,7 @@ end
 
 function Session:deleteEntities()
     Chase.clear(self)
+    Waves.clear(self)
     for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
         for i, e in pairs(self.ents[kind]) do
             if DoesEntityExist(e) then DeleteEntity(e) end

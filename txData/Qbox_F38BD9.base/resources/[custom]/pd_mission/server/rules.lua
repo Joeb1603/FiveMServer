@@ -898,7 +898,7 @@ local function complete(s, t, r, kind, i, logic)
     else
         local e = s:entity(kind, i)
         if logic == L.KILL then
-            return s.spawned[kind][i] and (entityGone(s, kind, i) or kind == 'objects' and s.brokenEarly ~= nil and s.brokenEarly[i] == true)
+            return s.spawned[kind][i] and not Waves.comesBack(s, kind, i) and (entityGone(s, kind, i) or kind == 'objects' and s.brokenEarly ~= nil and s.brokenEarly[i] == true)
         end
         -- Their protect rules never finish by themselves: the rule ends on its timer or when another team's
         -- progress moves this one on (Rules.progressedByOthers); the entity destroyed fails the run (failChecks).
@@ -1042,6 +1042,8 @@ function Rules.broken(s, src, i)
         end
     end
 end
+
+function Rules.gone(s, kind, i) return entityGone(s, kind, i) end
 
 --- Is entity i lost or broken (server/brain.lua: a ped's target)?
 function Rules.lost(s, kind, i)
@@ -1367,7 +1369,7 @@ local function failChecks(s)
     local moved = false
     for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
         for i, o in pairs(s.obj[kind]) do
-            if entityGone(s, kind, i) and not s.released[kind][i] then
+            if entityGone(s, kind, i) and not s.released[kind][i] and not Waves.comesBack(s, kind, i) then
                 for t = 0, s.mission.teamCount - 1 do
                     local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
                     while pri and pri < Mission.MAX_RULES and logic ~= L.KILL do
@@ -1393,7 +1395,8 @@ local function failChecks(s)
             for kind, entries in pairs(list) do
                 for _, entry in ipairs(entries) do
                     local i, untilRule = entry[1], entry[2]
-                    if (untilRule < 0 or (s.rule[t] or 0) < untilRule) and not s.released[kind][i] and entityGone(s, kind, i) then
+                    if (untilRule < 0 or (s.rule[t] or 0) < untilRule) and not s.released[kind][i] and entityGone(s, kind, i)
+                        and not Waves.comesBack(s, kind, i) then
                         s:log('team %d: critical %s %d was destroyed%s', t, kind, i, lostTo(s, kind, i))
                         return t, LOST[kind]
                     end
@@ -1505,6 +1508,7 @@ function Rules.tick(s)
     Chase.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
+    Waves.tick(s)
     watchHeld(s)
     sendWhere(s)
     Brain.tick(s)
