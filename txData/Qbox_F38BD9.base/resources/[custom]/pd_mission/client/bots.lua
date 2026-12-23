@@ -1135,7 +1135,7 @@ local BLAST_CLEAR = 14.0                    -- a vehicle is shot to pieces from 
 --- A place to shoot a standing car's engine from: on the engine's side of it or beside it (its nose may hang over a
 --- ledge, as the Station's police cruiser does), clear of the blast, with a clear line to the engine. The nearest of those
 --- not tried yet (`tried`), more from the front rather than the side.
-local WRECK_FROM, WRECK_TRY_MS = { 17.0, 14.5 }, 12000
+local WRECK_FROM, WRECK_TRY_MS, WRECK_AGAIN_MS = { 17.0, 14.5 }, 12000, 3000
 local WRECK_ANGLES = { 0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100 }
 local function wreckSpot(ped, e, engine, tried)
     local back = GetOffsetFromEntityGivenWorldCoords(e, engine.x, engine.y, engine.z).y < 0.0 and -1.0 or 1.0
@@ -1158,6 +1158,15 @@ local function wreckSpot(ped, e, engine, tried)
     return bestAt
 end
 
+--- Is anybody alive in the vehicle? (Then it is shot at from where the bot stands, not walked up to.)
+local function manned(e)
+    for s = -1, GetVehicleMaxNumberOfPassengers(e) - 1 do
+        local o = GetPedInVehicleSeat(e, s)
+        if o ~= 0 and not IsPedDeadOrDying(o, true) then return true end
+    end
+    return false
+end
+
 --- A standing car to destroy: its engine shot out, from the engine's side. Only a dead engine counts (server/rules.lua
 --- entityGone), and rounds at the car's middle, or from its other end, never reach it (found 2026-12-23: two bots emptied
 --- their guns into the Station's police cruiser for ten minutes, its bodywork at 0 and its engine at 893). False where
@@ -1167,13 +1176,15 @@ local function wreck(ped, e, x)
     local engine = bone ~= -1 and GetWorldPositionOfEntityBone(e, bone) or GetOffsetFromEntityInWorldCoords(e, 0.0, 1.5, 0.1)
     local hp = GetVehicleEngineHealth(e)
     if not x.wreckHp or hp < x.wreckHp - 1.0 then x.wreckHp, x.wreckAt = hp, now() end
-    if x.wreckSpot == nil or x.wreckSpot and now() - x.wreckAt > WRECK_TRY_MS and x.issued == 'wreck' then
+    -- (none found: looked for again now and then, the ground there may not have loaded yet)
+    if x.wreckSpot == nil or x.wreckSpot and now() - x.wreckAt > WRECK_TRY_MS and x.issued == 'wreck'
+        or x.wreckSpot == false and now() - x.wreckAt > WRECK_AGAIN_MS then
         -- (nothing coming of it from here: from another side)
         x.wreckTried = x.wreckTried or {}
         local spot = wreckSpot(ped, e, engine, x.wreckTried)
         if not spot then x.wreckTried = {} end                           -- (all tried: round again)
         x.wreckSpot, x.wreckAt = spot or x.wreckSpot or false, now()
-        x.issued = nil
+        if x.wreckSpot then x.issued = nil end
     end
     if not x.wreckSpot then return false end
     if x.issued ~= 'wreck' and not approach(ped, x.wreckSpot, 2.0, x) then
@@ -1215,7 +1226,7 @@ function A.fight(ped, it, x)
         end
         local p, at = GetEntityCoords(ped), GetEntityCoords(e)
         if not M.aircraft(e) and not isBoat(e) and GetEntitySpeed(e) < 1.0 and GetVehicleEngineHealth(e) > 0.0
-            and flat(p, at) < FIGHT_RANGE and wreck(ped, e, x) then
+            and flat(p, at) < FIGHT_RANGE and not manned(e) and wreck(ped, e, x) then
             return
         end
         if veh == 0 and flat(p, at) < BLAST_CLEAR then
