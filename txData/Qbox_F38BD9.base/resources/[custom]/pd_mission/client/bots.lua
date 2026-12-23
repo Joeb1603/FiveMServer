@@ -817,6 +817,55 @@ local LINGER_RANGE, LINGER_MS = 60.0, 30000  -- a boat this long within this far
 -- (a truck shuffles further than a car: found 2026-12-23, Weed's Benson went 19 m to and fro at a rock wall, for good)
 local WEDGED_RANGE = 30.0
 
+--- The nearest road to `p` GTA keeps its traffic off but that is no dirt track (node property 2): from a track its
+--- driving finds no way out (found 2026-12-23, tried at the sawmill: from the road 60 m off it drove away at once).
+local function sideRoad(p)
+    for n = 1, 60 do
+        local ok, node, hd = GetNthClosestVehicleNodeWithHeading(p.x, p.y, p.z, n, 9, 3.0, 2.5)
+        if not ok or #(node - p) >= 150.0 then return false end
+        local has, _, flags = GetVehicleNodeProperties(node.x, node.y, node.z)
+        if has and flags & 2 == 0 then return true, node, hd end
+    end
+    return false
+end
+
+--- Where to drive into an area whose nearest point no road goes to: the place on a road inside it with the shortest way
+--- there. Found 2026-12-23: Weed's Bensons go anywhere south of the sawmill, the nearest point of that was up a mountain,
+--- 350 m from any road, and the truck drove at the hillside behind the yard for a quarter of an hour.
+local AREA_OFF_ROAD, AREA_LOOK, AREA_STEP, AREA_TRIES = 60.0, 4000.0, 200.0, 40
+local areaRoads = {}                -- vehicle -> { key, at }
+
+local function areaRoad(veh, area, to, p)
+    local a, b, w = vec(area[1]), vec(area[2]), area[3] + 0.0
+    local key = ('%.0f:%.0f:%.0f:%.0f:%.0f'):format(a.x, a.y, b.x, b.y, w)
+    local r = areaRoads[veh]
+    if r and r.key == key then return r.at or to end
+    r = { key = key }
+    areaRoads[veh] = r
+    local found, node = GetClosestVehicleNode(to.x, to.y, to.z, 1, 3.0, 0)
+    if flat(p, to) < 150.0 or found and flat(node, to) <= AREA_OFF_ROAD then return to end
+    local mid, spots = (a.z + b.z) / 2, {}
+    for x = -AREA_LOOK, AREA_LOOK, AREA_STEP do
+        for y = -AREA_LOOK, AREA_LOOK, AREA_STEP do
+            local at = vector3(p.x + x, p.y + y, mid)
+            if Mission.inAngledArea(at, a, b, w) then spots[#spots + 1] = at end
+        end
+    end
+    table.sort(spots, function(m, n) return flat(m, p) < flat(n, p) end)
+    -- (roads with traffic only: up a mountain track GTA's driving stops)
+    local best, seen = nil, {}
+    for i = 1, math.min(#spots, AREA_TRIES) do
+        local ok, n = GetClosestVehicleNode(spots[i].x, spots[i].y, to.z, 0, 3.0, 0)
+        local k = ok and ('%.0f:%.0f'):format(n.x, n.y)
+        if ok and not seen[k] and Mission.inAngledArea(n, a, b, w) then
+            seen[k] = true
+            local far = CalculateTravelDistanceBetweenPoints(p.x, p.y, p.z, n.x, n.y, n.z)
+            if far < 99999.0 and (not best or far < best) then best, r.at = far, n end
+        end
+    end
+    return r.at or to
+end
+
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -860,6 +909,7 @@ function A.drive(ped, it, x)
     if not it.keep and (GetVehicleEngineHealth(veh) <= 0.0 or IsEntityOnFire(veh)) then return abandon(ped, veh, x) end
     local to = vec(it.to)
     local p = GetEntityCoords(veh)
+    if it.area then to = areaRoad(veh, it.area, to, p) end
     local d = flat(p, to)
     -- The target's height: its own (the ground under it from above can be a bridge over it), but under a vehicle
     -- drop-off (it.flat: the Cargobob 15 m over its field) the ground there.
@@ -934,6 +984,7 @@ function A.drive(ped, it, x)
                 if o ~= 0 and IsPedAPlayer(o) then aboard = true end
             end
             local ok, node, hd = GetClosestVehicleNodeWithHeading(p.x, p.y, p.z, 0, 3.0, 0)
+            if not ok or #(node - p) >= 150.0 then ok, node, hd = sideRoad(p) end
             if not aboard and ok and #(node - p) < 150.0 then
                 SetEntityCoords(veh, node.x, node.y, node.z + 0.5, false, false, false, false)
                 SetEntityHeading(veh, hd)

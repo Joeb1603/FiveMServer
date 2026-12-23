@@ -630,8 +630,12 @@ local function driveTo(s, veh, to, radius, ped, flatOnly, stop)
         if o.ped == ped then team = o.team break end
     end
     if waitingFor(s, veh, team, to) then return { act = 'park', veh = netOf(veh), waiting = true } end
+    -- (an area to be driven into: whichever road goes there, client/bots.lua areaRoad)
+    local dr = team and s.rule[team] and Rules.drop(s, team, s.rule[team])
+    local area = dr and dr.type == Mission.DROP.AREA and dr.pos and dr.pos2 and Mission.inAngledArea(to, dr.pos, dr.pos2, dr.radius)
+                 and { plain(dr.pos), plain(dr.pos2), dr.radius + 0.0 } or nil
     -- (keep: one the rules still use is never given up as wedged or wrecked, client/bots.lua A.drive)
-    return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil,
+    return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil, area = area,
              stop = stop, keep = needed(s, veh) or nil }
 end
 
