@@ -46,6 +46,8 @@ local TIME = {
     mask = 2500,
     DRILLING = { 30000, 44000 },          -- their drill run at full power through the four pins took 26.5 s (tested)
     CASH_GRAB = { 950, 1250 },            -- (a pile: 45 to a trolley, 1.07 s each at the pace nobody taps at)
+    HACK_COMPUTER = { 24000, 36000 },     -- (8 s to set the laptop up, then the eight letters)
+    HACK_COMPUTER2 = { 16000, 26000 },
     work = { 11000, 15000 },              -- the holds that stand in for the other minigames (10 s for a player)
     photo = 3000,
     hack = { easy = { 25000, 40000 }, normal = { 35000, 55000 }, hard = { 45000, 70000 } },
@@ -1702,6 +1704,7 @@ local function progress(s, b, intent)
                 s.workBy[key] = b.id
                 s:log('bot %d is at %s %d (%s), %.0f s', b.id, intent.kind, intent.i, tostring(intent.game or 'hold'), b.work.ms / 1000)
                 if intent.game == 'CASH_GRAB' then Cash.show(s) end
+                if intent.game == 'HACK_COMPUTER' or intent.game == 'HACK_COMPUTER2' then Rules.tellHacking(s, b.name) end
                 s:broadcast()
             elseif intent.game == 'CASH_GRAB' then
                 -- One pile after another; what is left of a trolley half emptied by somebody else is all it has to do.

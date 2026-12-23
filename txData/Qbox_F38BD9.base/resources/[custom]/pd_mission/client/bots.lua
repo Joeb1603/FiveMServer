@@ -1462,6 +1462,9 @@ function A.work(ped, it, x)
         elseif it.game == 'CASH_GRAB' then
             spot = M.trolleySpot(e)                        -- (nil until its animation is loaded: asked again)
             if not spot then return end
+        elseif it.game == 'HACK_COMPUTER' or it.game == 'HACK_COMPUTER2' then
+            spot = M.terminalSpot(e, it.game)
+            if not spot then return end
         else
             local from = GetEntityCoords(ped) - op
             from = vector3(from.x, from.y, 0.0)
@@ -1484,6 +1487,8 @@ function A.work(ped, it, x)
             local i = it.i
             M.botGrab(ped, e, i, function() return x.issued == 'working' and x.trolley == i end)
             x.trolley = i
+        elseif it.game == 'HACK_COMPUTER' or it.game == 'HACK_COMPUTER2' then
+            M.botTerminal(ped, e, it.game, function() return x.issued == 'working' end)
         elseif it.game == 'DRILLING' and loadDict(DRILL.dict) then
             local clip
             for _, c in ipairs(DRILL.clips) do

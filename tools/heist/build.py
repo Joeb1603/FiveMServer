@@ -995,8 +995,8 @@ class Builder:
             # OPEN_CONTAINER and has RIGHT_LEFT_POSITIONING at 22: a kind put in between after 2015)
             if game == "HUMANE_LABS_SYNC" and o["iLegacyMiniGameBitSet"] >> 21 & 1:
                 out["left"] = True
-            if game == "CASH_GRAB":
-                out["grabDifficulty"] = next((d.lower() for d in ("EASY", "HARD")
+            if game in ("CASH_GRAB", "HACK_COMPUTER"):
+                out["grabDifficulty" if game == "CASH_GRAB" else "hackDifficulty"] = next((d.lower() for d in ("EASY", "HARD")
                                               if self.bit(o, "iLegacyMiniGameBitSet", "cibsLEGACY_FMMC_MINI_GAME_DIFF_" + d)), "medium")
             if self.bit(o, "iLegacyMiniGameBitSet", "cibsLEGACY_FMMC_MINI_GAME_USE_THERMAL_CHARGE"):
                 out["thermal"] = True

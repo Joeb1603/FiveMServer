@@ -1129,7 +1129,8 @@ end
 local WORK = { objects = { logic = 'MINIGAME', range = 4.0, ms = 9000 }, vehicles = { logic = 'PHOTO', range = 35.0, ms = 1500 } }
 -- The real minigames (the object's `minigame`): the least time one can take from its start, anything faster is
 -- not believed. The drill: from their start point to their pass point at their top speed, less the four lurches.
-local GAME_MS = { DRILLING = 20000 }
+-- The hacks: their scenes in and out, and the quickest eight presses.
+local GAME_MS = { DRILLING = 20000, HACK_COMPUTER = 13000, HACK_COMPUTER2 = 8000 }
 -- A thermal charge: from its start to its burning at the least, and what the burn does when.
 local CHARGE_MS, MELT_MS, BURN_MS = 6000, 6000, 12000
 local BLAST_RANGE = 200.0
@@ -1281,6 +1282,10 @@ function Rules.swipe(s, id, i, team)
     end)
 end
 
+function Rules.tellHacking(s, name)
+    for who in pairs(s.members) do TriggerClientEvent('pd_mission:client:hacking', who, name) end
+end
+
 function Rules.work(s, src, i, what, kind)
     kind = kind == 'vehicles' and 'vehicles' or 'objects'
     local w = WORK[kind]
@@ -1308,6 +1313,13 @@ function Rules.work(s, src, i, what, kind)
         elseif what == 'burn' and o.data.thermal and near and info.work and info.work.i == i and GetGameTimer() - info.work.at >= CHARGE_MS then
             info.work = nil
             burning(s, src, i, info.team, pri)
+        end
+        return
+    end
+    if what == 'hacking' then                            -- its screen is up: the crew is told (client/terminal.lua)
+        if info.work and info.work.i == i and not info.work.told then
+            info.work.told = true
+            Rules.tellHacking(s, GetPlayerName(src))
         end
         return
     end

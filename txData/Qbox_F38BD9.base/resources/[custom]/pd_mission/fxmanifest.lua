@@ -62,6 +62,7 @@ client_scripts {
     'client/thermite.lua',
     'client/keycards.lua',
     'client/cashgrab.lua',
+    'client/terminal.lua',
     'client/dialogue.lua',
     'client/circuit.lua',
     'client/hack.lua',
