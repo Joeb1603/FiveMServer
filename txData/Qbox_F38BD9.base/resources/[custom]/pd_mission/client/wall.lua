@@ -55,7 +55,7 @@ RegisterNetEvent('pd_mission:client:begin', function(sid)
                 return GetResourceState('pd_clothing') == 'started' and exports.pd_clothing:appearance(ped)
                     or exports['illenium-appearance']:getPedAppearance(ped)
             end)
-            if ok and look then LocalPlayer.state:set('pdLook', look, true) end
+            if ok and look then TriggerServerEvent('pd_mission:server:look', look) end
         end)
     end
     local watching = LocalPlayer.state.pdMission and LocalPlayer.state.pdMission.watch
@@ -77,7 +77,6 @@ RegisterNetEvent('pd_mission:client:ended', function(sid, _, door)
     if not wall or wall.sid ~= sid then return end
     local w = wall
     wall = nil
-    LocalPlayer.state:set('pdLook', nil, true)
     M.restoring = true
     CreateThread(function()
         M.black()

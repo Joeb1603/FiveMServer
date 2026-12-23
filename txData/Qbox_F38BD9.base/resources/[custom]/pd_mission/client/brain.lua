@@ -320,6 +320,7 @@ local GOING = { ['goto'] = true, goto_target = true, defend = true }
 local AIR_FAR = 250.0
 local AIR_FAR_FLYING = 500.0
 local AIR_NEAR = 180.0
+local TAKE_MS = 4000                -- how long one is asked for (server/brain.lua handOver)
 local AIR_HOP_SPEED, AIR_HOP_HEIGHT = 60.0, 150.0
 local held = {}                     -- vehicle -> when it was last moved
 local ghosted = {}                  -- vehicle -> true while it has no collision (held well up)
@@ -333,6 +334,7 @@ local function nearestCrew(p)
     end
     return best
 end
+M.nearestCrew = nearestCrew             -- (client/routes.lua carries its helicopters by it too)
 
 local function farFlight(ped, t)
     local veh = aircraftOf(ped)
@@ -414,6 +416,25 @@ local function crashIfBroken(ped)
     local p = GetEntityCoords(ped)
     TaskPlaneMission(ped, veh, 0, 0, p.x, p.y, p.z, MISSION_CRASH, GetEntitySpeed(veh), 0.0, -1.0, 0, 0, false)
 end
+
+--- The server hands this game an aircraft another one holds near its player (server/brain.lua handOver): asked for until
+--- it comes, and put where it really is. This game's copy of one held out of its owner's sight stays where it was last
+--- seen; from there farFlight goes on with it: let go near the player.
+RegisterNetEvent('pd_mission:client:take', function(net, pos)
+    if not (M.state and M.state.phase == 'running') or not NetworkDoesNetworkIdExist(net) then return end
+    local veh = NetworkGetEntityFromNetworkId(net)
+    local ends = GetGameTimer() + TAKE_MS
+    while DoesEntityExist(veh) and not NetworkHasControlOfEntity(veh) and GetGameTimer() < ends do
+        NetworkRequestControlOfEntity(veh)
+        local pilot = GetPedInVehicleSeat(veh, -1)
+        if pilot ~= 0 then NetworkRequestControlOfEntity(pilot) end
+        Wait(0)
+    end
+    if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return end
+    if #(GetEntityCoords(veh) - pos) > 30.0 then SetEntityCoords(veh, pos.x, pos.y, pos.z, false, false, false, false) end
+    held[veh] = GetGameTimer()
+    ghosted[veh] = GetEntityCollisionDisabled(veh) and true or nil      -- (farFlight gives it back as it lets go)
+end)
 
 --- Is this ped the brain's to move (and not another script's)?
 local function brainPed(s, idx, ped, d)

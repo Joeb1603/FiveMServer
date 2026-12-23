@@ -153,6 +153,18 @@ RegisterNetEvent('pd_mission:server:mask', function(wearing)
     if s and s.members[source] then s.members[source].mask = wearing == true end
 end)
 
+-- A member's look as they came in, passed on to the crew: their cutscenes stand it in for them while they are too far
+-- away for a game to have them (client/mocap.lua).
+local LOOK_MAX = 20000              -- (about 2 KB as text)
+RegisterNetEvent('pd_mission:server:look', function(look)
+    local src = source
+    local s = sessionOf(src)
+    if not s or not s.members[src] or type(look) ~= 'table' or #json.encode(look) > LOOK_MAX then return end
+    for member in pairs(s.members) do
+        if member ~= src then TriggerClientEvent('pd_mission:client:look', member, src, look) end
+    end
+end)
+
 RegisterNetEvent('pd_mission:server:broken', function(i)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.broken(s, source, i) end

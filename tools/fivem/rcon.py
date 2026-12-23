@@ -79,8 +79,16 @@ def append(line: str) -> None:
                 deadline = time.time() + 3
             time.sleep(0.005)
     try:
-        with open(INBOX, "a", encoding="utf-8", newline="\n") as f:
-            f.write(line.replace("\n", " ") + "\n")
+        deadline = time.time() + 3
+        while True:
+            try:
+                with open(INBOX, "a", encoding="utf-8", newline="\n") as f:
+                    f.write(line.replace("\n", " ") + "\n")
+                break
+            except PermissionError:           # the server is taking it away (renaming it) at this very moment
+                if time.time() > deadline:
+                    raise
+                time.sleep(0.005)
     finally:
         lock.unlink(missing_ok=True)
 

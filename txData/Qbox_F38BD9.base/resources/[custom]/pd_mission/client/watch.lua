@@ -5,6 +5,7 @@
 -- bot (client/dialogue.lua M.watchPed).
 
 local target, attachedTo, spectating = nil, nil, nil
+local heldAfter = false                   -- held still and unseen from the pass or fail till the run closes
 local order = {}                          -- the bots' ids in a stable order (team, then id)
 local IDLE_ACTS = { idle = true, hold = true }
 local IDLE_SWITCH_MS, FIGHT_SWITCH_MS = 20000, 10000
@@ -40,6 +41,7 @@ function M.watchPed(team)
 end
 
 local function release()
+    heldAfter = false
     local ped = PlayerPedId()
     if spectating then
         NetworkSetInSpectatorMode(false, ped)
@@ -126,6 +128,20 @@ CreateThread(function()
                 spectating = watched.ped
             end
             Wait(0)
+        elseif was and s and s.watch then
+            -- Passed or failed, till the run closes: out of its bot, and once the end cutscene has played (it needs the
+            -- player free) held still and out of sight where it was. Found 2026-12-23: put back in the picture with
+            -- nothing under it, the watcher fell through the map till the run closed.
+            if attachedTo or spectating then release() end
+            if s.phase ~= 'passed' or not (M.mission and M.mission.endMocap) or M.endSceneDone == s.sid then
+                local ped = PlayerPedId()
+                SetEntityVisible(ped, false, false)
+                SetEntityCollision(ped, false, false)
+                SetEntityInvincible(ped, true)
+                FreezeEntityPosition(ped, true)
+                heldAfter = true
+            end
+            Wait(0)
         else
             if was then
                 was = false
@@ -138,7 +154,7 @@ CreateThread(function()
 end)
 
 AddEventHandler('onResourceStop', function(res)
-    if res == GetCurrentResourceName() and (attachedTo or spectating) then release() end
+    if res == GetCurrentResourceName() and (attachedTo or spectating or heldAfter) then release() end
 end)
 
 exports('devWatch', function()

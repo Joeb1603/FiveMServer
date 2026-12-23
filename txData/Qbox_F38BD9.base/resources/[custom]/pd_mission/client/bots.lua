@@ -39,7 +39,10 @@ local FIRING_SINGLE = joaat('FIRING_PATTERN_SINGLE_SHOT')
 local st = {}                           -- ped -> what this client has done with it while owning it
 local walked = {}                       -- ped -> { to, best, at }: its walk's progress, kept across new intents
 local circling = {}                     -- vehicle -> { to, best, at }: its drive's progress, kept likewise
+local roadAt = {}                       -- ped -> when the road near it was last looked for
 local ROUND_NEAR, ROUND_MS = 150.0, 60000
+local INDOORS_NEAR, INDOORS_MS = 20.0, 6000
+local NO_ROAD = 200.0                       -- no road this near: no car is made for it there (server/bots.lua crewCar)
 local wedged = {}                       -- vehicle -> { from, n }: back-offs that got it nowhere, kept likewise
 local grounded                          -- (below)
 local kit, fallBack                     -- (below)
@@ -76,6 +79,19 @@ local function entityOf(net)
     return e ~= 0 and DoesEntityExist(e) and e or nil
 end
 
+--- Does the ground run on from one place to the other: no wall or roof's edge on the way, only slopes?
+local function slopes(from, to)
+    local d = #(vector2(to.x, to.y) - vector2(from.x, from.y))
+    local top, last = math.max(from.z, to.z) + 3.0, nil
+    for k = 0, math.floor(d / 2.0) do
+        local f = k * 2.0 / d
+        local ok, z = GetGroundZFor_3dCoord(from.x + (to.x - from.x) * f, from.y + (to.y - from.y) * f, top, false)
+        if not ok or last and math.abs(z - last) > 2.0 then return false end
+        last = z
+    end
+    return last ~= nil and math.abs(last - to.z) < 3.0
+end
+
 --- The floor at a place: the one just under it first (indoors, underground), else from well above.
 local function ground(p)
     local near, nz = GetGroundZFor_3dCoord(p.x + 0.0, p.y + 0.0, p.z + 1.5, false)
@@ -86,6 +102,17 @@ end
 
 --- A boat or jet ski: what keeps bots out of the water doesn't go for it.
 local function isBoat(veh) return veh ~= 0 and GetVehicleClass(veh) == 14 end
+
+--- How near its target a boat's way over the water has to end: well inside the radius it stops within.
+local function boatReach(it) return math.max(it.radius or 4.0, 6.0) * 0.9 end
+
+local function playerAboard(veh)
+    for s = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
+        local o = GetPedInVehicleSeat(veh, s)
+        if o ~= 0 and IsPedAPlayer(o) then return true end
+    end
+    return false
+end
 
 local function loadDict(dict)
     if HasAnimDictLoaded(dict) then return true end
@@ -108,7 +135,7 @@ local function setup(ped, bag)
     SetPedCombatAttributes(ped, 0, true)           -- takes cover
     SetPedCombatAttributes(ped, 1, true)           -- uses vehicles
     SetPedCombatAttributes(ped, 2, true)           -- shoots from vehicles
-    SetPedCombatAttributes(ped, 3, false)          -- never gets out of the car to fight (the getaway goes on)
+    SetPedCombatAttributes(ped, 3, false)          -- (LEAVES_VEHICLES, below) never gets out of the car to fight (the getaway goes on)
     SetPedCombatAttributes(ped, 5, true)
     SetPedCombatAttributes(ped, 46, true)          -- fights to the end
     SetPedCombatAbility(ped, 2)                    -- professional
@@ -141,6 +168,9 @@ local function setup(ped, bag)
     SetPedCanBeDraggedOut(ped, false)
     SetPedCanRagdollFromPlayerImpact(ped, false)
     SetPedDiesWhenInjured(ped, false)
+    -- GTA drowns its peds for swimming at all, a player only under water (found 2026-12-23: the Signal's crew, off
+    -- their Seasharks 70 m from the island, drowned at the surface)
+    SetPedDiesInWater(ped, false)
     SetPedConfigFlag(ped, 184, true)               -- PreventAutoShuffleToDriversSeat: the wheel is the brain's call
     SetPedConfigFlag(ped, 32, false)               -- WillFlyThroughWindscreen
     SetPedConfigFlag(ped, 281, true)               -- NoWrithe
@@ -250,6 +280,17 @@ end
 
 -- ---- getting in and out -----------------------------------------------------------------------------------------
 
+local LEAVES_VEHICLES = 3              -- their CA_LEAVE_VEHICLES: off while it rides (setup)
+
+--- Out of a burning car and away from it. With that attribute off GTA drops every way out the moment it starts (found
+--- 2026-12-23: a bot sat at the wheel of its burning car until it blew up). Switched on once the car burns it only helps
+--- a flee, not TASK_LEAVE_VEHICLE (tried on forty cars), so: on, and fleeing, until the bot is out (body).
+local function bail(ped, veh, x)
+    SetPedCombatAttributes(ped, LEAVES_VEHICLES, true)
+    x.bailing = true
+    TaskSmartFleeCoord(ped, GetEntityCoords(veh), 30.0, 4000, false, false)
+end
+
 local function leave(ped, x)
     local veh = GetVehiclePedIsIn(ped, false)
     if veh == 0 then return end
@@ -258,7 +299,8 @@ local function leave(ped, x)
     -- other two waiting in the back for it to drive, for 19 minutes)
     if x.leaving ~= veh or GetGameTimer() - (x.leaveAt or 0) > 5000 then
         x.leaveTries = x.leaving == veh and (x.leaveTries or 0) + 1 or 0
-        TaskLeaveVehicle(ped, veh, x.leaveTries >= 2 and 16 or 0)
+        if IsEntityOnFire(veh) or GetVehicleEngineHealth(veh) < 0.0 then bail(ped, veh, x)
+        else TaskLeaveVehicle(ped, veh, x.leaveTries >= 2 and 16 or 0) end
         x.leaving, x.leaveAt = veh, GetGameTimer()
     end
 end
@@ -516,7 +558,8 @@ end
 local function dryLand(p, to, skip)
     skip = skip or 0
     local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
-    for _, r in ipairs({ 10.0, 20.0, 35.0, 50.0 }) do
+    -- (the far ones for a swim in from a boat: off the Signal's island the nearest was 70 m on, found 2026-12-23)
+    for _, r in ipairs({ 10.0, 20.0, 35.0, 50.0, 75.0, 100.0, 140.0, 190.0 }) do
         for _, turn in ipairs({ 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }) do
             local a = math.rad(base + turn)
             local at = vector3(p.x + math.cos(a) * r, p.y + math.sin(a) * r, p.z + 30.0)
@@ -524,6 +567,7 @@ local function dryLand(p, to, skip)
             local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, at.z, false)
             if not ok then gz = GetHeightmapTopZForPosition(at.x, at.y) end
             local wet, wz = GetWaterHeight(at.x, at.y, gz + 2.0)
+            if not wet and r > 50.0 then wet, wz = GetWaterHeightNoWaves(at.x, at.y, 50.0) end   -- (needs nothing loaded)
             if not (wet and wz > gz) then
                 if skip <= 0 then return vector3(at.x, at.y, gz) end
                 skip = skip - 1
@@ -765,6 +809,8 @@ function A.park(ped, it, x)
     end
 end
 
+local LINGER_RANGE, LINGER_MS = 60.0, 30000  -- a boat this long within this far of one place gets no further
+
 --- At the wheel to `to`: GTA's long-range road driving while far, then straight at it (a field, a car park), with
 --- a reverse-and-retry when the car hasn't moved for 4 s.
 function A.drive(ped, it, x)
@@ -780,10 +826,28 @@ function A.drive(ped, it, x)
     if isBoat(veh) then                                              -- (GTA's boat driving: the road's takes it nowhere)
         local at = vec(it.to)
         if flat(GetEntityCoords(veh), at) <= math.max(it.radius or 4.0, 6.0) then return brake(ped, veh, x) end
-        if x.issued ~= 'boat' or now() - (x.boatAt or 0) > 15000 or stuck(x, veh, 6000) then
+        -- Leg by leg over open water (client/sea.lua: GTA's boat driving goes straight at its target, over a beach too)
+        local leg, last = M.sail(veh, at, boatReach(it))
+        if not leg then return end                                    -- (the way is still being worked out)
+        local aground = stuck(x, veh, 6000)
+        -- (creeping, or going round, on one spot: as good as aground for putting in)
+        local p = GetEntityCoords(veh)
+        if x.lingerVeh ~= veh or #(p - x.lingerP) > LINGER_RANGE then x.lingerVeh, x.lingerP, x.lingerAt = veh, p, now() end
+        local lingers = now() - x.lingerAt > LINGER_MS
+        if M.landed(veh, at, boatReach(it), leg, last, aground or lingers) then return brake(ped, veh, x) end
+        if aground then
             unstick(x)
-            TaskBoatMission(ped, veh, 0, 0, at.x, at.y, at.z, 4, 25.0, 786469, math.max((it.radius or 4.0) * 0.5, 4.0), 7)
-            x.issued, x.boatAt = 'boat', now()
+            x.aground = (x.aground or 0) + 1
+            -- run ashore for good, no player aboard: set afloat where its way starts
+            if x.aground >= 3 and not IsEntityInWater(veh) and not playerAboard(veh) and NetworkHasControlOfEntity(veh) then
+                SetEntityCoords(veh, leg.x, leg.y, leg.z + 0.3, false, false, false, false)
+                x.aground = 0
+            end
+        end
+        if aground or x.issued ~= 'boat' or x.leg ~= leg or now() - (x.boatAt or 0) > 15000 then
+            -- (111, their BCF_OPENOCEANSETTINGS: no route of the game's own, nor its navmesh's)
+            TaskBoatMission(ped, veh, 0, 0, leg.x, leg.y, leg.z, 4, 25.0, 786469, last and math.max((it.radius or 4.0) * 0.5, 4.0) or 10.0, 111)
+            x.issued, x.boatAt, x.leg = 'boat', now(), leg
         end
         return
     end
@@ -808,6 +872,12 @@ function A.drive(ped, it, x)
     end
     if c.last and now() - c.last > 5000 then c.at = now() end      -- (parked, or anything else meanwhile, is no driving)
     c.last = now()
+    -- (a place indoors a car can't get into, a player aboard: stopped as near as it gets, for them to get out; found
+    -- 2026-12-23, the Fleeca driver went round and round before the bank with the player in the car)
+    -- (not one the rules use, it.keep: it may have to be driven inside)
+    if not it.keep and d < INDOORS_NEAR and now() - c.at > INDOORS_MS and GetInteriorAtCoords(to.x, to.y, to.z + 0.5) ~= 0 and playerAboard(veh) then
+        return brake(ped, veh, x)
+    end
     if d < ROUND_NEAR and now() - c.at > ROUND_MS and unseen(ped) and NetworkHasControlOfEntity(veh) then
         local rider = false
         for s = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
@@ -1052,6 +1122,8 @@ local STALL_MS = 20000                  -- nothing coming of a fight this long: 
 -- replaced by the fight the next tick, so a bot told to close in never moved)
 local NAVMESH_TASK = joaat('SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD')
 
+local BLAST_CLEAR = 14.0                    -- a vehicle is shot to pieces from at least this far
+
 function A.fight(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
@@ -1069,6 +1141,27 @@ function A.fight(ped, it, x)
         leave(ped, x)
         x.issued = nil
         return
+    end
+    -- A vehicle to destroy: out of it, if it came in it, and clear of it before it blows up (found 2026-12-23: told to
+    -- destroy the police cruiser they had brought, the Station's crew sat in it for good).
+    if IsEntityAVehicle(e) then
+        if veh == e then
+            leave(ped, x)
+            x.issued = nil
+            return
+        end
+        local p, at = GetEntityCoords(ped), GetEntityCoords(e)
+        if veh == 0 and flat(p, at) < BLAST_CLEAR then
+            if x.issued ~= 'clear' or now() - x.clearAt > 5000 then
+                -- (a new way each try, if the last was walled off)
+                x.clearTry = x.issued == 'clear' and x.clearTry + 1 or 0
+                local a = math.atan(p.y - at.y, p.x - at.x) + math.rad(x.clearTry * 70.0)
+                local r = BLAST_CLEAR + 6.0
+                TaskFollowNavMeshToCoord(ped, at.x + math.cos(a) * r, at.y + math.sin(a) * r, at.z, 2.0, -1, 1.0, 0, 0.0)
+                x.issued, x.clearAt = 'clear', now()
+            end
+            return
+        end
     end
     -- Out of combat with its target still alive, it goes back to it (found 2026-11-22: a bot standing 48 m from a Vago
     -- it could see, its combat task over, not firing until the 20 s stuck check came round).
@@ -1115,9 +1208,12 @@ function A.fight(ped, it, x)
             local te = GetEntityCoords(e)
             -- (only toward one on its own level: found 2026-11-26, walked toward NOOSE up on the prison yard's roofs,
             -- bots climbed up after them and died falling off, as hurt as they were)
+            -- (or up a slope to it: found 2026-12-23, Signal's last cop stood 4.5 m up the island's hillside, out of sight,
+            -- and the four bots under it waited for good)
             -- (never warped there: their Time is the time before a warp, and 8 s of it put bots 20 m on, through
             -- whatever stood between; found 2026-11-26 in Rockstar's notes on the native)
-            if idle and #(te - here) > ((x.blindSince or stalled) and 12.0 or 35.0) and math.abs(te.z - here.z) < 4.0 then
+            if idle and #(te - here) > ((x.blindSince or stalled) and 12.0 or 35.0)
+                and (math.abs(te.z - here.z) < 4.0 or slopes(here, te)) then
                 local to = here + (te - here) / #(te - here) * math.min(20.0, #(te - here) - 8.0)
                 TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 2.0, -1, 2.0, 0, 0.0)
                 x.issued = 'closing'
@@ -1272,20 +1368,17 @@ local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has 
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
 
---- A boat's hop: straight on over the water, turned aside as little as it takes to stay on it.
+--- A boat's hop: straight along its leg of the way over the water (client/sea.lua: open water, by maps that need nothing
+--- loaded; found 2026-12-23, asked of the water itself that far off, every hop of a Seashark was refused).
 local function hopBoat(e, to, step)
     local p = GetEntityCoords(e)
-    local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
-    for _, turn in ipairs({ 0, 25, -25, 50, -50, 75, -75, 100, -100, 130, -130 }) do
-        local a = math.rad(base + turn)
-        local at = p + vector3(math.cos(a), math.sin(a), 0.0) * step
-        local wet, wz = GetWaterHeight(at.x, at.y, p.z + 10.0)
-        if wet and wz > GetHeightmapBottomZForPosition(at.x, at.y) + 0.5 then
-            SetEntityCoords(e, at.x, at.y, wz + 0.2, false, false, false, false)
-            SetEntityHeading(e, GetHeadingFromVector_2d(math.cos(a), math.sin(a)))
-            return
-        end
-    end
+    local left = #(vector2(p.x, p.y) - vector2(to.x, to.y))
+    if left < 0.5 then return end
+    local dir = vector3(to.x - p.x, to.y - p.y, 0.0) / left
+    local at = p + dir * step
+    local wet, wz = GetWaterHeightNoWaves(at.x, at.y, 50.0)
+    SetEntityCoords(e, at.x, at.y, (wet and wz or to.z) + 0.2, false, false, false, false)
+    SetEntityHeading(e, GetHeadingFromVector_2d(dir.x, dir.y))
 end
 
 local function hop(e, to, speed, air)
@@ -1538,6 +1631,12 @@ function grounded(ped, x, it)
                     noSeat(ped, v, x)
                 end
             else
+                -- (a boat: along its way over the water, leg by leg, as it is driven)
+                if how == 'boat' then
+                    local leg, last = M.sail(e, to, boatReach(it))
+                    if not leg or M.landed(e, to, boatReach(it), leg, last) then return false end     -- (not worked out yet, or there)
+                    to = leg
+                end
                 hop(e, to, HOP_SPEED[how], how == 'air')
                 -- (how long the hops have got no nearer their goal: devBots' hopStill, for the traces. Nearer, not
                 -- moved: found 2026-11-24, stepped into a pond and put back ashore, the bot moved every hop and got
@@ -1556,6 +1655,8 @@ function grounded(ped, x, it)
                     local seat = v and (GetPedInVehicleSeat(v, -1) == 0 and (it.driver or it.act == 'park') and -1 or freeSeat(v))
                     if v and seat then
                         SetPedIntoVehicle(ped, v, seat)
+                    elseif how == 'boat' then
+                        SetEntityCoords(e, to.x, to.y, to.z + 0.3, false, false, false, false)
                     elseif not v then
                         local at = dryLand(to, to) or to
                         SetEntityCoords(e, at.x, at.y, at.z + 0.5, false, false, false, false)
@@ -1571,7 +1672,12 @@ function grounded(ped, x, it)
     -- set on whatever ground is under it.
     if x.held and e == ped then
         local ok, gz = GetGroundZFor_3dCoord(p.x, p.y, p.z + 1.0, false)
-        if not ok or p.z - gz > 3.0 then
+        -- (over water: let go at its surface, to swim; found 2026-12-23, out of its boat off Chumash a bot was set on
+        -- the seabed 27 m down)
+        local wet, wz = GetWaterHeightNoWaves(p.x, p.y, math.max(p.z, 0.0) + 5.0)
+        if wet and ok and gz < wz - 1.5 and p.z < wz + 3.0 then
+            if p.z < wz - 1.0 then SetEntityCoords(e, p.x, p.y, wz - 0.5, false, false, false, false) end
+        elseif not ok or p.z - gz > 3.0 then
             x.airAt = x.airAt or now()
             if now() - x.airAt < 20000 then
                 RequestCollisionAtCoord(p.x, p.y, p.z)
@@ -1786,9 +1892,29 @@ local function body(ped, bag)
     -- (indoors: no car is made for it there, server/bots.lua crewCar)
     local indoors = GetInteriorFromEntity(ped) ~= 0 or nil
     if Entity(ped).state.pdIndoors ~= indoors then Entity(ped).state:set('pdIndoors', indoors, true) end
+    -- (nor where no road comes near, an island: only looked at close by, where this game has the roads loaded)
+    if now() - (roadAt[ped] or -5000) >= 5000 then
+        roadAt[ped] = now()
+        local p = GetEntityCoords(ped)
+        if #(GetFinalRenderedCamCoord() - p) < FAR_RANGE then
+            local found, node = GetClosestVehicleNode(p.x, p.y, p.z, 1, 3.0, 0)
+            local off = found and #(node - p) > NO_ROAD
+            -- (with the place it was seen at: out of this game's sight the bot may go far from it)
+            local was = Entity(ped).state.pdNoRoad
+            if off and (not was or #(vector2(was[1], was[2]) - p.xy) > 50.0) then
+                Entity(ped).state:set('pdNoRoad', { p.x, p.y }, true)
+            elseif not off and was then
+                Entity(ped).state:set('pdNoRoad', nil, true)
+            end
+        end
+    end
     -- Out of a car that is going under, as a player gets out (found 2026-11-22: the crew car went into the Alamo Sea
     -- and the three bots in it drowned in their seats).
     local inVeh = GetVehiclePedIsIn(ped, false)
+    if inVeh == 0 and x.bailing then
+        x.bailing = nil
+        SetPedCombatAttributes(ped, LEAVES_VEHICLES, false)
+    end
     if inVeh ~= 0 and GetVehicleClass(inVeh) ~= 14 and GetEntitySubmergedLevel(inVeh) > 0.4 then
         if x.bailed ~= inVeh then
             TaskLeaveVehicle(ped, inVeh, 4160)          -- (out at once, the door left open)
@@ -1805,7 +1931,7 @@ local function body(ped, bag)
        and GetVehicleClass(inVeh) ~= 16 and (IsEntityOnFire(inVeh) or not (it and it.keep and entityOf(it.veh) == inVeh)      -- (one the rules use: only burning)
        and (GetVehicleEngineHealth(inVeh) < 0.0 or GetVehiclePetrolTankHealth(inVeh) < 650.0)) then
         if x.bailed ~= inVeh or now() - (x.bailedAt or 0) > 5000 then
-            TaskLeaveVehicle(ped, inVeh, 4160)
+            bail(ped, inVeh, x)
             x.bailed, x.bailedAt, x.issued = inVeh, now(), nil
             -- (the server's brain takes it for wrecked, as a sunk one: no bot is sent back into it)
             if NetworkHasControlOfEntity(inVeh) then Entity(inVeh).state:set('pdSunk', true, true) end
@@ -1942,7 +2068,7 @@ local function clearAll()
     end
     for _, x in pairs(st) do dropProp(x) end
     blips, st, dressed, yielded = {}, {}, {}, {}
-    walked, wedged, circling = {}, {}, {}                              -- (the game reuses entity numbers)
+    walked, wedged, circling, roadAt = {}, {}, {}, {}                              -- (the game reuses entity numbers)
 end
 
 --- Bot ped by bot id (negative), or nil (client/peds.lua: a ped a bot collected follows it).
@@ -2089,7 +2215,7 @@ exports('devBots', function()
         out[id] = { owned = ped and NetworkHasControlOfEntity(ped) or false, host = ped and Entity(ped).state.pdBotHost,
                     intent = ped and Entity(ped).state.pdBotIntent, issued = x and x.issued, phase = x and x.phase,
                     fighting = x and x.fighting, task = ped and GetScriptTaskStatus(ped, 0x93A5526E),
-                    held = x and x.held ~= nil, onScreen = ped and IsEntityOnScreen(ped) == 1,
+                    sail = ped and M.sailRoute(GetVehiclePedIsIn(ped, false)), held = x and x.held ~= nil, onScreen = ped and IsEntityOnScreen(ped) == 1,
                     camDist = ped and #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)),
                     hopStill = x and x.hopStill and now() - x.hopStill or nil,
                     pos = ped and GetEntityCoords(ped), collision = ped and HasCollisionLoadedAroundEntity(ped) == 1,

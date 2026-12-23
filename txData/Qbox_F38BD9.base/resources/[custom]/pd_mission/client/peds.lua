@@ -5,10 +5,11 @@
 local R = Mission.RELATION
 local PLAYER = joaat('PLAYER')
 -- Their ped relation to the player's team (ciPED_RELATION_SHIP_*) -> a group with GTA's relationship level to players
--- (1 respect, 4 dislike: reacts when provoked, 5 hate: fights on sight).
+-- (their RELATIONSHIP_TYPE: 0 respect, 1 like, 2 ignore, 3 dislike: reacts when provoked, 4 wanted, 5 hate: fights on
+-- sight; theirs: FM_Relationships.sch).
 local GROUPS = {
     [R.LIKE] = { name = 'PD_MISSION_LIKE', level = 1 },
-    [R.DISLIKE] = { name = 'PD_MISSION_DISLIKE', level = 4 },
+    [R.DISLIKE] = { name = 'PD_MISSION_DISLIKE', level = 3 },
     [R.HATE] = { name = 'PD_MISSION_HATE', level = 5 },
 }
 for _, g in pairs(GROUPS) do
@@ -23,6 +24,10 @@ end
 -- team's players, and its bots, are in a group of their own, and each mix of relations is one too. Elsewhere the
 -- players stay in GTA's PLAYER and the bots in PD_MISSION_CREW.
 local CREW = joaat('PD_MISSION_CREW')
+-- A ped at war with one team ignores the ones it only dislikes until they provoke it (pdAggro: then it hates them too):
+-- TASK_COMBAT_HATED_TARGETS_AROUND_PED takes a disliked ped for a target as well, so at dislike the ship guards shot
+-- the other crew (2026-12-23).
+local MIX_LEVEL = { [R.LIKE] = 1, [R.DISLIKE] = 2, [R.HATE] = 5 }
 local BOT_LEVEL = { [R.LIKE] = 1, [R.DISLIKE] = 1, [R.HATE] = 5 }      -- (client/bots.lua: why the wary ones respect a bot)
 local MAX_TEAMS = 4
 local AMBIENT = { 'COP', 'SECURITY_GUARD', 'PRIVATE_SECURITY', 'ARMY', 'FIREMAN', 'MEDIC', 'CIVMALE', 'CIVFEMALE', 'GANG_1',
@@ -109,7 +114,7 @@ local function groupOf(rels)
         AddRelationshipGroup(name)
         mixes[name] = joaat(name)
         for t, rel in ipairs(rels) do
-            both((GROUPS[rel] or GROUPS[R.DISLIKE]).level, mixes[name], playersOf[t - 1])
+            both(MIX_LEVEL[rel] or 2, mixes[name], playersOf[t - 1])
             both(BOT_LEVEL[rel] or 1, mixes[name], crewOf[t - 1])
         end
     end
@@ -165,6 +170,13 @@ end
 
 local function setupPed(ped, d)
     guardPed(ped, d)
+    -- Their water death: at once in deep water, unless the mission says not or it is in a boat (found 2026-12-23: Avi
+    -- Schwartzman, who swims out to the boats in the Signal, drowned behind the crew).
+    if d then
+        local dies = not d.swims and not IsPedInAnyBoat(ped)
+        SetPedDiesInWater(ped, dies)
+        SetPedDiesInstantlyInWater(ped, dies)
+    end
     if not d or setUpHere(ped) then return end
     local diff = DIFFICULTY[M.state and M.state.difficulty or 'normal'] or 1.0
     local health = math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))
@@ -375,6 +387,8 @@ end
 --- the watcher's camera 650 m off at Sandy Shores. Back as their file has it (guardPed) once a player is near.
 local WARD_FAR = 250.0
 local warded = {}
+local SOFT_MS = 6000
+local softUntil, softened = {}, {}                      -- ped -> until when no fall hurts it; whether that is set
 local function ward(ped, leader, d)
     local p = GetEntityCoords(ped)
     local far = leader ~= nil and leader ~= PlayerPedId() and #(GetFinalRenderedCamCoord() - p) > WARD_FAR
@@ -383,6 +397,16 @@ local function ward(ped, leader, d)
             local pp = GetPlayerPed(player)
             if pp ~= 0 and #(GetEntityCoords(pp) - p) < WARD_FAR then far = false break end
         end
+    end
+    -- (nor by a fall: with no ground loaded about it, it drops through as it gets out; found 2026-12-23, Avi Schwartzman
+    -- died of one at the landing by Paleto Bay, out of the camera's sight. A while longer, for the ground to come in.)
+    if leader ~= nil and leader ~= PlayerPedId() and (far or not HasCollisionLoadedAroundEntity(ped)) then
+        softUntil[ped] = GetGameTimer() + SOFT_MS
+    end
+    local soft = GetGameTimer() < (softUntil[ped] or 0)
+    if soft ~= softened[ped] then
+        SetEntityInvincible(ped, soft)
+        softened[ped] = soft
     end
     if far == warded[ped] then return end              -- (nil: this game has just come to own it)
     SetEntityOnlyDamagedByPlayer(ped, far or (d ~= nil and d.playerDamageOnly == true))
@@ -607,6 +631,10 @@ CreateThread(function()
                         NetworkRequestControlOfEntity(ped)
                     end
                     if NetworkHasControlOfEntity(ped) then
+                        -- (told to the server, which may never have read its health: server/rules.lua entityGone)
+                        if GetEntityHealth(ped) <= 0 and not Entity(ped).state.pdDead then
+                            Entity(ped).state:set('pdDead', true, true)
+                        end
                         setupPed(ped, M.mission and M.mission.peds[i + 1])
                         behave(ped, info, collector)
                         follow(ped, leader)
@@ -614,7 +642,7 @@ CreateThread(function()
                         ward(ped, leader, M.mission and M.mission.peds[i + 1])
                         seat(ped, i)
                     else
-                        applied[ped], mine[ped], guarded[ped], warded[ped] = nil, nil, nil, nil
+                        applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped] = nil, nil, nil, nil, nil
                     end
                 end
             end
@@ -631,6 +659,8 @@ CreateThread(function()
                     if driver ~= 0 and IsPedAPlayer(driver) then M.freeForPlayer(v) end
                 elseif v then
                     mine[v] = nil
+                    -- (lost while held: whoever has it now lets it go, and may drive it off before it comes back here)
+                    if settling[v] ~= true then settling[v] = nil end
                 end
             end
             Wait(500)
@@ -639,7 +669,7 @@ CreateThread(function()
                 if DoesEntityExist(ped) then FreezeEntityPosition(ped, false) end
             end
             applied, seated, settling, under, stillSince, putFrozen, warded = {}, {}, {}, {}, {}, {}, {}
-            mine, guarded = {}, {}
+            mine, guarded, softUntil, softened = {}, {}, {}, {}
             Wait(1000)
         end
     end

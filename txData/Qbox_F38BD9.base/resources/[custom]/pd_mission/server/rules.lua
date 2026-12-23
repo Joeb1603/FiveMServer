@@ -129,6 +129,9 @@ local function entityGone(s, kind, i)
     if kind == 'objects' then return s.broken ~= nil and s.broken[i] == true end
     -- (or gone under water, as their IS_VEHICLE_DRIVEABLE has it: client/peds.lua drowned)
     if kind == 'vehicles' and Entity(e).state.pdDrowned then return true end
+    -- (or dead by its owner's word: found 2026-12-23, the server read a cop's health as 0 all the while he was alive, so
+    -- his death never counted and Signal's "Take out the cops" stood for good; client/peds.lua)
+    if kind == 'peds' and Entity(e).state.pdDead then return true end
     s.alive = s.alive or { peds = {}, vehicles = {} }
     -- A vehicle is lost when it can't be driven (their IS_ENTITY_DEAD / IS_VEHICLE_DRIVEABLE): its engine's health
     -- at 0 or below (an exploded one reads -4000). Not its entity health: found 2026-11-21, the armoured Kuruma's
@@ -284,6 +287,85 @@ function Rules.spawnsAndCleanups(s)
             end
         end
     end
+end
+
+-- ---- a rule's score -----------------------------------------------------------------------------------------
+
+--- How many play on these teams (a bitset), the dead waiting to come back too (their iNumberOfPlayingPlayers).
+local function playing(s, teams)
+    local n = 0
+    for _, info in pairs(s.members) do
+        if not info.watch and teams >> info.team & 1 == 1 then n = n + 1 end
+    end
+    for _, b in pairs(s.bots or {}) do
+        if teams >> b.team & 1 == 1 then n = n + 1 end
+    end
+    return n
+end
+
+--- A score as a number (tools/heist/build.py `score`: -1 as many as play on the team, -2 half of them).
+local function scoreOf(s, team, value)
+    if value == -1 then return playing(s, 1 << team) end
+    if value == -2 then return math.max(playing(s, 1 << team) // 2, 1) end
+    return value
+end
+
+--- Has the team the score that ends this rule (their iScoreOnThisRule against iTargetScore)? One of Signal's six
+--- meeting places is enough, ten of the Plane's nineteen guards. No target, or as many as the rule has (-3): it ends
+--- when all of it is done, as it does with a target it can't reach.
+local function scored(s, team, r, done)
+    local tm = s.mission.teams[team + 1]
+    local target = scoreOf(s, team, tm.target and tm.target[r + 1] or 0)
+    if target <= 0 then return false end
+    return done * scoreOf(s, team, tm.points and tm.points[r + 1] or 1) >= target
+end
+
+-- (only a game knows how many a vehicle seats: the state bag its first owner sets, client/peds.lua)
+local function seatCount(e) return tonumber(Entity(e).state.pdSeats) or 4 end
+
+--- Their IS_VEHICLE_WAITING_FOR_PLAYERS: getting in vehicle d counts for team t once everyone it waits for is in one of
+--- the vehicles their rule wants, or those have no seat left; a full vehicle counts by itself unless it says not
+--- (waitFull). A team whose rule has no vehicle to get in isn't waited for, unless the vehicle (or the rule) says so.
+local function waitsForCrew(s, t, r, veh, d)
+    local teams, any, full = d.wait, d.waitAny, d.waitFull
+    if teams == 'rule' then
+        local w = s.mission.teams[t + 1].vehWait
+        w = w and w[r + 1] or { 0, false, false }
+        teams, any, full = w[1], w[2], w[3]
+    elseif teams then
+        teams = teams[t + 1]
+    end
+    if not teams or teams == 0 then return false end
+    if not full then
+        local inIt = 0
+        for _, a in ipairs(s:actors()) do
+            if GetVehiclePedIsIn(a.ped, false) == veh then inIt = inIt + 1 end
+        end
+        if inIt >= seatCount(veh) then return false end
+    end
+    local aboard, total, seats = 0, 0, 0
+    for tt = 0, s.mission.teamCount - 1 do
+        if teams >> tt & 1 == 1 then
+            local wanted, n = {}, 0
+            for _, ob in ipairs(Rules.objectivesFor(s, tt)) do
+                if ob.kind == 'vehicles' and (ob.logic == L.GO_TO or ob.logic == L.GET_AND_DELIVER) then
+                    local e = s:entity('vehicles', ob.i)
+                    if e then
+                        wanted[e] = true
+                        n = n + 1
+                        seats = seats + seatCount(e)
+                    end
+                end
+            end
+            if any or n > 0 then
+                total = total + playing(s, 1 << tt)
+                for _, m in ipairs(s:actors(tt)) do
+                    if wanted[GetVehiclePedIsIn(m.ped, false)] then aboard = aboard + 1 end
+                end
+            end
+        end
+    end
+    return aboard < total and aboard < seats
 end
 
 -- ---- what completes an objective ----------------------------------------------------------------------------
@@ -718,7 +800,7 @@ local function complete(s, t, r, kind, i, logic)
         if logic == L.GO_TO then
             if kind == 'vehicles' then
                 for _, m in ipairs(members) do
-                    if GetVehiclePedIsIn(m.ped, false) == e then return true end
+                    if GetVehiclePedIsIn(m.ped, false) == e then return not waitsForCrew(s, t, r, e, o.data) end
                 end
                 return false
             end
@@ -1231,7 +1313,7 @@ function Rules.tick(s)
                 allDone = false                      -- nothing of this rule completes while the team is wanted
             elseif r < Mission.MAX_RULES then
                 allDone = false
-                local all = true
+                local all, done, jump = true, 0, 0
                 for _, ob in ipairs(Rules.objectivesFor(s, t)) do
                     local o = s.obj[ob.kind][ob.i]
                     if o.done[t] ~= r then
@@ -1242,8 +1324,15 @@ function Rules.tick(s)
                             all = false
                         end
                     end
+                    if o.done[t] == r then
+                        done = done + 1
+                        jump = math.max(jump, ob.kind == 'locations' and o.data.jump and o.data.jump[t + 1] or 0)
+                    end
                 end
-                if all and not Rules.heldUp(s, t, r) then passRule(s, t, r) end
+                if (all or scored(s, t, r, done)) and not Rules.heldUp(s, t, r) then
+                    -- (a place that takes the team further on: Signal's island, reached without the boats)
+                    passRule(s, t, math.max(r, jump - 1))
+                end
             end
         end
     end
