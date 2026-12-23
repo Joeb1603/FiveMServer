@@ -213,6 +213,7 @@ local function frame()
         legacy(cam.shutter, 'SHOW_PHOTO_FRAME', 0)
         legacy(cam.shutter, 'SHOW_REMAINING_PHOTOS', 0)
         P.sound('Camera_Shoot')
+        TriggerEvent('pd_phone:photo')           -- their HAS_CELLPHONE_CAM_JUST_TAKEN_PIC (a job's photo: pd_mission)
         legacy(cam.shutter, 'CLOSE_SHUTTER')
         cam.busyUntil = GetGameTimer() + SHUTTER_SWITCH
         return

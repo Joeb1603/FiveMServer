@@ -53,6 +53,7 @@ client_scripts {
     'client/deliver.lua',
     'client/limits.lua',
     'client/spectate.lua',
+    'client/trackify.lua',
     'client/police.lua',
     'client/doors.lua',
     'client/drill.lua',

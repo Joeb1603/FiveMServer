@@ -831,6 +831,8 @@ class Builder:
             out["lockDelivered"] = True
         out["blip"] = self.vehicle_blip(v, teams)
         # a health bar on the rules that show them (ciBS_RULE_ENABLE_HEALTH_BAR), out of these: engine, tank, body
+        if self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_TRACKIFY_TARGET"):
+            out["trackify"] = True                            # found on the phone (client/trackify.lua)
         if self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_ENABLE_HEALTH_BAR"):
             out["healthBar"] = [v[f] if v[f] > 0 else 1000.0 for f in ("fEngineHealth", "fPetrolHealth", "fBodyHealth")]
         look = self.vehicle_look(v, teams)

@@ -4,10 +4,10 @@
 
 local L = Mission.LOGIC
 local INPUT_CONTEXT = 51
--- The holds that stand in for their minigames and the phone photo: what, how near, how long, the words.
+-- The holds that stand in for their minigames: what, how near, how long, the words. (A photo is the phone's camera:
+-- client/trackify.lua.)
 local WORKS = {
     { kind = 'objects', logic = 'MINIGAME', range = 2.0, ms = 10000, help = 'Hold ~INPUT_CONTEXT~ to work on it.', bar = 'WORKING', onFoot = true },
-    { kind = 'vehicles', logic = 'PHOTO', range = 20.0, ms = 2000, help = 'Hold ~INPUT_CONTEXT~ to photograph the vehicle.', bar = 'PHOTO' },
 }
 
 -- What a hold is called, by the minigame it stands in for (the mission data's `minigame`).

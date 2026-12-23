@@ -253,6 +253,16 @@ RegisterNetEvent('pd_mission:server:dialogueNear', function(i)
     if s and s.phase == 'running' then Rules.dialogueNear(s, source, i) end
 end)
 
+--- A navigator's arrow (client/trackify.lua): to the players of the other teams; the one who drives them shows it.
+RegisterNetEvent('pd_mission:server:arrow', function(dir)
+    local s, src = sessionOf(source), source
+    local info = s and s.phase == 'running' and s.members[src]
+    if not info or type(dir) ~= 'number' or dir < 1 or dir > 4 then return end
+    for who, m in pairs(s.members) do
+        if m.team ~= info.team and not m.watch then TriggerClientEvent('pd_mission:client:arrow', who, src, dir) end
+    end
+end)
+
 --- Where one of the crew is, for somebody about to watch them (client/spectate.lua).
 RegisterNetEvent('pd_mission:server:spectateAt', function(id)
     local s = sessionOf(source)

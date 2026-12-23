@@ -1022,7 +1022,7 @@ local function complete(s, t, r, kind, i, logic)
         if logic == L.CROWD_CONTROL then return false end
         -- Their minigames (drilling, hacking): a hold at the object stands in (Rules.work), the real ones come later.
         if logic == L.MINIGAME then return s.worked ~= nil and s.worked[kind .. i] == true end
-        -- Their photo of a vehicle (the phone's camera pointed at it): a short hold near it stands in.
+        -- Their photo of a vehicle: the phone's camera (client/trackify.lua), or a bot's few seconds near it.
         if logic == L.PHOTO then return s.worked ~= nil and s.worked[kind .. i] == true end
         if not e then return false end
         if logic == L.GO_TO then
@@ -1125,7 +1125,7 @@ end
 -- ---- what clients report ---------------------------------------------------------------------------------------
 
 -- The holds that stand in: per kind and logic, how near and how long (a little looser than the client's).
-local WORK = { objects = { logic = 'MINIGAME', range = 4.0, ms = 9000 }, vehicles = { logic = 'PHOTO', range = 30.0, ms = 1500 } }
+local WORK = { objects = { logic = 'MINIGAME', range = 4.0, ms = 9000 }, vehicles = { logic = 'PHOTO', range = 35.0, ms = 1500 } }
 -- The real minigames (the object's `minigame`): the least time one can take from its start, anything faster is
 -- not believed. The drill: from their start point to their pass point at their top speed, less the four lurches.
 local GAME_MS = { DRILLING = 20000 }
@@ -1209,6 +1209,13 @@ function Rules.work(s, src, i, what, kind)
     local pri, logic = Mission.current(o.data.chain[info.team + 1], o.cursor[info.team])
     if pri ~= s.rule[info.team] or logic ~= L[w.logic] then return end
     local near = #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(e)) <= w.range
+    if what == 'photo' then                              -- of its number plate, with the phone (client/trackify.lua)
+        if kind ~= 'vehicles' or not near or info.dead or info.watch then return end
+        s.worked = s.worked or {}
+        s.worked[kind .. i] = true
+        s:log('%s %d photographed by %d', kind, i, src)
+        return
+    end
     local ms = kind == 'objects' and GAME_MS[o.data.minigame] or w.ms
     local key = kind .. i
     s.workBy = s.workBy or {}

@@ -120,6 +120,8 @@ local function placeOf(kind, i, d)
     return nil, w and Mission.vec(w) or Mission.vec(d.pos), w ~= nil
 end
 
+M.placeOf = placeOf
+
 --- Is it blipped on this rule whatever its own objective is (their iBlipOverrideStartRule / EndRule)?
 local function inRules(c, b)
     local w = b.rules and b.rules[c.t + 1]
