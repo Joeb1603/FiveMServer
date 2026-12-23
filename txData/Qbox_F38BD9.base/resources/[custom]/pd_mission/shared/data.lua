@@ -67,6 +67,25 @@ function Mission.inAngledArea(p, a, b, width)
     return t >= 0 and t <= 1 and across <= width / 2 and p.z >= math.min(a.z, b.z) and p.z <= math.max(a.z, b.z)
 end
 
+function Mission.inCylinder(p, centre, radius, height)
+    return #(vec2(p.x, p.y) - vec2(centre.x, centre.y)) <= radius and math.abs(p.z - centre.z) <= (height or math.max(radius, 3.0))
+end
+
+--- Is p in a drop-off { type, pos, pos2, radius, garages } (vectors)? Not one that is a vehicle.
+function Mission.inDrop(d, p)
+    if d.type == Mission.DROP.AREA then         -- their IS_ENTITY_IN_ANGLED_AREA(vDropOff, vDropOff2, radius as the width)
+        return d.pos ~= nil and d.pos2 ~= nil and Mission.inAngledArea(p, d.pos, d.pos2, d.radius)
+    end
+    if d.type == Mission.DROP.SPHERE then return d.pos ~= nil and #(p - d.pos) < d.radius end
+    if d.type == Mission.DROP.LEADER_GARAGE or d.type == Mission.DROP.PROPERTY then
+        for _, g in ipairs(d.garages or {}) do
+            if Mission.inCylinder(p, g, d.radius) then return true end
+        end
+        return false
+    end
+    return d.pos ~= nil and Mission.inCylinder(p, d.pos, d.radius)
+end
+
 --- Is p in a place of the mission: its angled area, or the sphere round its position (or round `centre`, when it moves)?
 function Mission.inShape(d, p, centre)
     if d.area then return Mission.inAngledArea(p, Mission.vec(d.area[1]), Mission.vec(d.area[2]), d.area[3] + 0.0) end

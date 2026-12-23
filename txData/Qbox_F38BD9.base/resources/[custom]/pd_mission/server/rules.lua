@@ -501,9 +501,7 @@ local function flat(a, b)
     return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
 end
 
-local function inCylinder(p, centre, radius, height)
-    return flat(p, centre) <= radius and math.abs(p.z - centre.z) <= (height or math.max(radius, 3.0))
-end
+local inCylinder = Mission.inCylinder
 
 Rules.inAngledArea = Mission.inAngledArea
 
@@ -566,19 +564,7 @@ local function atDrop(s, team, r, entity)
         return veh ~= 0
     end
     local p = GetEntityCoords(entity)
-    if d.type == Mission.DROP.AREA then         -- their IS_ENTITY_IN_ANGLED_AREA(vDropOff, vDropOff2, radius as the width)
-        return d.pos ~= nil and d.pos2 ~= nil and Rules.inAngledArea(p, d.pos, d.pos2, d.radius)
-    end
-    if d.type == Mission.DROP.SPHERE then
-        return d.pos ~= nil and #(p - d.pos) < d.radius
-    end
-    if d.type == Mission.DROP.LEADER_GARAGE or d.type == Mission.DROP.PROPERTY then
-        for _, g in ipairs(d.garages) do
-            if inCylinder(p, g, d.radius) then return true end
-        end
-        return false
-    end
-    return d.pos ~= nil and inCylinder(p, d.pos, d.radius)
+    return Mission.inDrop(d, p)
 end
 
 local unsupported = {}
@@ -994,7 +980,7 @@ local function complete(s, t, r, kind, i, logic)
                 end
                 -- (held since an earlier rule too: this rule's midpoint is that it is held)
                 if s:actorInfo(collector).team == t then Rules.midpoint(s, t, r) end
-                return atDrop(s, t, r, e)
+                return atDrop(s, t, r, e) and Deliver.done(s, t, r, GetVehiclePedIsIn(e, false))
             end
             if kind == 'objects' then
                 -- Picked up by walking into it, carried (hidden, client/tasks.lua) and delivered where its
@@ -1013,7 +999,7 @@ local function complete(s, t, r, kind, i, logic)
                 end
                 if s:actorInfo(carrier).team == t then Rules.midpoint(s, t, r) end
                 local ped = s:actorPed(carrier)
-                return ped ~= 0 and atDrop(s, t, r, ped)
+                return ped ~= 0 and atDrop(s, t, r, ped) and Deliver.done(s, t, r, GetVehiclePedIsIn(ped, false))
             end
             if kind == 'vehicles' then
                 -- Held by anyone of the run sitting in it (a crew rides together: the Fleeca finale gives the
@@ -1021,7 +1007,7 @@ local function complete(s, t, r, kind, i, logic)
                 for _, a in ipairs(s:actors()) do
                     if GetVehiclePedIsIn(a.ped, false) == e then
                         Rules.midpoint(s, t, r)
-                        return atDrop(s, t, r, e)
+                        return atDrop(s, t, r, e) and Deliver.done(s, t, r, e)
                     end
                 end
                 return false
@@ -1513,6 +1499,7 @@ function Rules.tick(s)
                     if o.done[t] ~= r then
                         if complete(s, t, r, ob.kind, ob.i, ob.logic) then
                             o.done[t] = r
+                            if ob.kind == 'vehicles' and ob.logic == L.GET_AND_DELIVER then Deliver.lock(s, ob.i, t, r) end
                             s:log('team %d rule %d: %s %d %s done', t, r, ob.kind, ob.i, Mission.logicName[ob.logic] or ob.logic)
                         else
                             all = false
@@ -1534,6 +1521,7 @@ function Rules.tick(s)
     if Bounds.tick(s) then return end
     if Spook.tick(s) then return end
     Chase.tick(s)
+    Deliver.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
     Waves.tick(s)

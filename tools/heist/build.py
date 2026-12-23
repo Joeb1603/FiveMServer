@@ -715,6 +715,17 @@ class Builder:
         out["mode"] = mode
         return out
 
+    def drop_stop(self, ec, r):
+        """What a delivery does to the vehicle it comes in (their IS_MY_VEHICLE_STOPPED and what follows it), or 0 when it
+        may drive on: [metres to stop in, who gets out (0 nobody, 1 everybody, 2 everybody but at the last one), ms it is
+        held after (-1: for good)]."""
+        if self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_DONT_STOP_ON_DELIVERY", r) or self.on_rule(ec, "iDropOffBitSet", r):
+            return 0
+        dist = ec["fDropOffStopDistance"][r]
+        out = 0 if self.rule_bit(ec, "iRuleBitsetTwo", "ciBS_RULE2_STAY_IN_ON_DELIVERY", r) else \
+            2 if self.rule_bit(ec, "iRuleBitsetTwo", "ciBS_RULE2_ONLY_STAY_IN_ON_LAST_DELIVERY", r) else 1
+        return [min(dist, 20.0) if dist > 0 else 10.5, out, 0 if out else ec["iDropOffStopTimer"][r]]
+
     def vehicle(self, v, extra, teams) -> dict:
         out = {"model": v["mn"], "type": self.vehicle_type(v["mn"]), "pos": v["vPos"], "heading": v["fHead"],
                "colour": v["iColour"], "restartPos": [v["vRestartPos"][c] for c in range(2)],
@@ -740,6 +751,9 @@ class Builder:
                 out["waitAny"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_IGNORE_CHECK_FOR_ON_VEH_RULE"] & 1)
                 # (a full vehicle counts without the rest of the crew, unless this)
                 out["waitFull"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_DISABLE_TEAMINVEH_PASS_ON_FULL_VEH"] & 1)
+        # (locked once delivered and needed no more: their SHOULD_LOCK_VEHICLE_ON_DELIVERY)
+        if self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_LOCK_ON_RULE") or not self.bit(v, "iVehBitSet", "ciFMMC_VEHICLE_DONTCLEANUPONDELIVER"):
+            out["lockDelivered"] = True
         out["blip"] = self.vehicle_blip(v, teams)
         self.respawns(v, "iVehicleRespawnLives", out)
         self.cleanup(out, self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_CleanupAtMidpoint"), self.bit(v, "iVehBitSet", "ciFMMC_VEHICLE_IgnoreVisCheckCleanup"))
@@ -979,6 +993,7 @@ class Builder:
                 "needed": per_rule("iRequiredDeliveries"),
                 # The drop-off's GPS (their iGPSDrop: -1 none, over 0 only further off than that; never on a rule of
                 # iDropOffGPSBitSet) and marker (small, exact: its real size; air: a ring; hook: under the Cargobob).
+                "dropStop": [self.drop_stop(ec, r) for r in range(n)],
                 "dropGps": [-1 if self.on_rule(ec, "iDropOffGPSBitSet", r) else ec["iGPSDrop"][r] for r in range(n)],
                 "dropLook": [("air" if self.on_rule(ec, "iDropOffBitSet", r) else
                               "hook" if ec["iDropOff_Vehicle"][r] >= 0 and self.on_rule(ec, "iVehDropOff_HookUpBS", r) else

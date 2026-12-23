@@ -514,7 +514,7 @@ function Session:snapshot(src)
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, failedBy = self.failedBy, chase = Chase.snapshot(self, info and info.team or 0), bots = Bots.snapshot(self), watch = info and info.watch or nil }
+             attempt = self.attempt or 1, failedBy = self.failedBy, chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
 --- The alarm, ped by ped as theirs (PROCESS_FMMC_PED_AGGROED: iPedAggroedBitset, each ped from what it perceives,
@@ -691,6 +691,7 @@ function Session:retry(src, again)
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.spook, self.aggroRules, self.failedBy = nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
+    self.deliver = nil
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil
     local cp = self.checkpoint or 0
