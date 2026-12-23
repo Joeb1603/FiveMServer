@@ -94,6 +94,11 @@ RegisterNetEvent('pd_mission:client:work', function(kind, i, ok)
 end)
 
 local function working(ped)
+    if M.inShots or IsCutsceneActive() then                  -- (nothing is offered, or goes on, during a scene)
+        if work then TriggerServerEvent('pd_mission:server:work', work.i, 'stop', work.kind) end
+        work, M.extraBars = nil, nil
+        return
+    end
     local w, ob, e
     for _, cand in ipairs(WORKS) do
         ob, e = nearestObjective(L[cand.logic], cand.kind, ped)

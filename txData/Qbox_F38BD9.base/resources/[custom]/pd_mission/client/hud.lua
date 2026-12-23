@@ -253,7 +253,7 @@ CreateThread(function()
                         bars[#bars + 1] = { label = 'CAPTURING', value = ('%d%%'):format(ob.progress * 5) }
                     end
                 end
-                Bars.draw(bars)
+                if not IsCutsceneActive() and not M.inShots then Bars.draw(bars) end       -- (theirs: none during a cutscene)
             end
             M.drawMarkers()
             Wait(0)
