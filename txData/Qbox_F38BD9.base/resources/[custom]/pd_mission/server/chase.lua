@@ -14,6 +14,7 @@ local ASK_MS = 10000                -- how long the chased player's game has to 
 local TOO_FAR, FAR, FAR_MS = 300.0, 250.0, 10000
 local TARGET_CLEAR = 200.0          -- nobody this near the drop-off is a target
 local FLEE = 200.0                  -- (when the rule doesn't say)
+local CLEANUP_FLEE = 200.0          -- one given up on this near it flees
 local DROP_CLEAR = 300.0            -- none appears this near it
 local GONE_RANGE = 150.0            -- one given up on goes once no player is this near
 local SPOT_MIN, SPOT_MAX = 30.0, 330.0     -- (what a client's answer is held to)
@@ -41,21 +42,30 @@ local function ready(s, t, r, c)
     return not c.mid or s.midpoint[t] ~= nil and s.midpoint[t][r] == true
 end
 
---- How far a point is from the team's drop-off (nil: it has none).
-local function dropDistance(s, t, r, p)
-    local d = Rules.drop(s, t, r)
+--- The team's drop-off (of several, the one nearest to `p`), or nil when it has none.
+local function dropPoint(s, t, r, p)
+    local d = r and Rules.drop(s, t, r)
     if not d then return nil end
     if d.garages then
         local best
-        for _, g in ipairs(d.garages) do best = math.min(best or 1e9, #(p - vec3(g.x, g.y, g.z))) end
+        for _, g in ipairs(d.garages) do
+            local at = vec3(g.x, g.y, g.z)
+            if not best or #(p - at) < #(p - best) then best = at end
+        end
         return best
     end
     if d.type == Mission.DROP.VEHICLE then
         local e = d.vehicle >= 0 and s:entity('vehicles', d.vehicle)
-        return e and #(p - GetEntityCoords(e)) or nil
+        return e and GetEntityCoords(e) or nil
     end
-    if d.type == Mission.DROP.AREA and d.pos and d.pos2 then return #(p - (d.pos + d.pos2) / 2) end
-    return d.pos and #(p - d.pos) or nil
+    if d.type == Mission.DROP.AREA and d.pos and d.pos2 then return (d.pos + d.pos2) / 2 end
+    return d.pos
+end
+
+--- How far a point is from it (nil: there is none).
+local function dropDistance(s, t, r, p)
+    local at = dropPoint(s, t, r, p)
+    return at and #(p - at) or nil
 end
 
 --- Is the team's rule held up until its chasers are gone (their CURRENT_OBJECTIVE_LOSE_GANG_BACKUP)? Not before the first
@@ -222,14 +232,23 @@ local function make(s, st, slot, ask, at, forwards)
     return true
 end
 
---- Given up on or all dead: no longer the mission's. It goes on as it is until no player is near.
+--- Its ped turns and flees from the drop-off.
+local function fleeFrom(e, at)
+    Entity(e).state:set('pdChaseFlee', { at.x, at.y, at.z }, true)
+end
+
+--- Given up on or all dead: no longer the mission's (their CLEANUP_BACKUP_UNIT). It goes on as it is until no player is
+--- near, but whoever is close to the drop-off flees from it, and with `flee` all of them do.
 local function giveUp(s, st, slot, why, flee)
     local u = st.units[slot]
     st.units[slot] = nil
     st.slots[slot] = GetGameTimer()
     st.old[#st.old + 1] = u
-    if flee then
-        for _, e in ipairs(u.peds) do if DoesEntityExist(e) then Entity(e).state:set('pdChaseFlee', flee, true) end end
+    local _, r = chaseOf(s, u.team)
+    for _, e in ipairs(u.peds) do
+        local p = DoesEntityExist(e) and GetEntityCoords(e)
+        local at = p and dropPoint(s, u.team, r, p)
+        if at and (flee or #(p - at) < CLEANUP_FLEE) then fleeFrom(e, at) end
     end
     s:log('team %d: %s %s', u.team, u.kind, why)
     s:broadcast()
@@ -240,7 +259,7 @@ local function brain(s, st, slot, u)
     local c, r = chaseOf(s, u.team)
     if not DoesEntityExist(u.veh) then return giveUp(s, st, slot, 'is gone') end
     if dead(u) then return giveUp(s, st, slot, 'dead') end
-    if u.despawn and (not c or c.kind ~= u.kind) then return giveUp(s, st, slot, 'turned back: others come') end
+    if u.despawn and (not c or c.kind ~= u.kind) then return giveUp(s, st, slot, 'turned back: others come', true) end
     if not ped then return giveUp(s, st, slot, 'lost whom it was after') end
     local p = GetEntityCoords(ped)
     local dist = #(GetEntityCoords(u.veh) - p)
@@ -252,10 +271,10 @@ local function brain(s, st, slot, u)
         u.farAt = nil
     end
     if r and not u.fleeing and not Chase.losing(s, u.team) then
-        local far = dropDistance(s, u.team, r, p)
-        if far and far < u.flee then
+        local at = dropPoint(s, u.team, r, p)
+        if at and #(p - at) < u.flee then
             u.fleeing = true
-            for _, e in ipairs(u.peds) do if DoesEntityExist(e) then Entity(e).state:set('pdChaseFlee', { p.x, p.y, p.z }, true) end end
+            for _, e in ipairs(u.peds) do if DoesEntityExist(e) then fleeFrom(e, at) end end
             s:log('team %d: %s flees from the drop-off', u.team, u.kind)
         end
     end

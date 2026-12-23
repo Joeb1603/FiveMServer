@@ -166,7 +166,7 @@ local function setUpPed(ped, info, c)
     local players = 0
     for _ in pairs(M.state.crew or {}) do players = players + 1 end
     for _ in pairs(M.state.bots or {}) do players = players + 1 end
-    local mod = math.min(1.0, players / 4.0) + (DIFFICULTY[level] or 0.0)
+    local mod = math.min(1.0, players / math.max(1, M.mission.players and M.mission.players.max or 4)) + (DIFFICULTY[level] or 0.0)
     if not HasPedGotWeapon(ped, info.gun, false) then GiveWeaponToPed(ped, info.gun, 9999, false, true) end
     SetCurrentPedWeapon(ped, info.gun, true)
     SetEntityIsTargetPriority(ped, true, 0.0)
@@ -306,12 +306,17 @@ local function blips(s)
     for ped in pairs(blipped) do if not seen[ped] then dropBlip(ped) end end
 end
 
---- The peds after the crew, for the bots (client/bots.lua).
+--- Every living ped of the run's chases this game has, for the bots (client/bots.lua): also those the server has given
+--- up on, who go on shooting, but nobody who flees.
 function M.chasers()
     local out = {}
-    for _, x in ipairs(M.state and M.state.chase and M.state.chase.peds or {}) do
-        local ped = NetworkDoesNetworkIdExist(x.net) and NetworkGetEntityFromNetworkId(x.net) or 0
-        if ped ~= 0 and DoesEntityExist(ped) and not IsPedDeadOrDying(ped, true) then out[#out + 1] = ped end
+    local s = M.state
+    if not s or not s.chase then return out end
+    for _, ped in ipairs(GetGamePool('CPed')) do
+        if not IsPedAPlayer(ped) and NetworkGetEntityIsNetworked(ped) and not IsPedDeadOrDying(ped, true) then
+            local bag = Entity(ped).state
+            if bag.pdChase and bag.pdChase.sid == s.sid and not bag.pdChaseFlee then out[#out + 1] = ped end
+        end
     end
     return out
 end
