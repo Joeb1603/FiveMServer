@@ -48,6 +48,7 @@ local FRAGILE_HEALTH = 30           -- one or two pistol rounds (a script-made c
 --- Is this object something a team has to destroy at some rule (their KILL on an object: the cameras)?
 local function toDestroy(i)
     local d = M.mission and M.mission.objects[i + 1]
+    if d and d.proof then return false end               -- (one that only holds a team up, out of harm: something else ends it)
     for _, chain in ipairs(d and d.chain or {}) do
         for _, entry in ipairs(chain) do
             if entry[2] == L.KILL then return true end
@@ -68,7 +69,8 @@ local function watchObjects()
                 Entity(e).state:set('pdMissionFragile', true, true)
             end
             -- A carried object (state bag pdMissionCarried) is out of sight until it is put down: its owner hides it.
-            if e and NetworkHasControlOfEntity(e) then
+            -- (a `ghost` is never seen, or never in the way: client/objects.lua)
+            if e and NetworkHasControlOfEntity(e) and not M.mission.objects[i + 1].ghost then
                 local carried = Entity(e).state.pdMissionCarried and true or false
                 local visible = IsEntityVisible(e) and true or false
                 if visible == carried then

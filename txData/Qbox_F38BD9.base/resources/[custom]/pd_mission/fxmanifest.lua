@@ -40,6 +40,7 @@ client_scripts {
     'client/spook.lua',
     'client/waves.lua',
     'client/vehicles.lua',
+    'client/objects.lua',
     'client/peds.lua',
     'client/bots.lua',
     'client/flight.lua',

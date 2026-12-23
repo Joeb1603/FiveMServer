@@ -1011,6 +1011,18 @@ class Builder:
         out.update(self.goto_range(o["iGotoRange"], o["iObjectBitSet"], "cibsOBJ_IgnoreProximityPrimaryRule"))
         out["blip"] = self.object_blip(o, teams)
         self.not_after(out, o, "iObjectBitSet", "cibsOBJ_DontSpawnOnCheckpoint_")
+        self.cleanup(out, self.bit(o, "iObjectBitSet", "cibsOBJ_CleanupAtMidpoint"), self.bit(o, "iObjectBitSet", "cibsOBJ_IgnoreVisCheckCleanup"))
+        # What it can take (their SET_UP_FMMC_OBJ_RC, client/objects.lua): a panel to blow open only marks the place, unseen
+        # and nothing to bump into, unless the mission shows it; most others can't be harmed; the rest have 100 a point.
+        blow = game == "BLOW_DOOR"
+        if blow and not out.get("container"):
+            out["ghost"] = "seen" if self.bit(o, "iLegacyMiniGameBitSet", "cibsLEGACY_FMMC_MINI_GAME_TYPE_BLOW_VISIBLE") else "unseen"
+        health = o["iObjectHealth"]
+        camera = o["mn"] in [fmmc.signed_hash(n) for n in ("prop_cctv_cam_06a", "prop_cctv_cam_07a", "hei_prop_bank_cctv_01", "hei_prop_bank_cctv_02", "prop_cctv_cam_05a")]
+        if blow or health == 5 and not camera or self.bit(o, "iObjectBitSet", "cibsOBJ_Unfraggable"):
+            out["proof"] = True
+        elif health != 0 and not camera:                        # (a camera is made to break by client/tasks.lua)
+            out["health"] = 1 if health < 0 else health * 100
         if o["iCustomObjName"] > -1 and self.object_names[o["iCustomObjName"]]:
             out["name"] = self.object_names[o["iCustomObjName"]]
         return out

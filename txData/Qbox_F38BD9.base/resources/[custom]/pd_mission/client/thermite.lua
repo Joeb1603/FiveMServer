@@ -251,7 +251,7 @@ local function cleanup(d, done)
         SetPedCurrentWeaponVisible(ped, true, false, false, false)
         giveWeapon(ped, d)
     end
-    last = { i = d.i, done = done == true, stage = d.stage, ms = GetGameTimer() - d.began, burnt = d.burnAt ~= nil }
+    last = { i = d.i, object = d.object, done = done == true, stage = d.stage, ms = GetGameTimer() - d.began, burnt = d.burnAt ~= nil }
     if T == d then T = nil end
 end
 
@@ -419,6 +419,7 @@ function Thermite.tick(ped, ob, obj)
         if GetGameTimer() - asked.at > 3000 then asked = nil end
         return
     end
+    if last.burnt and last.object == obj then return end   -- (burnt already: the server is about to say so)
     local busy = M.state.working and M.state.working['objects' .. ob.i]
     if busy and busy ~= M.serverId() then return end
     if #(GetEntityCoords(ped) - GetEntityCoords(obj)) >= 6.0 or IsPedInAnyVehicle(ped, false) or IsEntityDead(ped) then return end
