@@ -482,7 +482,10 @@ local function dropPoint(s, team, from)
     if d.garages then return d.garages[1], math.max(d.radius - 2.0, 2.0) end
     if d.type == Mission.DROP.AREA and d.pos and d.pos2 then
         local mid = vector3((d.pos.x + d.pos2.x) / 2, (d.pos.y + d.pos2.y) / 2, (d.pos.z + d.pos2.z) / 2)
-        return intoArea(d.pos, d.pos2, d.radius, from or mid), 2.0
+        local at = intoArea(d.pos, d.pos2, d.radius, from or mid)
+        s.areaDrop = s.areaDrop or {}
+        s.areaDrop[team] = at                                   -- (driveTo: what it is sent to is this)
+        return at, 2.0
     end
     return d.pos, math.max(d.radius * 0.6, 2.0)
 end
@@ -617,6 +620,25 @@ end
 --- (dropStop, below), not DRIVE_ARRIVE.
 local function driveTo(s, veh, to, radius, ped, flatOnly, stop)
     local p = GetEntityCoords(ped)
+    local bot
+    for _, o in pairs(s.bots or {}) do
+        if o.ped == ped then bot = o break end
+    end
+    local team = bot and bot.team
+    -- An area to be driven into: whichever road goes there (client/bots.lua areaRoad), and one point of it for the whole
+    -- drive (the nearest slides along as it goes: found 2026-12-23, Weed's truck was sent off anew every second).
+    local area
+    if bot and s.areaDrop and s.areaDrop[team] == to then
+        local rule = s.rule[team]
+        local dr = Rules.drop(s, team, rule)
+        area = { plain(dr.pos), plain(dr.pos2), dr.radius + 0.0 }
+        local a = bot.areaTo
+        if a and a.rule == rule and a.veh == veh and flat(p, a.to) > 60.0 and Mission.inAngledArea(a.to, dr.pos, dr.pos2, dr.radius) then
+            to = a.to
+        else
+            bot.areaTo = { rule = rule, veh = veh, to = to }
+        end
+    end
     -- An aircraft is there inside the drop-off's own cylinder (Rules atDrop: as tall as it is wide), so a small
     -- one on a runway means landed and a wide one in the sky (the Prison Break skydive: 320 m) is flown into.
     local air = GetVehicleType(veh) == 'plane' or GetVehicleType(veh) == 'heli'
@@ -625,15 +647,7 @@ local function driveTo(s, veh, to, radius, ped, flatOnly, stop)
     if d <= (stop or math.max(radius, DRIVE_ARRIVE)) and (flatOnly or math.abs(p.z - to.z) <= high) then
         return { act = 'park', veh = netOf(veh) }
     end
-    local team
-    for _, o in pairs(s.bots or {}) do
-        if o.ped == ped then team = o.team break end
-    end
     if waitingFor(s, veh, team, to) then return { act = 'park', veh = netOf(veh), waiting = true } end
-    -- (an area to be driven into: whichever road goes there, client/bots.lua areaRoad)
-    local dr = team and s.rule[team] and Rules.drop(s, team, s.rule[team])
-    local area = dr and dr.type == Mission.DROP.AREA and dr.pos and dr.pos2 and Mission.inAngledArea(to, dr.pos, dr.pos2, dr.radius)
-                 and { plain(dr.pos), plain(dr.pos2), dr.radius + 0.0 } or nil
     -- (keep: one the rules still use is never given up as wedged or wrecked, client/bots.lua A.drive)
     return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil, area = area,
              stop = stop, keep = needed(s, veh) or nil }
