@@ -26,6 +26,7 @@ local fought = {}                   -- ped index -> its own blip has shown (it h
 local enemies = {}                  -- ped entity -> told to the game as an enemy
 local names = {}                    -- key -> the last name a rule gave it (a thing keeps it over rules without one)
 local gpsIgnored = false
+local attempt                       -- the try (a retry is the same run) that `fought`, `enemies` and `names` are of
 
 local function bit(n, b) return (n or 0) >> b & 1 == 1 end
 
@@ -429,6 +430,11 @@ end
 
 function M.refreshBlips(c)
     local want, blipped = {}, {}
+    if M.state and M.state.attempt ~= attempt then                      -- a retry: everybody is made again
+        attempt = M.state.attempt
+        for i in pairs(ai) do dropAi(i) end
+        fought, enemies, names, M.where = {}, {}, {}, nil
+    end
     if c then
         locationBlips(c, want)
         vehicleBlips(c, want, blipped)
@@ -492,7 +498,9 @@ local function dropMarkers(c, want)
                                       heading = GetHeadingFromVector_2d(b.x - a.x, b.y - a.y) }
             else
                 local wide = dropSize(c, radius)
-                want['drop' .. n] = { type = CYLINDER, pos = area and groundAt(pos) or pos, size = vec3(wide, wide, 1.0) }
+                want['drop' .. n] = { type = CYLINDER, size = vec3(wide, wide, 1.0),
+                                      -- (an entrance's place is where a player stands, a metre over the ground)
+                                      pos = area and groundAt(pos) or drop.garages and pos - vec3(0.0, 0.0, 1.0) or pos }
             end
         end
     end
