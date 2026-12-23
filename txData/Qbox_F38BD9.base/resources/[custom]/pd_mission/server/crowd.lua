@@ -25,7 +25,7 @@ local ALARM_A = 0                           -- the first cashier
 
 local BANKS = {
     fleeca = { deaths = 0, knockouts = nil, intro = 5500, fails = true, at = vec3(-2962.81, 482.29, 14.71),
-               heroes = { [0] = 'alarm' },
+               heroes = {},                 -- (their cashier has the action but no animation for it, so never tries)
                voices = { [0] = 'BWM1', [2] = 'HWM1', [3] = 'HWF1' },
                scene = { { id = 0, name = 'MPH_TUT_MCS1', handle = 'Cashier', event = 'GET_HYPE' } } },
     ornate = { deaths = 1, knockouts = 2, intro = 9300, fails = false, at = vec3(251.0, 218.5, 105.29),
@@ -163,8 +163,7 @@ local function begin(s)
     for i, pd in ipairs(s.mission.peds) do
         if pd.crowd then
             c.peds[i - 1] = { id = pd.crowd, voice = bank.voices[pd.crowd], hero = bank.heroes[pd.crowd], state = 'before', since = GetGameTimer(), n = 1,
-                              threat = 0, felt = 0, direct = 1.0, shout = 1.0, hits = HITS_EACH, most = HITS_EACH, tries = 0, clocks = {},
-                              ignored = false }
+                              threat = 0, felt = 0, direct = 1.0, shout = 1.0, hits = HITS_EACH, most = HITS_EACH, tries = 0, clocks = {} }
         end
     end
     s.crowd = c
@@ -268,52 +267,68 @@ function Crowd.step(s, src, i, n, what)
     end
 end
 
+--- Whoever is making a move and can still be stopped, or nil.
 local function tryer(c)
     for _, p in pairs(c.peds) do
-        if p.state == 'reach' or p.state == 'loop' or p.state == 'pass' then return p end
+        if p.state == 'reach' then return p end
     end
 end
 
---- Under BREAKOUT somebody makes a move: one at a time, out of those who have tried the fewest times, 7 to 14 s after the
---- last (the Pacific Standard's first cashier whenever it can).
+--- Can this one make a move at all (their IS_CROWD_CONTROL_PED_A_VALID_HERO)?
+local function willing(s, c, i, p)
+    return p.hero and p.hero ~= 'done' and living(s, c, i, p) and not p.hurt and not restricted(s, c, p)
+end
+
+--- Someone makes a move once the fear is under BREAKOUT and nothing threatens them. Who: the Pacific Standard's first
+--- cashier whenever it can, and one of the others at a time, picked 7 to 14 s after the last one was stopped (however
+--- great the fear is then) out of those who have tried the fewest times.
 local function heroes(s, c, now)
-    if c.lost or c.fear >= BREAKOUT or calm(s, c) then return end
-    local list, fewest = {}, nil
-    for i, p in pairs(c.peds) do
-        if p.hero and p.hero ~= 'done' and living(s, c, i, p) and not p.out and not p.hurt and not restricted(s, c, p) and p.state == 'cower' and p.felt == T.NONE then
-            if c.bankName == 'ornate' and p.id == ALARM_A then
-                if now >= (p.tryAt or 0) then return set(c, p, 'reach') end
-            else
-                if not fewest or p.tries < fewest then list, fewest = {}, p.tries end
-                if p.tries == fewest then list[#list + 1] = p end
+    if c.lost or ruleOver(s, c) and c.bankName == 'ornate' then c.next = nil return end
+    local picked = c.next and c.peds[c.next]
+    if picked and not willing(s, c, c.next, picked) and picked.state ~= 'reach' and picked.state ~= 'pass' and picked.state ~= 'combat' then c.next = nil end
+    if not c.next then
+        c.pickAt = c.pickAt or now + math.random(7, 14) * 1000
+        if now >= c.pickAt then
+            local list, fewest = {}, nil
+            for i, p in pairs(c.peds) do
+                if p.id ~= ALARM_A and willing(s, c, i, p) then
+                    if not fewest or p.tries < fewest then list, fewest = {}, p.tries end
+                    if p.tries == fewest then list[#list + 1] = i end
+                end
             end
+            if #list > 0 then c.next, c.pickAt = list[math.random(#list)], nil end
         end
     end
-    if tryer(c) then return end
-    c.tryAt = c.tryAt or now + math.random(7000, 14000)
-    if #list > 0 and now >= c.tryAt then
-        set(c, list[math.random(#list)], 'reach')
-        c.tryAt = nil
+    if c.fear >= BREAKOUT then return end
+    for i, p in pairs(c.peds) do
+        if (p.id == ALARM_A or i == c.next) and p.state == 'cower' and p.felt == T.NONE and willing(s, c, i, p) and (p.how == nil or now - p.since > 500) then
+            set(c, p, 'reach')
+        end
     end
 end
 
 local START_LINE = { alarm = 'GP', phone = 'DP', gun = 'DG' }
 local CAUGHT_LINE = { alarm = 'DPA', phone = 'PA', gun = 'GA' }
 
---- What it feels now, after what stays with it: a shot a second more, something thrown six.
+--- What it feels now, after what stays with it (their "fear overrides"): a shot a second more, something thrown six,
+--- after which it minds sticky bombs no more; and somebody who only stands there stops counting after five.
 local function feel(p, threat, now)
+    if threat == T.STICKY and p.noSticky then threat = T.NONE end
     if threat >= p.threat or now - (p.threatAt or 0) > 1000 then p.threat, p.threatAt = threat, now end
     local t = p.threat
-    if t == T.SHOOTING or t == T.SHOT_CLOSE then p.shotAt, p.keep, p.keepTill = now, t, now + 1000
-    elseif t == T.PROJECTILE or t == T.STICKY then p.keep, p.keepTill = t, now + 6000 end
-    if p.keepTill and now < p.keepTill then t = math.max(t, p.keep) else p.keep, p.keepTill = nil, nil end
-    -- (somebody only standing there stops counting after a while)
-    if t == T.NEAR then
-        p.nearSince = p.nearSince or now
-        if p.state == 'flinch' and now - p.nearSince > 5000 then t = T.NONE end
-    else
-        p.nearSince = nil
+    if t == T.SHOOTING or t == T.SHOT_CLOSE then p.shotAt = now end
+    if (t == T.PROJECTILE or t == T.STICKY) and not p.thrownAt then p.thrownAt = now end
+    p.nearSince = t == T.NEAR and (p.nearSince or now) or nil
+    if t < T.SHOOTING and p.shotAt and now - p.shotAt < 1000 then t = T.SHOOTING end
+    if p.thrownAt then
+        if now - p.thrownAt < 6000 then
+            if t < T.PROJECTILE then t = T.PROJECTILE end
+        else
+            if t == T.STICKY then p.noSticky, t = true, T.NONE end
+            if t ~= T.PROJECTILE then p.thrownAt = nil end
+        end
     end
+    if t == T.NEAR and now - p.nearSince > 5000 then t = T.NONE end
     if t ~= T.NONE then p.threatenedAt = now end
     p.felt = t
 end
@@ -333,11 +348,12 @@ local function live(s, c, i, p, now)
         if t == T.AIMED then p.aimedAt = p.aimedAt or now + between(250, 500, 50) else p.aimedAt = nil end
         if t ~= T.NONE and (t ~= T.AIMED or now >= p.aimedAt) then
             say(p, t == T.SHOT_CLOSE and 'SA' or t == T.SHOOTING and 'SN' or t >= T.AIMED and 'RS' or 'near', true)
-            set(c, p, 'flinch', (t == T.SHOT_CLOSE or t == T.SHOOTING) and 'fire' or 'calm')
+            set(c, p, 'flinch', t == T.SHOT_CLOSE and 'fire' or 'calm')
         end
     elseif p.state == 'flinch' then
-        local shot = t == T.SHOT_CLOSE or t == T.SHOOTING
+        local shot = t == T.SHOT_CLOSE
         if shot and p.how ~= 'fire' then
+            say(p, 'SA', true)
             set(c, p, 'flinch', 'fire')
         elseif not shot and p.how == 'fire' and now - p.since >= 1000 then
             set(c, p, 'flinch', 'calm')
@@ -357,31 +373,35 @@ local function live(s, c, i, p, now)
         else
             p.quietAt = nil
         end
-    elseif p.state == 'reach' or p.state == 'pass' then
-        if p.state == 'reach' and not p.told then
+    elseif p.state == 'reach' then
+        if not p.told then
             p.told = true
             say(p, START_LINE[p.hero])
         end
         if t ~= T.NONE then
             say(p, t == T.SHOT_CLOSE and 'SA' or CAUGHT_LINE[p.hero], t == T.SHOT_CLOSE)
-            p.told, p.tries, p.tryAt = nil, p.tries + 1, now + math.random(7000, 14000)
-            p.threatenedAt = now
+            p.told, p.tries, p.threatenedAt = nil, p.tries + 1, now
+            if c.peds[c.next] == p then c.next = nil end
             return set(c, p, 'cower', 'caught')
         end
         if p.through or now - p.since > 14000 then
-            if p.state == 'reach' and p.hero ~= 'alarm' then
-                return set(c, p, 'pass')
-            end
-            local action = p.hero
-            p.hero, p.told = 'done', nil
-            say(p, action == 'alarm' and 'PA' or 'CC')
-            if action == 'gun' then
-                set(c, p, 'combat')
-            else
-                set(c, p, 'cower', 'done')
-            end
-            return fail(s, c, 'hero_' .. action, i, action == 'alarm' and 0 or 5000)
+            -- (from here nothing stops it)
+            p.told = nil
+            if p.hero == 'gun' then return set(c, p, 'combat') end
+            say(p, p.hero == 'alarm' and 'PA' or 'CC')
+            if p.hero == 'phone' then return set(c, p, 'pass') end
+            p.hero = 'done'
+            set(c, p, 'cower', 'done')
+            return fail(s, c, 'hero_alarm', i)
         end
+    elseif p.state == 'pass' then
+        if p.through or now - p.since > 14000 then
+            p.hero = 'done'
+            set(c, p, 'cower', 'done')
+            return fail(s, c, 'hero_phone', i, 5000)
+        end
+    elseif p.state == 'combat' and not p.armed and (p.through or now - p.since > 6000) then
+        p.armed, c.dirty = true, true                          -- (once it is up with the gun, killing it is the crew's loss too)
     end
     if p.state == 'cower' or p.state == 'flinch' or p.state == 'beaten' then
         local low = c.fear < 40.0 and p.state == 'cower' and now - (c.started or now) > 20000
@@ -451,6 +471,7 @@ local function judge(s, c, now)
     if c.lost then return end
     local dead, out, last = 0, 0, nil
     for i, p in pairs(c.peds) do
+        if p.dead and p.armed then return fail(s, c, 'hero_gun', i, 5000) end
         if p.dead then dead, last = dead + 1, i elseif p.out then out = out + 1 end
     end
     c.dead = dead
@@ -538,7 +559,7 @@ function Crowd.send(s, src)
     if not c then return end
     local peds = {}
     for i, p in pairs(c.peds) do
-        peds[tostring(i)] = { id = p.id, st = p.state, how = p.how, n = p.n, act = p.hero ~= 'done' and p.hero or nil, hits = p.hits, by = p.by, joint = p.joint, look = p.look }
+        peds[tostring(i)] = { id = p.id, st = p.state, how = p.how, n = p.n, act = p.hero ~= 'done' and p.hero or nil, hits = p.hits, by = p.by, joint = p.joint, look = p.look, armed = p.armed }
     end
     local out = { on = true, bank = c.bankName, bar = math.floor(c.fear + 0.5), active = c.active == true, hits = c.hits, dead = math.min(c.dead or 0, c.bank.deaths),
                   over = c.lost ~= nil or ruleOver(s, c), alarm = c.alarm == true, peds = peds, attempt = s.attempt or 1 }

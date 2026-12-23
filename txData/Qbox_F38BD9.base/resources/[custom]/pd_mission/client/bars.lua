@@ -32,7 +32,8 @@ function Bars.draw(list)
     for n, bar in ipairs(list) do
         local y = FIRST_Y - (n - 1) * STEP
         DrawSprite('timerbars', 'all_black_bg', X, y, WIDTH, HEIGHT, 0.0, 255, 255, 255, 140)
-        text(bar.label, 0.288, RIGHT - 0.062, X, y - 0.011, bar.red)
+        -- (a meter's label ends where the meter begins: a long one, INTIMIDATION, ran into it)
+        text(bar.label, 0.288, bar.meter and METER_X - METER_W / 2 - 0.004 or RIGHT - 0.062, X, y - 0.011, bar.red)
         if bar.meter then
             DrawRect(METER_X, y, METER_W, METER_H, 100, 100, 100, 255)
             local c = bar.colour or { 240, 240, 240 }

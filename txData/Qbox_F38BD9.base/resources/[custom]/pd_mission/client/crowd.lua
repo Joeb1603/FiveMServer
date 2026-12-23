@@ -10,8 +10,9 @@ local HIT = ORNATE .. 'hit'
 local LOOP, HOLD, KINEMATIC, MOVER = 1, 2, 262144, 524288
 local OUT = -0.1                            -- their clips let go slowly: the next one takes over
 local SCENE_FLAGS = 1                       -- (physics)
+local STAY_PUT = 32                         -- (the scene doesn't move the ped: SYNCED_SCENE_BLOCK_MOVER_UPDATE)
 local RAGDOLL = 1 | 2 | 4 | 16              -- what doesn't knock them over: bumps and impacts of players and peds
-local PHONE = joaat('prop_phone_ing')
+local PHONE, PISTOL = joaat('prop_phone_ing'), joaat('WEAPON_PISTOL')
 local R_HAND = 28422
 local INPUT_MELEE, INPUT_AIM, INPUT_MOVE_LR, INPUT_MOVE_UD, INPUT_DUCK, INPUT_WEAPON = 140, 25, 30, 31, 36, 37
 
@@ -221,7 +222,7 @@ local function hit(ped, i, e, at)
     local joint = NetworkHasControlOfEntity(e)
     local how = p.hits <= 0 and 'react_die' or p.st ~= 'beaten' and 'intro' or react
     if joint then
-        NetworkAddPedToSynchronisedScene(e, scene, HIT, ('hit_%s_%s'):format(how, bank().names[p.id]), 1.5, OUT, 512, RAGDOLL, 1000.0, 0)
+        NetworkAddPedToSynchronisedScene(e, scene, HIT, ('hit_%s_%s'):format(how, bank().names[p.id]), 1.5, OUT, STAY_PUT, RAGDOLL, 1000.0, 0)
         own[i] = own[i] or {}
         own[i].jointTill = GetGameTimer() + math.floor(GetAnimDuration(HIT, ('hit_%s_%s'):format(how, bank().names[p.id])) * 1000)
     end
@@ -342,7 +343,7 @@ local function apply(ped, p, o)
     under = under and DoesAnimDictExist(d) and GetAnimDuration(d, 'flinch_loop_underfire') > 0.0
     local before = o.st
     o.n, o.st, o.how, o.at, o.told = p.n, p.st, p.how, GetGameTimer(), nil
-    o.ends, o.loop = nil, nil
+    o.ends, o.loop, o.fight = nil, nil, nil
     SetPedCanLegIk(ped, false)
     if p.st == 'before' then
         local clip = inScene(ped, p, true)
@@ -395,17 +396,26 @@ local function apply(ped, p, o)
         ClearSequenceTask(seq)
         SetPedKeepTask(ped, true)
     elseif p.st == 'combat' then
-        ClearPedTasks(ped)
-        SetPedCanLegIk(ped, true)
         SetPedCanBeTargetted(ped, true)
-        GiveWeaponToPed(ped, joaat('WEAPON_PISTOL'), 200, false, true)
-        SetPedInfiniteAmmo(ped, true, joaat('WEAPON_PISTOL'))
-        SetCurrentPedWeapon(ped, joaat('WEAPON_PISTOL'), true)
-        SetPedCombatAttributes(ped, 46, true)
-        TaskCombatHatedTargetsAroundPed(ped, 30.0, 0)
-        local who = p.by and GetPlayerFromServerId(p.by) or -1
-        TaskCombatPed(ped, who ~= -1 and GetPlayerPed(who) or PlayerPedId(), 0, 16)
+        SetPedInfiniteAmmo(ped, true, PISTOL)
+        SetCurrentPedWeapon(ped, PISTOL, true)
+        o.fight = GetGameTimer()
+        if not p.armed then
+            TaskPlayAnim(ped, d, 'pass', 2.0, OUT, -1, KINEMATIC | MOVER | HOLD, 0.0, false, false, false)
+            SetPedUsingActionMode(ped, true, -1, 'DEFAULT_ACTION')
+            o.ends = GetGameTimer() + length({ { d, 'pass' } })
+            o.fight = o.ends
+        end
     end
+end
+
+--- The hostage with the gun goes for whoever scares it most.
+local function fight(ped, p)
+    SetPedCanLegIk(ped, true)
+    SetPedCombatAttributes(ped, 46, true)
+    SetPedCombatAttributes(ped, 17, false)
+    local who = p.look and (p.look > 0 and GetPlayerPed(GetPlayerFromServerId(p.look)) or M.botPed and M.botPed(p.look)) or nil
+    TaskCombatPed(ped, who and who ~= 0 and who or PlayerPedId(), 0, 16)
 end
 
 local function prepare(ped, p)
@@ -450,6 +460,10 @@ local function tend(ped, i, p)
         sequence(ped, o.after.list, true)
         o.after = nil
     end
+    if o.fight and now >= o.fight then
+        o.fight = nil
+        fight(ped, p)
+    end
     if o.ends and now >= o.ends and o.told ~= p.n then
         o.told = p.n
         TriggerServerEvent('pd_mission:server:crowdStep', i, p.n)
@@ -468,7 +482,11 @@ local function tend(ped, i, p)
             TriggerServerEvent('pd_mission:server:crowdStep', i, p.n, 'hurt')
         end
     end
-    -- Its eyes on whoever scares it most.
+    -- Its eyes on whoever scares it most, but not while it flinches or is beaten.
+    if (p.st == 'flinch' or p.st == 'beaten') and o.lookAt then
+        TaskClearLookAt(ped)
+        o.lookAt = nil
+    end
     if p.st == 'cower' and p.look and now - (o.lookAt or 0) > 2000 then
         o.lookAt = now
         local who = p.look > 0 and GetPlayerFromServerId(p.look) or -1

@@ -294,6 +294,7 @@ end
 function M.crowdScene(s, scene, ped, begun, hit, done)
     CreateThread(function()
         last = { name = scene.name, sid = s.sid, state = 'loading', section = scene.section }
+        M.lastCutscene = { mocap = true, name = scene.name }      -- (the HUD, the lines and the trackers wait for it)
         local place, attempt = M.place, s.attempt or 1
         local function on() return M.place == place and M.state ~= nil and M.state.sid == s.sid and M.state.phase == 'running' and (M.state.attempt or 1) == attempt end
         safely(function()
@@ -305,6 +306,7 @@ function M.crowdScene(s, scene, ped, begun, hit, done)
             M.releasePlayer()
             SetEntityVisible(PlayerPedId(), true, false)
             last.state = last.state == 'playing' and 'played' or last.state
+            M.lastCutscene.done = true
             if M.place == place then fade(false) end
             done()
         end, done)
