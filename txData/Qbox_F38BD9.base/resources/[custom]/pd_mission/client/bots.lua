@@ -1447,6 +1447,15 @@ local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere 
 local AIR_CAM_NEAR = 150.0                  -- what stands on the map has loaded round the camera this far
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
 
+--- Is what holds a bot up at this place still to load? Far from this game's camera only the bare map's collision does,
+--- never the ship, the crane or the scaffold on it: then something stands that high by GTA's heightmap, which needs
+--- nothing loaded. (Not in a wide place, `wide`: its centre's height is only rough, Wet Work's mansion area floats 15 m
+--- over the hillside, and nothing is there to wait for.)
+local WIDE_PLACE = 20.0
+local function deckToCome(p, wide)
+    return not wide and #(GetFinalRenderedCamCoord() - p) >= AIR_CAM_NEAR and GetHeightmapTopZForPosition(p.x, p.y) > p.z - 5.0
+end
+
 --- A boat's hop: straight along its leg of the way over the water (client/sea.lua: open water, by maps that need nothing
 --- loaded; found 2026-12-23, asked of the water itself that far off, every hop of a Seashark was refused).
 local function hopBoat(e, to, step)
@@ -1460,7 +1469,7 @@ local function hopBoat(e, to, step)
     SetEntityHeading(e, GetHeadingFromVector_2d(dir.x, dir.y))
 end
 
-local function hop(e, to, speed, air)
+local function hop(e, to, speed, air, wide)
     local p = GetEntityCoords(e)
     if IsEntityAVehicle(e) and isBoat(e) then
         return hopBoat(e, to, math.min(speed * TICK_MS / 1000, #(vector2(p.x, p.y) - vector2(to.x, to.y))))
@@ -1479,9 +1488,9 @@ local function hop(e, to, speed, air)
         local z = to.z
         if onFoot then
             local ok, gz = GetGroundZFor_3dCoord(to.x, to.y, to.z + 1.0, false)
-            -- (far below it with no camera near, what it stands on has not loaded: kept at its height, held there till
-            -- it has, see grounded; found 2026-12-23, the Station's crane posts came out on the dock 45 m below)
-            if ok and (to.z - gz < 3.0 or #(GetFinalRenderedCamCoord() - to) < AIR_CAM_NEAR) then z = gz end
+            -- (what it stands on not loaded: kept at its height, held there till it has, see grounded; found
+            -- 2026-12-23, the Station's crane posts came out on the dock 45 m below)
+            if ok and (to.z - gz < 3.0 or not deckToCome(to, wide)) then z = gz end
         end
         SetEntityCoords(e, to.x, to.y, z, false, false, false, false)
         return
@@ -1637,6 +1646,7 @@ function grounded(ped, x, it)
     local cam, me = GetFinalRenderedCamCoord(), GetEntityCoords(PlayerPedId())
     -- (only while on its way somewhere: arrived, or with nothing to go to, it acts as usual)
     local to, how, v = farGoal(ped, it or {})
+    if it and it.act == 'move' then x.wide = (tonumber(it.radius) or 0) > WIDE_PLACE end    -- (and once it stands there)
     -- On foot to a goal in water: to the dry ground by it instead (found 2026-11-24: with the goal in the pond east
     -- of McKenzie Field each hop stepped into its shallows and was put back ashore, back and forth for 21 minutes).
     if to and how == 'foot' and not v and inWater(to) then
@@ -1718,7 +1728,7 @@ function grounded(ped, x, it)
                     if not leg or M.landed(e, to, boatReach(it), leg, last) then return false end     -- (not worked out yet, or there)
                     to = leg
                 end
-                hop(e, to, HOP_SPEED[how], how == 'air')
+                hop(e, to, HOP_SPEED[how], how == 'air', x.wide)
                 -- (how long the hops have got no nearer their goal: devBots' hopStill, for the traces. Nearer, not
                 -- moved: found 2026-11-24, stepped into a pond and put back ashore, the bot moved every hop and got
                 -- nowhere for 21 minutes)
@@ -1759,11 +1769,10 @@ function grounded(ped, x, it)
         if wet and ok and gz < wz - 1.5 and p.z < wz + 3.0 then
             if p.z < wz - 1.0 then SetEntityCoords(e, p.x, p.y, wz - 0.5, false, false, false, false) end
         elseif not ok or p.z - gz > 3.0 then
-            -- (counted only with this game's camera near: further off only the bare map's collision loads, never the
-            -- ship or the crane; found 2026-12-23, with the watcher 2 km away the Station's ship team was set from its
-            -- posts on the crane down on the dock, and from the ship's deck on the seabed under it)
-            local near = #(GetFinalRenderedCamCoord() - p) < AIR_CAM_NEAR
-            x.airAt = near and x.airAt or now()
+            -- (not counted while what it stands on can't load; found 2026-12-23, with the watcher 2 km away the
+            -- Station's ship team was set from its posts on the crane down on the dock, and from the ship's deck on the
+            -- seabed under it)
+            x.airAt = not deckToCome(p, x.wide) and x.airAt or now()
             if now() - x.airAt < 20000 then
                 RequestCollisionAtCoord(p.x, p.y, p.z)
                 return false
