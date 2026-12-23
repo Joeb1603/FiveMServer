@@ -1345,7 +1345,13 @@ end
 --- What killed or broke an entity, for the log (as a bot's death is logged).
 local function lostTo(s, kind, i)
     local e = s:entity(kind, i)
-    if kind ~= 'peds' or not e or not DoesEntityExist(e) then return '' end
+    if not e or not DoesEntityExist(e) then return ' (no longer there)' end
+    if kind == 'vehicles' then
+        local c, bag = GetEntityCoords(e), Entity(e).state
+        return (': engine %.0f, tank %.0f, body %.0f, health %d%s, at %.0f,%.0f,%.0f, %.0f m/s'):format(GetVehicleEngineHealth(e), GetVehiclePetrolTankHealth(e),
+            GetVehicleBodyHealth(e), GetEntityHealth(e), bag.pdDrowned and ', under water' or '', c.x, c.y, c.z, #GetEntityVelocity(e))
+    end
+    if kind ~= 'peds' then return '' end
     local src, how, c = GetPedSourceOfDeath(e), GetPedCauseOfDeath(e), GetEntityCoords(e)
     local info = src ~= 0 and DoesEntityExist(src) and Entity(src).state.pdMission
     return (': killed by %s, weapon %d, at %.0f,%.0f,%.0f'):format(src == 0 and 'nothing known' or IsPedAPlayer(src) and 'a player'
