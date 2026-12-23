@@ -480,7 +480,8 @@ function Session:snapshot(src)
     for i in pairs(self.opened or {}) do opened[#opened + 1] = i end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
-             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, carried = carried, rules = rules,
+             drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, held = Rules.heldFor(self, info and info.team or 0), carried = carried, rules = rules,
+             home = Rules.home(self),
              dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, crew = crew, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,

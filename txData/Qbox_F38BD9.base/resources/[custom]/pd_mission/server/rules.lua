@@ -106,6 +106,12 @@ local function leaderPlaces(s, what)
     return s.places[what] or {}
 end
 
+--- The leader's front door, for the map (a blip of theirs at the heist apartment).
+function Rules.home(s)
+    local p = leaderPlaces(s, 'house')[1]
+    return p and { p.x, p.y, p.z } or nil
+end
+
 function Rules.notePlaces(s)
     leaderPlaces(s, 'house')
     leaderPlaces(s, 'garage')
@@ -366,6 +372,91 @@ local function waitsForCrew(s, t, r, veh, d)
         end
     end
     return aboard < total and aboard < seats
+end
+
+--- Who has each thing the team's rule wants held, and whether it waits for the rest of the crew to get in: the HUD's
+--- texts and delivery blip go by it (a client doesn't have what is far away, so it can't tell by itself).
+--- { [kind .. i] = { who = { actor ids }, waits = true } }, only what somebody has.
+function Rules.heldFor(s, team)
+    local out, r = {}, s.rule[team]
+    if not r or r < 0 or r >= Mission.MAX_RULES then return out end
+    for _, ob in ipairs(Rules.objectivesFor(s, team)) do
+        if ob.logic == L.GET_AND_DELIVER or ob.logic == L.GO_TO then
+            local who, waits = {}, nil
+            if ob.kind == 'vehicles' then
+                local e = s:entity('vehicles', ob.i)
+                if e then
+                    for _, a in ipairs(s:actors()) do
+                        if GetVehiclePedIsIn(a.ped, false) == e then who[#who + 1] = a.src end
+                    end
+                    table.sort(who)
+                    waits = #who > 0 and waitsForCrew(s, team, r, e, s.mission.vehicles[ob.i + 1]) or nil
+                end
+            elseif ob.kind == 'peds' or ob.kind == 'objects' then
+                local id = (ob.kind == 'peds' and s.collected or s.carried)[ob.i]
+                if id and s:actorInfo(id) then who[1] = id end
+            end
+            if #who > 0 then out[ob.kind .. ob.i] = { who = who, waits = waits } end
+        end
+    end
+    return out
+end
+
+--- Tell the members when who holds what has changed (getting in and out of a vehicle has no event of its own).
+local function watchHeld(s)
+    local parts = {}
+    for t = 0, s.mission.teamCount - 1 do
+        for key, h in pairs(Rules.heldFor(s, t)) do
+            parts[#parts + 1] = ('%d:%s=%s%s'):format(t, key, table.concat(h.who, ','), h.waits and '+' or '')
+        end
+    end
+    table.sort(parts)
+    local now = table.concat(parts, ' ')
+    if now ~= s.heldSeen then
+        s.heldSeen = now
+        s:broadcast()
+    end
+end
+
+local WHERE_MS = 1000               -- how often a member is told where the far things of the rule are
+local WHERE_RANGE = 250.0           -- nearer than this their own game has them
+
+--- Where the things a member's map shows are, for those too far off for their game to have (Online's games all have
+--- every mission entity; ours only what is near, and a car that had been driven off was blipped where it had stood).
+--- A carried object is where its carrier is.
+local function sendWhere(s)
+    if GetGameTimer() - (s.whereAt or 0) < WHERE_MS then return end
+    s.whereAt = GetGameTimer()
+    local at = {}
+    for kind, list in pairs(s.ents) do
+        for i, e in pairs(list) do
+            local d = s.mission[kind][i + 1]
+            local shown = d.blip ~= nil and (d.blip.rules or d.blip.follow) ~= nil
+            for t = 0, s.mission.teamCount - 1 do
+                local r = s.rule[t] or -1
+                local o = s.obj[kind][i]
+                if o and r >= 0 and r < Mission.MAX_RULES then
+                    if Mission.current(o.data.chain[t + 1], o.cursor[t]) == r then shown = true end
+                    if kind == 'vehicles' and s.mission.teams[t + 1].dropOffVehicle[r + 1] == i then shown = true end
+                end
+            end
+            if shown and not s.released[kind][i] and DoesEntityExist(e) and not entityGone(s, kind, i) then
+                local carrier = kind == 'objects' and s:actorPed(s.carried[i]) or 0
+                at[kind .. i] = GetEntityCoords(carrier ~= 0 and carrier or e)
+            end
+        end
+    end
+    for src, info in pairs(s.members) do
+        local ped = GetPlayerPed(src)
+        if ped ~= 0 and not info.watch then
+            local here, far = GetEntityCoords(ped), {}
+            for key, p in pairs(at) do
+                if #(p - here) > WHERE_RANGE then far[key] = { p.x, p.y, p.z } end
+            end
+            if next(far) or info.whereSent then TriggerClientEvent('pd_mission:client:where', src, s.id, far) end
+            info.whereSent = next(far) ~= nil
+        end
+    end
 end
 
 -- ---- what completes an objective ----------------------------------------------------------------------------
@@ -1031,6 +1122,7 @@ function Rules.loseCops(s, team, r)
     local w = s.mission.teams[team + 1].wanted
     w = w and w[r + 1]
     if not w or not w.lose then return false end
+    if w.atMid and not (s.midpoint[team] and s.midpoint[team][r]) then return false end
     local wanted = false
     for src, info in pairs(s.members) do
         if not info.watch and (w.coop or info.team == team) and (Player(src).state.pdWanted or 0) > 0 then wanted = true end
@@ -1339,6 +1431,8 @@ function Rules.tick(s)
     if s.hack and s.hack.state == 'find' then hackFindPlayer(s) end
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
+    watchHeld(s)
+    sendWhere(s)
     Brain.tick(s)
     if anyTeam and allDone then s:finish('passed', 'every rule done') end
 end

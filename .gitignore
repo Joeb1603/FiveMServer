@@ -95,6 +95,7 @@ tools/fivem/frames/
 /tools/heist/work/
 # ... and drive.py botrun's journals
 /tools/heist/botrun/
+/tools/heist/hudcheck.json
 # Taxi: the working specs of AM_TAXI.sc quote Rockstar's source (never committed)
 /tools/taxi/spec_*.md
 /tools/fivem/.codewalker/

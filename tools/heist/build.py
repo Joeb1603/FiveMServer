@@ -137,6 +137,8 @@ class Builder:
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
                "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])],
+               # Their dummy blips (sDummyBlips): map blips with nothing under them, shown on one rule of one team.
+               "dummyBlips": self.dummy_blips(e),
                "critical": self.critical(g, e, len(teams)),
                "arrivals": self.arrivals(g, e, len(teams))}
         return out
@@ -218,6 +220,147 @@ class Builder:
                                  "train" if row["train"] else "automobile")
         return self.kinds.get(model, "automobile")
 
+    # ---- what the HUD reads (client/blips.lua): their blips, markers and GPS settings ---------------------------------
+
+    def bit(self, x, field, name) -> bool:
+        return bool(x[field] >> self.script.enums[name] & 1)
+
+    def blip_info(self, b, teams, scale=1.0) -> dict:
+        """Their FMMC_BLIP_INFO_STRUCT, without what is at its usual value: colour (a blip colour of the game's, through
+        GET_BLIP_COLOUR_FROM_CREATOR), scale, range (metres, no blip further off), and per team the rules the thing is
+        blipped on whatever its own objective is ([from, to], -1 an open end; both -1: false)."""
+        out = {}
+        if b["iBlipColour"]:
+            out["colour"] = self.script.call("GET_BLIP_COLOUR_FROM_CREATOR", b["iBlipColour"])
+        if b["fBlipScale"] != scale:
+            out["scale"] = round(b["fBlipScale"], 3)
+        if b["fBlipRange"]:
+            out["range"] = b["fBlipRange"]
+        rules = []
+        for t in range(teams):
+            w = b["sTeamBlip"][t]
+            pair = [w["iBlipOverrideStartRule"], w["iBlipOverrideEndRule"]]
+            rules.append(False if pair == [-1, -1] else pair)
+        if any(rules):
+            out["rules"] = rules
+        return out
+
+    def midpoints(self, x, field, prefix, out) -> None:
+        """The bits that make an end of a blip's rules that rule's midpoint (..._CustomBlipStart/EndOnMidpoint_T0 + team)."""
+        c = self.script.enums
+        for key, end in (("fromMid", "Start"), ("toMid", "End")):
+            teams = x[field] >> c[f"{prefix}CustomBlip{end}OnMidpoint_T0"] & 0xF
+            if teams and "rules" in out:
+                out[key] = teams
+
+    def ped_blip(self, p, teams) -> dict:
+        out = self.blip_info(p["sPedBlipStruct"], teams)
+        self.midpoints(p, "iPedBitsetThree", "ciPED_BSThree_", out)
+        for key, field, name in (("off", "iPedBitset", "ciPED_BS_BlipOff"), ("follow", "iPedBitsetTwo", "ciPED_BSTwo_BlipOnFollow"),
+                                 ("cone", "iPedBitsetThree", "ciPED_BSThree_ShowVisionCone"), ("solid", "iPedBitsetFour", "ciPED_BSFour_SolidBlip"),
+                                 ("ai", "iPedBitsetFive", "ciPED_BSFive_AiBlipsOnly"), ("combat", "iPedBitsetFive", "ciPED_BSFive_Blip_After_Combat"),
+                                 ("noAi", "iPedBitsetFive", "ciPED_BSFive_DisableHelicopterBlip"), ("height", "iPedBitsetFive", "ciPED_BSFive_ShowBlipHeightIndicator"),
+                                 ("near", "iPedBitsetSix", "ciPED_BSSix_BlipOnlyInNoticeRange")):
+            if self.bit(p, field, name):
+                out[key] = True
+        if p["iBlipNoticeRange"] >= 0:
+            out["notice"] = p["iBlipNoticeRange"]
+        # their IS_PED_A_SCRIPTED_COP: no blip of theirs while the player is wanted (the game blips cops itself then)
+        if not self.bit(p, "iPedBitsetThree", "ciPED_BSThree_OverrideNotACop") and (
+                self.bit(p, "iPedBitsetThree", "ciPED_BSThree_OverrideIsACop") or self.script.call("IS_MODEL_AMBIENT_MISSION_COP", p["mn"])):
+            out["cop"] = True
+        return out
+
+    def blip_sprite(self, model: int) -> int:
+        """Their GET_CORRECT_PED_BLIP_SPRITE_FOR_VEHICLE_MODEL: the blip of a vehicle by its model (0: the round one)."""
+        if not hasattr(self, "sprites"):
+            self.sprites = {}
+
+            def kind(name):
+                return lambda script, v, c: self.vehicle_type(v[0]) == name
+            self.script.natives.update({"IS_THIS_MODEL_A_HELI": kind("heli"), "IS_THIS_MODEL_A_PLANE": kind("plane"),
+                                        "IS_THIS_MODEL_A_BOAT": kind("boat"), "GET_STANDARD_BLIP_ENUM_ID": lambda script, v, c: 0})
+        if model not in self.sprites:
+            self.sprites[model] = int(self.script.call("GET_CORRECT_PED_BLIP_SPRITE_FOR_VEHICLE_MODEL", model, 0, 0) or 0)
+        return self.sprites[model]
+
+    def vehicle_blip(self, v, teams) -> dict:
+        out = self.blip_info(v["sVehBlipStruct"], teams, 1.2)
+        self.midpoints(v, "iVehBitsetThree", "ciFMMC_VEHICLE3_", out)
+        for key, field, name in (("off", "iVehBitSet", "ciFMMC_VEHICLE_BLIP_OFF"), ("height", "iVehBitsetThree", "ciFMMC_VEHICLE3_ShowBlipHeightIndicator"),
+                                 ("route", "iVehBitsetThree", "ciFMMC_VEHICLE3_AutoGPSVehicle")):
+            if self.bit(v, field, name):
+                out[key] = True
+        sprite = self.blip_sprite(v["mn"])
+        if sprite:
+            out["sprite"] = sprite
+        return out
+
+    def object_blip(self, o, teams) -> dict:
+        out = self.blip_info(o["sObjBlipStruct"], teams, 0.8)
+        if o["sObjBlipStruct"]["iBlipStyle"] == 2:          # (their FMMC_OBJECTBLIP_NONE)
+            out["off"] = True
+        for key, name in (("height", "cibsOBJ_ShowHeightBlipIndicator"), ("route", "cibsOBJ_GPSToLocation")):
+            if self.bit(o, "iObjectBitSet", name):
+                out[key] = True
+        return out
+
+    def location_look(self, loc, teams) -> dict:
+        """A location's blip and marker: hidden ones (off, bare), its GPS (cut: no route within this many metres, -1
+        never one), the vehicle its team has to be in for either to show (-1: any), whole: per team, who has to be there
+        (their ciGOTO_LOCATION_*, 0 one player), and the marker's size (their GET_CORONA_SIZE_AND_HEIGHT), height and
+        depth, or a ring in the air."""
+        c = self.script.enums
+        out = {k: v for k, v in self.blip_info(loc["sLocBlipStruct"], teams).items() if k == "colour"}
+        for key, name in (("off", "ciLoc_BS_HideBlip"), ("bare", "ciLoc_BS_HideMarker"), ("noArea", "ciLoc_BS_HideCaptAreaOnMap"),
+                          ("offInside", "ciLoc_BS_HideBlipWhenInLocation"), ("noHighway", "ciLoc_BS_AvoidHighwayGPS")):
+            if self.bit(loc, "iLocBS", name):
+                out[key] = True
+        if loc["iGPSCutOff"][0]:
+            out["cut"] = loc["iGPSCutOff"][0]
+        whole = [loc["iWholeTeamAtLocation"][t] for t in range(teams)]
+        if any(whole):
+            out["whole"] = whole
+        needed = [loc["mnVehicleNeeded"][t] for t in range(teams)]
+        if any(needed):
+            out["vehicle"] = needed
+        if loc["iArial"][0] == 1:
+            out["ring"] = True
+        r = loc["fRadius"][0]
+        size = loc["iCoronaSize"]
+        if size == c["LOCATION_CORONA_SIZE_ACTUAL"]:
+            wide = max(2 * r, 0.3)
+        elif size == c["LOCATION_CORONA_SIZE_THREE_QUARTER"]:
+            wide = max(r, 0.3)
+        elif size == c["LOCATION_CORONA_SIZE_CUSTOM"]:
+            wide = max((1 + loc["fLocateCoronaScaler"]) * r, 0.5)
+        elif size != c["LOCATION_CORONA_SIZE_SMALL"] and self.bit(loc, "iLocBS", "ciLoc_BS_UseStandardSizeLocate"):
+            wide = 0.6
+        elif size == c["LOCATION_CORONA_SIZE_SMALL"] or loc["iSmallCorona"][0] == 1:
+            wide = min(max(r / 10, 0.3), 1.0)
+        else:
+            wide = min(max(r / 5, 0.5), 5.0)
+        out["size"] = [round(wide, 3), loc["fLocateHeight"]]
+        if loc["fLocateDepth"]:
+            out["depth"] = loc["fLocateDepth"]
+        return out
+
+    def dummy_blips(self, e) -> list:
+        """team, rule (-2: every rule), who sees it (bits 0-3: the teams), and their options by bit: 4 from the rule's
+        midpoint on, 5 not in a vehicle, 6 with a GPS route. One no team sees is left out."""
+        out = []
+        for i in range(self.script.enums["FMMC_MAX_DUMMY_BLIPS"]):
+            d = e["sDummyBlips"][i]
+            if d["iTeam"] < 0 or not any(d["vPos"]) or not d["iBitSet"] & 0xF:
+                continue
+            colour = d["sDummyBlipBlipData"]["iBlipColour"]
+            out.append({"pos": d["vPos"], "team": d["iTeam"], "rule": d["iRule"], "bits": d["iBitSet"], "name": d["tlDBName"] or "",
+                        "home": d["iType"] == self.script.enums["ciFMMC_DROP_OFF_TYPE_PROPERTY"],     # (at the heist apartment)
+                       
+                        "scale": 1.0 if d["iBlipSize"] in (2, 4) else 0.7,
+                        "colour": self.script.call("GET_BLIP_COLOUR_FROM_CREATOR", colour) if colour else 5})
+        return out
+
     @staticmethod
     def spawn(x) -> dict:
         return {"team": x["iAssociatedTeam"], "rule": x["iAssociatedObjective"], "mode": x["iAssociatedSpawn"],
@@ -279,6 +422,7 @@ class Builder:
                    ("melee", "Melee"), ("steam", "Steam"), ("smoke", "Smoke"))}
         if any(proofs.values()):
             out["proofs"] = {k: True for k, v in proofs.items() if v}
+        out["blip"] = self.ped_blip(p, teams)
         return out
 
     def brain(self, p) -> dict:
@@ -381,6 +525,7 @@ class Builder:
                 out["waitAny"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_IGNORE_CHECK_FOR_ON_VEH_RULE"] & 1)
                 # (a full vehicle counts without the rest of the crew, unless this)
                 out["waitFull"] = bool(v["iVehBitsetTwo"] >> self.script.enums["ciFMMC_VEHICLE2_DISABLE_TEAMINVEH_PASS_ON_FULL_VEH"] & 1)
+        out["blip"] = self.vehicle_blip(v, teams)
         return out
 
     def wait_teams(self, bits, prefix, team, teams) -> int:
@@ -422,6 +567,7 @@ class Builder:
         if game and o["mn"] == fmmc.signed_hash("prop_container_ld"):
             out["container"] = True
         out.update(self.goto_range(o["iGotoRange"], o["iObjectBitSet"], "cibsOBJ_IgnoreProximityPrimaryRule"))
+        out["blip"] = self.object_blip(o, teams)
         return out
 
     def goto_range(self, rng, bits, base) -> dict:
@@ -438,7 +584,7 @@ class Builder:
         # jump: per team, the rule getting there takes it to (iJumpToObjectivePass; 0: just the next).
         return {"pos": loc["vLoc"][0], "radius": loc["fRadius"][0], "bits": loc["iLocBS"],
                 "jump": [loc["iJumpToObjectivePass"][t] for t in range(teams)],
-                "chain": self.chain(loc["iPriority"], loc["iRule"], extra, teams)}
+                "chain": self.chain(loc["iPriority"], loc["iRule"], extra, teams), "look": self.location_look(loc, teams)}
 
     def player_rule(self, r, teams) -> dict:
         # iPlayerRuleLimit: for a cutscene rule, which cutscene (a scripted one below FMMC_GET_MAX_SCRIPTED_CUTSCENES)
@@ -598,7 +744,24 @@ class Builder:
                 "dropOff": per_rule("vDropOff"), "dropOff2": per_rule("vDropOff2"), "dropOffRadius": per_rule("fDropOffRadius"),
                 "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
                 "timeLimit": per_rule("iObjectiveTimeLimitRule"), "wantedReq": per_rule("iWantedLevelReq"),
-                "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset"), "ruleBits2": per_rule("iRuleBitSetTwo")}
+                "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset"), "ruleBits2": per_rule("iRuleBitSetTwo"),
+                "ruleBits3": per_rule("iRuleBitsetThree"),
+                # what the map calls the rule's things, and one of them ("Get in the ~a~")
+                "blipName": per_rule("tl23ObjBlip"), "thing": per_rule("tl23ObjSingular"),
+                "needed": per_rule("iRequiredDeliveries"),
+                # The drop-off's GPS (their iGPSDrop: -1 none, over 0 only further off than that; never on a rule of
+                # iDropOffGPSBitSet) and marker (small, exact: its real size; air: a ring; hook: under the Cargobob).
+                "dropGps": [-1 if self.on_rule(ec, "iDropOffGPSBitSet", r) else ec["iGPSDrop"][r] for r in range(n)],
+                "dropLook": [("air" if self.on_rule(ec, "iDropOffBitSet", r) else
+                              "hook" if ec["iDropOff_Vehicle"][r] >= 0 and self.on_rule(ec, "iVehDropOff_HookUpBS", r) else
+                              "small" if self.on_rule(ec, "iSmallDropOffBitSet", r) else
+                              "exact" if self.on_rule(ec, "iExactDropOffBitSet", r) else "") for r in range(n)],
+                # (exact counts for an area whatever its size setting: their DRAW_GROUND_DROP_OFF asks it first)
+                "dropExact": [self.on_rule(ec, "iExactDropOffBitSet", r) for r in range(n)]}
+
+    @staticmethod
+    def on_rule(ec, field, r) -> bool:
+        return bool((ec[field] & 0xFFFFFFFF) >> r & 1)
 
     def wanted(self, ec, r) -> dict:
         """A rule's police settings (their PROCESS_WANTED_CHANGE_FOR_OBJECTIVE and CURRENT_OBJECTIVE_LOSE_COPS):
@@ -618,6 +781,8 @@ class Builder:
         bits = ec["iRuleBitset"][r] & 0xFFFFFFFF
         out["suppress"] = bool((ec["iSurpressWantedBitset"] & 0xFFFFFFFF) >> r & 1)
         out["lose"] = bool((ec["iLoseWantedBitset"] & 0xFFFFFFFF) >> r & 1)
+        out["atMid"] = bool((ec["iWantedAtMidBitset"] & 0xFFFFFFFF) >> r & 1)      # (lose: only from the rule's midpoint)
+        out["team"] = bool(bits >> e["ciBS_RULE_WANTED_TEAM_OBJ"] & 1)             # a teammate's level holds the text up too
         out["endOnLost"] = bool(bits >> e["ciBS_RULE_WANTED_END_OBJ"] & 1)
         out["coop"] = bool(bits >> e["ciBS_RULE_WANTED_COOP_TEAMS_OBJ"] & 1)
         out["cantLose"] = bool(bits >> e["ciBS_RULE_CANT_LOSE_WANTED"] & 1)
