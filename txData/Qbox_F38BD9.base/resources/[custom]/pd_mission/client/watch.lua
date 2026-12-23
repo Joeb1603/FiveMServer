@@ -5,6 +5,7 @@
 -- bot (client/dialogue.lua M.watchPed).
 
 local target, attachedTo, spectating = nil, nil, nil
+local heldAfter = false                   -- held still and unseen from the pass or fail till the run closes
 local order = {}                          -- the bots' ids in a stable order (team, then id)
 local IDLE_ACTS = { idle = true, hold = true }
 local IDLE_SWITCH_MS, FIGHT_SWITCH_MS = 20000, 10000
@@ -40,6 +41,7 @@ function M.watchPed(team)
 end
 
 local function release()
+    heldAfter = false
     local ped = PlayerPedId()
     if spectating then
         NetworkSetInSpectatorMode(false, ped)
@@ -137,6 +139,7 @@ CreateThread(function()
                 SetEntityCollision(ped, false, false)
                 SetEntityInvincible(ped, true)
                 FreezeEntityPosition(ped, true)
+                heldAfter = true
             end
             Wait(0)
         else
@@ -151,7 +154,7 @@ CreateThread(function()
 end)
 
 AddEventHandler('onResourceStop', function(res)
-    if res == GetCurrentResourceName() and (attachedTo or spectating) then release() end
+    if res == GetCurrentResourceName() and (attachedTo or spectating or heldAfter) then release() end
 end)
 
 exports('devWatch', function()

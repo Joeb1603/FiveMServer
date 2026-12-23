@@ -165,6 +165,7 @@ local function pilot(d, ped, s)
         if car then
             local cp = GetEntityCoords(car)
             local key = ('pickup%d:%d'):format(math.floor(cp.x / 6), math.floor(cp.y / 6))
+            if carry(ped, heli, key, vector3(cp.x, cp.y, cp.z + PICKUP_HEIGHT), 6.0, PICKUP_HEIGHT, nil) then return end
             if tasked[ped] ~= key then
                 tasked[ped] = key
                 fly(ped, heli, vector3(cp.x, cp.y, cp.z + PICKUP_HEIGHT), 6.0, PICKUP_HEIGHT, nil)

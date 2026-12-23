@@ -433,6 +433,7 @@ RegisterNetEvent('pd_mission:client:take', function(net, pos)
     if not DoesEntityExist(veh) or not NetworkHasControlOfEntity(veh) then return end
     if #(GetEntityCoords(veh) - pos) > 30.0 then SetEntityCoords(veh, pos.x, pos.y, pos.z, false, false, false, false) end
     held[veh] = GetGameTimer()
+    ghosted[veh] = GetEntityCollisionDisabled(veh) and true or nil      -- (farFlight gives it back as it lets go)
 end)
 
 --- Is this ped the brain's to move (and not another script's)?
