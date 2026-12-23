@@ -434,7 +434,7 @@ Compared with their controller function by function; what the 33 missions never 
 Rockstar's `FM_Mission_Controller_GangChase.sch`, for the nine kinds of chasers the 33 missions use (17 missions, `chase` per rule in the mission files; `CHASERS` in `build.py`).
 
 - **`server/chase.lua`** decides: up to five cars at once over every team, each 3 s after its place came free and 1.5 s after the team's last, while the rule's number at once (`n`) and in all (`max`, 0 no end) allow. A rule may wait for its midpoint (`mid`) and for a chased player to be inside or outside an area (`area`, `side`; once is enough).
-- **Who is chased:** everybody of the team, but on a delivery with somebody holding the thing, only who holds it or rides along; nobody within 200 m of the drop-off. **Only players:** bots are not chased themselves, but they fight whoever chases the crew (`M.chasers`).
+- **Who is chased:** everybody of the team, but on a delivery with somebody holding the thing, only who holds it or rides along; nobody within 200 m of the drop-off. Chasers that near it flee, also those already given up on. **Only players:** bots are not chased themselves, but they fight whoever chases the crew (`M.chasers`).
 - **Where a car appears** is found by the chased player's game (`client/chase.lua`, `FIND_SPAWN_POINT_IN_DIRECTION`, 220 m off, ahead for the rule's `forward` percent when driving) and checked by the server.
 - **They go** when more than 300 m away, 250 m for 10 s, dead, or without a target; within `flee` m of the drop-off (200 by default) they turn and flee. One that is given up on stays until no player is within 150 m.
 - **`lose`** (Convoy, Insurgents): from the first car of the run on, nothing of the rule goes on until they are gone (`Chase.losing`), with "Escape" or "Take out ..." as the text and the rule's blips away.
@@ -454,3 +454,12 @@ Rockstar's `FM_Mission_Controller_GangChase.sch`, for the nine kinds of chasers 
 - **A rule's own fail reason** (`failReason`: "Popov escaped") comes before the general one.
 - `SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME` has no name in FiveM: `Citizen.InvokeNative(0x4669B3ED80F24B4E, PlayerId())`.
 - For tests: `devLimits()`, `devPolice()` and `devHud().now` (`bounds`, `bar`) on the client.
+
+## The enemies (2026-12-23)
+
+- **Made up as theirs** (`setup`, only what differs from the default; `ped_setup` in `build.py`, `client/setup.lua`): once per ped, by its owner (state bag `pdMissionArmed`). One with a vehicle is set up only once it sits in it (5 s at most): the defence area is for those on foot, and pilots and passengers have settings of their own. Looks come from their `FMMC_SET_PED_VARIATION`, run in the interpreter.
+- **A guard keeps its post until it has noticed someone** (`pdAware`, set by its owner when GTA's own AI has it fighting, fleeing or alert). Before, every hostile ped was sent after the crew at once.
+- **Guards that watch for the crew** (`aggro`, their `iAgroFailPriority`; `Mission.aggroOn` says for which teams and rules). Two halves in `client/spook.lua`: the owner sees what the ped does (fights, is hurt, finds a body), each player's own game judges what that player shows it (a gun, a touch, a noise, a crash, blocking its car). A noise or a touch sends it to look first (`pdHunt`).
+  - `server/spook.lua` decides: with `fails` the run fails at once (`WAGGRO*`, `WBODY*`), or with `delay` after 3.5 s and 3 s more, if it is still alive: time to silence it. `all` alerts every other such ped wherever it is. Peds without `aggro` still go by `Session:raiseAlarm`.
+  - **Ours:** what a bot gives away alerts them but never fails the run. A player would lose it to a bot that can't creep.
+- `GET_OWNER_OF_EXPLOSION_IN_ANGLED_AREA` and `IS_TARGET_PED_IN_PERCEPTION_AREA` have no names in FiveM: called by hash.
