@@ -5,10 +5,11 @@
 local R = Mission.RELATION
 local PLAYER = joaat('PLAYER')
 -- Their ped relation to the player's team (ciPED_RELATION_SHIP_*) -> a group with GTA's relationship level to players
--- (1 respect, 4 dislike: reacts when provoked, 5 hate: fights on sight).
+-- (their RELATIONSHIP_TYPE: 0 respect, 1 like, 2 ignore, 3 dislike: reacts when provoked, 4 wanted, 5 hate: fights on
+-- sight; theirs: FM_Relationships.sch).
 local GROUPS = {
     [R.LIKE] = { name = 'PD_MISSION_LIKE', level = 1 },
-    [R.DISLIKE] = { name = 'PD_MISSION_DISLIKE', level = 4 },
+    [R.DISLIKE] = { name = 'PD_MISSION_DISLIKE', level = 3 },
     [R.HATE] = { name = 'PD_MISSION_HATE', level = 5 },
 }
 for _, g in pairs(GROUPS) do
@@ -23,6 +24,10 @@ end
 -- team's players, and its bots, are in a group of their own, and each mix of relations is one too. Elsewhere the
 -- players stay in GTA's PLAYER and the bots in PD_MISSION_CREW.
 local CREW = joaat('PD_MISSION_CREW')
+-- A ped at war with one team ignores the ones it only dislikes until they provoke it (pdAggro: then it hates them too):
+-- TASK_COMBAT_HATED_TARGETS_AROUND_PED takes a disliked ped for a target as well, so at dislike the ship guards shot
+-- the other crew (2026-12-23).
+local MIX_LEVEL = { [R.LIKE] = 1, [R.DISLIKE] = 2, [R.HATE] = 5 }
 local BOT_LEVEL = { [R.LIKE] = 1, [R.DISLIKE] = 1, [R.HATE] = 5 }      -- (client/bots.lua: why the wary ones respect a bot)
 local MAX_TEAMS = 4
 local AMBIENT = { 'COP', 'SECURITY_GUARD', 'PRIVATE_SECURITY', 'ARMY', 'FIREMAN', 'MEDIC', 'CIVMALE', 'CIVFEMALE', 'GANG_1',
@@ -109,7 +114,7 @@ local function groupOf(rels)
         AddRelationshipGroup(name)
         mixes[name] = joaat(name)
         for t, rel in ipairs(rels) do
-            both((GROUPS[rel] or GROUPS[R.DISLIKE]).level, mixes[name], playersOf[t - 1])
+            both(MIX_LEVEL[rel] or 2, mixes[name], playersOf[t - 1])
             both(BOT_LEVEL[rel] or 1, mixes[name], crewOf[t - 1])
         end
     end
@@ -631,6 +636,8 @@ CreateThread(function()
                     if driver ~= 0 and IsPedAPlayer(driver) then M.freeForPlayer(v) end
                 elseif v then
                     mine[v] = nil
+                    -- (lost while held: whoever has it now lets it go, and may drive it off before it comes back here)
+                    if settling[v] ~= true then settling[v] = nil end
                 end
             end
             Wait(500)

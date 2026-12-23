@@ -46,8 +46,10 @@ end
 M.games = M.games or {}
 M.games.CONTAINER_LOCK = { tick = tick }
 
--- Each part is moved by the game that owns it, and only by that one: two games asking for the same doors took them from
--- each other in the middle of the swing.
+-- The lock and the car are moved by the game that owns each, and only by that one. The doors are turned by every game for
+-- itself: they stand frozen, and a frozen object's turn is never sent to the others (found 2026-12-23, two players at the
+-- container: one saw the doors wide open, the other saw them shut and the crew walk through them). A turn made on
+-- another game's door holds here, and asking for the doors took them from each other in the middle of the swing.
 local function own(e) return NetworkHasControlOfEntity(e) and true or false end
 
 --- The lock knocked off the door: free, falling, pushed away from the container, with their sparks and sound.
@@ -72,8 +74,8 @@ local function knockOff(lock)
     return true
 end
 
---- One step of the doors towards `target` degrees open, from where each really is (whoever turned it so far). Returns
---- how far open the less open one is.
+--- One step of this game's doors towards `target` degrees open, from where each is here. Returns how far open the less
+--- open one is.
 local function swing(i, target, step)
     local container = M.entity('objects', i)
     if not container then return 0.0 end
@@ -83,7 +85,7 @@ local function swing(i, target, step)
         local door = part(i, name)
         if door then
             local open = (((GetEntityHeading(door) - h) * sign + 180.0) % 360.0) - 180.0
-            if open < target - 0.5 and own(door) then
+            if open < target - 0.5 then
                 open = math.min(target, open + step)
                 SetEntityRotation(door, 0.0, 0.0, h + sign * open, 2, true)
             end

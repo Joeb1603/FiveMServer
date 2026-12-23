@@ -213,15 +213,6 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 
 The whole-code review of 2026-12-22 found 245 problems; the fixes are merged (pull requests 6 to 13). These ones have not been seen working in the game. Check each, fix what fails, then take it off the list; when the list is empty, move the section to `ROADMAP-done.md`.
 
-### Needs two players
-- [ ] Two players using one mod shop at the same time (PR 6).
-- [ ] The clerk passing to another player's game while he fills the bag: he goes on where he was (PR 8).
-- [ ] The heist container doors with both players standing at them (PR 11).
-- [ ] A vehicle or enemy the heist holds still passing to another player's game (PR 11).
-- [ ] A guard who hates one team, seen by both teams (PR 11; the relations were checked, not a fight).
-- [ ] A crew member far away as a mid-mission cutscene starts: their stand-in in it (PR 11).
-- [ ] More players in the apartment than the mission has places for: the launch is refused (PR 13).
-
 ### A player beside the heist bots (PR 12)
 - [ ] A bot at the wheel doesn't drive off to lose the cops without the wanted player.
 - [ ] A bot that dies while the player flies comes back in the aircraft.

@@ -45,6 +45,12 @@ local function fade(out)
     while (out and not IsScreenFadedOut() or not out and not IsScreenFadedIn()) and GetGameTimer() - t < 2000 do Wait(0) end
 end
 
+--- The crew's looks (server id -> appearance), as each member's game sent it at the start (client/wall.lua, through
+--- the server): for a stand-in. Not a state bag: this game has none of a player out of its range (found 2026-12-23: in
+--- the Station's MCS1 neither game had the other, 1.8 km off, in it).
+local looks = {}
+RegisterNetEvent('pd_mission:client:look', function(src, look) looks[src] = look end)
+
 --- A bot of this run's ped (0 when it has none here).
 local function botPed(s, id)
     local info = s.bots and s.bots[tostring(id)]
@@ -61,13 +67,13 @@ local function members(s)
         if player ~= PlayerId() then
             local src = GetPlayerServerId(player)
             local st = Player(src).state.pdMission
-            if st and st.sid == s.sid then list[#list + 1] = { ped = GetPlayerPed(player), team = st.team or 0, src = src } end
+            if st and st.sid == s.sid then list[#list + 1] = { ped = GetPlayerPed(player), team = st.team or 0, src = src, look = looks[src] } end
         end
     end
     -- (and the players too far away for this game to have them: a stand-in in their look, perform below)
     for who, team in pairs(s.crew or {}) do
         local src = tonumber(who)
-        if GetPlayerFromServerId(src) == -1 then list[#list + 1] = { ped = 0, team = team, src = src, look = Player(src).state.pdLook } end
+        if GetPlayerFromServerId(src) == -1 then list[#list + 1] = { ped = 0, team = team, src = src, look = looks[src] } end
     end
     -- The run's bots are crew in it too (client/bots.lua; never counted for where a player stands after).
     for _, info in pairs(s.bots or {}) do
@@ -92,7 +98,8 @@ local function castOf(s, order)
         if id > 0 then
             local player = GetPlayerFromServerId(id)
             local ped = player ~= -1 and GetPlayerPed(player) or 0
-            list[#list + 1] = { ped = ped, src = id, bot = false, look = ped == 0 and Player(id).state.pdLook or nil }
+            -- (the look always: a player who goes out of range after this has no ped by the time the scene is cast)
+            list[#list + 1] = { ped = ped, src = id, bot = false, look = looks[id] }
         else
             local info = s.bots and s.bots[tostring(id)] or {}
             list[#list + 1] = { ped = botPed(s, id), src = id, bot = true, look = not info.dead and info.look or nil, sex = info.sex }
@@ -122,7 +129,7 @@ local function toGround(ped, at, n)
     while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 3000 do Wait(0) end
 end
 
---- A local ped in the look of a member who is too far away to copy (their pdLook, client/wall.lua; a bot's look).
+--- A local ped in the look of a member who is too far away to copy (`looks`; a bot's look).
 local function standIn(m)
     if not m.look then return nil end
     local model = m.bot and joaat(m.sex == 'f' and 'mp_f_freemode_01' or 'mp_m_freemode_01') or m.look.model
