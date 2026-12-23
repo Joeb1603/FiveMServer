@@ -1,10 +1,10 @@
--- What the player sees of the rules: the objective text (GTA's own objective line), blips with GPS routes on what
--- to go for, coronas at locations and drop-offs, and the end message.
+-- What the player reads of the rules: the objective text (GTA's own objective line), the lives and capture bars, the
+-- retry choice and the end message. The blips and markers are client/blips.lua's.
 
 local L = Mission.LOGIC
-local BLIP_OBJECTIVE, BLIP_FRIEND, BLIP_VEHICLE, BLIP_ENEMY = 5, 3, 3, 1   -- yellow, blue, blue, red
-local CORONA_RANGE = 150.0
-local blips = {}                    -- key -> { blip, entity }
+local TEXT_DELAY_MS = 1250          -- their OBJECTIVE_TEXT_DELAY: a new text because somebody picked something up or got in
+local CONTEXT_MS = 100
+local BLIPS_MS = 500
 
 local function text(t)
     BeginTextCommandPrint('STRING')
@@ -12,168 +12,112 @@ local function text(t)
     EndTextCommandPrint(60000, true)
 end
 
-local function wantBlip(want, key, kind, entity, pos, colour, route)
-    want[key] = { kind = kind, entity = entity, pos = pos, colour = colour, route = route }
+-- Their own words for a rule that has none (PRINT_NORMAL_OBJECTIVE), one thing or several.
+local DEFAULTS = {
+    ['locations' .. L.GO_TO] = { 'MC_GOTO_LOC', 'MC_GOTO_LOCS' }, ['locations' .. L.LEAVE_LOCATION] = { 'MC_LVELOC', 'MC_LVELOC' },
+    ['locations' .. L.CAPTURE] = { 'MC_CON_AREA', 'MC_CON_AREAS' }, ['peds' .. L.GO_TO] = { 'MC_GOTO_PED', 'MC_GOTO_PEDS' },
+    ['vehicles' .. L.GO_TO] = { 'MC_GOTO_VEH', 'MC_GOTO_VEHS' }, ['objects' .. L.GO_TO] = { 'MC_GOTO_OBJ', 'MC_GOTO_OBJS' },
+    ['peds' .. L.KILL] = { 'MC_K_PED', 'MC_K_PEDS' }, ['vehicles' .. L.KILL] = { 'MC_K_VEH', 'MC_K_VEHS' }, ['objects' .. L.KILL] = { 'MC_K_OBJ', 'MC_K_OBJS' },
+    ['peds' .. L.PROTECT] = { 'MC_P_PED', 'MC_P_PEDS' }, ['vehicles' .. L.PROTECT] = { 'MC_P_VEH', 'MC_P_VEHS' }, ['objects' .. L.PROTECT] = { 'MC_P_OBJ', 'MC_P_OBJS' },
+    ['peds' .. L.GET_AND_DELIVER] = { 'MC_C_PED', 'MC_C_PEDS' }, ['vehicles' .. L.GET_AND_DELIVER] = { 'MC_C_VEH', 'MC_C_VEHS' },
+    ['objects' .. L.GET_AND_DELIVER] = { 'MC_C_OBJ', 'MC_C_OBJS' },
+}
+-- Theirs for whoever helps the one who has it.
+local HELP = { peds = 'MC_HD_PED', vehicles = 'MC_HD_VEH', objects = 'MC_HD_OBJ' }
+
+local function filled(...)
+    for _, t in ipairs({ ... }) do
+        if t and t ~= '' then return t end
+    end
+    return ''
 end
 
---- What blips the current rule wants, by key.
-local function wanted()
-    local want, s = {}, M.state
-    if not s or s.phase ~= 'running' or not M.mission then return want end
-    local me, veh = M.serverId(), GetVehiclePedIsIn(PlayerPedId(), false)
-    local drop = s.drop
-    local delivering = false
-    local team = M.mission.teams[s.team + 1]
-    local waits = team and s.rule >= 0 and (team.text[s.rule + 1] or ''):lower():find('^%s*wait') ~= nil
-    for _, ob in ipairs(s.objectives or {}) do
+--- Their wait for the rest of the crew to get in, with the rule's own word for the vehicle.
+local function waitText(c)
+    local thing = c.team.thing[c.r + 1]
+    if thing ~= '' and DoesTextLabelExist('MC_WTCLCUST') then return (GetLabelText('MC_WTCLCUST'):gsub('~a~', function() return thing end)) end
+    return M.label('MC_WTCL', 'Wait for your crew to get in.')
+end
+
+--- The current rule's text for the local player: their tl63Objective; tl63Objective1 for whoever has the thing (or
+--- rides with them), is in the place or at the minigame; tl63Objective2 for the others, once all of it is held.
+local function ruleText(c)
+    if c.lose == 'me' then return M.label('MC_LOSE_COPS', 'Lose the Cops.'), true end
+    if c.lose == 'team' then return M.label('MC_HLOSE_COP', 'Help lose the Cops.'), true end
+    local n = c.r + 1
+    local main, one, two = c.team.text[n] or '', c.team.text1[n] or '', c.team.text2[n] or ''
+    local first, left = nil, 0
+    for _, ob in ipairs(c.s.objectives or {}) do
         if not ob.done then
-            local key = ob.kind .. ob.i
-            local d = M.mission[ob.kind][ob.i + 1]
-            if ob.kind == 'locations' and ob.places then      -- the heist apartment: the leader's front doors
-                for n, at in ipairs(ob.places) do wantBlip(want, key .. '_' .. n, 'coord', nil, Mission.vec(at), BLIP_OBJECTIVE, n == 1) end
-            elseif ob.kind == 'locations' and ob.logic == L.LEAVE_LOCATION then      -- the area to get out of: no way to its middle
-                wantBlip(want, key, 'around', nil, Mission.vec(d.pos), BLIP_OBJECTIVE, false)
-                want[key].radius = (d.radius or 3.0) + 0.0
-            elseif ob.kind == 'locations' then
-                wantBlip(want, key, 'coord', nil, Mission.vec(d.pos), BLIP_OBJECTIVE, true)
-            -- (not "Wait for your team": theirs hangs that rule on a hidden stand-in object, nowhere in particular)
-            elseif ob.kind ~= 'playerRules' and not (ob.kind == 'objects' and ob.logic == L.PROTECT and waits) then
-                local e = M.entity(ob.kind, ob.i)
-                if ob.logic == L.GET_AND_DELIVER and ob.kind == 'peds' and s.collected[tostring(ob.i)] == me then
-                    delivering = true
-                elseif ob.logic == L.GET_AND_DELIVER and ob.kind == 'objects' and s.carried and s.carried[tostring(ob.i)] then
-                    if s.carried[tostring(ob.i)] == me then delivering = true end      -- a teammate has it: no blip
-                elseif ob.logic == L.GET_AND_DELIVER and ob.kind == 'vehicles' and e and veh == e then
-                    delivering = true
-                else
-                    local colour = ob.logic == L.KILL and BLIP_ENEMY or ob.kind == 'vehicles' and BLIP_VEHICLE or BLIP_FRIEND
-                    wantBlip(want, key, 'entity', e, Mission.vec(d.pos), colour, ob.kind == 'vehicles')
+            first = first or ob
+            left = left + 1
+        end
+    end
+    if first then
+        local names = DEFAULTS[first.kind .. first.logic]
+        if main == '' and first.logic == L.GET_MASKS then      -- everybody has the mask client/tasks.lua puts on: never "buy one"
+            local on = GetPedDrawableVariation(c.ped, 1) > 0
+            main = M.label(on and 'MC_WAIT_MASK' or 'MC_GET_MASK', '')
+        end
+        if main == '' and names and DoesTextLabelExist(names[left > 1 and 2 or 1]) then main = GetLabelText(names[left > 1 and 2 or 1]) end
+    end
+    if c.wants > 0 then
+        if c.carry or c.with then
+            if c.waits then return c.deliver and waitText(c) or filled(one, M.label('MC_VEH_WT', ''), main) end
+            return c.deliver and c.enough and filled(one, main) or main
+        end
+        if c.deliver and c.held >= c.wants and c.crew > 1 then return filled(two, M.label(HELP[c.deliver], ''), main) end
+        return main
+    end
+    if first and first.kind == 'locations' and not first.places then
+        for _, ob in ipairs(c.s.objectives) do
+            local d = ob.kind == 'locations' and c.m.locations[ob.i + 1]
+            if d and not ob.done then
+                local inside = M.inLocation(c, d)
+                if ob.logic == L.GO_TO and not M.inNeededVehicle(c, d) then return filled(one, main) end
+                if ob.logic == L.GO_TO and inside and c.crew > 1 and (d.look.whole and d.look.whole[c.t + 1] or 0) ~= 0 then
+                    return filled(one, M.label('MC_WAIT_T', ''), main)
                 end
+                if ob.logic == L.CAPTURE and inside then return filled(one, main) end
+                if ob.logic == L.LEAVE_LOCATION and not inside and c.crew > 1 then return filled(one, M.label('MC_WAIT_TL', ''), main) end
             end
         end
-    end
-    if delivering and drop then
-        if drop.type == Mission.DROP.VEHICLE and drop.vehicle and drop.vehicle >= 0 then
-            local d = M.mission.vehicles[drop.vehicle + 1]
-            wantBlip(want, 'dropveh', 'entity', M.entity('vehicles', drop.vehicle), Mission.vec(d.pos), BLIP_VEHICLE, true)
-        elseif drop.garages then
-            for n, g in ipairs(drop.garages) do wantBlip(want, 'garage' .. n, 'coord', nil, Mission.vec(g), BLIP_OBJECTIVE, n == 1) end
-        elseif drop.type == Mission.DROP.AREA and drop.pos and drop.pos2 then
-            -- their blip for an area drop-off: its middle (vDropOff + vDropOff2) / 2; no corona (areas are big)
-            local mid = (Mission.vec(drop.pos) + Mission.vec(drop.pos2)) / 2
-            wantBlip(want, 'droparea', 'area', nil, mid, BLIP_OBJECTIVE, true)
-        elseif drop.pos then
-            wantBlip(want, 'drop', 'coord', nil, Mission.vec(drop.pos), BLIP_OBJECTIVE, true)
+    elseif first and first.logic == L.MINIGAME then
+        local others = 0
+        for _, ob in ipairs(c.s.objectives) do
+            local who = not ob.done and c.s.working and c.s.working[ob.kind .. ob.i]
+            if who == c.me then return filled(one, main) end
+            if who then others = others + 1 end
         end
+        if others >= left and c.crew > 1 then return filled(two, main) end
     end
-    -- One route: to the nearest of several vehicles (kept until another is clearly nearer).
-    local here, best, bestD = GetEntityCoords(PlayerPedId()), nil, nil
-    for key, w in pairs(want) do
-        if w.route and w.kind == 'entity' then
-            local dist = #((w.entity and GetEntityCoords(w.entity) or w.pos) - here) * (blips[key] and blips[key].route and 0.7 or 1.0)
-            if not bestD or dist < bestD then best, bestD = key, dist end
-        end
-    end
-    for key, w in pairs(want) do
-        if w.route and w.kind == 'entity' and key ~= best then w.route = false end
-    end
-    return want
+    return main
 end
 
-local function setRoute(b, w)
-    SetBlipRoute(b, w.route == true)
-    if w.route then SetBlipRouteColour(b, w.colour) end
-end
+local shown = {}                    -- the text wanted, for which rule, and since when another has been
 
-local function makeBlip(w)
-    local b
-    if w.kind == 'around' then
-        b = AddBlipForRadius(w.pos.x, w.pos.y, w.pos.z, w.radius)
-        SetBlipAlpha(b, 100)
+--- Send the objective text when it changes, before its minute runs out, and whenever the game isn't showing it (a line
+--- printed under the start's black screen was gone when the picture came back).
+local function refreshText(c)
+    local t, now = '', GetGameTimer()
+    if c then
+        local at
+        t, at = ruleText(c)
+        if shown.rule == c.r and shown.text and shown.text ~= t and not at and not shown.lose then
+            shown.since = shown.since or now
+            if now - shown.since < TEXT_DELAY_MS then t = shown.text end
+        else
+            shown.since = nil
+        end
+        if shown.text ~= t then shown.since = nil end
+        shown.rule, shown.text, shown.lose = c.r, t, at
     else
-        b = (w.kind == 'entity' and w.entity) and AddBlipForEntity(w.entity) or AddBlipForCoord(w.pos.x, w.pos.y, w.pos.z)
-    end
-    SetBlipColour(b, w.colour)
-    if w.route then setRoute(b, w) end
-    return b
-end
-
-local function refreshBlips()
-    local want = wanted()
-    for key, have in pairs(blips) do
-        local w = want[key]
-        local moved = w and not w.entity and #(w.pos - have.pos) > 0.5         -- (the next drop-off, under the same key)
-        if not w or (w.kind == 'entity' and w.entity ~= have.entity) or w.colour ~= have.colour or moved then
-            RemoveBlip(have.blip)
-            blips[key] = nil
-        elseif (w.route == true) ~= have.route then
-            setRoute(have.blip, w)
-            have.route = w.route == true
-        end
-    end
-    local n = 0
-    for key, w in pairs(want) do
-        if not blips[key] then blips[key] = { blip = makeBlip(w), entity = w.entity, colour = w.colour, pos = w.pos, route = w.route == true } end
-        n = n + 1
-    end
-    M.blipCount = n
-    M.coronas = {}
-    for _, w in pairs(want) do
-        if w.kind == 'coord' then M.coronas[#M.coronas + 1] = w.pos end
-    end
-end
-
-local function clearBlips()
-    for key, have in pairs(blips) do
-        RemoveBlip(have.blip)
-        blips[key] = nil
-    end
-    M.coronas, M.blipCount = {}, 0
-end
-
---- Who holds the rule's get-and-deliver objective: 'me', 'team' or nil.
-local function holder(s)
-    local me, veh = M.serverId(), GetVehiclePedIsIn(PlayerPedId(), false)
-    local who
-    for _, ob in ipairs(s.objectives or {}) do
-        if ob.logic == L.GET_AND_DELIVER and not ob.done then
-            if ob.kind == 'peds' or ob.kind == 'objects' then
-                local c = (ob.kind == 'peds' and s.collected or s.carried or {})[tostring(ob.i)]
-                if c == me then return 'me' end
-                if c then who = 'team' end
-            elseif ob.kind == 'vehicles' then
-                local e = M.entity('vehicles', ob.i)
-                if e and veh == e then return 'me' end
-                if e and M.crewPed(GetPedInVehicleSeat(e, -1)) then who = 'team' end      -- (not its own driver, nor a body)
-            end
-        end
-    end
-    return who
-end
-
---- The current rule's objective text, sent again when it changes: their tl63Objective, or once the rule's objective
---- is held (a ped collected, the vehicle driven) tl63Objective1 for the holder and tl63Objective2 for the rest
---- of the team (Scope Out: "Collect Lester." / "Take Lester to the Fleeca Bank.").
-local function refreshText()
-    local s = M.state
-    local t = ''
-    if s and s.phase == 'running' and M.mission then
-        local team = M.mission.teams[s.team + 1]
-        if team and s.rule >= 0 and s.rule < team.rules then
-            local r = s.rule + 1
-            local held = holder(s)
-            t = team.text[r] or ''
-            if s.loseCops then t = M.label('MC_LOSE_COPS', 'Lose the Cops.')  -- theirs, while the team is wanted
-            elseif held == 'me' and (team.text1[r] or '') ~= '' then t = team.text1[r]
-            elseif held == 'team' then t = (team.text2[r] or '') ~= '' and team.text2[r] or (team.text1[r] or '') ~= '' and team.text1[r] or t end
-        end
+        shown = {}
     end
     if M.hideText then t = '' end                        -- a minigame's full screen (theirs clears the objective text)
-    -- Printed again when it changes, before its minute runs out, and whenever the game isn't showing it (a line
-    -- printed under the start's black screen was gone when the picture came back).
-    local missing = t ~= '' and t ~= ' ' and not IsMessageBeingDisplayed() and IsScreenFadedIn() and GetGameTimer() - (M.textAt or 0) > 1000
-    if t ~= M.hudText or missing or (t ~= '' and GetGameTimer() - (M.textAt or 0) > 50000) then
-        M.hudText, M.textAt = t, GetGameTimer()
+    local missing = t ~= '' and t ~= ' ' and not IsMessageBeingDisplayed() and IsScreenFadedIn() and now - (M.textAt or 0) > 1000
+    if t ~= M.hudText or missing or (t ~= '' and now - (M.textAt or 0) > 50000) then
+        M.hudText, M.textAt = t, now
         if t ~= '' and t ~= ' ' then text(t) else ClearPrints() end
     end
 end
@@ -209,10 +153,16 @@ CreateThread(function()
     while true do
         local s = M.state
         if s then
-            refreshText()
-            if M.changed or GetGameTimer() - (M.blipsAt or 0) > 500 then
-                M.changed, M.blipsAt = false, GetGameTimer()
-                refreshBlips()
+            local now = GetGameTimer()
+            if M.changed or now - (M.contextAt or 0) > CONTEXT_MS then
+                M.contextAt = now
+                local c = M.context()
+                refreshText(c)
+                M.refreshMarkers(c)
+                if M.changed or now - (M.blipsAt or 0) > BLIPS_MS then
+                    M.changed, M.blipsAt = false, now
+                    M.refreshBlips(c)
+                end
             end
             -- A fail: the leader chooses a retry (their quick restart) or to end it.
             if s.phase == 'failed' and s.retryMs then
@@ -266,16 +216,11 @@ CreateThread(function()
                 end
                 Bars.draw(bars)
             end
-            for _, p in ipairs(M.coronas or {}) do
-                if #(GetEntityCoords(PlayerPedId()) - p) < CORONA_RANGE then
-                    DrawMarker(1, p.x, p.y, p.z - 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, 1.2, 240, 200, 80, 140,
-                               false, false, 2, false, nil, nil, false)
-                end
-            end
+            M.drawMarkers()
             Wait(0)
         else
             if lastPhase then
-                clearBlips()
+                M.clearBlips()
                 ClearPrints()
                 M.hudText, lastPhase = nil, nil
             end

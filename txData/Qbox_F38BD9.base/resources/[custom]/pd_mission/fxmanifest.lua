@@ -23,6 +23,7 @@ client_scripts {
     'client/main.lua',
     'client/text.lua',
     'client/bars.lua',
+    'client/blips.lua',
     'client/hud.lua',
     'client/peds.lua',
     'client/bots.lua',
