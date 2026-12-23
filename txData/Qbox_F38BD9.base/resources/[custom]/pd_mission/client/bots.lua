@@ -1201,6 +1201,16 @@ local STALL_MS = 20000                  -- nothing coming of a fight this long: 
 -- replaced by the fight the next tick, so a bot told to close in never moved)
 local NAVMESH_TASK = joaat('SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD')
 
+local DETOUR_MS = 25000                  -- the long way round to a target takes this long at most
+
+--- On its way round to a target it can't get a line to: no climbing or ladders, so it doesn't end up on a roof.
+local function goRound(ped, x, on)
+    if (x.round ~= nil) == on then return end
+    x.round = on and now() or nil
+    SetPedPathCanUseClimbovers(ped, not on)
+    SetPedPathCanUseLadders(ped, not on)
+end
+
 local BLAST_CLEAR = 14.0                    -- a vehicle is shot to pieces from at least this far
 
 --- A place to shoot a standing car's engine from: on the engine's side of it or beside it (its nose may hang over a
@@ -1341,6 +1351,17 @@ function A.fight(ped, it, x)
         end
     end
     -- Closing on a target it can't see: the walk runs its course (8 s, or until in combat) before fighting again.
+    -- (the long way round: until it sees its target from close enough)
+    if x.round then
+        local seen = not IsPedDeadOrDying(e, true) and HasEntityClearLosToEntity(ped, e, 17) == 1
+            and #(GetEntityCoords(e) - GetEntityCoords(ped)) < 35.0 and not IsPedSwimming(ped)
+        if x.issued == 'closing' and not seen and not IsPedDeadOrDying(e, true) and now() - x.round < DETOUR_MS
+            and (now() - x.round < 1000 or GetScriptTaskStatus(ped, NAVMESH_TASK) ~= 7) then
+            return
+        end
+        goRound(ped, x, false)
+        x.issued = nil
+    end
     if x.issued == 'closing' and not IsPedInCombat(ped, 0) and now() - x.fightAt < 8000
         and GetScriptTaskStatus(ped, NAVMESH_TASK) ~= 7 then
         return
@@ -1365,6 +1386,16 @@ function A.fight(ped, it, x)
                 and (math.abs(te.z - here.z) < 4.0 or slopes(here, te)) then
                 local to = here + (te - here) / #(te - here) * math.min(20.0, #(te - here) - 8.0)
                 TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 2.0, -1, 2.0, 0, 0.0)
+                x.issued = 'closing'
+                return
+            end
+            -- (neither level with it nor up a slope, or close but walled off: the whole way to it by the paths, round
+            -- whatever is between; found 2026-12-23, Signal's last two cops stood on the island 10 m over one bot and out
+            -- of sight of two more across the inlet, none of them near enough in height to close in, and all four stood
+            -- still until the time ran out)
+            if (idle and x.blindSince and now() - x.blindSince > BLIND_MS or stalled) and #(te - here) > 3.0 and not IsPedInAnyVehicle(e, false) then
+                goRound(ped, x, true)
+                TaskFollowNavMeshToCoord(ped, te.x, te.y, te.z, 2.0, -1, 2.0, 0, 0.0)
                 x.issued = 'closing'
                 return
             end
@@ -2198,6 +2229,7 @@ local function body(ped, bag)
         RemovePedDefensiveArea(ped, false)
         ClearPedTasks(ped)
     end
+    if it.act ~= 'fight' then goRound(ped, x, false) end
     if it.act ~= 'shoot' and it.act ~= 'fight' and it.act ~= 'crowd' then holster(ped) end
     local fn = A[it.act]
     if fn then fn(ped, it, x) end
