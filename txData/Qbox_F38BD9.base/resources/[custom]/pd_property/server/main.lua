@@ -137,7 +137,7 @@ exports('garageEntrances', function(src)
             for _, ent in ipairs(Prop.entrances(id)) do
                 if ent.itype == Prop.ENTRANCE_TYPE_GARAGE and not Prop.isZero(ent.ventrancemarkerloc) then
                     local p = Prop.vec(ent.ventrancemarkerloc)
-                    out[#out + 1] = { property = id, pos = { x = p.x, y = p.y, z = p.z } }
+                    out[#out + 1] = { property = id, building = Prop.building(id), pos = { x = p.x, y = p.y, z = p.z } }
                 end
             end
         end

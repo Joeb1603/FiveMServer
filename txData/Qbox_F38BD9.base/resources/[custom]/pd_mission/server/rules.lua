@@ -96,11 +96,14 @@ local RETURN_TO_APARTMENT_BIT = 4
 --- The leader's front doors ('house') or garages ('garage'), kept for the run once found: they can't be looked up any
 --- more when the leader has gone.
 local function leaderPlaces(s, what)
-    s.places = s.places or {}
+    s.places, s.buildings = s.places or {}, s.buildings or {}
     if not s.places[what] and s.leader and GetPlayerName(s.leader) and GetResourceState('pd_property') == 'started' then
         local found = what == 'house' and exports.pd_property:houseEntrances(s.leader) or what == 'garage' and exports.pd_property:garageEntrances(s.leader)
         local places = {}
-        for _, g in ipairs(found or {}) do places[#places + 1] = vec3(g.pos.x, g.pos.y, g.pos.z) end
+        for _, g in ipairs(found or {}) do
+            places[#places + 1] = vec3(g.pos.x, g.pos.y, g.pos.z)
+            if what == 'garage' then s.buildings[#places] = g.building or false end
+        end
         if #places > 0 then s.places[what] = places end
     end
     return s.places[what] or {}
@@ -503,7 +506,7 @@ function Rules.dropFor(s, team)
     if d.pos2 then out.pos2 = { d.pos2.x, d.pos2.y, d.pos2.z } end
     if d.garages then
         out.garages = {}
-        for n, g in ipairs(d.garages) do out.garages[n] = { g.x, g.y, g.z } end
+        for n, g in ipairs(d.garages) do out.garages[n] = { g.x, g.y, g.z, d.type ~= Mission.DROP.PROPERTY and s.buildings and s.buildings[n] or nil } end
     end
     return out
 end

@@ -513,22 +513,30 @@ openRunInventory = function(index)
     }
     Menu.open('inventory', label('PIM_TINVE', 'Inventory'), rows, {
         select = function(i) openRunKit(i == 1 and 'armour' or 'food', 1) end,
-        back = function() openMain(1) end,
+        back = function() openMain(2) end,
     }, index)
 end
 
 -- Quit Job (ours in this menu: Online's is in the pause menu, which a script can't add to here): select, then
 -- select again to confirm; pd_mission takes the player off the run and back to the apartment it was launched from.
 local function openRunMain(index, confirming)
+    -- Quick GPS (their PIM_TQGPS): a waypoint to what the job is about now
+    local gps = GetResourceState('pd_mission') == 'started' and exports.pd_mission:quickGps() or nil
     local rows = {
+        { text = label('PIM_TQGPS', 'Quick GPS'), right = gps or label('PIM_QGPS0', 'None'), enabled = gps ~= nil,
+          desc = label('PIM_HQGPS', 'Set a waypoint to your selected destination.') },
         { text = label('PIM_TINVE', 'Inventory') },
         { text = confirming and 'Quit Job: select again to confirm' or 'Quit Job',
           desc = 'Leave the heist. You go back to the apartment, as you were before it started.' },
     }
     Menu.open('main', GetPlayerName(PlayerId()), rows, {
         select = function(i)
-            if i == 1 then openRunInventory(1) return end
-            if not confirming then openRunMain(2, true) return end
+            if i == 1 then
+                exports.pd_mission:setQuickGps()
+                return
+            end
+            if i == 2 then openRunInventory(1) return end
+            if not confirming then openRunMain(3, true) return end
             Menu.close()
             TriggerServerEvent('pd_mission:server:leave')
         end,

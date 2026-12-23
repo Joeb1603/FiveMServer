@@ -56,7 +56,8 @@ local function find(chance, ms, on)
     local t = GetGameTimer()
     while GetGameTimer() - t < ms and on() do
         local d = turned(dir, turn)
-        local ok, p = FindSpawnPointInDirection(GetEntityCoords(ped), d, DISTANCE)
+        local me = GetEntityCoords(ped)
+        local ok, p = FindSpawnPointInDirection(me.x, me.y, me.z, d.x, d.y, d.z, DISTANCE)  -- (vectors would push its last argument along)
         local heading
         if ok then
             if ahead then
@@ -112,14 +113,21 @@ local function ruleOf(info)
     return team and team.chase and team.chase[(info.rule or 0) + 1] or nil
 end
 
+local HOLD_MS = 4000
+local held = {}                     -- car -> since when it waits for its road
+
 local function setUpCar(v, c)
     if Entity(v).state.pdChaseReady then return end
-    if not HasCollisionLoadedAroundEntity(v) then
-        local p = GetEntityCoords(v)
-        FreezeEntityPosition(v, true)                    -- (held up until its road is there)
-        RequestCollisionAtCoord(p.x, p.y, p.z)
+    -- Held up until its road is there: 220 m off nothing loads it but the car itself. Not for long: without it the car
+    -- drives on the road's nodes as far traffic does.
+    held[v] = held[v] or GetGameTimer()
+    if not HasCollisionLoadedAroundEntity(v) and GetGameTimer() - held[v] < HOLD_MS then
+        FreezeEntityPosition(v, true)
+        SetEntityLoadCollisionFlag(v, true)
         return
     end
+    SetEntityLoadCollisionFlag(v, false)
+    held[v] = nil
     FreezeEntityPosition(v, false)
     SetVehicleOnGroundProperly(v)
     SetVehicleHasStrongAxles(v, true)
@@ -327,7 +335,7 @@ CreateThread(function()
                 end
             end
         else
-            mine, doing = {}, {}
+            mine, doing, held = {}, {}, {}
         end
         blips(running and s or nil)
         Wait(running and s.chase and 250 or 1000)
@@ -344,6 +352,7 @@ exports('devChase', function()
     for _, ped in ipairs(M.chasers()) do
         local v = GetVehiclePedIsIn(ped, false)
         local b = GetAiBlip_2(ped)
+        if b == 0 then b = GetAiBlip(ped) end            -- (in a vehicle)
         out.peds[#out.peds + 1] = { dist = math.floor(#(GetEntityCoords(ped) - GetEntityCoords(PlayerPedId()))), own = NetworkHasControlOfEntity(ped), car = v ~= 0 and GetEntityModel(v) or nil,
                                     speed = math.floor(GetEntitySpeed(ped)), fighting = IsPedInCombat(ped, PlayerPedId()) and true or false, ready = Entity(ped).state.pdChaseReady, blip = b ~= 0 and DoesBlipExist(b) and true or false,
                                     gun = GetSelectedPedWeapon(ped), flee = Entity(ped).state.pdChaseFlee ~= nil }
