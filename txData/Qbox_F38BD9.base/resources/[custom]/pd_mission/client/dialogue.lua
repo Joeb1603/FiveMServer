@@ -209,6 +209,10 @@ local function valid(i, d, s, ped)
     return p ~= nil and validFor(i, d, s, d.team, p)
 end
 
+-- The lines theirs shows a help text with (the crew's blip colours, the parachute, the Hydra's hover mode).
+local WITH_HELP = { PBST_TWOT = 'HEIST_HELP_20', PBU_LEAVE = 'HEIST_HELP_20', MPBSF_AJUMP = 'PARACHUTE_HELP',
+                    MPBSE_CARE2 = 'FM_VULK_HLP2', MPBSE_JETS = 'FM_VULK_HLP2' }
+
 --- Their TRIGGER_DIALOGUE: true once the trigger has done what it does (played, shown, or had nothing to do).
 local function trigger(i, d)
     if IsScreenFadingOut() or IsScreenFadedOut() then return false end
@@ -244,7 +248,11 @@ local function trigger(i, d)
     end
     if d.block == 'EMPTY' then return true end
     local key = runKey
-    if converse(d) then current = i end
+    if converse(d) then
+        current = i
+        if WITH_HELP[d.root] then showHelp(WITH_HELP[d.root]) end
+        M.musicLine(d.root)
+    end
     if key ~= runKey or not M.state then return false end
     log[#log + 1] = { i = i, root = d.root, at = GetGameTimer(), said = current == i }
     return true

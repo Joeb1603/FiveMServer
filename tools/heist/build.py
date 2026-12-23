@@ -161,7 +161,7 @@ class Builder:
                # how much traffic and how many people are about, 0 to 1 (a rule can change it: the teams' `density`)
                "density": {"cars": self.DENSITY[g["iTraffic"]], "peds": self.DENSITY[g["iPedDensity"]]},
                # the time of day and the weather it is played in
-               "sky": self.sky(g),
+               "sky": self.sky(g), "score": self.score(g),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
@@ -932,6 +932,25 @@ class Builder:
                 "first": self.bit(g, "iOptionsMenuBitSetTwo", "ciLOCK_TOD_FIRST_PLAY_ONLY"),
                 "weather": {self.script.enums["ciFMMC_WEATHER_OPTION_" + k]: v for k, v in types.items()}.get(g["iWeather"], False)}
 
+    def score(self, g) -> str:
+        """The mission's music (iAudioScore): the ending of its mood events' names (their GET_MOOD_NAME_FOR_SONG)."""
+        e = self.script.enums
+        score = {e["MUSIC_TYPE_HEIST_PREP_NEW"]: "HPREP", e["MUSIC_TYPE_HEIST_FINALE_NEW"]: "HFIN", e["MUSIC_TYPE_HEIST_FINALE_8"]: "8"}
+        # (settings no heist uses, so client/music.lua hasn't got them)
+        assert g["iAudioScoreStartingMood"] <= 0
+        assert not self.bit(g, "iOptionsMenuBitSetTwo", "ciUSE_COUNTDOWN")
+        assert not self.bit(g, "iOptionsMenuBitSetTen", "ciSTOP_SCORE_OVERRIDING_RADIO")
+        assert not self.bit(g, "iOptionsMenuBitSetTen", "ciALLOW_30S_COUNTDOWN_END_OF_ANY_ROUND")
+        return score[g["iAudioScore"]]
+
+    def music(self, ec, r) -> dict:
+        """A rule's music (iMusicStart, and iMusicMid from its midpoint: MUSIC_*, 0 goes by what the player is doing) and
+        its sound mix (iAudioMix, iMidPointAudioMix: 1 a gunfight, 2 driving, -1 as before)."""
+        assert not self.bit(ec, "iTeamBitset2", "ciBS2_EnableRadioOnly") and ec["iMusicSecondaryRoleMood"][r] == -1
+        assert ec["iMusicScoreReachedMood"][r] <= 0 and ec["iMusicScoreAggroMood"][r] <= 0
+        assert not self.rule_bit(ec, "iRuleBitsetSix", "ciBS_RULE6_COUNTDOWN_TIMER_SOUND_THIRTYSECONDS", r)
+        return {"mood": [ec["iMusicStart"][r], ec["iMusicMid"][r]], "mix": [ec["iAudioMix"][r], ec["iMidPointAudioMix"][r]]}
+
     def mocaps(self, g) -> list:
         """Every mocap of the mission (sMocapCutsceneData), in their order: the name, their bits (ci_CSBS_*), the
         mission entities it takes under their handles, and per cutscene player (their GET_LOCAL_PLAYER_CUTSCENE_INDEX)
@@ -1091,6 +1110,7 @@ class Builder:
                 "dropExact": [self.on_rule(ec, "iExactDropOffBitSet", r) for r in range(n)],
                 "bounds": [self.bounds(ec, r) for r in range(n)],
                 "chase": [self.chase(ec, r) for r in range(n)],
+                "music": [self.music(ec, r) for r in range(n)],
                 # a wanted level on the rule fails the run, and what the fail then says
                 "failWanted": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_FAIL_ON_WANTED", r) for r in range(n)],
                 "failReason": per_rule("tl63FailReason"),

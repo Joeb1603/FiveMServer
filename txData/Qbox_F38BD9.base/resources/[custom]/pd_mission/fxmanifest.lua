@@ -59,6 +59,7 @@ client_scripts {
     'client/kit.lua',
     'client/world.lua',
     'client/sky.lua',
+    'client/music.lua',
 }
 
 files {
