@@ -238,6 +238,7 @@ local function scanThreats(s, wanted)
             threats[#threats + 1] = e
         end
     end
+    for _, e in ipairs(M.chasers()) do threats[#threats + 1] = e end
     if wanted then
         for _, e in ipairs(GetGamePool('CPed')) do
             if not IsPedAPlayer(e) and LAW_TYPES[GetPedType(e)] and not IsPedDeadOrDying(e, true) then threats[#threats + 1] = e end

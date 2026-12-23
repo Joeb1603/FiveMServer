@@ -106,7 +106,8 @@ function M.context()
     c.collecting = c.deliver ~= nil and not c.carry
     c.lose = losing(c)
     c.bounds = M.bounds                               -- on the wrong side of the mission area (client/bounds.lua)
-    c.blocked = c.bounds ~= nil or c.lose ~= nil and not (c.collecting and bit(c.bits3, OVERRIDE_COLLECTION_TEXT))
+    c.chased = s.chase ~= nil and s.chase.lose == true          -- nothing goes on until the gang after them is gone
+    c.blocked = c.bounds ~= nil or c.chased or c.lose ~= nil and not (c.collecting and bit(c.bits3, OVERRIDE_COLLECTION_TEXT))
     return c
 end
 

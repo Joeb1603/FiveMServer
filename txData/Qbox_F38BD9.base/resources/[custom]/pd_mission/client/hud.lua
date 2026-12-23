@@ -45,6 +45,7 @@ local function ruleText(c)
     if c.bounds then return M.boundsText(), true end
     if c.lose == 'me' then return M.label('MC_LOSE_COPS', 'Lose the Cops.'), true end
     if c.lose == 'team' then return M.label('MC_HLOSE_COP', 'Help lose the Cops.'), true end
+    if c.chased then return M.label(c.team.chase[c.r + 1].label, 'Lose the gang.'), true end
     local n = c.r + 1
     local main, one, two = c.team.text[n] or '', c.team.text1[n] or '', c.team.text2[n] or ''
     local first, left = nil, 0

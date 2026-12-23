@@ -397,6 +397,7 @@ function Session:release(kind, i)
 end
 
 function Session:deleteEntities()
+    Chase.clear(self)
     for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
         for i, e in pairs(self.ents[kind]) do
             if DoesEntityExist(e) then DeleteEntity(e) end
@@ -486,7 +487,7 @@ function Session:snapshot(src)
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, failedBy = self.failedBy, bots = Bots.snapshot(self), watch = info and info.watch or nil }
+             attempt = self.attempt or 1, failedBy = self.failedBy, chase = Chase.snapshot(self, info and info.team or 0), bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
 --- The alarm, ped by ped as theirs (PROCESS_FMMC_PED_AGGROED: iPedAggroedBitset, each ped from what it perceives,

@@ -165,6 +165,11 @@ RegisterNetEvent('pd_mission:server:look', function(look)
     end
 end)
 
+RegisterNetEvent('pd_mission:server:chaseSpot', function(sid, token, at, forwards)
+    local s = sessionOf(source)
+    if s and s.id == sid and s.phase == 'running' then Chase.spot(s, source, token, at, forwards) end
+end)
+
 RegisterNetEvent('pd_mission:server:broken', function(i)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.broken(s, source, i) end
@@ -296,6 +301,10 @@ exports('devState', function(src)
 end)
 
 --- The lives each team of a mission starts with at a difficulty (-1: unlimited), and whose deaths count.
+exports('devChase', function(src)
+    local s = sessionOf(src)
+    return s and Chase.dev(s) or nil
+end)
 exports('devLives', function(root, difficulty)
     local m = Mission.load(root)
     if not m then return nil end

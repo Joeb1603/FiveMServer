@@ -1463,8 +1463,8 @@ function Rules.tick(s)
                 s.losing[t] = losing == 'wanted'
                 s:broadcast()
             end
-            if r < Mission.MAX_RULES and losing == 'wanted' then
-                allDone = false                      -- nothing of this rule completes while the team is wanted
+            if r < Mission.MAX_RULES and (losing == 'wanted' or Chase.losing(s, t)) then
+                allDone = false                      -- nothing of this rule completes while the team is wanted, or chased
             elseif r < Mission.MAX_RULES then
                 allDone = false
                 local all, done, jump = true, 0, 0
@@ -1492,6 +1492,7 @@ function Rules.tick(s)
     end
     if s.hack and s.hack.state == 'find' then hackFindPlayer(s) end
     if Bounds.tick(s) then return end
+    Chase.tick(s)
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
     watchHeld(s)

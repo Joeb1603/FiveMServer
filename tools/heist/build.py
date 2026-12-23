@@ -29,6 +29,21 @@ TEAMS = 4                                   # FMMC_MAX_TEAMS
 VERSION = 1
 
 
+# Who chases (their GET_GANG_BACKUP_TYPE_DATA, the types these missions use): vehicle, its kind, ped, weapon, the weapons to
+# choose from where the rule says at random, and the end of the "lose them" text's label.
+CHASERS = {
+    "LOST": ("daemon", "bike", "g_m_y_lost_01", "WEAPON_PISTOL", ["WEAPON_MICROSMG", "WEAPON_PISTOL", "WEAPON_SAWNOFFSHOTGUN"], "LOST"),
+    "VAGOS": ("cavalcade2", "automobile", "g_m_y_mexgoon_02", "WEAPON_PISTOL", ["WEAPON_MICROSMG", "WEAPON_PISTOL"], "VAG"),
+    "PROFESSIONALS": ("granger", "automobile", "mp_g_m_pros_01", "WEAPON_MICROSMG", ["WEAPON_MICROSMG", "WEAPON_COMBATPISTOL"], "PROF"),
+    "BALLAS": ("baller", "automobile", "g_m_y_ballaorig_01", "WEAPON_MICROSMG", ["WEAPON_MICROSMG", "WEAPON_PISTOL"], "BALL"),
+    "FIB": ("fbi", "automobile", "s_m_m_fibsec_01", "WEAPON_PISTOL", ["WEAPON_HEAVYPISTOL", "WEAPON_PISTOL"], "FIB"),
+    "ONEIL_BROS": ("sandking", "automobile", "a_m_m_hillbilly_01", "WEAPON_PISTOL", ["WEAPON_MICROSMG", "WEAPON_PISTOL", "WEAPON_SNSPISTOL"], "ONL"),
+    "KOREANS": ("fugitive", "automobile", "g_m_y_korean_01", "WEAPON_PISTOL", ["WEAPON_MICROSMG", "WEAPON_PISTOL"], "KOR"),
+    "MERRYWEATHER_MESAS": ("mesa3", "automobile", "s_m_y_blackops_01", "WEAPON_MICROSMG", ["WEAPON_MICROSMG", "WEAPON_HEAVYPISTOL"], "MER"),
+    "KOREANS2": ("feltzer2", "automobile", "g_m_y_korean_01", "WEAPON_MICROSMG", ["WEAPON_MICROSMG", "WEAPON_COMBATPISTOL"], "KOR"),
+}
+
+
 class View:
     """A struct of theirs read from a sparse file: a field that isn't there is its declared starting value."""
 
@@ -770,6 +785,7 @@ class Builder:
                 # (exact counts for an area whatever its size setting: their DRAW_GROUND_DROP_OFF asks it first)
                 "dropExact": [self.on_rule(ec, "iExactDropOffBitSet", r) for r in range(n)],
                 "bounds": [self.bounds(ec, r) for r in range(n)],
+                "chase": [self.chase(ec, r) for r in range(n)],
                 # a wanted level on the rule fails the run, and what the fail then says
                 "failWanted": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_FAIL_ON_WANTED", r) for r in range(n)],
                 "failReason": per_rule("tl63FailReason"),
@@ -789,6 +805,47 @@ class Builder:
 
     def rule_bit(self, ec, field, name, r) -> bool:
         return bool((ec[field][r] & 0xFFFFFFFF) >> self.script.enums[name] & 1)
+
+    def chase(self, ec, r):
+        """A rule's gang chase (their FM_Mission_Controller_GangChase.sch), or False: kind (whose: vehicle, ped, peds in
+        it, weapons to choose from), n at once, max in all (0: no end), forward (percent that come from ahead), area +
+        side (it starts once a chased player is inside or outside it), mid (from the rule's midpoint), delay (s), colour,
+        health (percent), accuracy, flee (metres of the drop-off where they turn back), notice (their blips' range), and:
+        shared (n is for all teams together), lose (nothing goes on until they are gone; label: the text), blip (always
+        on the map), cop (blipped as police), despawn (they go when another kind comes), burst."""
+        kind = {self.script.enums.get("ciBACKUP_TYPE_" + k): k for k in CHASERS}.get(ec["iGangBackupType"][r])
+        if not ec["iGangBackupType"][r]:
+            return False
+        if not kind:
+            raise SystemExit(f"a gang chase of type {ec['iGangBackupType'][r]}: add it to CHASERS")
+        vehicle, vtype, ped, gun, guns, label = CHASERS[kind]
+        three = lambda name: self.rule_bit(ec, "iRuleBitsetThree", "ciBS_RULE3_" + name, r)
+        out = {"kind": kind, "vehicle": vehicle, "type": vtype, "ped": ped, "peds": 2,
+               "weapons": guns if three("RANDOMISE_GANG_CHASE_WEAPONS") else [gun],
+               "n": ec["iGangNGNum"][r] or ec["iGangBackupNumber"][r], "max": ec["iGangNGMax"][r] or ec["iGangMaxBackup"][r]}
+        for key, field in (("forward", "iGangChaseForwardSpawnChance"), ("delay", "iGangBackupDelay"), ("health", "iGangVehHealth"),
+                           ("accuracy", "iGangAccuracy"), ("flee", "iGangBackupFleeDist")):
+            if ec[field][r]:
+                out[key] = ec[field][r]
+        colour = self.script.call("GET_VEHICLE_COLOUR_FROM_SELECTION", ec["iGangBackupColour"][r])
+        if isinstance(colour, int) and colour >= 0:
+            out["colour"] = colour
+        if ec["fGangBlipNoticeRange"][r] > 0:
+            out["notice"] = ec["fGangBlipNoticeRange"][r]
+        side = {self.script.enums["ciGANGCHASE_INSIDE_AREA"]: "inside", self.script.enums["ciGANGCHASE_OUTSIDE_AREA"]: "outside"}.get(ec["iGangBackupAreaType"][r])
+        if side:
+            out["side"], out["area"] = side, [ec["vGangTriggerPos1"][r], ec["vGangTriggerPos2"][r], ec["fGangTriggerWidth"][r]]
+        for key, on in (("mid", self.on_rule(ec, "iGangBackupAtMidBitset", r)), ("shared", three("LIMIT_GANG_CHASE_PER_VEHICLE")),
+                        ("lose", three("LOSE_ALL_GANG_CHASE_VEHICLES")),
+                        ("blip", self.rule_bit(ec, "iRuleBitsetFive", "ciBS_RULE5_GANG_CHASE_BLIP_FORCED_ON", r)),
+                        ("cop", self.rule_bit(ec, "iRuleBitsetEight", "ciBS_RULE8_GANG_CHASE_GET_COP_BLIPS", r)),
+                        ("despawn", self.rule_bit(ec, "iRuleBitsetEleven", "ciBS_RULE11_GANG_CHASE_DESPAWN_ON_NEW_GANG_CHASE_TYPE", r)),
+                        ("burst", self.rule_bit(ec, "iRuleBitsetEleven", "ciBS_RULE11_USE_GANG_CHASE_BURST_FIRE_MODE", r))):
+            if on:
+                out[key] = True
+        if out.get("lose"):
+            out["label"] = ("MC_TKO_" if three("GANG_CHASE_ALT_OBJECTIVE_TEXT") else "MC_LSE_") + label
+        return out
 
     def bounds(self, ec, r):
         """A rule's mission bounds (their PROCESS_MISSION_BOUNDS): up to two areas, `a` (theirs: sBoundsStruct) and `b`
