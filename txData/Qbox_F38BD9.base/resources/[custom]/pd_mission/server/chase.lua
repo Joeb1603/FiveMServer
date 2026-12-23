@@ -203,7 +203,7 @@ local function make(s, st, slot, ask, at, forwards)
     local attempt = s.attempt or 1
     local u = { team = t, rule = r, kind = c.kind, target = ask.target, flee = c.flee or FLEE, despawn = c.despawn, cop = c.cop, peds = {}, seen = {}, at = GetGameTimer() }
     local function off() return s:stale(attempt) or s.phase ~= 'running' or s.chase ~= st end
-    u.veh = CreateVehicleServerSetter(joaat(c.vehicle), c.type or 'automobile', at.x, at.y, at.z, at.w)
+    u.veh = CreateVehicleServerSetter(joaat(c.vehicle), c.type or 'automobile', at.x, at.y, at.z + (c.lift or 0.0), at.w)
     if not u.veh or u.veh == 0 or not waitFor(u.veh) or off() then remove(u) return false end
     local gun = joaat(c.weapons[math.random(#c.weapons)])
     local people = c.peds

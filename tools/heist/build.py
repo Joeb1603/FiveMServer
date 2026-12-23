@@ -92,6 +92,7 @@ class Builder:
         self.ignore = e["FMMC_PRIORITY_IGNORE"]
         rs = json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8"))
         self.finales = {f["root"] for f in rs["payouts"]["finale"]}
+        self.heights = json.loads((HERE / "vehicle_heights.json").read_text(encoding="utf-8"))
         self.pickup_types = {}                  # PICKUP_* value -> name (pickup())
         self.creator = {}                       # ciSELECTION_* value -> their controller's rule type
         for (name,) in self.constants("ciSELECTION_"):
@@ -827,6 +828,8 @@ class Builder:
         # Casco), locked in it until the container is opened (FMMC_ATTACH_VEHICLE_TO_OBJECT).
         if v["iAttachParentType"] == self.script.enums["CREATION_TYPE_OBJECTS"] and v["iAttachParent"] >= 0:
             out["inObject"] = v["iAttachParent"]
+        else:
+            out["lift"] = self.heights[str(v["mn"])]            # (its place is the ground's: tools/heist/heights.py)
         # Their GET_VEHICLE_GOTO_TEAMS: whose players all have to be aboard before getting in it counts, or "rule" when
         # the rule says (the team's vehWait). Left out: the first one in is enough.
         if v["iVehBitSet"] >> self.script.enums["ciFMMC_VEHICLE_OVERRIDEWRULESETTING_GOTO"] & 1:
@@ -1559,7 +1562,7 @@ class Builder:
             raise SystemExit(f"a gang chase of type {ec['iGangBackupType'][r]}: add it to CHASERS")
         vehicle, vtype, ped, gun, guns, label = CHASERS[kind]
         three = lambda name: self.rule_bit(ec, "iRuleBitsetThree", "ciBS_RULE3_" + name, r)
-        out = {"kind": kind, "vehicle": vehicle, "type": vtype, "ped": ped, "peds": 2,
+        out = {"kind": kind, "vehicle": vehicle, "type": vtype, "lift": self.heights[str(fmmc.signed_hash(vehicle))], "ped": ped, "peds": 2,
                "weapons": guns if three("RANDOMISE_GANG_CHASE_WEAPONS") else [gun],
                "n": ec["iGangNGNum"][r] or ec["iGangBackupNumber"][r], "max": ec["iGangNGMax"][r] or ec["iGangMaxBackup"][r]}
         for key, field in (("forward", "iGangChaseForwardSpawnChance"), ("delay", "iGangBackupDelay"), ("health", "iGangVehHealth"),

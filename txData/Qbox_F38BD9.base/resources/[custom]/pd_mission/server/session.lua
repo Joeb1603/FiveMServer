@@ -278,7 +278,9 @@ function Session:spawn(kind, i)
     if kind == 'peds' then
         e = CreatePed(4, d.model, p.x, p.y, p.z, h, true, true)
     elseif kind == 'vehicles' then
-        e = CreateVehicleServerSetter(d.model, d.type or 'automobile', p.x, p.y, p.z, h)
+        -- (raised by its own height, as the game's CREATE_VEHICLE does by itself: found 2026-12-23, the EMP setup's Hydra, made
+        -- with its middle on the carrier's deck and a player near, was thrown up out of it, or fell through it and was lost)
+        e = CreateVehicleServerSetter(d.model, d.type or 'automobile', p.x, p.y, p.z + (d.lift or 0.0), h)
     else
         e = CreateObjectNoOffset(d.model, p.x, p.y, p.z, true, true, false)
     end

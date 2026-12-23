@@ -263,7 +263,7 @@ local function settle(v, d)
     if not st then
         local p = GetEntityCoords(v)
         local at = d and d.pos and Mission.vec(d.pos)
-        if not at or #(at - p) > 5.0 then at = p end              -- (a retry's restart place: where it is)
+        if not at or #(at - p) > 5.0 then at = p - vec3(0.0, 0.0, d and d.lift or 0.0) end              -- (a retry's restart place: where it is)
         st = { at = at, h = GetEntityHeading(v), frozen = heldBag == true or nil }
         settling[v] = st
     end
@@ -284,7 +284,7 @@ local function settle(v, d)
         return
     end
     RequestCollisionAtCoord(st.at.x, st.at.y, st.at.z)
-    if #(GetEntityCoords(v) - st.at) > 0.5 then
+    if #(GetEntityCoords(v) - st.at - vec3(0.0, 0.0, d and d.lift or 0.0)) > 0.5 then
         SetEntityCoords(v, st.at.x, st.at.y, st.at.z, false, false, false, false)
         SetEntityHeading(v, st.h)
     end
