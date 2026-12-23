@@ -1122,6 +1122,8 @@ local STALL_MS = 20000                  -- nothing coming of a fight this long: 
 -- replaced by the fight the next tick, so a bot told to close in never moved)
 local NAVMESH_TASK = joaat('SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD')
 
+local BLAST_CLEAR = 14.0                    -- a vehicle is shot to pieces from at least this far
+
 function A.fight(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
@@ -1139,6 +1141,27 @@ function A.fight(ped, it, x)
         leave(ped, x)
         x.issued = nil
         return
+    end
+    -- A vehicle to destroy: out of it, if it came in it, and clear of it before it blows up (found 2026-12-23: told to
+    -- destroy the police cruiser they had brought, the Station's crew sat in it for good).
+    if IsEntityAVehicle(e) then
+        if veh == e then
+            leave(ped, x)
+            x.issued = nil
+            return
+        end
+        local p, at = GetEntityCoords(ped), GetEntityCoords(e)
+        if veh == 0 and flat(p, at) < BLAST_CLEAR then
+            if x.issued ~= 'clear' or now() - x.clearAt > 5000 then
+                -- (a new way each try, if the last was walled off)
+                x.clearTry = x.issued == 'clear' and x.clearTry + 1 or 0
+                local a = math.atan(p.y - at.y, p.x - at.x) + math.rad(x.clearTry * 70.0)
+                local r = BLAST_CLEAR + 6.0
+                TaskFollowNavMeshToCoord(ped, at.x + math.cos(a) * r, at.y + math.sin(a) * r, at.z, 2.0, -1, 1.0, 0, 0.0)
+                x.issued, x.clearAt = 'clear', now()
+            end
+            return
+        end
     end
     -- Out of combat with its target still alive, it goes back to it (found 2026-11-22: a bot standing 48 m from a Vago
     -- it could see, its combat task over, not firing until the 20 s stuck check came round).
