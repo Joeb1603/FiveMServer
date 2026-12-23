@@ -491,9 +491,20 @@ function Brain.tick(s)
                 if b.active and not b.stopped and stops(s, d) then
                     b.stopped, b.at = true, true
                     choose(s, b, d, ped)
-                elseif b.active and not b.cancelled and b.st ~= 'combat' and cancels(s, d, ped) then
+                elseif b.active and not b.cancelled and b.st ~= 'combat' and b.st ~= 'bail' and cancels(s, d, ped) then
                     b.cancelled, b.stopped, b.at, b.sec = true, true, true, false
                     b.st, b.k, b.target, b.waitFrom, b.leave = 'combat', nil, nil, nil, nil
+                end
+                local bd = d.brain or {}
+                -- (its car can't get to a road: client/brain.lua wayBarred; their ciTASK_ABORT_GOTO_AND_FLEE)
+                if bd.bails and b.st == 'goto' and Entity(ped).state.pdStuck then
+                    b.st, b.at, b.stopped, b.k, b.target, b.waitFrom, b.leave = 'bail', true, true, nil, nil, nil, nil
+                end
+                -- in the vehicle it was sent to: it wanders off with it, or fights from it, as its file has it
+                if b.st == 'goto_target' and bd.enter and b.target and b.target.kind == 'vehicles'
+                    and GetVehiclePedIsIn(ped, false) == s:entity('vehicles', b.target.i) then
+                    if bd.wander then b.st, b.target = 'wander', nil
+                    elseif not bd.enter.calm and startsCombat(s, d, ped) then b.st, b.target = 'combat', nil end
                 end
                 if AT_TARGET[b.st] and b.target and b.target.kind and Rules.lost(s, b.target.kind, b.target.i) then
                     choose(s, b, d, ped)                             -- (theirs: back to choosing once the target is dead or gone)
@@ -517,6 +528,7 @@ function Brain.aggroed(s, i, ped)
         b = { st = 'nothing', n = 0, i = i }
         s.brain[i] = b
     end
+    if b.st == 'bail' then return end
     if d.aggro.tasks then
         if not b.active then
             b.active = true

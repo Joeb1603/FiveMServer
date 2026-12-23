@@ -21,6 +21,7 @@ local TGCAM = { IGNORE_VEHICLE_HEALTH = 1, CONSIDER_ALL_NEARBY_VEHICLES = 2, PRO
 local PT = { EXIT_VEHICLE = 0, FORCENAVMESH = 3, IGNORE_NAVMESH = 4, NOSLOWDOWN = 5 }
 local MISSION_GOTO = 4
 
+local function truthy(v) return v == true or v == 1 end
 local function hasBit(v, b) return ((v or 0) >> b) & 1 == 1 end
 
 --- Their GET_DRIVE_SPEED: slower the nearer the point (unless the point says not to slow down).
@@ -308,6 +309,20 @@ local function act(ped, d, t)
         TaskSeekCoverFromPos(ped, from.x, from.y, from.z, -1, false)
     elseif st == 'wander' then
         TaskWanderStandard(ped, 10.0, 10)
+    elseif st == 'bail' then
+        -- (their ciTASK_ABORT_GOTO_AND_FLEE: out of the car, then away on foot)
+        SetPedFleeAttributes(ped, 1024, true)                       -- FA_DISABLE_COWER
+        SetPedFleeAttributes(ped, 2, false)                         -- FA_USE_VEHICLE
+        SetPedCombatAttributes(ped, 17, true)                       -- CA_ALWAYS_FLEE
+        SetPedCombatAttributes(ped, 5, false)                       -- CA_ALWAYS_FIGHT
+        SetPedCombatAttributes(ped, 1, false)                       -- CA_USE_VEHICLE
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        if GetVehiclePedIsIn(ped, false) ~= 0 then
+            TaskLeaveAnyVehicle(ped, 0, 0)
+            return false                                            -- (again until out)
+        end
+        local from = nearestPlayerPos(GetEntityCoords(ped)) or GetEntityCoords(ped)
+        TaskSmartFleeCoord(ped, from.x, from.y, from.z, 5000.0, -1, false, false)
     elseif st == 'hold' then
         local p = GetEntityCoords(ped)
         local r = math.max((d.range or 0) + 0.0, 5.0)
@@ -356,6 +371,100 @@ local function escort(ped, d, t)
     TaskVehicleEscort(ped, veh, ahead, -1, GetEntitySpeed(ahead), ESCORT_STYLE, range, 0, 5.0)
     SetPedKeepTask(ped, true)
     return true
+end
+
+local ENTER_NEAR, ENTER_SPEED = 15.0, 5.0
+local ENTER_TASK = joaat('SCRIPT_TASK_ENTER_VEHICLE')
+local boarding = {}                 -- ped -> the seat it is making for ('full': none free, 'in': it is in)
+
+--- The seat it takes: the one its file names, if free (or its occupant dead), else the first such (the driver's only if
+--- the file names that).
+local function seatFor(veh, want)
+    local function open(s)
+        local o = GetPedInVehicleSeat(veh, s)
+        return o == 0 or IsPedDeadOrDying(o, true)
+    end
+    if want and want >= 0 and open(want) then return want end
+    for s = want == -1 and -1 or 0, GetVehicleMaxNumberOfPassengers(veh) - 1 do
+        if open(s) then return s end
+    end
+    return nil
+end
+
+--- Their ciTASK_GOTO_ENTITY at a vehicle: near it, with both all but still, the ped gets in. True while that is all it does.
+local function boards(ped, d, t)
+    local how = d.brain and d.brain.enter
+    local veh = how and t.st == 'goto_target' and t.target and t.target.kind == 'vehicles' and targetEntity(t.target)
+    if not veh then boarding[ped] = nil return false end
+    if IsPedInVehicle(ped, veh, false) then
+        if boarding[ped] ~= 'in' then
+            boarding[ped] = 'in'
+            if how.stay then
+                SetPedCombatAttributes(ped, 3, false)              -- CA_LEAVE_VEHICLES
+                SetBlockingOfNonTemporaryEvents(ped, false)
+            end
+        end
+        return true
+    end
+    local own = GetVehiclePedIsIn(ped, false)
+    local from = own ~= 0 and own or ped
+    if #(GetEntityCoords(from) - GetEntityCoords(veh)) > ENTER_NEAR or GetEntitySpeed(from) > ENTER_SPEED or GetEntitySpeed(veh) > ENTER_SPEED then
+        if boarding[ped] ~= nil then boarding[ped], given[ped] = nil, nil end      -- (told to go to it again)
+        return false
+    end
+    local seat = seatFor(veh, how.seat)
+    if not seat then boarding[ped] = 'full' return true end
+    if boarding[ped] ~= seat or GetScriptTaskStatus(ped, ENTER_TASK) == 7 then
+        boarding[ped] = seat
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        SetPedCombatAttributes(ped, 1, true)                       -- CA_USE_VEHICLE
+        if how.stay and (how.seat or -1) >= 0 then SetPedConfigFlag(ped, 184, true) end    -- PCF_PreventAutoShuffleToDriversSeat
+        local pace = d.brain.sprint and Entity(ped).state.pdAggro and SPRINT or d.brain.walk and WALK or RUN
+        -- (8, ECF_JACK_ANYONE: a dead ped is pulled out of the seat)
+        TaskEnterVehicle(ped, veh, how.warp or -1, seat, pace, IsVehicleSeatFree(veh, seat) and 1 or 8, 0)
+    end
+    return true
+end
+
+local ROUTE_NOT_FOUND = 2           -- NAVMESHROUTE_ROUTE_NOT_FOUND
+local BARRED_MS = 30000
+local pushed = {}
+local barred = {}                   -- ped -> when it last had no way there
+
+--- An alarmed one on foot with no way to where it is going fights for half a minute before it is sent there again.
+local function isBarred(ped, t)
+    return t.spooked and barred[ped] and GetGameTimer() - barred[ped] <= BARRED_MS or false
+end
+
+--- On its way by the brain: a defensive guard with no way there comes forward instead, and a driver whose car can't
+--- get to a road says so (server/brain.lua has it leave the car and run).
+local function wayBarred(ped, d, t)
+    local b = d.brain or {}
+    if t.st ~= 'goto' then return end
+    local veh = GetVehiclePedIsIn(ped, false)
+    local lost = veh == 0 and GetNavmeshRouteResult(ped) == ROUTE_NOT_FOUND
+    if lost and not isBarred(ped, t) then
+        barred[ped] = GetGameTimer()
+        if t.spooked then
+            ClearPedTasks(ped)
+            given[ped] = nil                                       -- (client/peds.lua has it fight: M.brainGoing)
+        end
+    end
+    if lost and b.pushes and not pushed[ped] and GetPedCombatMovement(ped) == 1 then
+        pushed[ped] = true
+        SetPedCombatMovement(ped, 2)                               -- CM_WILLADVANCE
+        SetPedCombatAttributes(ped, 28, true)                      -- CA_CAN_USE_FRUSTRATED_ADVANCE
+        SetPedCombatAttributes(ped, 50, true)                      -- CA_CAN_CHARGE
+        SetPedCombatAttributes(ped, 71, true)                      -- CA_PERMIT_CHARGE_BEYOND_DEFENSIVE_AREA
+        RemovePedDefensiveArea(ped, false)
+    end
+    if b.bails and veh ~= 0 and not Entity(ped).state.pdStuck then
+        local m = GetEntityModel(veh)
+        -- (IS_CONTROLLED_VEHICLE_UNABLE_TO_GET_TO_ROAD)
+        if not (IsThisModelABoat(m) or IsThisModelAPlane(m) or IsThisModelAHeli(m)) and truthy(Citizen.InvokeNative(0x3E38E28A1D80DDF6, ped)) then
+            Entity(ped).state:set('pdStuck', true, true)
+        end
+    end
 end
 
 -- Off-screen flight (ours, as the bots' off-screen travel in client/bots.lua): GTA runs no flying AI or physics far
@@ -529,7 +638,7 @@ CreateThread(function()
                     local g = given[ped]
                     if t and t.v and t.spooked and escorting[ped] and M.brainGoing(ped) == false then
                         escorting[ped] = nil                    -- (client/peds.lua has it fight)
-                    elseif t and t.v and flying ~= true and not (t.v and escort(ped, d, t)) then
+                    elseif t and t.v and flying ~= true and not isBarred(ped, t) and not escort(ped, d, t) and not boards(ped, d, t) then
                         local stalled = g and g.v == t.v and GOING[t.st] and not t.wait and now - g.at > STALL_MS
                                         and #(GetEntityCoords(ped) - g.from) < 1.0 and not IsPedInCombat(ped, 0)
                         -- an aircraft pilot's defend or attack changes task with its distance and flight
@@ -551,6 +660,7 @@ CreateThread(function()
                             if #(GetEntityCoords(ped) - g.from) >= 1.0 then g.from, g.at = GetEntityCoords(ped), now end
                         end
                     end
+                    if t and t.v then wayBarred(ped, d, t) end
                     crashIfBroken(ped)
                 elseif ped then
                     given[ped] = nil
@@ -566,7 +676,7 @@ CreateThread(function()
             end
             Wait(500)
         else
-            given, held, ghosted, crashing, escorting = {}, {}, {}, {}, {}
+            given, held, ghosted, crashing, escorting, boarding, pushed, barred = {}, {}, {}, {}, {}, {}, {}, {}
             Wait(1000)
         end
     end
@@ -575,7 +685,9 @@ end)
 --- The state's own name for client/peds.lua: a ped going somewhere for the brain isn't to be put into combat.
 function M.brainGoing(ped)
     local t = Entity(ped).state.pdMissionTask
-    if t == nil or not GOING[t.st] then return false end
+    if t == nil or not GOING[t.st] then return t ~= nil and t.st == 'bail' end
+    if isBarred(ped, t) then return false end
+    if t.spooked and boarding[ped] == 'full' then return false end      -- (no seat left for it: it fights)
     -- (an escort with its target that has noticed the crew fights, as theirs)
     if t.spooked and t.st == 'goto_target' then
         local info = Entity(ped).state.pdMission

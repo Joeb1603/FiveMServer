@@ -408,7 +408,7 @@ local function behave(ped, info, collector)
 end
 
 --- leader: the ped it follows (the local player, or a bot this client owns: client/bots.lua), or nil.
-local function follow(ped, leader)
+local function follow(ped, leader, d)
     local group = GetPedGroupIndex(leader or PlayerPedId())
     if leader and leader ~= PlayerPedId() and not DoesGroupExist(group) then
         group = CreateGroup(0)                         -- a bot leads a group of its own
@@ -420,6 +420,14 @@ local function follow(ped, leader)
             SetPedNeverLeavesGroup(ped, true)
             SetGroupSeparationRange(group, 999.0)
             SetPedCanTeleportToGroupLeader(ped, group, true)
+            -- (how near it keeps, their GROUP_FOLLOW: beside its leader, with the seat next to them, or behind)
+            local w = d and d.walks or {}
+            if w.beside then
+                SetGroupFormation(group, 3)                    -- FORMATION_LINE_ABREAST
+                SetPedGroupMemberPassengerIndex(ped, 0)
+            end
+            SetGroupFormationSpacing(group, (w.spacing or (w.beside and 2.5 or 6.0)) + 0.0, -1.0, -1.0)
+            if w.seat then SetPedGroupMemberPassengerIndex(ped, w.seat) end
         end
     elseif IsPedInGroup(ped) then                      -- (the player's, or the group of a bot that delivered it)
         RemovePedFromGroup(ped)
@@ -700,7 +708,7 @@ CreateThread(function()
                         setupPed(ped, M.mission and M.mission.peds[i + 1])
                         M.tendPed(ped, M.mission and M.mission.peds[i + 1])
                         behave(ped, info, collector)
-                        follow(ped, leader)
+                        follow(ped, leader, M.mission and M.mission.peds[i + 1])
                         keepUp(ped, leader)
                         ward(ped, leader, M.mission and M.mission.peds[i + 1])
                     else

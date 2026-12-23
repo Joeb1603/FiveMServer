@@ -449,6 +449,19 @@ class Builder:
                      self.bit(p, "iPedBitsetFive", "ciPED_BSFive_FleeOnCleanup"))
         if not self.bit(p, "iPedBitset", "ciPED_BS_DontFleeDropOffs"):
             out["fleesDrop"] = True                             # (an enemy near a drop-off runs from it)
+        # how it goes with whoever collects it: beside them, how far off, and which seat it takes
+        c = self.script.enums
+        walks = {}
+        if self.bit(p, "iPedBitset", "ciPED_BS_GroupAlongSide"):
+            walks["beside"] = True
+        if p["iGroupFollowRange"] != 0:
+            walks["spacing"] = float(p["iGroupFollowRange"])
+        seat = {c["ciFMMC_SeatPreference_Passenger"]: 0, c["ciFMMC_SeatPreference_Front_Seats"]: 0, c["ciFMMC_SeatPreference_Rear_Left"]: 1,
+                c["ciFMMC_SeatPreference_Rear_Right"]: 2}.get(p["iVehicleSeatPreference"])
+        if seat is not None:
+            walks["seat"] = seat
+        if walks:
+            out["walks"] = walks
         if self.bit(p, "iPedBitset", "ciPED_BS_Ped_Arrived_On_Death"):
             out["diesArrived"] = True                           # (killed counts as having got where it was going)
         if self.bit(p, "iPedBitsetSix", "ciPED_BSSix_SpookOnSpawn"):
@@ -657,6 +670,21 @@ class Builder:
         # how near a driver keeps to what it goes to (0: no escort)
         if p["iPedEscortRange"] > 0:
             out["escort"] = p["iPedEscortRange"]
+        elif c["ciACTION_GOTO"] in (p["iAssociatedAction"], p["iSecondaryAction"]) and not any(p["vPedHeliEscortOffset"]) \
+                and not bit("iPedBitsetTwelve", "ciPed_BSTwelve_DoNotTryToEnterGoToTargetVehicle"):
+            # sent to a vehicle it gets into it (ciTASK_GOTO_ENTITY): the seat, how long before it is put there (-1:
+            # never), whether it stays in, and whether it fights once in
+            seats = {c["ciFMMC_SeatPreference_Driver"]: -1, c["ciFMMC_SeatPreference_Passenger"]: 0, c["ciFMMC_SeatPreference_Front_Seats"]: 0,
+                     c["ciFMMC_SeatPreference_Rear_Left"]: 1, c["ciFMMC_SeatPreference_Rear_Right"]: 2}
+            out["enter"] = {"seat": seats.get(p["iVehicleSeatPreference"]), "warp": p["iWarpTimer"],
+                            "stay": bit("iPedBitsetSix", "ciPED_BSSix_StayInVehicleAfterGotoEntityTask"),
+                            "calm": bit("iPedBitsetFive", "ciPED_BSFive_PreventCombatTaskingWhileDoingGoto")}
+        # a defensive guard with no way to where it is going comes at the crew instead; a driver whose car can't get
+        # back to a road leaves it and runs
+        if bit("iPedBitsetFive", "ciPED_BSFive_BecomeAggressiveOnGotoPathFail") and p["iCombatStyle"] == c["ciPED_DEFENSIVE"]:
+            out["pushes"] = True
+        if bit("iPedBitsetFive", "ciPED_BSFive_AbortGoToAndFleeIfVehicleIsStuck"):
+            out["bails"] = True
         return out
 
     def heli_goto(self, p):
