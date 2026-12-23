@@ -18,6 +18,14 @@ local function text(str, scale, wrapEnd, x, y, red)
     EndTextCommandDisplayText(x, y)
 end
 
+local function widthOf(str, scale)
+    BeginTextCommandGetWidth('STRING')
+    AddTextComponentSubstringPlayerName(str)
+    SetTextFont(0)
+    SetTextScale(0.0, scale)
+    return EndTextCommandGetWidth(true)
+end
+
 local METER_W, METER_H = 0.069, 0.011           -- Online's meter, at the strip's right end
 local METER_X = RIGHT - 0.008 - METER_W / 2
 
@@ -32,8 +40,11 @@ function Bars.draw(list)
     for n, bar in ipairs(list) do
         local y = FIRST_Y - (n - 1) * STEP
         DrawSprite('timerbars', 'all_black_bg', X, y, WIDTH, HEIGHT, 0.0, 255, 255, 255, 140)
-        -- (a meter's label ends where the meter begins: a long one, INTIMIDATION, ran into it)
-        text(bar.label, 0.288, bar.meter and METER_X - METER_W / 2 - 0.004 or RIGHT - 0.062, X, y - 0.011, bar.red)
+        -- (a label ends where the meter or a wide value begins: INTIMIDATION and TAKE ran into theirs)
+        local stop = RIGHT - 0.062
+        if bar.meter then stop = METER_X - METER_W / 2 - 0.004
+        elseif bar.value then stop = math.min(stop, RIGHT - 0.012 - widthOf(bar.value, 0.425)) end
+        text(bar.label, 0.288, stop, X, y - 0.011, bar.red)
         if bar.meter then
             DrawRect(METER_X, y, METER_W, METER_H, 100, 100, 100, 255)
             local c = bar.colour or { 240, 240, 240 }
