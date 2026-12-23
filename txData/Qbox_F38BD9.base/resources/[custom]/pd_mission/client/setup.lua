@@ -6,6 +6,9 @@
 local DEFENSIVE, BERSERK = 1, 2
 local UNARMED, MINIGUN, RPG, STUNGUN = joaat('WEAPON_UNARMED'), joaat('WEAPON_MINIGUN'), joaat('WEAPON_RPG'), joaat('WEAPON_STUNGUN')
 local FULL_AUTO, BURST_HELI = -957453492, -1857128337
+-- An aircraft's homing rockets turn less and lose their target sooner than GTA's own (their MP tunables' defaults:
+-- CCF_HOMING_ROCKET_BREAK_LOCK_ANGLE, _ANGLE_CLOSE, _CLOSE_DISTANCE and _TURN_RATE_MODIFIER).
+local HOMING = { [23] = 0.25, [24] = 0.75, [25] = 50.0, [26] = 0.7 }
 local SPACE_ROCKET, PLAYER_BUZZARD, PLAYER_SAVAGE = -123497569, 1186503822, 1638077257      -- (vehicle weapons)
 local SAVAGE = joaat('savage')
 local FAR = 2                       -- CR_FAR
@@ -191,6 +194,7 @@ function M.setUpPed(ped, d)
         if not (x.sight or x.farSight) then SetPedSeeingRange(ped, 299.0) end
         if GetPedInVehicleSeat(veh, -1) == ped then SetPedFiringPattern(ped, BURST_HELI) end
         if not cop then SetPedTargetLossResponse(ped, 1) end     -- TLR_NEVER_LOSE_TARGET
+        for n, v in pairs(HOMING) do SetCombatFloat(ped, n, v) end
     end
     SetPedToInformRespectedFriends(ped, (x.inform or 0) + 0.0, 50)
     if x.informFar then attr(ped, 80, true) end         -- CA_USE_MAX_SENSE_RANGE_WHEN_RECEIVING_EVENTS
