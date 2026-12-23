@@ -1132,6 +1132,61 @@ local NAVMESH_TASK = joaat('SCRIPT_TASK_FOLLOW_NAV_MESH_TO_COORD')
 
 local BLAST_CLEAR = 14.0                    -- a vehicle is shot to pieces from at least this far
 
+--- A place to shoot a standing car's engine from: on the engine's side of it or beside it (its nose may hang over a
+--- ledge, as the Station's police cruiser does), clear of the blast, with a clear line to the engine. The nearest of those
+--- not tried yet (`tried`), more from the front rather than the side.
+local WRECK_FROM, WRECK_TRY_MS = { 17.0, 14.5 }, 12000
+local WRECK_ANGLES = { 0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100 }
+local function wreckSpot(ped, e, engine, tried)
+    local back = GetOffsetFromEntityGivenWorldCoords(e, engine.x, engine.y, engine.z).y < 0.0 and -1.0 or 1.0
+    local here, best, bestAt, bestKey = GetEntityCoords(ped), nil, nil, nil
+    for _, r in ipairs(WRECK_FROM) do
+        for _, deg in ipairs(WRECK_ANGLES) do
+            local key, a = r * 1000 + deg, math.rad(deg)
+            local at = GetOffsetFromEntityInWorldCoords(e, math.sin(a) * r, math.cos(a) * r * back, 0.0)
+            local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, engine.z + 2.0, false)
+            if not tried[key] and ok and math.abs(gz - engine.z) < 3.0 then
+                local ray = StartExpensiveSynchronousShapeTestLosProbe(at.x, at.y, gz + 1.5, engine.x, engine.y, engine.z, 1 | 16, e, 7)
+                local _, hit = GetShapeTestResult(ray)
+                local spot = vector3(at.x, at.y, gz + 1.0)
+                local cost = #(spot - here) + math.abs(deg) * 0.1
+                if (hit == 0 or hit == false) and (not best or cost < best) then best, bestAt, bestKey = cost, spot, key end
+            end
+        end
+    end
+    if bestKey then tried[bestKey] = true end
+    return bestAt
+end
+
+--- A standing car to destroy: its engine shot out, from the engine's side. Only a dead engine counts (server/rules.lua
+--- entityGone), and rounds at the car's middle, or from its other end, never reach it (found 2026-12-23: two bots emptied
+--- their guns into the Station's police cruiser for ten minutes, its bodywork at 0 and its engine at 893). False where
+--- there is no such place.
+local function wreck(ped, e, x)
+    local bone = GetEntityBoneIndexByName(e, 'engine')
+    local engine = bone ~= -1 and GetWorldPositionOfEntityBone(e, bone) or GetOffsetFromEntityInWorldCoords(e, 0.0, 1.5, 0.1)
+    local hp = GetVehicleEngineHealth(e)
+    if not x.wreckHp or hp < x.wreckHp - 1.0 then x.wreckHp, x.wreckAt = hp, now() end
+    if x.wreckSpot == nil or x.wreckSpot and now() - x.wreckAt > WRECK_TRY_MS and x.issued == 'wreck' then
+        -- (nothing coming of it from here: from another side)
+        x.wreckTried = x.wreckTried or {}
+        local spot = wreckSpot(ped, e, engine, x.wreckTried)
+        if not spot then x.wreckTried = {} end                           -- (all tried: round again)
+        x.wreckSpot, x.wreckAt = spot or x.wreckSpot or false, now()
+        x.issued = nil
+    end
+    if not x.wreckSpot then return false end
+    if x.issued ~= 'wreck' and not approach(ped, x.wreckSpot, 2.0, x) then
+        x.wreckAt = now()
+        return true
+    end
+    if x.issued ~= 'wreck' or now() - x.fireAt > 3000 then
+        TaskShootAtCoord(ped, engine.x, engine.y, engine.z, 3500, joaat('FIRING_PATTERN_FULL_AUTO'))
+        x.issued, x.fireAt = 'wreck', now()
+    end
+    return true
+end
+
 function A.fight(ped, it, x)
     local e = entityOf(it.target)
     if not e then return end
@@ -1159,6 +1214,10 @@ function A.fight(ped, it, x)
             return
         end
         local p, at = GetEntityCoords(ped), GetEntityCoords(e)
+        if not M.aircraft(e) and not isBoat(e) and GetEntitySpeed(e) < 1.0 and GetVehicleEngineHealth(e) > 0.0
+            and flat(p, at) < FIGHT_RANGE and wreck(ped, e, x) then
+            return
+        end
         if veh == 0 and flat(p, at) < BLAST_CLEAR then
             if x.issued ~= 'clear' or now() - x.clearAt > 5000 then
                 -- (a new way each try, if the last was walled off)

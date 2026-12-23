@@ -53,7 +53,7 @@ local WORK_RANGE = 2.6                    -- at the object (a player's hold: 2 m
 local PHOTO_RANGE = 20.0
 local LIFT_RANGE = 120.0                  -- a destination further than this: get a lift (a player's vehicle, a run's vehicle)
 local DRIVE_ARRIVE = 4.0
-local DROP_STOP = 0.6                       -- a vehicle's drop-off smaller than that: driven to within this share of it
+local DROP_STOP = 0.6                       -- a drop-off smaller than DRIVE_ARRIVE: driven to within this share of its radius
 local WALK_RANGE = 80.0                   -- nearer than this from a parked car: on foot
 local CARGOBOB = { [joaat('cargobob')] = true, [joaat('cargobob2')] = true, [joaat('cargobob3')] = true, [joaat('cargobob4')] = true }
 

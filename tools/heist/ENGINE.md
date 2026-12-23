@@ -99,7 +99,7 @@ The engine's file table and the rest of the heist notes are in `tools/heist/CLAU
   - **Ids:** negative (-1, -2...), in the same tables as players' server ids (`collected`, `carried`, `workBy`, the hack's player). `Session:actors(team)`, `actorInfo`, `actorPed`, `actorName` and `teamPlayed` are what the rules use: a team with only bots on it is played, not ghosted. The run still closes when its last player leaves.
   - **The brain** (`server/bots.lua`, every 500 ms):
     - **Picking an objective:** it takes the bot's team's current objectives that aren't done and picks one. Each bot claims its own where there are several (the nearest unclaimed camera or witness), and hands-on work comes first.
-    - **The intent:** the objective becomes an intent in the ped's state bag `pdBotIntent`, numbered and only re-sent when it changes. A moving target counts as a change only after 15 m.
+    - **The intent:** the objective becomes an intent in the ped's state bag `pdBotIntent`, numbered and only re-sent when it changes. A moving target counts as a change only after 15 m, but any other place does once the rule has moved on, or the bot stands at the old one (2026-12-23: the Station's last two drop-offs are 7 m apart, and the Casco waited at the first).
     - **Per objective type:**
       - **Go to a location:** go along with a player of its own team, else go there itself.
       - **A vehicle to get in or deliver:** board it, then drive it to the drop-off. A drop-off that is another vehicle (the Cargobob) is driven at.
@@ -135,7 +135,7 @@ The engine's file table and the rest of the heist notes are in `tools/heist/CLAU
       - **Near a target a road reaches:** GTA's own driving to the target's own height.
       - **Straight at it** (`DF_ForceStraightLine` and the steer-arounds): only toward an off-road target (no road node within 30 m: the Cargobob's field) from 300 m, for the last 12 m on its level, or when the road driving stalled twice within 40 m (a yard's gate).
       - **Stuck:** a car that hasn't moved for 4 s backs off and tries again.
-      - **Arriving** is on the map and at the target's height, except for a vehicle drop-off (`flat`: the Cargobob hovers 15 m up).
+      - **Arriving** is on the map and at the target's height, except for a vehicle drop-off (`flat`: the Cargobob hovers 15 m up). A vehicle delivered to a drop-off smaller than 4 m stops within 0.6 of its radius (`stop`, `dropStop` in `server/bots.lua`; not aircraft or boats): GTA's `TaskVehicleDriveToCoord` has arrived when the nose has, so it aims past the place by the nose's length (2026-12-23: the Casco stopped 2.1 m from a 2 m one).
       - **An angled-area drop-off** is aimed at the nearest point inside it, 4 m in from its edges, at the bot's height held inside its z range.
     - **Shooting an object:** it walks to where it has a clear line, aims, and fires GTA's shot with a round sent at the object's centre alongside it (a ceiling camera can be missed).
     - **Working at an object:** it stands in front of it, faces it, and plays the drill animation with the drill in hand (their `anim@heists@fleeca_bank@drilling`), or a generic one.
