@@ -35,19 +35,24 @@ end
 local unsaved = {}                         -- citizenid -> the state the database wouldn't take yet
 --- Save it, and again until the database takes it (found 2026-12-23: a run's pay and progress written once, in a fault,
 --- were gone when the player left). Their state is this one meanwhile, also if they leave and come back.
+local changes = {}                         -- citizenid -> how often keep was asked, for a change made during a write
+local KEEP_TRIES = 360                     -- (an hour; a character deleted meanwhile is refused for good)
 local function keep(cid, p)
+    changes[cid] = (changes[cid] or 0) + 1
     if unsaved[cid] then unsaved[cid] = p return end
     local ok, err = pcall(save, cid, p)
     if ok then return end
     print(('^1[pd_heist] %s: not saved, trying again: %s^7'):format(cid, tostring(err)))
     unsaved[cid] = p
     CreateThread(function()
-        repeat
+        for _ = 1, KEEP_TRIES do
             Wait(10000)
-            ok = pcall(save, cid, unsaved[cid])
-        until ok
+            local asked = changes[cid]
+            ok = pcall(save, cid, unsaved[cid]) and changes[cid] == asked
+            if ok then break end
+        end
         unsaved[cid] = nil
-        print(('[pd_heist] %s: saved after all'):format(cid))
+        print(('[pd_heist] %s: %s'):format(cid, ok and 'saved after all' or 'given up, never saved'))
     end)
 end
 

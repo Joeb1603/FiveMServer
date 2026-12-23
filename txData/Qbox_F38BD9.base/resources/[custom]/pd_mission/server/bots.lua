@@ -706,13 +706,21 @@ local CREW_CAR_SEATS = 8            -- (a Granger)
 
 local CREW_CAR_LOST_MS, CREW_CAR_LOST_RANGE = 180000, 60.0
 
+local NO_ROAD_RANGE = 300.0
+
+--- Does no road come near this bot (client/bots.lua pdNoRoad: the place that was seen at)? An island, that is.
+local function noRoad(ped)
+    local at = Entity(ped).state.pdNoRoad
+    return at ~= nil and #(vector2(at[1], at[2]) - GetEntityCoords(ped).xy) < NO_ROAD_RANGE
+end
+
 local function crewCar(s, b, me)
     if #s:teamMembers(b.team) > 0 then return nil end
     -- (not for a bot in the air: it is made beside the bot, at its height; found 2026-11-26, two were made 590 m up
     -- beside the finale's jumpers)
     if GetEntityVelocity(b.ped).z < -2.0 then return nil end
     -- (client/bots.lua: not in a corridor; nor on an island: found 2026-12-23, a Granger on the Signal's)
-    if Entity(b.ped).state.pdIndoors or Entity(b.ped).state.pdNoRoad then return nil end
+    if Entity(b.ped).state.pdIndoors or noRoad(b.ped) then return nil end
     s.crewCars, s.crewCarAt = s.crewCars or {}, s.crewCarAt or {}
     local e = s.crewCars[b.team]
     -- (a new car's engine health reads 0 here until a client has synced it: found 2026-11-22, a new crew car every
@@ -851,7 +859,7 @@ local function travel(s, b, to, radius, onFoot)
             end
         end
         -- On an island (client/bots.lua: no road comes near) a boat, from further off; once ashore for this goal, none.
-        local island = Entity(ped).state.pdNoRoad
+        local island = noRoad(ped)
         local boats
         if island then boats = true
         elseif s.landed and s.landed[b.team] and flat(s.landed[b.team], to) < 50.0 then boats = false end
@@ -898,6 +906,9 @@ local function withCrew(s, b)
                     end
                 end
             end
+            -- (a boat put in at the shore: out, and on by land; found 2026-12-23, the crews not bringing Avi Schwartzman
+            -- sat in theirs off Paleto Bay for good)
+            if to and landedFor(veh, to) then return travel(s, b, to, radius) end
             -- ... but not without a teammate on foot close by (found 2026-11-22: Crew 1 drove Lester's car to the
             -- factory, leaving Crew 2 and Lester at the bank).
             if to then

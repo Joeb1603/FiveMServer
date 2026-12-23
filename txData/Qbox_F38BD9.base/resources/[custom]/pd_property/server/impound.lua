@@ -231,10 +231,16 @@ lib.callback.register('pd_property:impoundPay', function(src)
     end
     imp.paid = true
     publish(citizenid)
-    -- (paid is paid while the server runs, whether or not the database took it)
     local okSaved, err = pcall(MySQL.query.await, 'UPDATE pd_property_vehicles SET flags = flags | ? WHERE vehicle_id = ?',
         { Garage.FLAG_IMPOUND_PAID, imp.id })
-    if not okSaved then print(('^3[pd_property] impound fee paid but not saved for %s: %s^7'):format(citizenid, tostring(err))) end
+    if not okSaved then
+        print(('^1[pd_property] impound fee not saved for %s: %s^7'):format(citizenid, tostring(err)))
+        imp.paid = false
+        publish(citizenid)
+        if fromBank > 0 then player.Functions.AddMoney('bank', fromBank, 'pd-property-refund') end
+        if FEE - fromBank > 0 then player.Functions.AddMoney('cash', FEE - fromBank, 'pd-property-refund') end
+        return { ok = false }
+    end
     return { ok = true, label = 'MP_IMPOUND_OK' }
 end)
 

@@ -211,7 +211,6 @@ function M.landed(veh, to, reach, leg, last, aground)
     return true
 end
 
---- Dev: the way worked out for a boat.
 --- For the traces (devBots): the turns of its way, and the one it is on.
 function M.sailRoute(veh)
     local r = routes[veh]

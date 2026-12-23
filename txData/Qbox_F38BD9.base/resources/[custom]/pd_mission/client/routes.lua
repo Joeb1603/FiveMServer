@@ -154,6 +154,9 @@ local function pilot(d, ped, s)
         SetHeliBladesFullSpeed(heli)
         SetBlockingOfNonTemporaryEvents(ped, true)
     end
+    -- (held off-screen by the game that had it until now: this one holds it on, and lets it go near a player, also while
+    -- it waits at a point or its route is done)
+    if Entity(heli).state.pdAirHeld and not carried[heli] then carry(ped, heli, 'held', here, DEFAULT_SPEED, 0.0, d.route.heli) end
     -- Ours: a Cargobob at the end of its route comes over the run's car waiting near it, 10 m up (found 2026-11-22:
     -- a bots' run, the Fleeca Cargobob's last point hangs over a hilltop 20 m above the road, out of a car's reach,
     -- and the run waited there for 15 minutes). The delivery is still theirs: the car within 8 m under it.

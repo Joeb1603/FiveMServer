@@ -874,7 +874,8 @@ function A.drive(ped, it, x)
     c.last = now()
     -- (a place indoors a car can't get into, a player aboard: stopped as near as it gets, for them to get out; found
     -- 2026-12-23, the Fleeca driver went round and round before the bank with the player in the car)
-    if d < INDOORS_NEAR and now() - c.at > INDOORS_MS and GetInteriorAtCoords(to.x, to.y, to.z + 0.5) ~= 0 and playerAboard(veh) then
+    -- (not one the rules use, it.keep: it may have to be driven inside)
+    if not it.keep and d < INDOORS_NEAR and now() - c.at > INDOORS_MS and GetInteriorAtCoords(to.x, to.y, to.z + 0.5) ~= 0 and playerAboard(veh) then
         return brake(ped, veh, x)
     end
     if d < ROUND_NEAR and now() - c.at > ROUND_MS and unseen(ped) and NetworkHasControlOfEntity(veh) then
@@ -1874,8 +1875,14 @@ local function body(ped, bag)
         local p = GetEntityCoords(ped)
         if #(GetFinalRenderedCamCoord() - p) < FAR_RANGE then
             local found, node = GetClosestVehicleNode(p.x, p.y, p.z, 1, 3.0, 0)
-            local off = found and #(node - p) > NO_ROAD or nil
-            if Entity(ped).state.pdNoRoad ~= off then Entity(ped).state:set('pdNoRoad', off, true) end
+            local off = found and #(node - p) > NO_ROAD
+            -- (with the place it was seen at: out of this game's sight the bot may go far from it)
+            local was = Entity(ped).state.pdNoRoad
+            if off and (not was or #(vector2(was[1], was[2]) - p.xy) > 50.0) then
+                Entity(ped).state:set('pdNoRoad', { p.x, p.y }, true)
+            elseif not off and was then
+                Entity(ped).state:set('pdNoRoad', nil, true)
+            end
         end
     end
     -- Out of a car that is going under, as a player gets out (found 2026-11-22: the crew car went into the Alamo Sea
