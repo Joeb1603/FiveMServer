@@ -13,7 +13,7 @@ local EV = { damaged = 137, blast = { 22, 23, 60, 88 }, runOver = 61 }      -- (
 local FAR, TOLD_AGAIN = 300.0, 1000
 local BLOCK_MS, SCRATCH_MAX = 12000, 150
 
-local told, blocked, scratched, hunts = {}, {}, {}, {}
+local told, blocked, scratched, hunts, alerted = {}, {}, {}, {}, {}
 
 local function has(ped, event) return HasPedReceivedEvent(ped, event) or IsPedRespondingToEvent(ped, event) end
 
@@ -119,11 +119,26 @@ local function bodySeen(ped, d)
     end
 end
 
+--- Once alarmed (their TRIGGER_AGGRO_TASKS_ON_PED): a shout, unless it gave one when it went to look, and eyes half as
+--- far again, up to a fight's 60 m.
+local function alarmed(ped, d)
+    if alerted[ped] then return end
+    alerted[ped] = true
+    if IsPedDeadOrDying(ped, true) then return end
+    local s = d.setup and d.setup.sight
+    if s and s[1] < 60 then SetPedSeeingRange(ped, math.min(s[1] * 1.5, 60.0) + 0.0) end
+    local bag = Entity(ped).state
+    if bag.pdShouted then return end
+    bag:set('pdShouted', true, true)
+    if not bag.pdHunt then PlayPain(ped, math.random(0, 8) < 6 and 6 or 3, 0.0, true) end    -- (SCREAM_SHOCKED, SCREAM_PANIC)
+end
+
 local function ownerLooks(ped, i, d, team)
     local combat = startsCombat(ped, d)
     if combat and not Entity(ped).state.pdAware then Entity(ped).state:set('pdAware', true, true) end
     local a = d.aggro
-    if not a or not team or Entity(ped).state.pdAggro then return end
+    if a and Entity(ped).state.pdAggro then return alarmed(ped, d) end
+    if not a or not team then return end
     local hunting = Entity(ped).state.pdHunt
     if hunting then
         hunts[ped] = hunts[ped] or { by = hunting.by, body = hunting.body and NetworkGetEntityFromNetworkId(hunting.body) or nil }
@@ -254,7 +269,7 @@ CreateThread(function()
             end
             Wait(EVERY)
         else
-            told, blocked, scratched, hunts = {}, {}, {}, {}
+            told, blocked, scratched, hunts, alerted = {}, {}, {}, {}, {}
             last = GetGameTimer()
             Wait(1000)
         end

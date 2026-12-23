@@ -57,6 +57,8 @@ end
 --- fight, and then a team at the rule of any of its associations (by its action start mode).
 local function activates(s, d, ped)
     local b = d.brain or {}
+    -- (their ciPED_BSTwo_TriggerTasksOnAggro: only once it has noticed the crew, Brain.aggroed)
+    if d.aggro and d.aggro.tasks then return false end
     local here = GetEntityCoords(ped)
     local near
     if b.area then
@@ -443,6 +445,27 @@ function Brain.tick(s)
             end
             publish(s, i, b, ped)
         end
+    end
+end
+
+--- A ped that watches for the crew noticed them (server/spook.lua; their PROCESS_SERVER_PED_AGGRO_TASK_CHOOSING): its
+--- tasks start, or unless it keeps to them its route and action are dropped and it fights.
+function Brain.aggroed(s, i, ped)
+    s.brain = s.brain or {}
+    local b, d = s.brain[i], s.mission.peds[i + 1]
+    if not b then
+        b = { st = 'nothing', n = 0, i = i }
+        s.brain[i] = b
+    end
+    if d.aggro.tasks then
+        if not b.active then
+            b.active = true
+            if stops(s, d) then b.stopped, b.at = true, true end
+            choose(s, b, d, ped)
+        end
+    elseif not (d.brain and d.brain.stayOnAggro) then
+        b.active, b.cancelled, b.stopped, b.at, b.sec = true, true, true, true, false
+        b.st, b.k, b.target, b.waitFrom, b.leave = 'combat', nil, nil, nil, nil
     end
 end
 

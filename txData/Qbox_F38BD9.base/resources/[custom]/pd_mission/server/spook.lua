@@ -64,7 +64,10 @@ local function trigger(s, i, by)
     if st.peds[i] then return false end
     st.peds[i] = by
     local e = s.ents.peds[i]
-    if e and DoesEntityExist(e) then Entity(e).state:set('pdAggro', true, true) end
+    if e and DoesEntityExist(e) then
+        Entity(e).state:set('pdAggro', true, true)
+        if living(s, i) and not s.collected[i] then Brain.aggroed(s, i, e) end
+    end
     s.aggro = true
     s:log('ped %d noticed (%s%s)', i, by.why or '?', by.src and ', ' .. tostring(s:actorName(by.src)) or '')
     s:broadcast()
