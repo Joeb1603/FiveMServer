@@ -9,7 +9,7 @@
 local given = {}                    -- ped -> { v = the task version given, at = when, from = where it stood }
 local STALL_MS = 4000               -- a ped on a goto that hasn't moved for this long is given its task again
 
-local RUN, WALK = 2.0, 1.0          -- PEDMOVEBLENDRATIO_*
+local SPRINT, RUN, WALK = 3.0, 2.0, 1.0          -- PEDMOVEBLENDRATIO_*
 local DF = { SwerveAroundAllCars = 4, SteerAroundStationaryCars = 8, SteerAroundPeds = 16, SteerAroundObjects = 32,
              DriveIntoOncomingTraffic = 512, AdjustCruiseSpeedBasedOnRoadSpeed = 16384, UseShortCutLinks = 262144,
              ChangeLanesAroundObstructions = 524288, UseSwitchedOffNodes = 2097152, PreferNavmeshRoute = 4194304,
@@ -108,7 +108,8 @@ local function goTo(ped, d, t, to, pt, prev)
                                                         gotoFlags(d, t), cruise(d, t, pt, dist, false), arrive)
         return
     end
-    local speed = b.walk and WALK or (t.spooked and RUN or WALK)    -- (their plain branch passes an unset speed)
+    local onFoot = b.sprint and Entity(ped).state.pdAggro and SPRINT or b.walk and WALK or RUN
+    local speed = onFoot == SPRINT and SPRINT or b.walk and WALK or (t.spooked and RUN or WALK)    -- (their plain branch passes an unset speed)
     if veh ~= 0 then
         -- A passenger: theirs waits for the car to slow before giving the task (or it would leave a moving car).
         -- Ours also while its driver is still on the way there (found 2026-11-22: the Wet Work prosecutors were
@@ -127,7 +128,7 @@ local function goTo(ped, d, t, to, pt, prev)
     end
     if pt and hasBit(pt.bits, PT.IGNORE_NAVMESH) then
         SetBlockingOfNonTemporaryEvents(ped, true)
-        TaskGoStraightToCoord(ped, to.x, to.y, to.z, b.walk and WALK or RUN, -1, GetHeadingFromVector_2d(to.x - here.x, to.y - here.y), 0.3)
+        TaskGoStraightToCoord(ped, to.x, to.y, to.z, onFoot, -1, GetHeadingFromVector_2d(to.x - here.x, to.y - here.y), 0.3)
         return
     end
     if b.onFoot or (prev and hasBit(prev.bits, PT.EXIT_VEHICLE)) then

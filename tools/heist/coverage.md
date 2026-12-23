@@ -836,7 +836,6 @@ the mission data. Everything else is still ignored by the engine: each row is wo
 | `iAggroTime` | no | 15: Fleeca Job - Kuruma, Humane Raid - Insurgents, Humane Raid - Valkyrie, Pacific Standard - Bikes, Pacific Standard - Convoy, Pacific Standard - Hack, Pacific Standard - Signal, Prison Break - Bus, Prison Break - Plane, Prison Break - Station, Series A - Coke, Series A - Steal Meth, Series A - Weed, The Pacific Standard Job, The Prison Break |
 | `iPedBitsetSeven` | no | 11: Humane Raid - EMP, Humane Raid - Key Codes, Series A - Trash Truck, Series A - Weed, Series A Funding, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
 | `iFollow` | no | 9: Fleeca Job - Kuruma, Pacific Standard - Convoy, Pacific Standard - Hack, Prison Break - Wet Work, Series A - Bikers, The Prison Break |
-| `iPedEscortRange` | no | 8: Fleeca Job - Kuruma, Pacific Standard - Convoy, Pacific Standard - Hack, Prison Break - Bus, Series A - Bikers, The Fleeca Job |
 | `fDialogueAAWidth` | no | 6: Fleeca Job - Kuruma, Pacific Standard - Signal, Prison Break - Station, Series A - Trash Truck |
 | `vDialogueAAPos1` | no | 6: Fleeca Job - Kuruma, Pacific Standard - Signal, Prison Break - Station, Series A - Trash Truck |
 | `vDialogueAAPos2` | no | 6: Fleeca Job - Kuruma, Pacific Standard - Signal, Prison Break - Station, Series A - Trash Truck |
@@ -903,6 +902,7 @@ the mission data. Everything else is still ignored by the engine: each row is wo
 | `iSpecialAnim` | yes | 12: Fleeca Job - Kuruma, Fleeca Job - Scope Out, Humane Raid - Key Codes, Pacific Standard - Signal, Prison Break - Plane, Prison Break - Station, Prison Break - Wet Work, Series A - Coke, Series A Funding, The Humane Labs Raid, The Prison Break |
 | `iFlee` | yes | 11: Humane Raid - Deliver EMP, Humane Raid - Key Codes, Pacific Standard - Signal, Pacific Standard - Vans, Prison Break - Bus, Prison Break - Wet Work, Series A - Trash Truck, The Prison Break |
 | `iPedRespawnLives` | yes | 10: Humane Raid - Valkyrie, Pacific Standard - Convoy, Series A - Steal Meth, Series A - Trash Truck, Series A - Weed, Series A Funding, The Humane Labs Raid, The Prison Break |
+| `iPedEscortRange` | yes | 8: Fleeca Job - Kuruma, Pacific Standard - Convoy, Pacific Standard - Hack, Prison Break - Bus, Series A - Bikers, The Fleeca Job |
 | `iSecondaryObjective` | yes | 8: Humane Raid - Valkyrie, Pacific Standard - Convoy, Pacific Standard - Signal, Prison Break - Plane, Prison Break - Station, Series A Funding, The Fleeca Job, The Prison Break |
 | `iSecondAssociatedObjective` | yes | 7: Humane Raid - Key Codes, Humane Raid - Valkyrie, Pacific Standard - Hack, Prison Break - Plane, Series A - Coke, Series A Funding, The Prison Break |
 | `iGotoRange` | yes | 6: Pacific Standard - Signal, Prison Break - Plane, Prison Break - Wet Work, Series A Funding, The Fleeca Job, The Prison Break |

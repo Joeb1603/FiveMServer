@@ -647,6 +647,13 @@ class Builder:
         out["future"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateFutureRule_T{t}") for t in range(TEAMS)]
         out["upTo"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateAllRulesUpToAndIncl_T{t}") for t in range(TEAMS)]
         out["onTaskDone"] = bit("iPedBitsetSix", "ciPED_BSSix_PedArrivalResultsTriggerOnTaskCompletion")
+        # on foot at a sprint once alarmed; and hostile as soon as its tasks start (their defensive ped with a goto and an
+        # activation range, PROCESS_PED_BODY)
+        if bit("iPedBitsetThree", "ciPED_BSThree_SprintTaskOnAgro"):
+            out["sprint"] = True
+        if p["iActivationRange"] != 0 and p["iCombatStyle"] == c["ciPED_DEFENSIVE"] \
+                and not bit("iPedBitsetThree", "ciPED_BSThree_DontCombatOnActivationRange"):
+            out["alertOnStart"] = True
         # how near a driver keeps to what it goes to (0: no escort)
         if p["iPedEscortRange"] > 0:
             out["escort"] = p["iPedEscortRange"]

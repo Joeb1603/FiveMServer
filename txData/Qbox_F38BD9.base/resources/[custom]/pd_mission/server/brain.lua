@@ -479,6 +479,7 @@ function Brain.tick(s)
             else
                 if not b.active and activates(s, d, ped) then
                     b.active = true
+                    if d.brain and d.brain.alertOnStart and d.route then Entity(ped).state:set('pdAware', true, true) end
                     if stops(s, d) then b.stopped, b.at = true, true end
                     choose(s, b, d, ped)
                 end
