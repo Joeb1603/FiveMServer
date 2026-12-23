@@ -156,7 +156,7 @@ local function draw(d)
     HideHudAndRadarThisFrame()
     ThefeedHideThisFrame()
     if not IsPauseMenuActive() then
-        SetScriptGfxDrawOrder(4)                           -- (behind the HUD, which the buttons and the help are)
+        SetScriptGfxDrawOrder(1)                           -- (behind the HUD, which the buttons and the help are)
         DrawScaleformMovieFullscreen(d.movie, 255, 255, 255, 255, 0)
     end
     if keys() then
