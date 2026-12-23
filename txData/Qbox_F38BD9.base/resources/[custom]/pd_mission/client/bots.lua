@@ -1136,8 +1136,11 @@ function A.fight(ped, it, x)
     -- An enemy on foot is fought on foot: out of the car first (found 2026-11-22: told to fight from the car it came
     -- in, the bot at the wheel drove at the Vagos into the middle of their camp).
     local veh = GetVehiclePedIsIn(ped, false)
-    if veh ~= 0 and IsEntityAPed(e) and not IsPedInAnyVehicle(e, false) and not IsEntityInAir(veh)
-        and GetVehicleClass(veh) ~= 15 and GetVehicleClass(veh) ~= 16 then
+    -- (or sits in the very same one: found 2026-12-23, two of the Signal's crew got into the police helicopter that had
+    -- come down with its last cops still in it, and they all sat there for good)
+    local same = veh ~= 0 and IsEntityAPed(e) and GetVehiclePedIsIn(e, false) == veh
+    if veh ~= 0 and IsEntityAPed(e) and not IsEntityInAir(veh) and (same or not IsPedInAnyVehicle(e, false)
+        and GetVehicleClass(veh) ~= 15 and GetVehicleClass(veh) ~= 16) then
         leave(ped, x)
         x.issued = nil
         return
