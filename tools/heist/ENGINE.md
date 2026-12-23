@@ -423,5 +423,7 @@ Compared with their controller function by function; what the 33 missions never 
 - **Enemies** use the game's own AI blips (`SetPedHasAiBlip`; FiveM's `GetAiBlip_2` is the ped's blip, `GetAiBlip` its vehicle's): they show when a ped fights or is within its notice range, and always for one the rule is about. A few get a script blip only after their first fight (`combat`).
 - **Losing the cops** takes the rule's blips and markers away. `MC_LOSE_COPS` for who is wanted, `MC_HLOSE_COP` for the rest.
 - **Markers:** their yellow at full strength, a fifth of the radius across (0.5-5 m), a tenth (0.3-1 m) for the small ones, 0.6 for the standard ones; a ring in the air; a box the real size of an exact area. They fade in and out in 0.3 s. Gone at a place once the player is in it, when it waits for more than one.
+- **The leader's doors and garages** (pd_property's entrances) are ground-level marker spots: drawn as they are (the old code sank them a metre).
+- **A carried item** lies hidden where it was picked up, so its blip goes on its carrier. **A retry** is the same run (`attempt`): the enemies' blip memory starts over.
 - **Text:** the second text (`text1`) for whoever has the thing or rides along, the third (`text2`) only once everything is held, 1.25 s after the pick-up. An empty text gets their default for that kind of objective.
 - **Not built:** the mission's bounds (their timer, blip and hidden blips outside them), gang chases (their blips and text), Quick GPS, the two-step garage route at two of the buildings.

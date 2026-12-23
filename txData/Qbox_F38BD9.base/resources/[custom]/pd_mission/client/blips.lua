@@ -292,9 +292,15 @@ local function objectBlips(c, want)
             local b, by = d.blip, c.s.carried and c.s.carried[tostring(ob.i)]
             if by ~= c.me then
                 local e, pos = placeOf('objects', ob.i, d)
+                local duffel = e and GetEntityModel(e) == DUFFEL
+                if by then                               -- carried: it lies hidden where it was picked up, so its carrier is blipped
+                    local ped, far = actorPed(by), M.where and M.where['objects' .. ob.i]
+                    if ped and DoesEntityExist(ped) then e, pos = ped, GetEntityCoords(ped)
+                    elseif far then e, pos = nil, Mission.vec(far) end
+                end
                 want['objects' .. ob.i] = { e = e, pos = pos, colour = b.colour or ob.logic == L.KILL and RED or GREEN, scale = b.scale or 0.8,
                                             height = b.height, route = b.route and not by and 3 or nil, second = by ~= nil,
-                                            flash = by ~= nil and not (e and GetEntityModel(e) == DUFFEL), name = named('objects' .. ob.i, c.name) }
+                                            flash = by ~= nil and not duffel, name = named('objects' .. ob.i, c.name) }
             end
         end
     end
@@ -498,9 +504,7 @@ local function dropMarkers(c, want)
                                       heading = GetHeadingFromVector_2d(b.x - a.x, b.y - a.y) }
             else
                 local wide = dropSize(c, radius)
-                want['drop' .. n] = { type = CYLINDER, size = vec3(wide, wide, 1.0),
-                                      -- (an entrance's place is where a player stands, a metre over the ground)
-                                      pos = area and groundAt(pos) or drop.garages and pos - vec3(0.0, 0.0, 1.0) or pos }
+                want['drop' .. n] = { type = CYLINDER, pos = area and groundAt(pos) or pos, size = vec3(wide, wide, 1.0) }
             end
         end
     end
@@ -514,7 +518,7 @@ local function locationMarkers(c, want)
             local look = d.look
             local size = vec3(look.size[1] + 0.0, look.size[1] + 0.0, look.size[2] + 0.0)
             if ob.places then
-                for n, at in ipairs(ob.places) do want['loc' .. ob.i .. '_' .. n] = { type = CYLINDER, pos = Mission.vec(at) - vec3(0.0, 0.0, 1.0), size = size } end
+                for n, at in ipairs(ob.places) do want['loc' .. ob.i .. '_' .. n] = { type = CYLINDER, pos = Mission.vec(at), size = size } end
             elseif not look.bare and inNeeded(c, d) and (not inLocation(c, d) or (look.whole and look.whole[c.t + 1] or 0) == 0) then
                 local pos = Mission.vec(d.pos) - vec3(0.0, 0.0, (look.depth or 0.0) + 0.0)
                 want['loc' .. ob.i] = look.ring and { type = RING, pos = pos, size = vec3(8.0, 8.0, 8.0), alpha = 155 } or { type = CYLINDER, pos = pos, size = size }
