@@ -1200,6 +1200,11 @@ class Builder:
                 "clock": [-1 if self.on_mask(g["iTimerStop"][t], r) else
                           self.time_ms(ec["iTimeLimit"][r]) if self.on_mask(g["iTimerStart"][t], r) else 0 for r in range(n)],
                 "noHud": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_HIDE_HUD", r) for r in range(n)],
+                # (the clock over several rules shows all the same)
+                "clockShown": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_OVERRIDE_HIDEHUD_SHOW_MULTIRULE_TIMER", r) for r in range(n)],
+                "counter": self.counter(g, ec, t, n),
+                # done with its part: its players may watch the others (client/spectate.lua)
+                "spectate": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_ENABLE_SPECTATE", r) for r in range(n)],
                 # the last ten seconds of the rule's own limit are counted down aloud
                 "tenSeconds": [self.rule_bit(ec, "iRuleBitsetTwo", "ciBS_RULE2_COUNTDOWN_TIMER_SOUND_TENSECOND", r) for r in range(n)],
                 # the traffic and the people from this rule on, 0 to 1 (-1: as they were)
@@ -1291,6 +1296,19 @@ class Builder:
         words = g["iHeistCSPedDmgTrackBitSet"]
         peds = [w * 32 + i for w in range(2) for i in range(32) if words[w] >> i & 1]
         return {"vehicles": vehicles, "peds": peds} if vehicles or peds else False
+
+    def counter(self, g, ec, t, n):
+        """The count of what is done on a rule, on the HUD ("COKE 3/9": their DRAW_ONE_PACKAGES_EIGHT_HUD and
+        DRAW_GENERIC_BIG_DOUBLE_NUMBER): title, rules (the ones it shows on) and seenBy (per rule, the other teams that
+        see it too). False: never. (Every heist mission has ciNO_POINTS_HUD: only a rule that forces it shows one.)"""
+        if not self.bit(g, "iOptionsMenuBitSet", "ciNO_POINTS_HUD"):
+            raise SystemExit("a mission that shows its points on every rule: counter() doesn't")
+        shows = [bool(g["iCustomTargetStringRuleBitset"][t] >> r & 1) and self.rule_bit(ec, "iRuleBitsetThree", "ciBS_RULE3_FORCE_POINTS_HUD", r)
+                 and self.score(ec["iTargetScore"][r]) != 0 for r in range(n)]
+        seen = [[o for o in range(TEAMS) if o != t and ec[f"iTeam{o + 1}HUDVisibility"] >> r & 1] for r in range(n)]
+        if not any(shows):
+            return False
+        return {"title": g["tl23CustomTargetString"][t], "rules": shows, "seenBy": seen}
 
     def rule_bit(self, ec, field, name, r) -> bool:
         return bool((ec[field][r] & 0xFFFFFFFF) >> self.script.enums[name] & 1)

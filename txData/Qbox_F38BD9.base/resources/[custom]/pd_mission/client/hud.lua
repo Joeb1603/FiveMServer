@@ -222,9 +222,10 @@ CreateThread(function()
                 -- the time left, lowest (their DRAW_GENERIC_TIMER at HUDORDER_BOTTOM, label MC_TIMEOL): the rule's own and
                 -- the one over several rules, red for the last half minute; not on a rule that hides them
                 local team = M.mission and M.mission.teams[s.team + 1]
-                if team and not (s.rule < team.rules and team.noHud[s.rule + 1]) then
+                local hidden = team and s.rule < team.rules and team.noHud[s.rule + 1]
+                if team then
                     for _, which in ipairs({ 'limit', 'clock' }) do
-                        local ms = M.timeLeft(which)
+                        local ms = (not hidden or which == 'clock' and team.clockShown[s.rule + 1]) and M.timeLeft(which)
                         if ms then
                             bars[#bars + 1] = { label = GetLabelText('MC_TIMEOL'), value = ('%02d:%02d'):format(ms // 60000, ms // 1000 % 60),
                                                 red = ms < 30000 }
@@ -235,6 +236,9 @@ CreateThread(function()
                 if s.lives and s.lives >= 0 then
                     bars[#bars + 1] = { label = M.mission and M.mission.livesMode == 'player' and GetLabelText('MBOX_YOUR') or 'TEAM LIVES',
                                 value = tostring(s.lives) }
+                end
+                for _, c in ipairs(not hidden and s.counters or {}) do
+                    bars[#bars + 1] = c.of > 8 and { label = c.title, value = ('%d/%d'):format(c.n, c.of) } or { label = c.title, dots = { c.n, c.of } }
                 end
                 bars[#bars + 1] = M.boundsBar()
                 for _, bar in ipairs(M.healthBars()) do bars[#bars + 1] = bar end

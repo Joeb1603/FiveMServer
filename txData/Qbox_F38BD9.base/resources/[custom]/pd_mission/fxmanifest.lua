@@ -52,6 +52,7 @@ client_scripts {
     'client/chase.lua',
     'client/deliver.lua',
     'client/limits.lua',
+    'client/spectate.lua',
     'client/police.lua',
     'client/doors.lua',
     'client/drill.lua',

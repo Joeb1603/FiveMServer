@@ -167,6 +167,8 @@ local function validFor(i, d, s, team, ped)
     if bit(d.bits, B.OBJECTIVE_VEHICLE) and not inObjectiveVehicle(s, ped) then return false end
 
     local mid = has(s.midpoints and s.midpoints[tostring(team)], d.rule)
+    -- (`point`: what the team has scored since its last midpoint; "that's the second van")
+    local enough = d.point <= 0 or (s.points and s.points[tostring(team)] or 0) >= d.point
     if d.radius ~= 0.0 then
         if (d.team == s.team or d.team == TEAM_ANY or s.watch) and not IsEntityDead(ped) and not nearSent[i] then
             local inRange
@@ -183,11 +185,11 @@ local function validFor(i, d, s, team, ped)
         if d.midpoint and not mid then return false end
         if not has(s.dialogueNear, i) and not nearSent[i] then return false end
         if bit(d.bits, B.LOCAL_IN_RANGE) and not nearSent[i] then return false end
-        return d.point <= 0                                -- (triggers on a team score: scores aren't built)
+        return enough and (d.point <= 0 or mid)
     end
-    if d.midpoint then return mid and d.point <= 0 end
+    if d.midpoint then return mid and enough end
     if bit(d.bits2, B2.ON_RULE) then return rule == d.rule end
-    return d.point <= 0
+    return enough
 end
 
 --- The ped a trigger is judged on: the local player's, or when watching a bots' run (client/watch.lua) a bot of

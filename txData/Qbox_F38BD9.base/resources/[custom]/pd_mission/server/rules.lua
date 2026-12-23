@@ -378,14 +378,50 @@ local function scoreOf(s, team, value)
     return value
 end
 
+--- What a team has scored: `n` on its rule, `before` on the rules before it, and `old`, what it had at its last
+--- midpoint (their iTeamScore, iScoreOnThisRule and iOldDialoguePoints: a voice line waits for the score since then).
+local function countScore(s, team, r, n)
+    s.score = s.score or {}
+    local x = s.score[team] or { rule = r, n = 0, before = 0, old = 0 }
+    if x.rule ~= r then x.rule, x.before, x.n, x.mid = r, x.before + x.n, 0, nil end
+    x.n = n
+    if not x.mid and s.midpoint and s.midpoint[team] and s.midpoint[team][r] then
+        x.mid, x.old = true, x.before + n
+    end
+    s.score[team] = x
+end
+
 --- Has the team the score that ends this rule (their iScoreOnThisRule against iTargetScore)? One of Signal's six
 --- meeting places is enough, ten of the Plane's nineteen guards. No target, or as many as the rule has (-3): it ends
 --- when all of it is done, as it does with a target it can't reach.
 local function scored(s, team, r, done)
     local tm = s.mission.teams[team + 1]
+    local n = done * scoreOf(s, team, tm.points and tm.points[r + 1] or 1)
+    countScore(s, team, r, n)
     local target = scoreOf(s, team, tm.target and tm.target[r + 1] or 0)
-    if target <= 0 then return false end
-    return done * scoreOf(s, team, tm.points and tm.points[r + 1] or 1) >= target
+    return target > 0 and n >= target
+end
+
+--- The counts a team's HUD shows (their DISPLAY of iScoreOnThisRule: build.py `counter`): { title, n, of }, every
+--- team's together. Nil: none.
+function Rules.counters(s, team)
+    local out
+    for t = 0, s.mission.teamCount - 1 do
+        local c, r = s.mission.teams[t + 1].counter, s.rule[t]
+        if c and r and c.rules[r + 1] then
+            local sees = t == team
+            for _, o in ipairs(c.seenBy[r + 1]) do sees = sees or o == team end
+            if sees then
+                local n = 0
+                for _, x in pairs(s.score or {}) do if x.rule == r then n = n + x.n end end
+                local of = scoreOf(s, t, s.mission.teams[t + 1].target[r + 1])
+                out = out or {}
+                out[1] = { title = c.title, n = math.min(n, of), of = of }           -- (one place on the screen for them all)
+                if t == team then break end
+            end
+        end
+    end
+    return out
 end
 
 -- (only a game knows how many a vehicle seats: the state bag its first owner sets, client/peds.lua)
@@ -1590,6 +1626,7 @@ function Rules.tick(s)
                             o.done[t] = r
                             if ob.kind == 'vehicles' and ob.logic == L.GET_AND_DELIVER then Deliver.lock(s, ob.i, t, r) end
                             s:log('team %d rule %d: %s %d %s done', t, r, ob.kind, ob.i, Mission.logicName[ob.logic] or ob.logic)
+                            s:broadcast()                -- (one of several: its blip goes, the count and the voice lines follow)
                         else
                             all = false
                         end
@@ -1599,7 +1636,8 @@ function Rules.tick(s)
                         jump = math.max(jump, ob.kind == 'locations' and o.data.jump and o.data.jump[t + 1] or 0)
                     end
                 end
-                if (all or scored(s, t, r, done)) and not Rules.heldUp(s, t, r) then
+                local enough = scored(s, t, r, done)
+                if (all or enough) and not Rules.heldUp(s, t, r) then
                     -- (a place that takes the team further on: Signal's island, reached without the boats)
                     passRule(s, t, math.max(r, jump - 1))
                 end

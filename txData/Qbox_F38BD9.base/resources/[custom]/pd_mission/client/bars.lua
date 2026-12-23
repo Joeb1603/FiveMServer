@@ -22,7 +22,7 @@ local METER_W, METER_H = 0.069, 0.011           -- Online's meter, at the strip'
 local METER_X = RIGHT - 0.008 - METER_W / 2
 
 --- Draw the bars for this frame, the first of the list lowest: { { label = , value = , red = }, ... }, or with a
---- meter (0 to 1) in place of the value.
+--- meter (0 to 1) or `dots` ({ done, of }) in place of the value.
 function Bars.draw(list)
     if #list == 0 then return end
     if not HasStreamedTextureDictLoaded('timerbars') then
@@ -36,6 +36,12 @@ function Bars.draw(list)
         if bar.meter then
             DrawRect(METER_X, y, METER_W, METER_H, 100, 100, 100, 255)
             DrawRect(METER_X - METER_W * (1.0 - bar.meter) / 2, y, METER_W * bar.meter, METER_H, 240, 240, 240, 255)
+        elseif bar.dots then                        -- (a disc for each to do, filled once it is done)
+            for k = 1, bar.dots[2] do
+                local on = k <= bar.dots[1]
+                DrawSprite('timerbars', 'circle_checkpoints', RIGHT - 0.013 - (bar.dots[2] - k) * 0.0094, y, 0.012, 0.021, 0.0,
+                           on and 93 or 0, on and 182 or 0, on and 229 or 0, 255)
+            end
         else
             text(bar.value, 0.425, RIGHT - 0.008, X, y - 0.0165, bar.red)
         end

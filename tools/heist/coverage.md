@@ -537,34 +537,18 @@ the mission data. Everything else is still ignored by the engine: each row is wo
 | `iMissionEndType` | no | 11: Humane Raid - Key Codes, Pacific Standard - Hack, Series A - Coke, Series A - Trash Truck, Series A - Weed, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
 | `iContactCharEnum` | no | 10: Series A - Steal Meth, Series A - Trash Truck, Series A - Weed, Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
 | `mnVehicleModel` | no | 9: Fleeca Job - Kuruma, Fleeca Job - Scope Out, Humane Raid - Insurgents, Humane Raid - Key Codes, Pacific Standard - Signal, Prison Break - Station, Series A Funding, The Fleeca Job |
-| `tl63MultiRuleTimerFailString` | no | 9: Humane Raid - Deliver EMP, Pacific Standard - Signal, Series A - Trash Truck, Series A - Weed, Series A Funding, The Pacific Standard Job, The Prison Break |
 | `biOutFitsAvailableBitset` | no | 8: Humane Raid - Deliver EMP, Humane Raid - Key Codes, Humane Raid - Valkyrie, Prison Break - Bus, Prison Break - Wet Work, The Pacific Standard Job, The Prison Break |
-| `iHeistCSVehDmgTrackBitSet` | no | 6: Fleeca Job - Kuruma, Fleeca Job - Scope Out, Humane Raid - Insurgents, Prison Break - Station, The Fleeca Job, The Humane Labs Raid |
 | `iOptionsMenuBitSetThree` | no | 6: Humane Raid - Key Codes, Prison Break - Station, Series A - Trash Truck, The Prison Break |
 | `szTags` | no | 6: Series A - Bikers, Series A - Trash Truck |
-| `iCustomTargetStringRuleBitset` | no | 5: Pacific Standard - Vans, Series A - Coke, Series A - Trash Truck |
-| `iHeistEliteChallengeReward` | no | 5: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
-| `iHeistRewardBonusBitset` | no | 5: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
-| `iHeistRewardTimeThreshold` | no | 5: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
 | `sPlanningMissions` | no | 5: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
-| `tl23CustomTargetString` | no | 5: Pacific Standard - Vans, Series A - Coke, Series A - Trash Truck |
-| `tl63ObjectiveTimerFailString` | no | 5: Pacific Standard - Vans, Series A - Steal Meth, Series A Funding, The Fleeca Job, The Prison Break |
 | `iCelebrationType` | no | 4: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Prison Break |
 | `iIPLOptions` | no | 4: Humane Raid - EMP, Prison Break - Plane, Series A - Coke |
 | `iSafeDriveMultiplier` | no | 3: Fleeca Job - Scope Out, Pacific Standard - Hack, The Humane Labs Raid |
-| `iHeistRewardVehDamageThreshold` | no | 2: The Fleeca Job, The Humane Labs Raid |
-| `iWepRestBS` | no | 2: Prison Break - Station, The Prison Break |
 | `tl23NextContentID` | no | 2: Humane Raid - Key Codes, The Pacific Standard Job |
 | `fAutoTripSkipHeading` | no | 1: Humane Raid - Deliver EMP |
 | `fLookAtPosZ` | no | 1: Fleeca Job - Scope Out |
 | `iAutoTripSkipVehicle` | no | 1: Humane Raid - Deliver EMP |
 | `iDisabledRestrictedAreasBitSet` | no | 1: The Prison Break |
-| `iHeistCSPedDmgTrackBitSet` | no | 1: The Prison Break |
-| `iHeistRewardKillsThreshold` | no | 1: Series A Funding |
-| `iHeistRewardMMTimerEndRule` | no | 1: The Prison Break |
-| `iHeistRewardMMTimerStartRule` | no | 1: The Prison Break |
-| `iHeistRewardMMTimerThreshold` | no | 1: The Prison Break |
-| `iHeistRewardPedDamageThreshold` | no | 1: The Prison Break |
 | `iHeistRewardTimeRule` | no | 1: The Prison Break |
 | `iInteriorBS` | no | 1: Series A - Steal Meth |
 | `fTripSkipCamFOV` | yes | 33: Fleeca Job - Kuruma, Fleeca Job - Scope Out, Humane Raid - Deliver EMP, Humane Raid - EMP, Humane Raid - Insurgents, Humane Raid - Key Codes, Humane Raid - Valkyrie, Pacific Standard - Bikes, Pacific Standard - Convoy, Pacific Standard - Hack, Pacific Standard - Signal, Pacific Standard - Vans, Prison Break - Bus, Prison Break - Plane, Prison Break - Station, Prison Break - Wet Work, Series A - Bikers, Series A - Coke, Series A - Steal Meth, Series A - Trash Truck, Series A - Weed, Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
@@ -612,9 +596,25 @@ the mission data. Everything else is still ignored by the engine: each row is wo
 | `iGoToPedCompletesRuleDoubleBS` | yes | 11: Humane Raid - EMP, Humane Raid - Key Codes, Pacific Standard - Bikes, Pacific Standard - Hack, Pacific Standard - Signal, Prison Break - Station, Prison Break - Wet Work, Series A - Coke, Series A - Weed |
 | `iMissionCriticalPedDoubleBS` | yes | 9: Fleeca Job - Scope Out, Humane Raid - EMP, Humane Raid - Key Codes, Pacific Standard - Signal, Prison Break - Plane, Series A Funding, The Humane Labs Raid, The Prison Break |
 | `iTimerStart` | yes | 9: Humane Raid - Deliver EMP, Pacific Standard - Signal, Series A - Trash Truck, Series A - Weed, Series A Funding, The Pacific Standard Job, The Prison Break |
+| `tl63MultiRuleTimerFailString` | yes | 9: Humane Raid - Deliver EMP, Pacific Standard - Signal, Series A - Trash Truck, Series A - Weed, Series A Funding, The Pacific Standard Job, The Prison Break |
+| `iHeistCSVehDmgTrackBitSet` | yes | 6: Fleeca Job - Kuruma, Fleeca Job - Scope Out, Humane Raid - Insurgents, Prison Break - Station, The Fleeca Job, The Humane Labs Raid |
 | `iTODOverrideMinutes` | yes | 6: Fleeca Job - Scope Out, Humane Raid - Deliver EMP, Humane Raid - Key Codes, Series A - Coke, The Fleeca Job, The Pacific Standard Job |
 | `iCriticalGoToPedDoubleBS` | yes | 5: Prison Break - Bus, Prison Break - Wet Work, The Fleeca Job, The Prison Break |
+| `iCustomTargetStringRuleBitset` | yes | 5: Pacific Standard - Vans, Series A - Coke, Series A - Trash Truck |
+| `iHeistEliteChallengeReward` | yes | 5: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
+| `iHeistRewardBonusBitset` | yes | 5: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
+| `iHeistRewardTimeThreshold` | yes | 5: Series A Funding, The Fleeca Job, The Humane Labs Raid, The Pacific Standard Job, The Prison Break |
+| `tl23CustomTargetString` | yes | 5: Pacific Standard - Vans, Series A - Coke, Series A - Trash Truck |
+| `tl63ObjectiveTimerFailString` | yes | 5: Pacific Standard - Vans, Series A - Steal Meth, Series A Funding, The Fleeca Job, The Prison Break |
 | `iTimerStop` | yes | 4: Series A - Trash Truck, The Prison Break |
+| `iHeistRewardVehDamageThreshold` | yes | 2: The Fleeca Job, The Humane Labs Raid |
+| `iWepRestBS` | yes | 2: Prison Break - Station, The Prison Break |
+| `iHeistCSPedDmgTrackBitSet` | yes | 1: The Prison Break |
+| `iHeistRewardKillsThreshold` | yes | 1: Series A Funding |
+| `iHeistRewardMMTimerEndRule` | yes | 1: The Prison Break |
+| `iHeistRewardMMTimerStartRule` | yes | 1: The Prison Break |
+| `iHeistRewardMMTimerThreshold` | yes | 1: The Prison Break |
+| `iHeistRewardPedDamageThreshold` | yes | 1: The Prison Break |
 
 ### Team rules (sFMMCEndConditions)
 
@@ -691,7 +691,6 @@ the mission data. Everything else is still ignored by the engine: each row is wo
 | `tl23ObjPlural` | no | 4: Humane Raid - Valkyrie, Pacific Standard - Bikes, Prison Break - Wet Work |
 | `iGangLGMax` | no | 3: Fleeca Job - Kuruma, Humane Raid - Insurgents, Pacific Standard - Bikes |
 | `iLinkedDoorSwingFree1` | no | 3: Humane Raid - Deliver EMP, Prison Break - Station, The Pacific Standard Job |
-| `iTeam2HUDVisibility` | no | 3: Series A - Trash Truck |
 | `fFleeBoundsRadius` | no | 2: The Fleeca Job, The Pacific Standard Job |
 | `iVehDropOff_GetInBS` | no | 2: Fleeca Job - Scope Out, The Prison Break |
 | `OverwriteEntityType` | no | 1: Prison Break - Station |
@@ -700,7 +699,6 @@ the mission data. Everything else is still ignored by the engine: each row is wo
 | `iRespawnInVehicleBitset` | no | 1: Pacific Standard - Signal |
 | `iSecondaryAnim` | no | 1: The Prison Break |
 | `iTeam1BlipVisibility` | no | 1: The Humane Labs Raid |
-| `iTeam1HUDVisibility` | no | 1: Pacific Standard - Vans |
 | `iTeam2BlipVisibility` | no | 1: The Humane Labs Raid |
 | `iTeam4BlipVisibility` | no | 1: The Humane Labs Raid |
 | `tl63VsShardMessage` | no | 1: The Prison Break |
@@ -794,12 +792,14 @@ the mission data. Everything else is still ignored by the engine: each row is wo
 | `iHitSound` | yes | 3: Humane Raid - Insurgents, Pacific Standard - Signal, Prison Break - Bus |
 | `iMidMissionInventoryAmmo` | yes | 3: Series A - Bikers |
 | `iObjectiveProgMidPointBitset` | yes | 3: Prison Break - Plane, Prison Break - Wet Work |
+| `iTeam2HUDVisibility` | yes | 3: Series A - Trash Truck |
 | `tl63WrongWayMessage` | yes | 3: Humane Raid - Deliver EMP, The Fleeca Job, The Prison Break |
 | `iFakeWantedOnAggroBitset` | yes | 2: Pacific Standard - Signal, The Prison Break |
 | `iLockedInVehBS` | yes | 2: The Humane Labs Raid, The Prison Break |
 | `iWantedForce` | yes | 2: The Fleeca Job, The Pacific Standard Job |
 | `iDisableControlTimer` | yes | 1: The Prison Break |
 | `iLeaveArea2Bitset` | yes | 1: The Humane Labs Raid |
+| `iTeam1HUDVisibility` | yes | 1: Pacific Standard - Vans |
 | `iVehDropOff_HookUpBS` | yes | 1: The Fleeca Job |
 | `iWantedLevelBounds2` | yes | 1: Prison Break - Bus |
 | `iWantedOnAggroBitset` | yes | 1: Pacific Standard - Signal |

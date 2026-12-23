@@ -536,16 +536,22 @@ function Session:snapshot(src)
                                                                vehicle = self.hack.vehicle, dialogue = self.hack.dialogue } or nil
     local rules = {}                         -- every team's rule (doors change on another team's rule)
     for t, r in pairs(self.rule or {}) do rules[tostring(t)] = r end
+    local points = {}                        -- what every team has scored since its last midpoint
+    for t, x in pairs(self.score or {}) do points[tostring(t)] = x.before + x.n - x.old end
     local crew = {}                          -- the players on it: server id -> team
-    for who, m in pairs(self.members) do if not m.watch then crew[tostring(who)] = m.team end end
+    local names = {}                         -- (a player far off isn't known to the others' games)
+    for who, m in pairs(self.members) do
+        if not m.watch then crew[tostring(who)], names[tostring(who)] = m.team, GetPlayerName(who) end
+    end
     local opened = {}                        -- hack containers whose lock has been shot off (client/container.lua)
     for i in pairs(self.opened or {}) do opened[#opened + 1] = i end
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, held = Rules.heldFor(self, info and info.team or 0), carried = carried, rules = rules,
              home = Rules.home(self),
-             dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, crew = crew, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
+             dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, crew = crew, names = names, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
+             points = points, counters = Rules.counters(self, info and info.team or 0),
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
              attempt = self.attempt or 1, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
@@ -741,7 +747,7 @@ function Session:retry(src, again)
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.spook, self.aggroRules, self.failedBy = nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
-    self.deliver, self.world, self.apart, self.skip = nil, nil, nil, nil
+    self.deliver, self.world, self.apart, self.skip, self.score = nil, nil, nil, nil, nil
     if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil

@@ -253,6 +253,16 @@ RegisterNetEvent('pd_mission:server:dialogueNear', function(i)
     if s and s.phase == 'running' then Rules.dialogueNear(s, source, i) end
 end)
 
+--- Where one of the crew is, for somebody about to watch them (client/spectate.lua).
+RegisterNetEvent('pd_mission:server:spectateAt', function(id)
+    local s = sessionOf(source)
+    if not s or s.phase ~= 'running' or type(id) ~= 'number' then return end
+    local ped = s.bots and s.bots[id] and s.bots[id].ped or s.members[id] and GetPlayerPed(id) or 0
+    if ped == 0 or not DoesEntityExist(ped) then return end
+    local at = GetEntityCoords(ped)
+    TriggerClientEvent('pd_mission:client:spectateAt', source, id, at.x, at.y, at.z)
+end)
+
 RegisterNetEvent('pd_mission:server:hack', function(what, arg)
     local s = sessionOf(source)
     if not s or s.phase ~= 'running' then return end
