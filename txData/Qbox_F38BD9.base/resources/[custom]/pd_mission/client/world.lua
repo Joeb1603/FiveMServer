@@ -67,6 +67,7 @@ end
 local NIGHT_MS = 700                 -- into the rule
 local NIGHT_SET = 'GTAO_Vision_Modes_SoundSet'
 local OWN_SIGHTS = { [joaat('valkyrie')] = true, [joaat('avenger')] = true, [joaat('akula')] = true }
+local NIGHT_CUT = 'MPH_HUM_FIN_MCS1' -- (played in the dark: the one cutscene seen through the goggles)
 local night, nightRule, nightAt = false, nil, 0
 
 local function setNight(on)
@@ -77,6 +78,8 @@ local function setNight(on)
 end
 
 local function nightVision(s, team)
+    local cut = M.lastCutscene
+    if cut and not cut.done and cut.name == NIGHT_CUT and not s.watch then return setNight(true) end
     local r = s and s.rule
     local on = team and not s.watch and team.nightVision[r + 1]
     if not on then
