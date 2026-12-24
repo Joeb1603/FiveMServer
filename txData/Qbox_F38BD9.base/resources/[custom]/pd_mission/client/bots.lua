@@ -1221,8 +1221,14 @@ function A.drive(ped, it, x)
     end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
+        if phase ~= 'far' then SetDriverRacingModifier(ped, 0.0) SetDriverAggressiveness(ped, 0.0) end
         if phase == 'far' then
-            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, it.area and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
+            -- (against a clock as a racer drives: measured 2026-12-24, five Bensons side by side on the coast road for 40 s,
+            -- 850 m with both of these at 1 and 490 at best without; Weed's clock ran out 2.5 km short)
+            local hurry = it.area or M.timeLeft('clock')
+            SetDriverRacingModifier(ped, hurry and 1.0 or 0.0)
+            SetDriverAggressiveness(ped, hurry and 1.0 or 0.0)
+            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, hurry and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
             x.retaskAt = now() + 30000
         elseif phase == 'way' then
             TaskVehicleDriveToCoord(ped, veh, x.wayTo.x, x.wayTo.y, x.wayTo.z, 7.0, 0, GetEntityModel(veh), STYLE_DIRECT, 2.0, 0.0)
@@ -1749,9 +1755,11 @@ local PLANE_LET_GO_SPEED = 50.0             -- a plane let go in the air from th
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
 local BACK_RANGE = 180.0                   -- ... until this near again
 local farOut = {}                           -- what travels so (a ped or its vehicle)
+local FAR_LOCK_MS, FAR_LOCK_RANGE = 6000, 25.0
 local ESCORT_ABOVE = 35.0                   -- a helicopter guarding a vehicle off-screen is put this far over it
 local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has no collision while it is
-local IN_VIEW = 600.0                       -- on screen and nearer than this, it can be seen
+local IN_VIEW, IN_VIEW_FOOT = 450.0, 300.0  -- on screen and nearer than this, it can be seen (a vehicle, somebody on foot)
+local IN_VIEW_MS = 8000                     -- ... and no longer than this: it stands frozen there anyway
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
 local AIR_CAM_NEAR = 150.0                  -- what stands on the map has loaded round the camera this far
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
@@ -2025,10 +2033,25 @@ function grounded(ped, x, it)
             end
         end
         RequestCollisionAtCoord(p.x, p.y, p.z)
+        -- A container's lock from out here, where no shot can be fired: off after as long as it takes a bot beside a player
+        -- (found 2026-12-24: with the player on the police team, the Station's ship team aimed at it for three minutes)
+        if it and it.act == 'shoot' and it.lockOf and #(p - vec(it.at)) < FAR_LOCK_RANGE then
+            x.farLock = x.farLock or now()
+            if now() - x.farLock > FAR_LOCK_MS then
+                x.farLock = now()
+                local bot = Entity(ped).state.pdBot
+                TriggerServerEvent('pd_mission:server:lockShot', it.lockOf, bot and bot.id)
+            end
+        end
         -- (hops only while it is off its goal: inside it, it only waits for the collision)
         -- (the game counts what lies the camera's way as on screen however far off: found 2026-12-24, Weed's Technical
         -- hung still for minutes 3.9 km from the camera that happened to look its way)
-        if to and (off or v) and NetworkHasControlOfEntity(e) and not (IsEntityOnScreen(e) and #(cam - p) < IN_VIEW) then
+        -- (nor for good: found the same day, the Station's Crew 2 stood behind the city's blocks 598 m from a camera looking its
+        -- way, Crew 1 waiting for it in the cruiser)
+        local inView = IsEntityOnScreen(e) and #(cam - p) < (IsEntityAVehicle(e) and IN_VIEW or IN_VIEW_FOOT)
+        x.viewSince = inView and (x.viewSince or now()) or nil
+        if inView and now() - x.viewSince > IN_VIEW_MS then inView = false end
+        if to and (off or v) and NetworkHasControlOfEntity(e) and not inView then
             if v and #(GetEntityCoords(v) - p) < 6.0 then
                 local seat = seatUnseen(v, it.driver or it.act == 'park')
                 if seat then
