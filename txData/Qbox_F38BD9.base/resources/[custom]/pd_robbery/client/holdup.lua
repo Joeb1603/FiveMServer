@@ -792,7 +792,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
     if state.run and state.run ~= lastRun[id] then
         lastRun[id] = state.run
         starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = nil, nil, nil, nil, nil
-        thrown[id], turned[id], reached[id], stopped[id] = nil, nil, nil, nil
+        thrown[id], turned[id], reached[id], stopped[id], stall[id] = nil, nil, nil, nil, nil
     end
 
     if state.state == 'idle' then
@@ -811,7 +811,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         if gone then Rob.hideStoodIn(post, state) end   -- the map's tills are back as the scene's go, not a look later
         if lastState[id] ~= 'idle' then
             said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
-            thrown[id], turned[id], reached[id], stopped[id] = nil, nil, nil, nil
+            thrown[id], turned[id], reached[id], stopped[id], stall[id] = nil, nil, nil, nil, nil
             RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end
     end
