@@ -590,17 +590,18 @@ end
 --- The same drop off the ship's side with a bot at the wheel (client/bots.lua): straight out of the container and over the
 --- edge, pushed as above. True while it is still aboard the ship, on the way out.
 local SHIP_MIN, SHIP_MAX, OFF_SHIP = vector3(866.0, -2902.0, 13.0), vector3(880.0, -2866.0, 24.0), vector3(872.0, -2935.0, 5.1)
-local botOff = {}                       -- vehicle -> when its driver was sent
+local botOff = {}                       -- the run (sid:attempt) -> when its driver was sent
 function M.offShip(ped, veh)
     local s = M.state
     local d = s and s.net.vehicles and M.mission and M.mission.vehicles[1]
     if not d or not d.inObject or M.entity('vehicles', 0) ~= veh or s.root ~= 'QS6WYcjJFk2YxqYDMN8mjQ' then return false end
     local p = GetEntityCoords(veh)
     if p.x < SHIP_MIN.x or p.x > SHIP_MAX.x or p.y < SHIP_MIN.y or p.y > SHIP_MAX.y or p.z < SHIP_MIN.z then return false end
-    local sent = botOff[veh]
+    local run = M.runKey(s)
+    local sent = botOff[run]
     if sent and GetGameTimer() - sent > 20000 then return false end                -- (no use: the usual ways then)
     if sent then return true end
-    botOff[veh] = GetGameTimer()
+    botOff[run] = GetGameTimer()
     TaskVehicleDriveToCoord(ped, veh, OFF_SHIP.x, OFF_SHIP.y, OFF_SHIP.z, 18.0, 0, GetEntityModel(veh), 16777276, 3.0, 0.0)
     CreateThread(function()
         local t0, step = GetGameTimer(), 0
