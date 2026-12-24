@@ -694,7 +694,9 @@ local function removeProp(post, name)
     if prop and NetworkHasControlOfEntity(prop) then
         SetEntityAsMissionEntity(prop, true, true)
         DeleteEntity(prop)
+        return true
     end
+    return false
 end
 
 --- Runs on every client near the post, a few times a second: hides the map's own till while the scene's
@@ -740,15 +742,16 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         -- Back to normal: anything of the scene the server didn't know about goes (also what an earlier run of
         -- this resource left behind), and so does the blood.
         removeProp(post, 'bag')
-        removeProp(post, 'till')
+        local gone = removeProp(post, 'till')
         for _, till in ipairs(Rob.tills(post)) do      -- the tills robbed by hand
             local standIn = Rob.standIn(till)
             if standIn and NetworkHasControlOfEntity(standIn) then
                 SetEntityAsMissionEntity(standIn, true, true)
                 DeleteEntity(standIn)
+                gone = true
             end
         end
-        Rob.hideStoodIn(post, state)    -- the map's tills are back as the scene's go, not a look later
+        if gone then Rob.hideStoodIn(post, state) end   -- the map's tills are back as the scene's go, not a look later
         if lastState[id] ~= 'idle' then
             said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
             thrown[id], reached[id] = nil, nil

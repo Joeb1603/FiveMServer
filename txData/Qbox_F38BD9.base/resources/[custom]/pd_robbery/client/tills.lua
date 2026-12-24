@@ -241,6 +241,7 @@ CreateThread(function()
                     end
                 elseif not near and added[id] then
                     if DoesEntityExist(added[id]) then DeleteObject(added[id]) end
+                    putInside[added[id]] = nil
                     added[id] = nil
                 end
                 if added[id] and DoesEntityExist(added[id]) then keepInside(added[id], post) end
@@ -274,7 +275,10 @@ CreateThread(function()
                 local near = #(pos - post.till.xyz) < 40.0
                 local copy = movedCopy[id]
                 if copy and not DoesEntityExist(copy) then      -- gone under us: its handle can be another object's next
-                    copies[copy], movedCopy[id], copy = nil, nil, nil
+                    copies[copy], movedCopy[id], putInside[copy] = nil, nil, nil
+                    copy = nil
+                    local main = Rob.mainTill(post)
+                    if main and main.moved then mapHide(main, false) end    -- hidden again with the next copy
                 end
                 if near and not copy then
                     local main = Rob.mainTill(post)
@@ -304,7 +308,7 @@ CreateThread(function()
                     end
                 elseif not near and copy then
                     if DoesEntityExist(copy) then DeleteObject(copy) end
-                    copies[copy], movedCopy[id] = nil, nil
+                    copies[copy], movedCopy[id], putInside[copy] = nil, nil, nil
                     local main = Rob.mainTill(post)
                     if main and main.moved then mapHide(main, false) end
                 end
