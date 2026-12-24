@@ -554,6 +554,8 @@ What the full bot runs of Weed and the Station taught about GTA's driving AI:
 - **A container's lock from out there** goes after 6 s (`FAR_LOCK_MS`): no shot can be fired. And what the camera happens to look at from more than 450 m (300 m a ped), or for more than 8 s, isn't on screen for the hops.
 - **Off a cliff** (`leap`): with the mission's parachute (its team's `kit`) and a goal 60 m or more down, a bot looks for an edge whose drop a glide of 2.5 to 1 clears for 200 m, runs to it, jumps at 14 m/s, one bot every 3 s, and turns for its goal once no hill is in the way.
 
+- **In the air** (2026-12-24, from the Humane Labs Raid): a passenger with a parachute whose goal is 80 m or more below, and within 400 m on the map, goes out of the door, one every 3 s (`M.jumpFrom`, `client/ways.lua`; seen: 635 m up to the car park in 50 s). A vehicle's wheel held for a team (`seats`) is left to it while one of them is within 100 m (`wheelOfOthers`, `server/bots.lua`). A place that is a ring in the air (`look.ring`) is flown to, by the pilot, with the rest riding along.
+
 ## The Pacific Standard's getaway (2026-12-24)
 
 The finale's second part, in two versions, their published files `E38ZVD7V00KCPJi-Rhds2Q` (root `4nyFvNlY70ukS43v0Og9DA`, the normal police) and `JHxCljoF8Eefe2Lk9dY6gA` (root `ubEd4iDWfUKOvdrDieKLaw`, NOOSE):
