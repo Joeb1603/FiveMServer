@@ -423,31 +423,57 @@ end
 
 --- Into veh: at the wheel (driver) or any passenger seat. keep: the rules still use it: left only when it burns.
 local LEAP_DROP, LEAP_FAR = 60.0, 80.0         -- a goal this far down, and this far off on the map
-local LEAP_REACH, LEAP_STEP = 60.0, 4.0        -- how far off an edge to jump from is looked for
-local LEAP_MS = 12000                          -- a run at one that didn't end in the air: another way down
+local LEAP_REACH, LEAP_STEP = 48.0, 4.0        -- how far off an edge to jump from is looked for
+local LEAP_MS = 15000                          -- a run at one that didn't end in the air: another way down
+local GLIDE, GLIDE_TO = 2.5, 200.0             -- metres forward per metre down under a parachute; as far as that must be clear
+local LEAP_OUT, LEAP_UP = 14.0, 5.0            -- m/s off the edge, a running jump's (theirs is a player's, off a bike or not)
+local LEAP_GAP_MS = 3000                       -- one at a time (four at once, one caught in another's canopy fell)
+local lastLeap = 0
 
---- With a parachute on and the goal far below (the Pacific Standard's getaway, off the cliff to the dinghy): run off the
---- nearest sheer edge, the goal's way first; in the air the body opens it (below). True while on the way to one.
+--- Is the way down from p to `to` clear of the hills?
+local function glideClear(p, to)
+    for k = 1, 9 do
+        local at = p + (to - p) * (k / 10.0)
+        local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, 1000.0, false)
+        if not ok then gz = GetHeightmapTopZForPosition(at.x, at.y) end
+        if gz > at.z - 3.0 then return false end
+    end
+    return true
+end
+
+--- With a parachute on and the goal far below (the Pacific Standard's getaway, off the cliff to the dinghy): run to the
+--- nearest edge a parachute gets away from, jump, and glide that way. Cliffs are steep, not sheer: measured there
+--- 2026-12-24, 15 to 25 m down in 5. True while at it.
 local function leap(ped, to, x)
     local p = GetEntityCoords(ped)
+    if x.leapOff then return now() - x.leapOff < 3000 end
     if p.z - to.z < LEAP_DROP or flat(p, to) < LEAP_FAR or not HasPedGotWeapon(ped, PARACHUTE, false) then return false end
     if x.leapNot and #(x.leapNot - p) < 30.0 then return false end
     if not x.leapTo then
         local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
-        local best, score
+        local best, score, way
         for turn = -165, 180, 15 do
             local a = math.rad(base + turn)
             local dir, z = vector3(math.cos(a), math.sin(a), 0.0), p.z - 1.0
+            local function under(d)
+                local at = p + dir * d
+                local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, p.z + 10.0, false)
+                return ok and gz or nil
+            end
             for step = 1, LEAP_REACH // LEAP_STEP do
-                local at = p + dir * (step * LEAP_STEP)
-                local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, z + 3.0, false)
-                -- (nothing under it, or a long way down: over the edge; a rise or a small drop on the way: no way there)
-                if not ok or gz < z - LEAP_DROP * 0.6 then
-                    local far = step * LEAP_STEP + math.abs(turn) * 0.3
-                    if ok and (not score or far < score) then best, score = at + dir * 6.0, far end
+                local d = step * LEAP_STEP
+                local gz, past = under(d), under(d + 20.0)
+                if not gz or not past or math.abs(gz - z) > LEAP_STEP * 1.2 then break end    -- (no way on foot past here)
+                if gz - past > 25.0 then
+                    local clear = true
+                    for far = 30.0, GLIDE_TO, 10.0 do
+                        local g = under(d + far)
+                        if g and g > gz - 10.0 - far / GLIDE then clear = false break end
+                    end
+                    local s = d + math.abs(turn) * 0.2
+                    if clear and (not score or s < score) then best, score, way = p + dir * d, s, dir end
                     break
                 end
-                if math.abs(gz - z) > LEAP_STEP * 1.2 then break end
                 z = gz
             end
         end
@@ -455,9 +481,21 @@ local function leap(ped, to, x)
             x.leapNot = p
             return false
         end
-        x.leapTo, x.leapAt = best, now()
-        TaskGoStraightToCoord(ped, best.x, best.y, p.z, 3.0, LEAP_MS, 0.0, 0.5)
+        x.leapTo, x.leapWay, x.leapAt = best, way, now()
+        TaskGoStraightToCoord(ped, best.x, best.y, p.z, 3.0, LEAP_MS, GetHeadingFromVector_2d(way.x, way.y), 0.5)
         x.issued = 'leap'
+    elseif flat(p, x.leapTo) < 2.0 then
+        if now() - lastLeap < LEAP_GAP_MS then
+            x.leapAt = now()
+            return true
+        end
+        lastLeap = now()
+        local way = x.leapWay
+        x.glide = p + way * 500.0
+        x.leapOff, x.leapTo = now(), nil
+        SetEntityHeading(ped, GetHeadingFromVector_2d(way.x, way.y))
+        TaskParachute(ped, true, true)
+        SetEntityVelocity(ped, way.x * LEAP_OUT, way.y * LEAP_OUT, LEAP_UP)
     elseif now() - x.leapAt > LEAP_MS then
         x.leapTo, x.leapNot = nil, p
         return false
@@ -2461,6 +2499,17 @@ local function body(ped, bag)
     if chute == 0 and GetEntityHeightAboveGround(ped) < CHUTE_OPEN_AT then ForcePedToOpenParachute(ped) end
     if chute >= 0 and chute <= 2 then
         local to = it and (it.to or it.at)
+        local goal = it and it.veh and entityOf(it.veh)
+        if not to and goal then
+            local g = GetEntityCoords(goal)
+            to = { g.x, g.y, g.z }
+        end
+        -- (off a cliff: the way it jumped, until nothing stands between it and its goal)
+        if x.glide and to and (x.glideAt or 0) < now() - 1000 then
+            x.glideAt = now()
+            if glideClear(GetEntityCoords(ped), vec(to)) then x.glide = nil end
+        end
+        to = x.glide or to
         local key = to and ('%.0f,%.0f'):format(to[1], to[2]) or 'none'
         if x.chuteTo ~= key then
             if to then
@@ -2473,7 +2522,8 @@ local function body(ped, bag)
         return
     end
     x.chuteTo = nil
-    if not grounded(ped, x, it) then x.leapTo = nil return end
+    if x.leapOff and now() - x.leapOff > 5000 then x.leapOff, x.glide = nil, nil end      -- (down again)
+    if not x.leapOff and not grounded(ped, x, it) then x.leapTo = nil return end
     if not it then return end
     if x.seq ~= it.seq then
         if x.issued == 'fight' or x.fighting or x.fellBack then RemovePedDefensiveArea(ped, false) end
