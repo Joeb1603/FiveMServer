@@ -4,7 +4,7 @@
 
 | File | Job |
 |---|---|
-| `client/spawn.lua` | Helpers: fades, teleport with collision wait, `PD.spawnAtPd()` (fires `QBCore:Server/Client:OnPlayerLoaded`) |
+| `client/spawn.lua` | Helpers: fades, teleport with collision wait, `PD.spawnAtPd()` (fires `QBCore:Server/Client:OnPlayerLoaded`); clears a loading spinner left over from joining |
 | `client/join.lua` | Replaces Qbox multichar. Does nothing when the character is already loaded (`LocalPlayer.state.isLoggedIn`): restarting `pd_core` used to log in again, and qbx_core kicks that ("Kicked For Exploitation"). Loads the first character via `qbx_core:server:getCharacters`/`loadCharacter` and spawns at the PD. If there is none, it teleports to the creator room and fires `OpenCharacterCreator`. Also handles `/logout` (`qbx_core:client:playerLoggedOut`) |
 | `client/creator_bridge.lua` | `mugshotIntro`/`holdSign` anims. `pd_core:requestName` opens an ox_lib name dialog and answers `CharacterCreator:setName`. `CharacterCreator:finished(first, last, gender)` calls `qbx_core:server:createCharacter`, saves the look with `illenium-appearance:getPedAppearance` + `saveAppearance`, then spawns at the PD |
 | `client/wanted.lua` | Every frame: hides wanted stars (HUD 1) and police radar blips, turns off the minimap's red and blue wanted flash with the game's own switch (`SET_BLOCK_WANTED_FLASH`, `0xD1942374085C8469`; it draws in HUD colours 6 and 9, so blanking those, as until 2026-12-22, took red and blue off everything else too), disables wanted music, the police scanner and police reports |

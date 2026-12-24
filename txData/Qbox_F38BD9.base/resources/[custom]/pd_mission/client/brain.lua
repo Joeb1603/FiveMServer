@@ -351,6 +351,17 @@ end
 
 --- Give the ped what its state asks for. Returns false when it couldn't be given yet (try again next look), and
 --- for an aircraft pilot's defend or attack the mode it was given (re-given when that changes).
+--- Their IS_ANY_PED_ENTERING_VEHICLE: a driver sets off once those of the mission climbing in are in.
+local function waitsForThem(ped)
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped or GetEntitySpeed(veh) >= 5.0 then return false end
+    for idx in pairs(M.state.net.peds) do
+        local o = M.entity('peds', tonumber(idx))
+        if o and not IsPedDeadOrDying(o, true) and GetVehiclePedIsEntering(o) == veh then return true end
+    end
+    return false
+end
+
 local function act(ped, d, t)
     local st = t.st
     if st == 'defend' or st == 'attack' then
@@ -925,7 +936,8 @@ CreateThread(function()
                             return veh and airMode(ped, veh, plane, t.target) or nil
                         end)()
                         if not g or g.v ~= t.v or g.pending or stalled or (g.air and air and air ~= g.air) then
-                            local ok, mode = act(ped, d, t)
+                            local ok, mode = false, nil
+                            if not (GOING[t.st] and waitsForThem(ped)) then ok, mode = act(ped, d, t) end
                             given[ped] = { v = t.v, at = now, from = GetEntityCoords(ped), pending = not ok, air = mode }
                         elseif t.st == 'cover' then
                             takeCover(ped, d)

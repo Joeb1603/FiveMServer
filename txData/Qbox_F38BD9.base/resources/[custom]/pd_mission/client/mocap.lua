@@ -235,9 +235,11 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
                     SetPedComponentVariation(clone, 1, 0, 0, 0)
                     if IsPedWearingHelmet(clone) then ClearPedProp(clone, 0) end
                 end
+                M.scenes.dress(name, clone)
                 RegisterEntityForCutscene(clone, 'MP_' .. slot, ANIMATE, 0, PED_OPTIONS)
             elseif m and m.stand then
                 FreezeEntityPosition(m.stand, false)
+                M.scenes.dress(name, m.stand)
                 clones[#clones + 1] = m.stand
                 RegisterEntityForCutscene(m.stand, 'MP_' .. slot, ANIMATE, 0, PED_OPTIONS)
             else
@@ -249,8 +251,10 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
         t = GetGameTimer()
         while not go() and GetGameTimer() - t < GO_WAIT_MS and stillOn() do Wait(0) end
         last.waitedMs = GetGameTimer() - t
-        StartCutscene(0)
+        local whole = M.scenes.startAt(name)
+        if whole then StartCutsceneAtCoords(whole.x, whole.y, whole.z, 0) else StartCutscene(0) end
         if at then M.scenes.move(at, parts) end
+        set.at = at
         t = GetGameTimer()
         while not IsCutscenePlaying() and GetGameTimer() - t < 5000 do Wait(0) end
         last.state, last.duration = IsCutscenePlaying() and 'playing' or 'did not start', GetCutsceneTotalDuration()
@@ -304,6 +308,7 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
         for _ = 1, 5 do Wait(0) end
     else
         last.state = 'not loaded'
+        M.scenes.dropped(set)
         ready()                                                 -- (so the others aren't held waiting for this one)
     end
     RemoveCutscene()

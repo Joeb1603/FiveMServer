@@ -102,6 +102,16 @@ local function layDead(ped, dead)
     end)
 end
 
+--- A way of walking of its own (Lester's, with his cane).
+function M.walkAs(ped, set)
+    CreateThread(function()
+        RequestClipSet(set)
+        local t = GetGameTimer()
+        while not HasClipSetLoaded(set) and GetGameTimer() - t < 5000 do Wait(0) end
+        if HasClipSetLoaded(set) and DoesEntityExist(ped) then SetPedMovementClipset(ped, set, 0.25) end
+    end)
+end
+
 function M.setUpPed(ped, d)
     local x = d.setup or {}
     local first = not Entity(ped).state.pdMissionArmed
@@ -117,6 +127,8 @@ function M.setUpPed(ped, d)
             if c[2] < 0 then ClearPedProp(ped, c[1]) else SetPedPropIndex(ped, c[1], c[2], c[3], true) end
         end
     end
+
+    if x.walk then M.walkAs(ped, x.walk) end
 
     local cop = d.blip and d.blip.cop
     if cop and not flee then

@@ -268,6 +268,7 @@ local function trigger(i, d)
         current = i
         if WITH_HELP[d.root] then showHelp(WITH_HELP[d.root]) end
         M.musicLine(d.root)
+        M.chatLooks(d)
     end
     if key ~= runKey or not M.state then return false end
     log[#log + 1] = { i = i, root = d.root, at = GetGameTimer(), said = current == i }

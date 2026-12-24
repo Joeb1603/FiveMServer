@@ -7,6 +7,10 @@ local DONT_ANIMATE, IGNORE_MODEL = 3, 64       -- their CU_DONT_ANIMATE_ENTITY, 
 local FREEZE_GRASS, THAW_GRASS = 0xAE51BC858F32BA66, 0x649C97D52332341A       -- PROCGRASS_ENABLE / _DISABLE_CULLSPHERE
 local CUT_PARTS = 0x0ABC54DE641DC0FC                                          -- GET_CUT_FILE_CONCAT_COUNT
 local IN_VEHICLE = 0x78E8E3A640178255                                         -- SET_ENTITY_IS_IN_VEHICLE
+local WALLA = 0x8BF907833BE275DE                                             -- SET_PED_INTERIOR_WALLA_DENSITY
+local READAHEAD, LONG_JUMP = 0xBEB2D9A1D9A8F55A, 0x20C6C7E4EB082A7F           -- SET_SRL_READAHEAD_TIMES, SET_SRL_LONG_JUMP_MODE
+local SHADOWS, SHADOWS_BACK = 0xD2936CAB8B58FCBD, 0x03FC694AE06C5A20          -- CASCADE_SHADOWS_SET_CASCADE_BOUNDS, _INIT_SESSION
+local PARACHUTE, BUZZARD = joaat('GADGET_PARACHUTE'), joaat('buzzard')
 
 --- GET_MOCAP_NUMBER_OF_PLAYERS: 4 for a scene not listed.
 local PLAYERS = {
@@ -86,7 +90,20 @@ local PLACES = {
                     vec4(-2647.9058, 2704.8296, 16.9, 360.0), vec4(-2630.2793, 2824.1274, 16.9, 360.0), vec4(-2616.15, 2887.05, 16.9, 360.0) },
 }
 
+--- START_CUTSCENE_AT_COORDS: moved there whole, not turned.
+local AT_COORDS = { MPH_PRI_FIN_MCS2 = vec3(2907.0, -842.0, 617.0) }
+
 local function key(name) return (name or ''):upper() end
+
+--- PAC_FIN_SET_LOW_BUDGETS: fewer kinds of cars and people held, from the bank's opening scene until its next one is over.
+local lowBudgets = false
+local function budgets(low)
+    lowBudgets = low
+    SetReduceVehicleModelBudget(low)
+    SetReducePedModelBudget(low)
+    SetVehiclePopulationBudget(low and 1 or 3)
+    SetPedPopulationBudget(low and 1 or 3)
+end
 
 local function actor(handle)
     local e = GetEntityIndexOfCutsceneEntity(handle, 0)
@@ -125,6 +142,7 @@ local START = {
     end,
     MPH_NAR_FIN_EXT = function()
         calmWater()
+        Citizen.InvokeNative(READAHEAD, 6, 6, 6, 6)
         Citizen.InvokeNative(FREEZE_GRASS, 1, 3202.0, 5091.0, 2.0, 200.0)
         local trevor = actor('TREVOR')
         if trevor then SetCurrentPedWeapon(trevor, joaat('WEAPON_UNARMED'), true) end
@@ -150,6 +168,18 @@ local START = {
         end
     end,
     MPH_PRI_BUS_EXT = function() DistantCopCarSirens(false) end,
+    MPH_PAC_FIN_EXT = function() RemoveParticleFxInRange(-1988.8, 4718.2, 3.7, 100.0) end,
+    MPH_PAC_FIN_MCS0 = function() budgets(true) end,
+    MPH_PRI_FIN_MCS2 = function() Citizen.InvokeNative(WALLA, 0.0, 1.0) end,
+    -- (the player along the coast road while the first half plays, for what is seen there to load; its shadows by where it is)
+    MPH_TUT_EXT = function(x)
+        local ped = PlayerPedId()
+        SetEntityCoords(ped, -2610.4485, 2941.6841, 15.6698, false, false, false, false)
+        SetEntityHeading(ped, 348.7153)
+        if x.at then
+            for i = 0, 3 do Citizen.InvokeNative(SHADOWS, i, true, x.at.x, x.at.y, x.at.z, 50.0 * 2 ^ i) end
+        end
+    end,
     MPH_HUM_VAL_EXT = function(x)
         local heli = actor('Valkyrie')
         if heli then
@@ -195,9 +225,24 @@ local RUNNING = {
 }
 
 local FINISH = {
-    MPH_TUT_EXT = function() FreezeEntityPosition(PlayerPedId(), false) end,
+    MPH_TUT_EXT = function()
+        FreezeEntityPosition(PlayerPedId(), false)
+        Citizen.InvokeNative(SHADOWS_BACK)
+    end,
+    MPH_PAC_FIN_EXT = function() Citizen.InvokeNative(LONG_JUMP, false) end,
+    -- (whoever flew the Buzzard alongside goes on flying it)
+    MPH_PRI_FIN_MCS2 = function(x)
+        Citizen.InvokeNative(WALLA, 1.0, 0.0)
+        local heli = x.buzzard
+        if heli and DoesEntityExist(heli) and IsVehicleDriveable(heli, false) then
+            if GetVehiclePedIsIn(PlayerPedId(), false) ~= heli then SetPedIntoVehicle(PlayerPedId(), heli, -1) end
+            SetHeliBladesFullSpeed(heli)
+            FreezeEntityPosition(heli, false)
+        end
+    end,
     MPH_PAC_HAC_MCS1 = function() SetParticleFxCamInsideVehicle(false) end,
     MPH_PAC_FIN_MCS1 = function(x)
+        if lowBudgets then budgets(false) end
         for _, e in ipairs(x.entities) do
             if e.handle:lower() == 'server_van1' and e.entity and DoesEntityExist(e.entity) then
                 for door = 2, 3 do SetVehicleDoorLatched(e.entity, door, true, true, true) end
@@ -220,6 +265,29 @@ local FINISH = {
 
 --- Before it is handed anything: x carries what START needs.
 local BEFORE = {
+    MPH_PAC_FIN_EXT = function() Citizen.InvokeNative(LONG_JUMP, true) end,
+    -- (PROCESS_INIT_MPH_PRI_FIN_MCS2: nothing happens to the plane any more; its escort hangs still, out of the picture)
+    MPH_PRI_FIN_MCS2 = function(x)
+        for _, e in ipairs(x.entities) do
+            local plane = e.handle:upper() == 'PLANE' and e.entity
+            if plane and NetworkHasControlOfEntity(plane) then
+                SetEntityInvincible(plane, true)
+                SetEntityProofs(plane, true, true, true, true, true, true, false, true)
+                SetVehicleCanBreak(plane, false)
+                SetEntityCanBeDamaged(plane, false)
+                SetEntityHealth(plane, GetEntityMaxHealth(plane))
+                SetVehicleEngineHealth(plane, 1000.0)
+                SetVehiclePetrolTankHealth(plane, 1000.0)
+                SetVehicleBodyHealth(plane, 1000.0)
+                SetVehicleFixed(plane)
+            end
+        end
+        local veh = GetVehiclePedIsIn(PlayerPedId(), false)
+        if veh ~= 0 and GetEntityModel(veh) == BUZZARD and GetPedInVehicleSeat(veh, -1) == PlayerPedId() and NetworkHasControlOfEntity(veh) then
+            x.buzzard = veh
+            FreezeEntityPosition(veh, true)
+        end
+    end,
     -- (the livery of the Valkyrie the crew flew: the first of its extras 12 to 14 that is on)
     MPH_HUM_VAL_EXT = function(x)
         for _, m in ipairs(x.cast) do
@@ -397,6 +465,26 @@ function M.scenes.parts(name)
     return n
 end
 
+--- Where a scene is started when it is moved whole.
+function M.scenes.startAt(name) return AT_COORDS[key(name)] end
+
+--- What the crew's copies wear for it: parachutes for the jump.
+function M.scenes.dress(name, ped)
+    if key(name) ~= 'MPH_PRI_FIN_MCS2' then return end
+    GiveWeaponToPed(ped, PARACHUTE, 1, true, false)
+    SetCurrentPedWeapon(ped, PARACHUTE, true)
+    SetPedComponentVariation(ped, 5, 1, 0, 0)
+end
+
+--- The run is over: nothing of a scene that never came is left on.
+function M.scenes.clean() if lowBudgets then budgets(false) end end
+AddEventHandler('onResourceStop', function(res) if res == GetCurrentResourceName() then M.scenes.clean() end end)
+
+--- It never played: what was held for it goes on.
+function M.scenes.dropped(x)
+    if x.buzzard and DoesEntityExist(x.buzzard) then FreezeEntityPosition(x.buzzard, false) end
+end
+
 function M.scenes.sections(name) return SECTIONS[key(name)] end
 function M.scenes.players(name) return PLAYERS[key(name)] or 4 end
 function M.scenes.masked(name) return MASKED[key(name)] == true end
@@ -409,7 +497,7 @@ function M.scenes.prepare(name, entities, cast, clear)
     for n, m in ipairs(cast) do if n <= M.scenes.players(name) then x.cast[n] = m end end
     for _, e in ipairs(entities or {}) do
         local kind = e.type == 1 and 'vehicles' or e.type == 0 and 'peds' or e.type == 2 and 'objects'
-        local entity = kind and M.entity(kind, e.index) or nil
+        local entity = kind and M.entity(kind, e.index) or e.type == 4 and M.sceneryProp(e.index) or nil
         if entity and kind == 'vehicles' and not IsVehicleDriveable(entity, false) and NetworkHasControlOfEntity(entity) then
             SetVehicleFixed(entity)
             StopEntityFire(entity)

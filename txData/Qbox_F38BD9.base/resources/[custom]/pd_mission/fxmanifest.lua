@@ -89,7 +89,7 @@ client_scripts {
     'client/scenery.lua',
     'client/trevor.lua',
     'client/sky.lua',
-    'client/music.lua',
+    'client/music.lua', 'client/sounds.lua',
     'client/options.lua',
     'client/skip.lua',
 }

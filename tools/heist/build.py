@@ -177,7 +177,7 @@ class Builder:
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one
                # (limit - scriptedMax), as their PROCESS_MOCAP_CUTSCENE reads it.
                "scriptedMax": self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES"),
-               "mocaps": self.mocaps(g),
+               "mocaps": self.mocaps(g, e),
                # Their doors (legacy fields): how each starts (locked, swinging free, the standard config's open
                # ratio) and what it becomes when `team` reaches `rule` (free, or held at the alt config's ratio).
                "doors": [self.door(e["sSelectedDoor"][i]) for i in range(e["iNumberOfDoors"])],
@@ -733,6 +733,12 @@ class Builder:
             out["dead"] = [self.script.call("GET_DEAD_PED_ANIM_DICT_NAME", p["iDeadAnim"]), self.script.call("GET_DEAD_PED_ANIM_NAME", p["iDeadAnim"]),
                            down.get(p["iDeadAnim"], 0.0)]
         look = self.ped_look(p["mn"], p["iModelVariation"])
+        # (SET_UP_FMMC_PED_RC's own, by the model)
+        if p["mn"] == fmmc.signed_hash("mp_g_m_pros_01"):
+            look = [(look or [[], []])[0] + [[9, 0, 0]], (look or [[], []])[1]]
+        elif p["mn"] == fmmc.signed_hash("ig_lestercrest"):
+            look = [(look or [[], []])[0], (look or [[], []])[1] + [[1, 0, 0]]]
+            out["walk"] = "move_heist_lester"
         if look:
             out["look"] = look
         return out
@@ -1443,7 +1449,7 @@ class Builder:
         assert not self.rule_bit(ec, "iRuleBitsetSix", "ciBS_RULE6_COUNTDOWN_TIMER_SOUND_THIRTYSECONDS", r)
         return {"mood": [ec["iMusicStart"][r], ec["iMusicMid"][r]], "mix": [ec["iAudioMix"][r], ec["iMidPointAudioMix"][r]]}
 
-    def mocaps(self, g) -> list:
+    def mocaps(self, g, placed) -> list:
         """Every mocap of the mission (sMocapCutsceneData), in their order: the name, their bits (ci_CSBS_*), the
         mission entities it takes under their handles, and per cutscene player (their GET_LOCAL_PLAYER_CUTSCENE_INDEX)
         the end warp: a vehicle and seat preference (ciFMMC_SeatPreference_*) and a place and heading."""
@@ -1459,6 +1465,10 @@ class Builder:
                 c = m["sCutsceneEntities"][k]
                 if c["tlCutsceneHandle"] and c["iType"] in (0, 1, 2) and c["iIndex"] >= 0:
                     entities.append({"handle": c["tlCutsceneHandle"], "type": c["iType"], "index": c["iIndex"]})
+                elif c["tlCutsceneHandle"] and c["iType"] == 4 and c["iIndex"] >= 0:      # CREATION_TYPE_PROPS (Signal's shack door)
+                    kept = [n for n in range(placed["iNumberOfProps"]) if self.prop(placed["sPlacedProp"][n])]
+                    if c["iIndex"] in kept:
+                        entities.append({"handle": c["tlCutsceneHandle"], "type": 4, "index": kept.index(c["iIndex"])})
             players = []
             for k in range(e["FMMC_MAX_CUTSCENE_PLAYERS"]):
                 w = m["sPlayerEndWarp"][k]

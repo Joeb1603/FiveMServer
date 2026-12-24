@@ -508,6 +508,7 @@ local function carrierPlan(b, ped, p)
     if far <= 300.0 then
         if GetRoomKeyFromEntity(ped) ~= 0 then
             floor, indoors = deck(p.z, CARRIER.decks, -1) or OPEN_DECK, true
+            if IsAudioSceneActive('DLC_HEISTS_BIOLAB_STEAL_EMP_FLYOVER_SCENE') then StopAudioScene('DLC_HEISTS_BIOLAB_STEAL_EMP_FLYOVER_SCENE') end
         elseif p.z <= 11.0 then
             if (p.z <= 3.0 and within(p, CARRIER.bottom)) then floor, indoors = -1, true
             elseif p.z <= 3.0 and angled(p, CARRIER.stern[1], CARRIER.stern[2], CARRIER.stern[3]) then floor = -1
@@ -560,6 +561,12 @@ CreateThread(function()
         end
     end
 end)
+
+--- A placed prop, by its number in the mission's list (from 0): for a scene that moves it.
+function M.sceneryProp(i)
+    local o = built and built.props[i + 1]
+    return o and DoesEntityExist(o) and o or nil
+end
 
 --- The flares go out and their props go as an ending scene starts (theirs: CLEANUP_FLARE_PROPS_FOR_CUTSCENE).
 function M.flaresOut()

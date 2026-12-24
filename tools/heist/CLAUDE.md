@@ -126,7 +126,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 | `client/cutscene.lua` | The scripted camera scenes (four are ever played) |
 | `client/anims.lua`, `talk.lua`, `trevor.lua` | What the mission's people do while they stand there; guards' warnings; Trevor's own part in Series A Funding |
 | `client/objects.lua`, `kit.lua`, `mask.lua`, `options.lua`, `limits.lua` | Carried objects and the briefcase; guns a rule hands out; masks; a mission's options; how far a player may go from what they are doing |
-| `client/sky.lua`, `music.lua` | The mission's time, weather and music |
+| `client/sky.lua`, `music.lua`, `sounds.lua` | The mission's time, weather and music; the sound settings of single missions |
 | `apartments.py` (here) | Where a scene staged in the leader's apartment plays, for each of the 35 with a planning room, asked of Rockstar's code: `pd_mission/data/apartments.json` |
 
 **The rest of the engine is in `tools/heist/ENGINE.md`** (about 23,000 words, not loaded by itself): read it before working on `pd_mission`, its bots or its tests. "See X" in this file means a section there. Its sections, in order: Rules as theirs; Teams; A team nobody is on keeps pace by itself; One team moving another on; Built objective types; Anything else; Dialogue; The circuit game; The drill; The container; Lose the cops; Mission peds' and vehicles' setup; Mission enemies; Mission peds in vehicles and helicopters; Routes and the Cargobob; The ped brain; The end cutscene; Mid-mission mocaps; Bots; Bringing up the next heist; Flying; Bots: Auto; Bots alone; Retry and checkpoints; Fails; Spawns; The start; Testing; Found the hard way.

@@ -263,6 +263,7 @@ CreateThread(function()
             Wait(0)
         else
             if lastPhase then
+                M.scenes.clean()
                 M.clearBlips()
                 ClearPrints()
                 M.hudText, lastPhase = nil, nil

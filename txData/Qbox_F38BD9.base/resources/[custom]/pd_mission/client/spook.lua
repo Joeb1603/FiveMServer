@@ -9,7 +9,8 @@ local EVERY = 200
 local UNARMED = joaat('WEAPON_UNARMED')
 local FLARE = 1198879012
 local LOS = 1 | 2 | 4 | 8 | 16 | 256           -- mover, vehicle, ped, ragdoll, object, foliage
-local EV = { damaged = 137, blast = { 22, 23, 60, 88 }, runOver = 61, shots = { 124, 125, 126 }, threat = 73, aimed = 29 }      -- (their EVENT_NAMES)
+local EV = { damaged = 137, blast = { 22, 23, 60, 88 }, runOver = 61, shots = { 124, 125, 126 }, threat = 73, aimed = 29,
+             seen = { 73, 31, 116, 114 } }      -- (their EVENT_NAMES)
 local FAR, TOLD_AGAIN = 300.0, 1000
 local BLOCK_MS, SCRATCH_MAX = 12000, 150
 
@@ -49,6 +50,11 @@ local function spooked(ped, d)
         for _, e in ipairs(EV.shots) do if has(ped, e) then return true end end
     end
     for _, e in ipairs(EV.blast) do if has(ped, e) then return true end end
+    -- (on its way somewhere, or in an animation nothing else interrupts: a call for help, a killing or a fight it sees)
+    local task = Entity(ped).state.pdMissionTask
+    if task and task.st == 'goto' and not Entity(ped).state.pdAggro or M.wakesAlone(d) then
+        for _, e in ipairs(EV.seen) do if has(ped, e) then return true end end
+    end
     local p = GetEntityCoords(ped)
     if IsExplosionInSphere(-1, p.x, p.y, p.z, 32.0) then return true end
     return has(ped, EV.aimed) and not (d.setup and d.setup.sight and d.setup.sight[1] == 0.0) and sees(ped, PlayerPedId())

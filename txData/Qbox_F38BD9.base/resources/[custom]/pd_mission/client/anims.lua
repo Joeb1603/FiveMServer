@@ -380,6 +380,12 @@ local function unfit(ped)
 end
 
 --- Twice a second for a ped this game owns (client/peds.lua).
+--- One whose animation nothing interrupts, with a way out of its own.
+function M.wakesAlone(d)
+    local x = d.anim and PLAYS[d.anim.idle]
+    return x ~= nil and x.firm == true and x.breakout == true
+end
+
 function M.animate(ped, d)
     local a, s = d and d.anim, M.state
     if not a or not s or not s.rules then return end
