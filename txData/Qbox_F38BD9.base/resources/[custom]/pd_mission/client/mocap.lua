@@ -373,6 +373,7 @@ local function playEnd(s, scene)
     end
     fade(true)
     AnimpostfxStopAll()
+    M.flaresOut()
     perform(scene.name, scene.entities, members(s),
             function() TriggerServerEvent('pd_mission:server:endLoaded') end,
             function() return goSid == s.sid end, on, nil, scene.clear, s.property)
@@ -393,7 +394,11 @@ local function playEnd(s, scene)
     last.state = last.state == 'playing' and 'played' or last.state
     M.endSceneDone = M.runKey(s)
     TriggerServerEvent('pd_mission:server:endSeen')
-    if not s.more then fade(false) end                     -- (the next part's start brings the picture back)
+    if s.wall and not s.more then                          -- (the results screen does; if it hasn't come in a while:)
+        SetTimeout(12000, function()
+            if M.state and M.state.sid == s.sid and not exports.pd_mission:celebrating() and not M.restoring then fade(false) end
+        end)
+    elseif not s.more then fade(false) end                 -- (the next part's start brings the picture back)
 end
 
 CreateThread(function()

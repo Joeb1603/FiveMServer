@@ -549,6 +549,20 @@ CreateThread(function()
     end
 end)
 
+--- The flares go out and their props go as an ending scene starts (theirs: CLEANUP_FLARE_PROPS_FOR_CUTSCENE).
+function M.flaresOut()
+    local b = built
+    if not b then return end
+    for i, d in ipairs(b.data.props) do
+        if d.flare then
+            silence(b.flares, i)
+            local o = b.props[i]
+            if o and DoesEntityExist(o) then DeleteEntity(o) end
+            b.props[i] = false
+        end
+    end
+end
+
 -- ---- all of it ------------------------------------------------------------------------------------------------------
 
 local function clear()

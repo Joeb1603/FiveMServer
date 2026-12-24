@@ -1943,6 +1943,7 @@ function Rules.tick(s)
                     if o.done[t] ~= r then
                         if complete(s, t, r, ob.kind, ob.i, ob.logic) then
                             o.done[t] = r
+                            Medals.objective(s, t, r)
                             if ob.kind == 'vehicles' and ob.logic == L.GET_AND_DELIVER then Deliver.lock(s, ob.i, t, r) end
                             if ob.kind == 'locations' and ob.logic == L.GO_TO then arrived(s, t, r, o.data) end
                             s:log('team %d rule %d: %s %d %s done', t, r, ob.kind, ob.i, Mission.logicName[ob.logic] or ob.logic)

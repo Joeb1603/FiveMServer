@@ -279,6 +279,17 @@ RegisterNetEvent('pd_mission:server:endSeen', function()
     if s then s:sawEnd(source) end
 end)
 
+RegisterNetEvent('pd_mission:server:wallSeen', function()
+    local s = sessionOf(source)
+    if s then s:sawWall(source) end
+end)
+
+--- For pd_heist: this member gets no results screen (their progress couldn't be read).
+exports('noWall', function(src)
+    local s = sessionOf(src)
+    if s then s:sawWall(src) end
+end)
+
 RegisterNetEvent('pd_mission:server:mocapLoaded', function(key)
     local s = sessionOf(source)
     if s and type(key) == 'string' then Rules.mocapLoaded(s, source, key) end

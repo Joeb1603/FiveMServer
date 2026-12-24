@@ -343,7 +343,7 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local called, sid, why = pcall(function() return exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
                                                                  played = p.leader[strand.root] or 0, before = before,
                                                                  botAuto = bots == 'auto', botSeed = botSeed(cid),
-                                                                 home = home }) end)
+                                                                 home = home, wall = true }) end)
     if not called or not sid then
         -- Nobody goes: back into the apartment, all of them, and the fee back.
         if not called then print(('^1[pd_heist] launch: %s^7'):format(tostring(sid))) end
@@ -410,9 +410,9 @@ AddEventHandler('pd_mission:server:finished', function(result)
         local p = cid and (now == cid or not now) and read(cid)        -- (now nil: just dropped; it is still theirs)
         if p then
             local isLeader = cid == run.leader
-            local amount
+            local amount, shown
             if run.finale then
-                amount = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
+                amount, shown = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
                                          replay = (before[cid] or 0) > 0, tripSkip = result.tripSkip[member.src], dropped = result.dropped, elapsedMs = result.elapsedMs })
             else
                 amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
@@ -425,7 +425,12 @@ AddEventHandler('pd_mission:server:finished', function(result)
             if pass and not isLeader then p.crew[run.root] = (p.crew[run.root] or 0) + 1 end
             if amount > 0 or (pass and not isLeader) then keep(cid, p) end
             TriggerClientEvent('pd_heist:client:result', member.src, { name = Heist.missions[run.root].name, pass = pass, amount = amount,
-                                                                      finale = run.finale, cash = p.cash, elite = elite })
+                                                                      finale = run.finale, cash = p.cash, elite = elite, leader = isLeader,
+                                                                      medals = result.medals,
+                                                                      take = pass and shown and { most = shown.maximumTake, actual = shown.actualTake,
+                                                                                                  cut = run.cuts[member.src] or 0, mine = shown.myTake } or nil })
+        elseif pass then
+            exports.pd_mission:noWall(member.src)
         end
     end
     if pass then
@@ -433,7 +438,12 @@ AddEventHandler('pd_mission:server:finished', function(result)
             -- Lester's word on the heist just done (their completion call), back in the apartment. The next heist's
             -- offer comes when it is first picked at the console.
             local src = run.leaderSrc
-            SetTimeout(10000, function()
+            CreateThread(function()
+                for _ = 1, 180 do                                  -- (the results screen first)
+                    if not GetPlayerName(src) or not exports.pd_mission:inMission(src) then break end
+                    Wait(1000)
+                end
+                Wait(10000)
                 if GetPlayerName(src) and finished and finished.callDone then
                     TriggerClientEvent('pd_heist:client:lester', src, { call = finished.callDone, done = true })
                 end

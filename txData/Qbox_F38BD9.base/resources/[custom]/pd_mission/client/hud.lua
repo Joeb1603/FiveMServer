@@ -193,7 +193,8 @@ CreateThread(function()
             -- (a passed run's end cutscene plays first: client/mocap.lua)
             local held = s.phase == 'passed' and M.mission and M.mission.endMocap and M.endSceneDone ~= M.runKey(s)
             if s.phase ~= lastPhase and not held then
-                if s.phase == 'passed' and not s.more then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '', M.passHeard == M.runKey(s))
+                -- (with a results screen, that says it: client/celebration.lua)
+                if s.phase == 'passed' and not s.more and not s.wall then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '', M.passHeard == M.runKey(s))
                 elseif s.phase == 'failed' then
                     -- a reason that is one of their labels (LDEADVEH...) is shown as the game's text for it
                     local why = s.reason or ''

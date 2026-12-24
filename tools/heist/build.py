@@ -168,6 +168,7 @@ class Builder:
                # the time of day and the weather it is played in
                "sky": self.sky(g), "score": self.music_score(g),
                "tripSkip": self.trip_skip(g, len(teams)),
+               "safeDrive": g["iSafeDriveMultiplier"],              # the most a careful drive scores for the medals
                "elite": self.elite(g), "track": self.track(g), "cashGrab": self.cash_grab(doc["root"], e),
                "crowd": self.crowd(g, e, teams),
                # Their mid-mission mocaps: a cutscene rule's iPlayerRuleLimit at or past scriptedMax names one

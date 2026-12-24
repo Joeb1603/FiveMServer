@@ -93,6 +93,11 @@ RegisterNetEvent('pd_heist:client:lester', function(c)
 end)
 
 RegisterNetEvent('pd_heist:client:result', function(r)
+    -- (a passed run's results screen, still on the run; the messages below once they are back)
+    local wall = r.pass and exports.pd_mission:celebrate({ finale = r.finale, leader = r.leader, medals = r.medals, pay = r.amount,
+                                                           take = r.take, elite = r.elite })
+    local t = GetGameTimer()
+    while wall and (exports.pd_mission:celebrating() or LocalPlayer.state.pdMission) and GetGameTimer() - t < 180000 do Wait(500) end
     if r.amount > 0 then
         feed('Lester', r.name, ('%s. Your cut: $%d of heist money (you have $%d).'):format(r.pass and 'Job done' or 'It went wrong',
                                                                                     r.amount, r.cash or 0))
@@ -100,7 +105,7 @@ RegisterNetEvent('pd_heist:client:result', function(r)
         feed('Lester', r.name, 'Job done. The leader pays for the setups: your cut comes with the finale.')
     end
     -- the Elite Challenge, part by part, in the game's own words for each
-    if r.elite then
+    if r.elite and not wall then
         local function clock(ms) return ('%d:%02d'):format(ms // 60000, ms // 1000 % 60) end
         local LINES = { time = { 'CELEB_EL_COMPT', clock }, extraction = { 'CELEB_EL_EXTTM', clock }, kills = { 'CELEB_EL_KLLEN', tostring },
                         vehDamage = { 'CELEB_EL_VEHDM', function(n) return n .. '%' end, none = 'CELEB_EL_NVEHDM' },

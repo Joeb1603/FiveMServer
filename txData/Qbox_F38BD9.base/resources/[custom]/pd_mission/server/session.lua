@@ -58,6 +58,7 @@ function Session.start(root, members, opts)
     end
     s.leader = members[1]
     s.before = opts and opts.before or nil
+    s.wall = opts and opts.wall == true or nil                -- (its results screen is coming: pd_heist's)
     s.replay = opts and (opts.played or 0) > 0 or false       -- (the leader has finished this heist before)
     Rules.notePlaces(s)                -- (while the leader is here: their doors are what some rules end at)
     -- Players fill the teams in turn (the first on team 0, the next on team 1...), passing over a team that already
@@ -143,6 +144,7 @@ function Session:removeMember(src, why)
     Rules.dropWork(self, src)
     if next(self.members) == nil and self.phase ~= 'closed' then self:close(why) end
     self:endSeenByAll()                       -- (the others may have been waiting for this one)
+    if why ~= 'passed' then self:wallSeenByAll() end
 end
 
 --- Has the run closed, or started another attempt, since `attempt`? What was being made for it is then deleted.
@@ -571,7 +573,7 @@ function Session:snapshot(src)
              points = points, counters = Rules.counters(self, info and info.team or 0),
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, retried = self.retried, more = self.nextRoot ~= nil, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
+             attempt = self.attempt or 1, retried = self.retried, more = self.nextRoot ~= nil, wall = self.wall, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
              noticed = Session.noticedOn(self, info and info.team or 0), chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), skip = Skip.snapshot(self, src, info and info.team or 0), bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
@@ -655,6 +657,8 @@ end
 
 local RETRY_MS = 30000              -- how long the leader has to choose a retry after a fail
 local END_MS = 8000                 -- the big message's time before everyone goes back to the shared world
+local WALL_MS = 120000              -- the results screen's longest, for everyone (a finale's takes about a minute)
+local TALLY_MS = 1500               -- each game's count for the medals comes in (server/medals.lua)
 local END_MOCAP_MS = 240000        -- (over once everybody has seen it; Scope Out's lasts 101 s)
 
 --- For whoever started the run (pd_heist pays and keeps progress): once, when it is really over.
@@ -668,7 +672,7 @@ function Session:announce()
     TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.firstRoot or self.root, phase = self.phase, reason = self.reason,
                                                  members = members, bots = bots, leader = self.leader, difficulty = self.difficulty,
                                                  tripSkip = self.skipCost or {}, elapsedMs = (os.time() - self.started) * 1000,
-                                                 elite = self.eliteResult, repair = Elite.repair(self), dropped = Cash.dropped(self) })
+                                                 elite = self.eliteResult, medals = Medals.rank(self), repair = Elite.repair(self), dropped = Cash.dropped(self) })
 end
 
 function Session:leave(phase)
@@ -702,7 +706,7 @@ function Session:finish(phase, reason)
     end
     self:broadcast()
     -- A passed mission with an end cutscene stays up until its members have seen it (or for its longest).
-    local wait = END_MS
+    local wait = phase == 'passed' and self.wall and TALLY_MS or END_MS
     if phase == 'passed' and self.mission.endMocap then
         wait, self.endSeen = END_MOCAP_MS, {}
     end
@@ -748,7 +752,7 @@ function Session:endSeenByAll()
         if not self.endSeen[member] then return end
     end
     self.endSeen = nil
-    if self.nextRoot then return self:over('passed') end
+    if self.nextRoot or self.wall then return self:over('passed') end
     SetTimeout(END_MS, function() self:leave('passed') end)
 end
 
@@ -801,7 +805,28 @@ end
 --- After the end cutscene and the big message: on to the next part, or out.
 function Session:over(phase)
     if phase == 'passed' and self.nextRoot then return self:nextPart() end
-    self:leave(phase)
+    if phase ~= 'passed' or not self.wall then return self:leave(phase) end
+    if self.wallSeen then return end
+    -- The results screen: whoever started the run pays it now and shows each member theirs (client/celebration.lua), and
+    -- the run ends once all have seen it.
+    self.wallSeen = {}
+    self:announce()
+    SetTimeout(WALL_MS, function() if self.phase ~= 'closed' then self:leave(phase) end end)
+end
+
+--- A member has seen the results screen (or has none).
+function Session:sawWall(src)
+    if not self.wallSeen or not self.members[src] then return end
+    self.wallSeen[src] = true
+    self:wallSeenByAll()
+end
+
+function Session:wallSeenByAll()
+    if not self.wallSeen or self.phase == 'closed' or next(self.members) == nil then return end
+    for member in pairs(self.members) do
+        if not self.wallSeen[member] then return end
+    end
+    self:leave('passed')
 end
 
 --- The leader's answer to a fail: go again from the last checkpoint (or the start), or end it.
