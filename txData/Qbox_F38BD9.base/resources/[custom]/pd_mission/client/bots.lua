@@ -604,36 +604,42 @@ local function dryLand(p, to, skip)
     end
 end
 
+--- In the water: to dry land, straight, toward `to` first. True while it is on its way there.
+local function ashore(ped, to, x)
+    local here = GetEntityCoords(ped)
+    if not inWater(here) then
+        if x.issued == 'ashore' then x.issued = nil end
+        return false
+    end
+    -- (time in the water is time walking, for the 40 s check below: found 2026-11-24, at a pond's edge a bot
+    -- flipped between wet and dry every few seconds for twenty minutes, and neither count ever added up)
+    if walked[ped] then walked[ped].last = now() end
+    if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
+        -- (each try that got nowhere: the next dry place round, and after four, with no player to see, put
+        -- there; found 2026-11-24, a bot in the Alamo Sea's edge walked at the same bank for fifteen minutes;
+        -- back in within 30 s of the last try, the tries go on counting)
+        local again = x.issued == 'ashore' or now() - (x.ashoreAt or -60000) < 30000
+        x.ashoreTries = again and (x.ashoreTries or 0) + 1 or 0
+        x.ashoreAt = now()
+        local dry = dryLand(here, to, x.ashoreTries * 3)
+        if dry then
+            unstick(x)
+            if x.ashoreTries >= 4 and unseen(ped) then
+                SetEntityCoords(ped, dry.x, dry.y, dry.z, false, false, false, false)
+            else
+                TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
+            end
+            x.issued, x.leg = 'ashore', nil
+        end
+    end
+    return true
+end
+
 function A.move(ped, it, x)
     if IsPedInAnyVehicle(ped, false) then return leave(ped, x) end
     -- Out of the water first, straight (found 2026-11-23: the ground team, out of the crew car in a pond east of
     -- McKenzie Field, stood in its shallows for twenty minutes: no navmesh there, and each way they tried ended).
-    local here = GetEntityCoords(ped)
-    if inWater(here) then
-        -- (time in the water is time walking, for the 40 s check below: found 2026-11-24, at a pond's edge a bot
-        -- flipped between wet and dry every few seconds for twenty minutes, and neither count ever added up)
-        if walked[ped] then walked[ped].last = now() end
-        if x.issued ~= 'ashore' or stuck(x, ped, 6000) then
-            -- (each try that got nowhere: the next dry place round, and after four, with no player to see, put
-            -- there; found 2026-11-24, a bot in the Alamo Sea's edge walked at the same bank for fifteen minutes;
-            -- back in within 30 s of the last try, the tries go on counting)
-            local again = x.issued == 'ashore' or now() - (x.ashoreAt or -60000) < 30000
-            x.ashoreTries = again and (x.ashoreTries or 0) + 1 or 0
-            x.ashoreAt = now()
-            local dry = dryLand(here, vec(it.to), x.ashoreTries * 3)
-            if dry then
-                unstick(x)
-                if x.ashoreTries >= 4 and unseen(ped) then
-                    SetEntityCoords(ped, dry.x, dry.y, dry.z, false, false, false, false)
-                else
-                    TaskGoStraightToCoord(ped, dry.x, dry.y, dry.z, 3.0, 15000, 0.0, 0.5)
-                end
-                x.issued, x.leg = 'ashore', nil
-            end
-        end
-        return
-    end
-    if x.issued == 'ashore' then x.issued = nil end
+    if ashore(ped, vec(it.to), x) then return end
     x.leaving = nil
     local to = vec(it.to)
     local d = flat(GetEntityCoords(ped), to)
@@ -1392,6 +1398,9 @@ function A.fight(ped, it, x)
             return
         end
     end
+    -- Swimming, it can't fight: ashore first (found 2026-12-24: two of the Signal's crew trod water off the island for ten
+    -- minutes, called back to their targets each time they had swum a few metres).
+    if veh == 0 and (IsPedSwimming(ped) or x.issued == 'ashore') and ashore(ped, GetEntityCoords(e), x) then return end
     -- Out of combat with its target still alive, it goes back to it (found 2026-11-22: a bot standing 48 m from a Vago
     -- it could see, its combat task over, not firing until the 20 s stuck check came round).
     local idle = IsEntityAPed(e) and not IsPedDeadOrDying(e, true) and not IsPedInCombat(ped, 0)

@@ -1615,7 +1615,14 @@ function Rules.midpoint(s, team, r)
     s.midpoint[team] = s.midpoint[team] or {}
     if s.midpoint[team][r] then return end
     s.midpoint[team][r] = true
-    if s.rule[team] == r then reachCheckpoint(s, team, r, false) end
+    if s.rule[team] == r then
+        reachCheckpoint(s, team, r, false)
+        -- (and with it another team's rule, their iObjectiveMidPointProgressOtherTeamLogic: a package, the briefcase)
+        local theirs = s.mission.teams[team + 1].midOthers
+        for o, rule in ipairs(theirs and theirs[r + 1] or {}) do
+            if rule >= 0 and rule < Mission.MAX_RULES and o - 1 < s.mission.teamCount then Rules.midpoint(s, o - 1, rule) end
+        end
+    end
     s:broadcast()                                               -- (dialogue triggers wait for it on the clients)
 end
 

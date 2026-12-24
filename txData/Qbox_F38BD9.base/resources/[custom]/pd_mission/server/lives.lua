@@ -32,13 +32,20 @@ function Lives.used(s, src)
     return info.deaths or 0
 end
 
---- Lives left for this member (-1: unlimited), for the HUD.
+--- Lives left for this member (-1: unlimited).
 function Lives.left(s, src)
     local info = s:actorInfo(src)
     if not info then return 0 end
     local lives = Lives.forTeam(s, info.team)
     if lives == UNLIMITED then return UNLIMITED end
     return math.max(lives - Lives.used(s, src), 0)
+end
+
+--- The same for the screen: a player with one life of their own never sees a count (their LBOOL_HAD_MORE_THAN_1_LIFE; Scope Out).
+function Lives.shown(s, src)
+    local info = s:actorInfo(src)
+    if info and s.mission.livesMode == 'player' and Lives.forTeam(s, info.team) <= 1 then return UNLIMITED end
+    return Lives.left(s, src)
 end
 
 --- A member died (their client says so, at most once until they are back on their feet).

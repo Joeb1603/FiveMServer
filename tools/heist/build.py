@@ -286,6 +286,11 @@ class Builder:
 
     # ---- what the HUD reads (client/blips.lua): their blips, markers and GPS settings ---------------------------------
 
+    @staticmethod
+    def mid_others(ec, team, n):
+        rows = [[-1 if o == team else ec["iObjectiveMidPointProgressOtherTeamLogic"][r][o - (o > team)] for o in range(TEAMS)] for r in range(n)]
+        return rows if any(x != -1 for row in rows for x in row) else False
+
     def bit(self, x, field, name) -> bool:
         return bool(x[field] >> self.script.enums[name] & 1)
 
@@ -445,6 +450,8 @@ class Builder:
                "range": p["fRange"],
                "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
                **self.spawn(p)}
+        if self.bit(p, "iPedBitsetThree", "ciPED_BSThree_DynamicApartmentSpawnOverride"):
+            out["atHome"] = True                                # outside the leader's apartment (data/starts.json)
         if self.bit(p, "iInventoryBS", "ciPED_INV_Briefcase_prop_ld_case_01"):
             out["briefcase"] = True
         # a hostage of the bank: which of the crowd it is (iCrowdControlID: 0 and 1 the cashiers, 2 to 9 the customers)
@@ -932,6 +939,8 @@ class Builder:
             out["inObject"] = v["iAttachParent"]
         else:
             out["lift"] = self.heights[str(v["mn"])]            # (its place is the ground's: tools/heist/heights.py)
+        if self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_DYNAMIC_APARTMENT_SPAWN_OVERRIDE"):
+            out["atHome"] = True                                # outside the leader's apartment (data/starts.json)
         # Where each team sits in it (CHECK_SEATING_PREFERENCES): the driver's, the front seats or the back ones.
         prefs = [v["iTeamSeatPreference"][n] for n in range(teams)]
         if any(prefs):
@@ -1578,6 +1587,8 @@ class Builder:
                 # (ciObjProgBS_MoveOnTeamMidpoint_T0 + team) or only that very rule (..._MoveOnlyWhenTeamOnSpecificRule_T0)
                 "progress": [[ec["iObjectiveProgressionLogic"][r][o] for o in range(TEAMS)] for r in range(n)],
                 "progressBits": per_rule("iObjectiveProgMidPointBitset"),
+                # the rule of each other team whose midpoint comes with this one's (theirs leaves the team itself out of the list)
+                "midOthers": self.mid_others(ec, t, n),
                 "wanted": [self.wanted(ec, r) for r in range(n)],
                 # their GET_FMMC_CAPTURE_TIME_FROM_SELECTION: how long a capture rule's place has to be held
                 "captureMs": [self.capture_ms(ec["iTakeoverTime"][r]) for r in range(n)],

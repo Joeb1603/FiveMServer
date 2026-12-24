@@ -151,7 +151,7 @@ local CHOICE_AFTER_MS = 2000         -- the fail's choice takes no key before th
 local QUIT_AGAIN_MS = 6000
 
 CreateThread(function()
-    local lastPhase
+    local lastPhase, noneSince
     while true do
         local s = M.state
         if s then
@@ -234,10 +234,12 @@ CreateThread(function()
                         end
                     end
                 end
-                -- theirs titles it with the team's name (label MBOX_LIVES0 is just "~a~"); Online's heists read TEAM LIVES
-                if s.lives and s.lives >= 0 then
-                    bars[#bars + 1] = { label = M.mission and M.mission.livesMode == 'player' and GetLabelText('MBOX_YOUR') or 'TEAM LIVES',
-                                value = tostring(s.lives) }
+                -- (none once the team is past its last rule; the last one gone, red, and flashing for the first half minute)
+                if s.lives and s.lives >= 0 and team and s.rule < team.rules then
+                    if s.lives > 0 then noneSince = nil else noneSince = noneSince or GetGameTimer() end
+                    local since = noneSince and GetGameTimer() - noneSince
+                    bars[#bars + 1] = { label = GetLabelText(M.mission.livesMode == 'player' and 'MC_LIVES' or 'MC_TLIVES'),
+                                value = tostring(s.lives), red = since and (since > 30000 or since // 500 % 2 == 0) }
                 end
                 for _, c in ipairs(not hidden and s.counters or {}) do
                     bars[#bars + 1] = c.of > 8 and { label = c.title, value = ('%d/%d'):format(c.n, c.of) } or { label = c.title, dots = { c.n, c.of } }

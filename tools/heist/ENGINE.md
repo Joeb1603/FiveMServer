@@ -505,6 +505,17 @@ Rockstar's `FM_Mission_Controller_GangChase.sch`, for the nine kinds of chasers 
 - **The skip of a drive** is offered after the first line has been spoken, as theirs.
 - **Scenery, as ours on purpose:** pickups are each player's own, and an alarm is heard by every team.
 - **Doors:** a change for rule 0 never happens (theirs neither: it is the start). A door listed twice is one door with two settings.
+- **Arriving and picking up** (`GOTO_HIT_SOUND_*`): a place plays its chime (`CHECKPOINT_PERFECT` or `CHECKPOINT_NORMAL`; 2 is none), and so does a pick-up. Two places put everyone out of their vehicle (Coke's fourth, Pacific's third). An object made indoors is kept in its room (`RETAIN_ENTITY_IN_INTERIOR`, by hash).
+- **In a scene** the crew's car radio is off and comes back after, a burning car that is in it is mended, and burning flares are put out before an ending (they tinted the Valkyrie's red).
+- **The results screen** (`client/celebration.lua`; their `HEIST_CELEBRATION` movies, net_celebration_screen.sch and Celebrations.sc): only for a run started by pd_heist (`opts.wall`, 'finale' or 'prep'), which fills it (medals from `server/medals.lua`, the take step by step, the Elite Challenge). The run stays open till every member's game has shown it (`wallSeen`, 210 s at most). After a fail it comes once the crew gives up on a retry, with the reason, for 2.3 s as theirs.
+  - **The picture behind it:** 450 ms before the end of the ending scene its own picture stands still (`M.freezeWall`, called from `client/mocap.lua`), with no fade between. After a fail a camera is put before the player's face (`facePlayer`: six tries at one of their places, other ones in cover), or the cinematic one in a vehicle. `M.thawWall` undoes all of it; `client/wall.lua` calls it under the black screen.
+  - Ours: no pages of RP and job points (there are neither here); a bot's medal goes without its accuracy.
+- **The crew's drink on it** (`client/toast.lua`, their MAINTAIN_HEIST_END_WINNER_SCENE): after a finale's results screen, the place `iCelebrationType` names (roof, bar, strip club, apartment, or Trevor alone), with the "complete" banner when its animation says, or after 5 s when the crew is too small for the ped whose animation that is.
+- **Scope Out starts at the leader's home** (`atHome`, their DYNAMIC_APARTMENT_SPAWN_OVERRIDE): its car and Lester stand outside the apartment the heist was launched from (`data/starts.json`, `Session:placeOf`), and the crew beside them; without one (a dev start), where the file puts them, at Eclipse Towers.
+- **A rule's midpoint can bring another team's** (`midOthers`, their iObjectiveMidPointProgressOtherTeamLogic; Coke's packages, Key Codes' briefcase).
+- **The lives counter** isn't shown to a player with a single life of their own (Scope Out), nor past the team's last rule; at none left it is red, flashing for half a minute.
+- **Home without the run's blood:** the wall clears it with the clothes.
+- **The later bunkers' hatches** (`HATCHES` in `client/scenery.lua`): bob74_ipl loads the Doomsday bunkers' closed hatches everywhere, Rockstar has none in a job. The Humane Labs Raid ended with its crew sunk in one. Off during a run, back after.
 - **Things found the hard way:**
   - **Networked particle effects:** a changed value every frame fills the game's pool of 510 network events and crashes it. Use `M.evolve(fx, name, value)`.
   - **FiveM's own native wrappers can drop the last argument** (`SetPedVehicleForcedSeatUsage` loses its fifth): then call it by hash.

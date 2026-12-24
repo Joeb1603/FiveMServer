@@ -58,6 +58,9 @@ function Session.start(root, members, opts)
     end
     s.leader = members[1]
     s.before = opts and opts.before or nil
+    -- opts.home: the apartment the crew launched from ({ owner = citizenid, slot, property }, pd_heist), where
+    -- each member goes back to when they leave the run (Session:removeMember, pd_property's returnFromRun).
+    s.home = opts and type(opts.home) == 'table' and opts.home or nil
     s.wall = opts and opts.wall or nil                        -- (its results screen is coming, pd_heist's: 'finale' or 'prep')
     s.replay = opts and (opts.played or 0) > 0 or false       -- (the leader has finished this heist before)
     Rules.notePlaces(s)                -- (while the leader is here: their doors are what some rules end at)
@@ -255,6 +258,23 @@ end
 
 local SPAWN_TRIES = 5
 
+local starts                                                     -- data/starts.json: property -> { vehicles, peds: x, y, z, heading }
+
+--- Where one of the mission's things stands, and its heading: its own place, or outside the leader's apartment (their
+--- DYNAMIC_APARTMENT_SPAWN_OVERRIDE: Scope Out's car, and Lester).
+function Session:placeOf(kind, i)
+    local d = self.mission[kind][i + 1]
+    if d.atHome and self.home and self.home.property then
+        starts = starts or json.decode(LoadResourceFile(GetCurrentResourceName(), 'data/starts.json'))
+        local at = starts[tostring(self.home.property)]
+        if at then
+            at = at[kind]
+            return vector3(at[1] + 0.0, at[2] + 0.0, at[3] + 0.0), at[4] + 0.0
+        end
+    end
+    return Mission.vec(d.pos), (d.heading or 0.0) + 0.0
+end
+
 --- Make one of the mission's peds, vehicles or objects (0-based index) in the run's bucket.
 function Session:spawn(kind, i)
     if self.ents[kind][i] or self.spawned[kind][i] then return end
@@ -262,7 +282,7 @@ function Session:spawn(kind, i)
     if not d or d.model == 0 then return end
     local spawned, attempt = self.spawned, self.attempt or 1
     spawned[kind][i] = true
-    local p, h = Mission.vec(d.pos), (d.heading or 0.0) + 0.0
+    local p, h = self:placeOf(kind, i)
     -- A retry from a checkpoint: a vehicle with a restart place of its own stands there (their vRestartPos).
     local cp = self.checkpoint or 0
     if kind == 'vehicles' and self.retried and cp > 0 and d.restartPos and not Mission.isZero(d.restartPos[cp]) then
@@ -569,7 +589,7 @@ function Session:snapshot(src)
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, held = Rules.heldFor(self, info and info.team or 0), carried = carried, rules = rules,
              home = Rules.home(self), property = self.home and self.home.property or nil,
              dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, burnt = self.burnt, cash = Cash.snapshot(self), crew = crew, names = names, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
-             lives = Lives.left(self, src), difficulty = self.difficulty,
+             lives = Lives.shown(self, src), difficulty = self.difficulty,
              points = points, counters = Rules.counters(self, info and info.team or 0),
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,

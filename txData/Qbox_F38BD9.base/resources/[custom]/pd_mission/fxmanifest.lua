@@ -97,6 +97,7 @@ files {
     'data/circuit.json',
     'data/apartments.json',
     'data/toasts.json',
+    'data/starts.json',
     'data/missions/*.json',
 }
 

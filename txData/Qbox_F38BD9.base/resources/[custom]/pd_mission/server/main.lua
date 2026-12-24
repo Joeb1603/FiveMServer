@@ -40,8 +40,8 @@ local function startPointOf(s, team)
         -- one-second rules to kill props on the Vinewood hills, and the player was started there, 2 km from the Velum)
         local prop = ob.kind == 'objects' and ob.logic == Mission.LOGIC.KILL
         if p and not Mission.isZero(p) and not wide and not prop then
-            local v = Mission.vec(p)
-            return vec4(v.x + 3.0, v.y + 3.0, v.z, (d.heading or 0.0) + 0.0)
+            local v, h = s:placeOf(ob.kind, ob.i)
+            return vec4(v.x + 3.0, v.y + 3.0, v.z, h)
         end
     end
     local tm = s.mission.teams[team + 1]
@@ -68,9 +68,6 @@ local function start(root, sources, opts)
     end
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
-    -- opts.home: the apartment the crew launched from ({ owner = citizenid, slot, property }, pd_heist), where
-    -- each member goes back to when they leave the run (Session:removeMember, pd_property's returnFromRun).
-    s.home = opts and type(opts.home) == 'table' and opts.home or nil
     local onTeam = {}
     if s.phase == 'closed' then return nil, 'everyone left' end
     s:holdRules()
