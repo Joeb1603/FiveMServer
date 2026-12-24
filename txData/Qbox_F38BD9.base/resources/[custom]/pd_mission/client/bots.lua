@@ -1240,7 +1240,9 @@ function A.drive(ped, it, x)
     if d > 90.0 and (phase == 'far' or phase == 'road') then
         local ok, node = GetClosestVehicleNode(p.x, p.y, p.z, 0, 3.0, 0)
         local dn = ok and #(node - p) or 0.0
-        if dn > 25.0 and now() - rt.since > LOST_MS then x.outUntil = now() + OUT_MS end
+        -- (not from a track to a goal on one: found 2026-12-24, a bike that had stood a moment on the trail from the
+        -- getaway's canyon was sent down to the river road, and was two and a half minutes getting back)
+        if dn > 25.0 and now() - rt.since > LOST_MS and not (onTrack(p) and onTrack(to)) then x.outUntil = now() + OUT_MS end
         if x.outUntil and (now() > x.outUntil or dn <= 10.0) then x.outUntil = nil end
         if dn > 0.0 and (x.outUntil or it.area and dn > (x.phase == 'out' and 25.0 or 60.0)) then
             phase = 'out'

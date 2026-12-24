@@ -1102,6 +1102,7 @@ local HANDS_ON = { [L.MINIGAME] = 1, [L.KILL] = 2, [L.CROWD_CONTROL] = 3, [L.GET
 -- up to STAND_OFF away, and one with hands-on work (getting into a vehicle, a minigame) at a place with two or more
 -- armed enemies within HOT_RANGE waits on guard WAIT_OFF away until it is clearer.
 local HOT_RANGE, STAND_OFF, WAIT_OFF = 35.0, 60.0, 90.0
+local STAND_OFF_CLOCK_MS = 12000     -- likewise against a clock (found 2026-12-24: four bots on guard over a minute by the getaway's canyon)
 local STAND_OFF_MS = 60000           -- waited on guard this long with nobody clearing the place: in, fighting
 local AIRCRAFT_CLEAR = 70.0
 local COMING_MS = 90000
@@ -1169,7 +1170,8 @@ local function standOff(s, b, pos, always)
     local rule = s.rule[b.team]
     if always then b.braves = nil end                       -- (an aircraft still on the ground among them: left alone)
     if b.braves == rule and rule then return nil end
-    if not always and b.standOffSince and GetGameTimer() - b.standOffSince > STAND_OFF_MS * 2 then
+    local longest = s.world and s.world.clock[b.team] and STAND_OFF_CLOCK_MS or STAND_OFF_MS
+    if not always and b.standOffSince and GetGameTimer() - b.standOffSince > longest * 2 then
         b.braves = rule
         return nil
     end
@@ -1180,7 +1182,7 @@ local function standOff(s, b, pos, always)
     -- Waited STAND_OFF_MS with nobody clearing the place (found 2026-11-24: the Station's ship team on guard 90 m
     -- from the container's lock, twenty guards round it, for twelve minutes): in, fighting the nearest of them.
     b.standOffSince = b.standOffSince or GetGameTimer()
-    if GetGameTimer() - b.standOffSince > STAND_OFF_MS then
+    if GetGameTimer() - b.standOffSince > longest then
         local _, e = hostilesNear(s, b.team, pos, HOT_RANGE + 40.0)
         if e then return { act = 'fight', target = netOf(e), at = plain(GetEntityCoords(e)), goingIn = true } end
     end
