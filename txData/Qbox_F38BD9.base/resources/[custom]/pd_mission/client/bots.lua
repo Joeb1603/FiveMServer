@@ -422,9 +422,53 @@ local function seatUnseen(veh, drive)
 end
 
 --- Into veh: at the wheel (driver) or any passenger seat. keep: the rules still use it: left only when it burns.
+local LEAP_DROP, LEAP_FAR = 60.0, 80.0         -- a goal this far down, and this far off on the map
+local LEAP_REACH, LEAP_STEP = 60.0, 4.0        -- how far off an edge to jump from is looked for
+local LEAP_MS = 12000                          -- a run at one that didn't end in the air: another way down
+
+--- With a parachute on and the goal far below (the Pacific Standard's getaway, off the cliff to the dinghy): run off the
+--- nearest sheer edge, the goal's way first; in the air the body opens it (below). True while on the way to one.
+local function leap(ped, to, x)
+    local p = GetEntityCoords(ped)
+    if p.z - to.z < LEAP_DROP or flat(p, to) < LEAP_FAR or not HasPedGotWeapon(ped, PARACHUTE, false) then return false end
+    if x.leapNot and #(x.leapNot - p) < 30.0 then return false end
+    if not x.leapTo then
+        local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
+        local best, score
+        for turn = -165, 180, 15 do
+            local a = math.rad(base + turn)
+            local dir, z = vector3(math.cos(a), math.sin(a), 0.0), p.z - 1.0
+            for step = 1, LEAP_REACH // LEAP_STEP do
+                local at = p + dir * (step * LEAP_STEP)
+                local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, z + 3.0, false)
+                -- (nothing under it, or a long way down: over the edge; a rise or a small drop on the way: no way there)
+                if not ok or gz < z - LEAP_DROP * 0.6 then
+                    local far = step * LEAP_STEP + math.abs(turn) * 0.3
+                    if ok and (not score or far < score) then best, score = at + dir * 6.0, far end
+                    break
+                end
+                if math.abs(gz - z) > LEAP_STEP * 1.2 then break end
+                z = gz
+            end
+        end
+        if not best then
+            x.leapNot = p
+            return false
+        end
+        x.leapTo, x.leapAt = best, now()
+        TaskGoStraightToCoord(ped, best.x, best.y, p.z, 3.0, LEAP_MS, 0.0, 0.5)
+        x.issued = 'leap'
+    elseif now() - x.leapAt > LEAP_MS then
+        x.leapTo, x.leapNot = nil, p
+        return false
+    end
+    return true
+end
+
 local function enter(ped, veh, driver, x, keep)
     local mine = GetVehiclePedIsIn(ped, false)
     if mine == veh then return true end
+    if mine == 0 and leap(ped, GetEntityCoords(veh), x) then return false end
     -- Not into one about to blow up (on fire, its tank holed, its engine dead), as a player wouldn't; marked wrecked
     -- for the server's brain (found 2026-11-26: the prison bus, shot up through the yard fight, blew up three times
     -- with the bot just in at its wheel).
@@ -644,6 +688,7 @@ end
 
 function A.move(ped, it, x)
     if IsPedInAnyVehicle(ped, false) then return leave(ped, x) end
+    if leap(ped, vec(it.to), x) then return end
     -- Out of the water first, straight (found 2026-11-23: the ground team, out of the crew car in a pond east of
     -- McKenzie Field, stood in its shallows for twenty minutes: no navmesh there, and each way they tried ended).
     if ashore(ped, vec(it.to), x) then return end
@@ -2426,7 +2471,7 @@ local function body(ped, bag)
         return
     end
     x.chuteTo = nil
-    if not grounded(ped, x, it) then return end
+    if not grounded(ped, x, it) then x.leapTo = nil return end
     if not it then return end
     if x.seq ~= it.seq then
         if x.issued == 'fight' or x.fighting or x.fellBack then RemovePedDefensiveArea(ped, false) end

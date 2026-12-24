@@ -303,6 +303,9 @@ function Bots.spawn(s, b, at)
     SetEntityOrphanMode(ped, 2)
     SetEntityDistanceCullingRadius(ped, CULL_RADIUS)
     for _, w in ipairs(WEAPONS) do GiveWeaponToPed(ped, w, 9999, false, false) end     -- (holstered: client/bots.lua)
+    for _, k in ipairs(s.mission.teams[b.team + 1].kit or {}) do                        -- (its mission's parachute, as the team's)
+        if type(k) == 'table' and k.weapon == 'GADGET_PARACHUTE' then GiveWeaponToPed(ped, joaat(k.weapon), 1, false, false) end
+    end
     b.ped, b.bornAt = ped, GetGameTimer()
     b.look = b.look or look(b)
     b.look.mask = b.mask == true
