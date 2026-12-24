@@ -31,31 +31,31 @@ Contents:
 | Fleeca | Kuruma | `V7yEdnL6TEyU3i-U1Rv_pQ` | passed 2026-12-23 (5.9 min) | third vehicle a deck too low (section 4) |
 | Fleeca | The Fleeca Job | `33TxqLipLUintwlU_YDzMg` | passed 2026-12-23 (11.9 min) | |
 | Prison Break | Plane | `7-w96-PU4kSevhtG5YwUHQ` | passed 2026-12-23 (9.6 min) | seated enemies (section 4) |
-| Prison Break | Bus | `oSXhVwaHH0KDOzg0rfIj3Q` | @@BUS@@ | aerial escort (section 4) |
+| Prison Break | Bus | `oSXhVwaHH0KDOzg0rfIj3Q` | stuck on 2026-12-23 (ended by hand after 25 min); passed 2026-11-26 on Auto; not run on the last code | aerial escort (section 4) |
 | Prison Break | Station | `QS6WYcjJFk2YxqYDMN8mjQ` | passed 2026-12-24 (8.7 min) | Casco lost once (section 4) |
 | Prison Break | Wet Work | `opjT3-kJLUOJt16LHNtbUw`, `JJ9OzPbPo02eQbaniO8E3g` | first copy passed 2026-11-26; second failed 2026-12-23 in 2 min | Popov gets away (section 4) |
 | Prison Break | The Prison Break | `A6UBSyF61kiveglc58lm2Q` | passed 2026-11-26 (Normal, on Auto) | not played since |
 | Humane Labs | Key Codes, part 1 | `BWsCWtmnvEWXBrprK9hDHA` | not run by bots | |
-| Humane Labs | Key Codes, part 2 | `CvGcgHoGwUuA_1hEo-f8Hg` | @@KEY2@@ | |
+| Humane Labs | Key Codes, part 2 | `CvGcgHoGwUuA_1hEo-f8Hg` | passed 2026-12-24, 4.3 min, no deaths (bots alone) | |
 | Humane Labs | Insurgents | `6k6LOpnf2E-GG38OhjS-TA` | not run by bots | |
 | Humane Labs | EMP | `nSWwSwAf3EaHZWsk449lBg`, `qRsMyKTHCEaL0qJQJR7JKQ` | bots alone can't: rule 9 needs the jets shot down | a person must fly the Hydra |
 | Humane Labs | Valkyrie | `ciWN4gwmakid4lW-nSllcA` | not run by bots | |
-| Humane Labs | Deliver EMP | `v-8OOQYzxE-Zvqj5xO03DQ` | @@DEMP@@ | |
-| Humane Labs | The Humane Labs Raid | `a_hWnpMUz0-7Yd_Rc5pJ4w` | @@HUM@@ | |
-| Series A | Coke | `20Lu41Px20OJMPdZ6wXG3g` | @@COKE@@ | |
+| Humane Labs | Deliver EMP | `v-8OOQYzxE-Zvqj5xO03DQ` | bots alone fail at rule 4 of 0-8 (2026-12-24, 5.9 min): the guards raise the alarm (section 4). Not tried with a player | |
+| Humane Labs | The Humane Labs Raid | `a_hWnpMUz0-7Yd_Rc5pJ4w` | bots alone don't finish (2026-12-24, four tries): as far as rule 2, the ground team down by parachute and at the door, the Valkyrie still high up (section 4). Nothing past that seen; not tried with a player | |
+| Series A | Coke | `20Lu41Px20OJMPdZ6wXG3g` | bots alone don't finish (2026-12-24, stopped after 7 min on the yacht with 3 of its 9 packages taken): section 4. Not tried with a player | |
 | Series A | Trash Truck | `-zZdcIxFfU6zmPJyUqu6zw`, `NuWMXoqFB0OxtRXY9AEOfQ`, `6UzZkstFeEeCkvs2lrF_6A` | not run by bots | |
 | Series A | Bikers | `3tYmphlR1ka7IB37wNw45A`, `PPnsIR0v2U2COyRbED87gw`, `kNqG_EaEpUm-F411W5AyIQ` | not run by bots | delivery not checked |
-| Series A | Weed | `z49DSS9db0i_vh6A2e-Q-g` | @@WEED@@ | |
+| Series A | Weed | `z49DSS9db0i_vh6A2e-Q-g` | bots alone fail on the clock, twice on 2026-12-24 (10.0 and 10.5 min): two of the three trucks arrive, the last bot goes the long way round by the west coast (over -2700,2280) and is still 2.4 km off. A driving fault of the bots; not tried with a player | |
 | Series A | Steal Meth | `Fo168mMjCUCeN_IKmL4VnA` | not run by bots | |
 | Series A | Series A Funding | `7r5AKL5aB0qe9HiDy3nW8w` | not run in full | |
 | Pacific Standard | Vans | `zCxFg29teE2ReKGnr0L4Bg` | not run by bots | |
-| Pacific Standard | Signal | `6ClY8ZA_DkuBUdZ_fPn6Rw` | @@SIG@@ | |
+| Pacific Standard | Signal | `6ClY8ZA_DkuBUdZ_fPn6Rw` | bots alone: passed (20.6 min) and failed on the clock (20.3 min) on 2026-12-24, no deaths in either (section 4); 4 of 7 on the days before | |
 | Pacific Standard | Hack | `OiSO3Z0YdkCaEqVHhhkj4Q` | not run by bots | |
-| Pacific Standard | Convoy | `Cy2OZSwCt0-mSXY00o4SNw` | @@CONV@@ | turning the truck (section 4) |
+| Pacific Standard | Convoy | `Cy2OZSwCt0-mSXY00o4SNw` | bots alone fail, twice on 2026-12-24 (3.4 min each): the truck is lost before it is on the road. Not tried with a player at the wheel | turning the truck (section 4) |
 | Pacific Standard | Bikes | `Y4zpRQDfvkawfFDR1Uxi2A` | passed 2026-12-23 (2.3 min) | |
-| Pacific Standard | The finale (bank) | `hKSf9RCT8UiaZlykyGrMwg` | @@PAC@@ | goes on into the getaway |
+| Pacific Standard | The finale (bank) | `hKSf9RCT8UiaZlykyGrMwg` | passed 2026-12-24, the bank and the getaway in one go (18.9 min, one death), the first time the two were ever joined. Four faults on the way fixed the same day: nobody was sent into the bank, the first scene left the crew outside its locked doors, the bots' cars came into the bank with them, and the run froze as the getaway began | goes on into the getaway |
 | Pacific Standard | Getaway, police | `4nyFvNlY70ukS43v0Og9DA` | passed 2026-12-24 (12.5 min with the ending, no deaths) | only ever played by bots |
-| Pacific Standard | Getaway, NOOSE | `ubEd4iDWfUKOvdrDieKLaw` | @@NOOSE@@ | only ever played by bots |
+| Pacific Standard | Getaway, NOOSE | `ubEd4iDWfUKOvdrDieKLaw` | passed 2026-12-24 (16.2 min with the ending, one death); the run before it ran out of time with one hung under its parachute (fixed) | only ever played by bots |
 
 ## 3. If Joe wants to play: try this first
 
@@ -72,7 +72,11 @@ Record it (`tools/fivem/record.py`) and go through the video afterwards, as he a
 
 - **Prison Break - Bus:** bots alone stop for good at "Take out the aerial escort" (team 0 rule 3), sitting in their vehicles near 1920, 2603 and 1840, 2683 with the helicopter 80-240 m off (2026-12-23). A player shoots it down. Start: why the bots don't get out or fire at an aircraft from their seats (`server/bots.lua`, the kill rule).
 - **Prison Break - Wet Work:** bots alone fail within 2 minutes: Popov gets where he is going (`LPEDARV`) while his team's bots are held near the mansion, out of the watching player's sight, who is with the other team at City Hall (5 runs of 5). A run with the player on Popov's side passed in November (`wetwork_mansion.ps1`).
-- **Pacific Standard - Convoy:** bots circled on the narrow shelf near -115, 4290 turning the truck round until the enemy helicopter destroyed it (2026-12-24, before the bots' new way of driving).
+- **Pacific Standard - Signal:** with Avi ashore (rule 9, 540 s from rule 7 on) the bots' car drove to and fro between Paleto Bay (-454, 5845) and the coast road (-990, 5391) four times in the last four minutes, at up to 39 m/s, till the clock ran out. Not looked into; suspects: the way in legs against a clock (`M.legs` in `client/ways.lua`, asked anew at every new intent) and the drop-off being a big area, whose nearest point moves as the car does (`dropPoint` in `server/bots.lua`). The fight with the cops before it took 5 min of the run (one bot 238 s on one spot).
+- **The Humane Labs Raid:** told to lower the altitude (rule 2, a ring 81 m up, held 2 min), a bot at the Valkyrie's controls hovers right over it and sinks about 12 m a minute from 640 m, so it never gets there: with a player on the ground team the helicopter that is to cover and fetch them stays up there. Fly it yourself. Wanted: a real way down for a helicopter over its goal (`TaskHeliMission` GOTO in `client/flight.lua` only closes in on the map). The ground bots held still at the door meanwhile, since the watching player was 570 m above them (too far for this game to run them). Fixed on the way that day: the ground bots stayed aboard instead of jumping; one of them took the pilot's seat; the pilot and gunner jumped after them.
+- **Humane Raid - Deliver EMP:** after the scene at the gate the way to the bay has to be cleared quietly ("Clear a path to the bay"). Bots don't: all four get into the Insurgent and drive it past the guards, who notice from 25 s on, and 14 s later the run fails as it should (`WAGGROCUST`, by 3527, 3673). Wanted: bots that go ahead on foot with silenced guns there, the driver last.
+- **Series A - Coke:** on the yacht (rule 2) the bot with the first three packages fell overboard by -2051, -1047 and swam against the hull under a package it can't reach from the water (-2070, -1023, 3); its mate stood on 'hold' at a package's place on another deck (-2052, -1025) without taking it; the helicopter's two never got out, sent to land at a package inside the yacht (-2084, -1013, 6), and circled. Wanted: a way back aboard by the stern, and the helicopter put down on its pad before its crew look for packages.
+- **Pacific Standard - Convoy:** bots circled on the narrow shelf near -115, 4290 turning the truck round until the enemy helicopter destroyed it (2026-12-24, before the bots' new way of driving). With the new driving, the same day: the truck went off the shelf into the river (found under water at -104, 4220, 27) about 85 s after they took it.
 - **Prison Break - Station:** once, on 2026-12-23, the Casco was destroyed 16 s after leaving its container. The cause was never found; it didn't happen in nine later runs. The log now says what state a lost vehicle was in.
 - **Kuruma setup:** the third vehicle ended a deck lower in the car park in three runs of three.
 - **Enemies in vehicles don't drop what they do to fight** (Rockstar's `CancelTasksToCombatPlayers`: 11 peds in Convoy, 9 in Plane, some elsewhere); only those on foot do. Needs Joe's OK, as it makes those missions harder.
@@ -136,7 +140,7 @@ His words, from the last time he played ("stoped playtesting the heist there bec
 Each of these is in the code and passed lint and a review, but nobody has watched it. Ordered by what a player would notice first. To see one: start its mission with `pd_mission:start`, go to the rule with `devSkip` (section 10).
 
 ### The Pacific Standard finale as one job
-- The whole of it in one go: the bank, the scene, the getaway. Joining the parts; crowd control's two going to teams of their own; the longer exit scene after a lost crowd.
+- With a player: past the first scene (a real player was taken into the bank, 2026-12-24; from there on only bots have played it, whole); crowd control's two going to teams of their own; the longer exit scene after a lost crowd.
 - The two boxes of armour by the bikes breaking open; the Elite Challenge over both parts; a retry in the second part (starts at its rule 5); pay and progress counted once.
 
 ### Dying, retry and the end
@@ -191,9 +195,9 @@ How: `FiveM.exe -cl2 fivem://connect/localhost:30120` once the first copy is in;
 
 ## 9. The bots
 
-They matter to a player: with Bots on, a crew's empty roles are theirs, and a slow one can lose a mission with a clock.
+They matter to a player: with Bots on, a crew's empty roles are theirs, and a slow one can lose a mission with a clock. On the police getaway the last of them got into the dinghy with about a minute left on the clock.
 - **They never attack an aircraft with one of ours,** only get away: the EMP setup needs a person in the Hydra.
-- **Far from every player they don't drive or walk,** they are moved along; so a bots' run says little about places no player was near. In the police getaway's pass **nobody was seen to jump**: two were moved down off-screen, one stood at the cliff's edge for some 25 s and was then put in the boat, and one fell from the trail, went under the map (z -149) and was put back by the water. The jump itself worked in side tests only.
+- **Far from every player they don't drive or walk,** they are moved along; so a bots' run says little about places no player was near. In the police getaway's pass nobody was seen to jump: two were moved down off-screen, one stood at the cliff's edge for some 25 s and was then put in the boat, and one fell from the trail, went under the map (z -149) and was put back by the water. In the NOOSE one a bot did jump and glide down (by the position log, not seen on screen), landed 300 m short and walked.
 - **Driving:** GTA knows only the roads near the player. Against a clock the whole way's roads are loaded and the way is given a kilometre at a time (`client/ways.lua`). At first a bot may stand by a place for 12 s (clock) or 60 s (none) if enemies hold it.
 - **Every drive that wedged so far was fixed for its own place** (yards, hairpins, shelves, ramps). New places will wedge again: find them with the position log and `botrun`'s "longest still".
 - **A bot can't lead,** and shows no drill scenes of its own.

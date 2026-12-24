@@ -480,9 +480,16 @@ local function endWarp(ped, w, bits)
         end
     end
     local p = w.pos
+    -- (indoors: out of whatever they sit in or are getting into first, else it comes along; found 2026-12-24, a bot's car
+    -- on its roof in the bank)
+    if bit(bits, BS_WARP_PLAYERS_END) and p and (p[1] ~= 0.0 or p[2] ~= 0.0)
+       and GetInteriorAtCoords(p[1] + 0.0, p[2] + 0.0, p[3] + 1.0) ~= 0 then
+        ClearPedTasksImmediately(ped)
+    end
     if bit(bits, BS_WARP_PLAYERS_END) and p and (p[1] ~= 0.0 or p[2] ~= 0.0) and not IsPedInAnyVehicle(ped, true) then
         RequestCollisionAtCoord(p[1], p[2], p[3])
-        SetEntityCoords(ped, p[1] + 0.0, p[2] + 0.0, p[3] - 1.0, false, false, false, false)
+        -- (their places are on the ground, and the native stands a ped on what it is given)
+        SetEntityCoords(ped, p[1] + 0.0, p[2] + 0.0, p[3] + 0.0, false, false, false, false)
         SetEntityHeading(ped, (w.heading or 0.0) + 0.0)
         if ped == PlayerPedId() then                       -- (their exit state: the camera behind the player)
             SetGameplayCamRelativeHeading(0.0)

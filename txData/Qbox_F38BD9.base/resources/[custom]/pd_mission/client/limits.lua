@@ -85,7 +85,7 @@ end
 local function outsidePlace(c)
     for _, ob in ipairs(c.s.objectives or {}) do
         local d = ob.kind == 'locations' and not ob.done and ob.logic == L.GO_TO and c.m.locations[ob.i + 1]
-        if d and not ob.places and not M.inLocation(c, d) then return true end
+        if d and not ob.places and not M.arrivedAt(c, d) then return true end
     end
     return false
 end

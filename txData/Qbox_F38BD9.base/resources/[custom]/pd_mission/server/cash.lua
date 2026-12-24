@@ -10,17 +10,19 @@ local FASTEST_MS = 500              -- between two piles, on average, at their t
 local HIT_MS = 600                  -- a carrier drops money no more often than this
 local EXIT_MS = 6000                -- an empty trolley is done this long after its last pile, whatever became of the player
 
+-- (`rules`: the mission's the money was grabbed in. It goes on into the second part, which has none of its own; found
+-- 2026-12-24, the getaway's first state failed on that and the run stood still)
 local function cashOf(s)
     if not s.mission.cashGrab then return nil end
-    if not s.cash then s.cash = { take = 0, drop = 0, shown = false, piles = {}, involved = {}, hitAt = {} } end
+    if not s.cash then s.cash = { rules = s.mission.cashGrab, take = 0, drop = 0, shown = false, piles = {}, involved = {}, hitAt = {} } end
     return s.cash
 end
 
 local function share(s, amount)
-    return math.floor(amount * (s.mission.cashGrab.difficulty[s.difficulty] or 1.0))
+    return math.floor(amount * (s.cash.rules.difficulty[s.difficulty] or 1.0))
 end
 
-local function least(s) return math.floor(share(s, s.mission.cashGrab.take) * s.mission.cashGrab.keep) end
+local function least(s) return math.floor(share(s, s.cash.rules.take) * s.cash.rules.keep) end
 
 --- For the HUD and the trolleys, once somebody has been at one.
 function Cash.snapshot(s)
@@ -47,7 +49,7 @@ function Cash.empty(s, i) return Cash.piles(s, i) >= PILES end
 function Cash.pile(s, who, i)
     local c = cashOf(s)
     if not c or Cash.empty(s, i) then return false end
-    local rules = s.mission.cashGrab
+    local rules = c.rules
     local n = Cash.piles(s, i) + 1
     local most = share(s, rules.take)
     local worth = share(s, n <= rules.bonuses and rules.bonus or rules.pile)
@@ -99,7 +101,7 @@ function Cash.hit(s, src, inBag)
     local now = GetGameTimer()
     if now - (c.hitAt[src] or -HIT_MS) < HIT_MS - 50 then return end
     c.hitAt[src] = now
-    local rules = s.mission.cashGrab
+    local rules = c.rules
     local lost = math.floor(math.random(rules.drop[1], rules.drop[2] - 1) * (inBag and 1.0 or 0.5))
     c.drop, c.take = c.drop + lost, math.max(least(s), c.take - lost)
     for who in pairs(s.members) do TriggerClientEvent('pd_mission:client:cashDropped', who) end
@@ -109,13 +111,13 @@ end
 --- A checkpoint keeps what is in the bags by then; a retry goes on with that.
 function Cash.checkpoint(s)
     local c = s.cash
-    s.cashKept = c and { take = c.take, drop = c.drop, shown = c.shown, piles = lib.table.deepclone(c.piles),
+    s.cashKept = c and { rules = c.rules, take = c.take, drop = c.drop, shown = c.shown, piles = lib.table.deepclone(c.piles),
                          involved = lib.table.deepclone(c.involved), grabbed = s.cashGrabbed } or nil
 end
 
 function Cash.restart(s)
     local k = (s.checkpoint or 0) > 0 and s.cashKept or s.cashBrought
-    s.cash = k and { take = k.take, drop = k.drop, shown = k.shown, piles = lib.table.deepclone(k.piles),
+    s.cash = k and { rules = k.rules, take = k.take, drop = k.drop, shown = k.shown, piles = lib.table.deepclone(k.piles),
                      involved = lib.table.deepclone(k.involved), hitAt = {} } or nil
     s.cashGrabbed = k and k.grabbed or nil
 end
@@ -124,7 +126,7 @@ end
 function Cash.nextPart(s)
     local k = s.cash
     s.cashKept = nil
-    s.cashBrought = k and { take = k.take, drop = k.drop, shown = k.shown, piles = {}, involved = lib.table.deepclone(k.involved),
+    s.cashBrought = k and { rules = k.rules, take = k.take, drop = k.drop, shown = k.shown, piles = {}, involved = lib.table.deepclone(k.involved),
                             grabbed = s.cashGrabbed } or nil
     Cash.restart(s)
 end

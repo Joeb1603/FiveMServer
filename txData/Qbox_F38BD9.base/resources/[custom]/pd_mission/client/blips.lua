@@ -134,6 +134,13 @@ end
 local function inLocation(c, d) return Mission.inShape(d, c.at) end
 M.inLocation = inLocation
 
+--- As far in as a go-to asks of this player: at one with a second, smaller ring (the Pacific Standard's bank doors) that
+--- is within it. Theirs: the text and the marker still send them on in till then, only after that they wait for the rest.
+local function arrivedAt(c, d)
+    return inLocation(c, d) and (not d.second or #(c.at - Mission.vec(d.pos)) <= d.second)
+end
+M.arrivedAt = arrivedAt
+
 --- In the vehicle the location wants its team in (none for most)?
 local function inNeeded(c, d)
     local model = d.look.vehicle and d.look.vehicle[c.t + 1] or 0
@@ -158,7 +165,7 @@ local function locationBlips(c, want)
                     want[key .. '_' .. n] = { pos = Mission.vec(at), colour = YELLOW, route = 2, priority = PRIORITY_HIGHEST, name = named(key, c.name) }
                 end
             elseif not look.off and inNeeded(c, d) then
-                local pos, inside = Mission.vec(d.pos), inLocation(c, d)
+                local pos, inside = Mission.vec(d.pos), (ob.logic == L.GO_TO and arrivedAt or inLocation)(c, d)
                 local cut = look.cut or 0
                 local away = ob.logic ~= L.LEAVE_LOCATION and cut >= 0 and #(c.at - pos) > cut
                 if not (inside and (look.offInside or ob.logic == L.GO_TO)) then
@@ -580,7 +587,7 @@ local function locationMarkers(c, want)
             local size = vec3(look.size[1] + 0.0, look.size[1] + 0.0, look.size[2] + 0.0)
             if ob.places then
                 for n, at in ipairs(ob.places) do want['loc' .. ob.i .. '_' .. n] = { type = CYLINDER, pos = Mission.vec(at), size = size } end
-            elseif not look.bare and inNeeded(c, d) and (not inLocation(c, d) or (look.whole and look.whole[c.t + 1] or 0) == 0) then
+            elseif not look.bare and inNeeded(c, d) and (not arrivedAt(c, d) or (look.whole and look.whole[c.t + 1] or 0) == 0) then
                 local pos = Mission.vec(d.pos) - vec3(0.0, 0.0, (look.depth or 0.0) + 0.0)
                 want['loc' .. ob.i] = look.ring and { type = RING, pos = pos, size = vec3(8.0, 8.0, 8.0), alpha = 155 } or { type = CYLINDER, pos = pos, size = size }
             end
