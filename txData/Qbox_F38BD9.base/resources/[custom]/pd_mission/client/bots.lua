@@ -2026,6 +2026,8 @@ function grounded(ped, x, it)
     -- (a car as near as it is told to: nothing loads there to drive the rest on; found 2026-12-23, Weed's Technical was
     -- held 6.6 m from a drop-off 5 m wide for good)
     if how == 'car' and it and it.act == 'drive' and tonumber(it.radius) then stopAt = math.max(it.radius + 0.0, 2.0) end
+    -- (on foot too: found 2026-12-24, a bot stood 10 m short of the getaway's canyon, and 12 m under it, for good)
+    if how == 'foot' and not v and it and it.act == 'move' and tonumber(it.radius) then stopAt = math.max(it.radius + 0.0, 2.0) end
     -- (or level with it on the map but far off its height: on a higher roof over the place, server/bots.lua travel)
     local off = to and (#(vector2(p.x, p.y) - vector2(to.x, to.y)) > stopAt
                         or how == 'foot' and p.z - to.z > math.max(stopAt, 3.0)        -- (over it: a higher roof)
