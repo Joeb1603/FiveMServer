@@ -54,6 +54,7 @@ local function robberPed(state)
     end
     return cache.ped
 end
+Rob.robberPed = robberPed
 
 --- The scene's cash bag or till drawer, if there is one at this post.
 function Rob.prop(post, name)
@@ -109,6 +110,8 @@ local function sceneProps(post)
             till = CreateObject(tillModel, post.till.x, post.till.y, post.till.z - 0.12, true, true, false)
             SetEntityHeading(till, post.till.w)
             FreezeEntityPosition(till, true)
+            local main = Rob.mainTill(post)
+            if main then Rob.hideTill(main) end     -- the map's goes on the same frame, not at the watcher's next look
         else
             till = Rob.makeStandIn(Rob.mainTill(post))
             if not till then return nil end
@@ -745,6 +748,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
                 DeleteEntity(standIn)
             end
         end
+        Rob.hideStoodIn(post, state)    -- the map's tills are back as the scene's go, not a look later
         if lastState[id] ~= 'idle' then
             said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
             thrown[id], reached[id] = nil, nil

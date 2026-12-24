@@ -168,6 +168,9 @@ function Rob.makeStandIn(till)
     SetEntityCoordsNoOffset(entity, o.x, o.y, o.z, false, false, false)
     SetEntityHeading(entity, till.heading + 0.0)
     FreezeEntityPosition(entity, true)
+    -- The map's till goes on the same frame. Left to the watcher it went up to a quarter of a second later, and the
+    -- two stood in each other meanwhile (Joe, 2026-12-12: "robbing one register glitched visually for a moment").
+    Rob.hideTill(till)
     return entity
 end
 
@@ -197,6 +200,25 @@ end
 
 local added = {}    -- post id -> the till object
 
+--- Keeps a till of ours in its shop's interior: an object that isn't in the interior's list isn't drawn from inside
+--- it, and ours are made from 40 m off (Joe, 2026-12-12: at a barber "a cash register disappeared"; not yet seen
+--- happening, the likeliest cause read from the code). Asked again only while it isn't in there, five times at most
+--- (each time takes it out of view for a frame, see Rob.retain).
+local putInside = {}    -- entity -> how often it was put back without it taking
+local function keepInside(entity, post)
+    local c = post.clerk
+    local interior = GetInteriorAtCoords(c.x, c.y, c.z)
+    if interior == 0 or not IsInteriorReady(interior) then return end
+    if GetInteriorFromEntity(entity) == interior then
+        putInside[entity] = nil
+        return
+    end
+    if (putInside[entity] or 0) >= 5 then return end
+    putInside[entity] = (putInside[entity] or 0) + 1
+    Rob.unretain(entity)
+    Rob.retain(entity, post)
+end
+
 CreateThread(function()
     while true do
         local pos = GetEntityCoords(PlayerPedId())
@@ -221,6 +243,7 @@ CreateThread(function()
                     if DoesEntityExist(added[id]) then DeleteObject(added[id]) end
                     added[id] = nil
                 end
+                if added[id] and DoesEntityExist(added[id]) then keepInside(added[id], post) end
             end
         end
         Wait(1000)
@@ -250,7 +273,10 @@ CreateThread(function()
             if post.side or post.out then
                 local near = #(pos - post.till.xyz) < 40.0
                 local copy = movedCopy[id]
-                if near and not (copy and DoesEntityExist(copy)) then
+                if copy and not DoesEntityExist(copy) then      -- gone under us: its handle can be another object's next
+                    copies[copy], movedCopy[id], copy = nil, nil, nil
+                end
+                if near and not copy then
                     local main = Rob.mainTill(post)
                     local t = main and main.moved
                     if t then
@@ -282,6 +308,8 @@ CreateThread(function()
                     local main = Rob.mainTill(post)
                     if main and main.moved then mapHide(main, false) end
                 end
+                copy = movedCopy[id]
+                if copy and DoesEntityExist(copy) then keepInside(copy, post) end
             end
         end
         Wait(1000)
@@ -305,6 +333,11 @@ local function hide(till, on)
         end
     end
     hidden[till.key] = on and till or nil
+end
+
+--- Hides the map's till now: a scene till was just made in its place.
+function Rob.hideTill(till)
+    if not hidden[till.key] then hide(till, true) end
 end
 
 --- Called by the post watcher (client/holdup.lua) a few times a second: hides a map till a scene till stands in
