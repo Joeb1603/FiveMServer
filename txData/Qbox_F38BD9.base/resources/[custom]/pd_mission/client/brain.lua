@@ -370,11 +370,14 @@ local function follows(ped, d, t)
     local m = GetEntityModel(veh)
     if IsThisModelAPlane(m) or IsThisModelABoat(m) then return false end
     local who = IsEntityAPed(e) and e or IsEntityAVehicle(e) and GetPedInVehicleSeat(e, -1) or 0
+    local range = d.brain and d.brain.escort
     if who == 0 or who == ped or IsPedDeadOrDying(who, true) then
+        -- (an escort whose leader has nobody alive at the wheel gets no more orders: theirs wants bPedTargetOK. Found
+        -- 2026-12-23: the Convoy's truck went after its lead car, its driver shot, down the bank and into the river)
+        if range and IsEntityAVehicle(e) then return true end
         if chasing[ped] then chasing[ped], given[ped] = nil, nil end
         return false
     end
-    local range = d.brain and d.brain.escort
     local dist, theirs = #(GetEntityCoords(ped) - GetEntityCoords(e)), GetEntitySpeed(who)
     local near = range or 10
     local speed = theirs

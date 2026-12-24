@@ -13,6 +13,7 @@ A field the sparse files leave out is its declared starting value (fmmc's schema
 """
 import gzip
 import json
+import math
 import random
 import sys
 from pathlib import Path
@@ -830,6 +831,10 @@ class Builder:
             out["inObject"] = v["iAttachParent"]
         else:
             out["lift"] = self.heights[str(v["mn"])]            # (its place is the ground's: tools/heist/heights.py)
+        # Where each team sits in it (CHECK_SEATING_PREFERENCES): the driver's, the front seats or the back ones.
+        prefs = [v["iTeamSeatPreference"][n] for n in range(teams)]
+        if any(prefs):
+            out["seats"] = [{1: "driver", 2: "front", 3: "rear", 4: "rear", 5: "front"}.get(p, False) for p in prefs]
         # Their GET_VEHICLE_GOTO_TEAMS: whose players all have to be aboard before getting in it counts, or "rule" when
         # the rule says (the team's vehWait). Left out: the first one in is enough.
         if v["iVehBitSet"] >> self.script.enums["ciFMMC_VEHICLE_OVERRIDEWRULESETTING_GOTO"] & 1:
@@ -1065,11 +1070,32 @@ class Builder:
         return {"chain": self.chain(r["iPriority"], r["iRule"], None, teams),
                 "limit": [r["iPlayerRuleLimit"][t] for t in range(teams)]}
 
-    @staticmethod
-    def door(d) -> dict:
-        return {"model": d["mnDoorModel"], "pos": d["vPos"], "locked": bool(d["bLocked"]), "free": bool(d["bSwingFree"]),
-                "ratio": d["sDoorConfigs"][0]["fOpenRatio"], "team": d["iUpdateTeam"], "rule": d["iUpdateRule"],
-                "freeUpdated": bool(d["bSwingFreeUpdate"]), "ratioUpdated": d["sDoorConfigs"][1]["fOpenRatio"]}
+    def door(self, d) -> dict:
+        """A door they set (UPDATE_DOOR_STATE): how it starts, and how it is once its team has reached its rule. A change given
+        for the first rule never happens (ALLOW_DOOR_TO_UPDATE wants one above 0): no `team` then. `kind`: the doors they
+        move by hand, being plain objects (the Fleeca vault's, the carrier's)."""
+        c = self.script.enums
+        first, then = d["sDoorConfigs"][0], d["sDoorConfigs"][1]
+        out = {"model": d["mnDoorModel"], "pos": d["vPos"], "free": bool(d["bSwingFree"]), "ratio": first["fOpenRatio"]}
+        if d["iUpdateTeam"] >= 0 and d["iUpdateRule"] > 0:
+            out |= {"team": d["iUpdateTeam"], "rule": d["iUpdateRule"], "freeUpdated": bool(d["bSwingFreeUpdate"]),
+                    "ratioUpdated": then["fOpenRatio"]}
+            if d["iTime"]:
+                out["delay"] = d["iTime"]
+            if d["bUpdateOnMidpoint"]:
+                out["mid"] = True
+        for key, field in (("rate", "fAutomaticRate"), ("reach", "fAutomaticDistance")):
+            if first[field] or then[field]:
+                out[key] = [first[field], then[field]]
+        model = d["mnDoorModel"]
+        if model == self.script.call("GET_FMMC_DOOR_MODEL", c["ciFMMC_DOOR_FLECCA_CHUMASH1"]):
+            out["kind"] = "vault"
+        elif model in (fmmc.signed_hash("hei_prop_heist_carrierdoorl"), fmmc.signed_hash("hei_prop_heist_carrierdoorr")):
+            # (IS_SPECIAL_CASE_EMP_DOOR: the one below deck by the hangar opens for whoever is about there)
+            out["kind"] = "deck" if math.dist(d["vPos"], (3086.7395, -4704.5254, 10.8015)) < 0.1 else "carrier"
+        elif model == fmmc.signed_hash("prop_gate_prison_01"):
+            out["kind"] = "slides"
+        return out
 
     # ---- what is placed about a mission ------------------------------------------------------------------------------
 

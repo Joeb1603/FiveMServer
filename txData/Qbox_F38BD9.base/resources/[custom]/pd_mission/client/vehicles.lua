@@ -10,6 +10,9 @@ local DOOR_BREAKS = 0x2FA133A4A9D37ED8          -- SET_DOOR_ALLOWED_TO_BE_BROKEN
 local LOCKED_STAYS_SHUT = 0xDBC631F109350B8C    -- SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER
 local LOCKS_WITH_DRIVER = 0x2311DD7159F00582    -- SET_VEHICLE_RESPECTS_LOCKS_WHEN_HAS_DRIVER
 local EXCLUSIVE_SEATS = 0x41062318F23ED854      -- SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS
+-- SET_PED_VEHICLE_FORCED_SEAT_USAGE. FiveM's own SetPedVehicleForcedSeatUsage loses the last argument (the one
+-- seat allowed, -2 for any), which then reads as 0 and pins the player to the front passenger's seat.
+local FORCED_SEAT = 0x952F06BEECD775CC
 
 local LIGHTS_ON = 3                             -- SET_VEHICLE_LIGHTS_ON
 local LOCKED, UNLOCKED = 2, 1
@@ -241,4 +244,59 @@ CreateThread(function()
         end
         Wait(emp and 0 or 500)
     end
+end)
+
+-- ---- who sits where ----------------------------------------------------------------------------------------------
+-- Their CHECK_SEATING_PREFERENCES: a team kept to the front or the back of a vehicle (three of them at most a player), and
+-- the driver's team its wheel. Set once a life on each player's own ped.
+
+local FRONT, REAR, MAX_SLOTS = 1, 2, 3
+local seated = {}                   -- vehicle -> true, seen to for this ped
+local slots, seatedFor = 0, nil
+
+--- How many of the crew before this player have the wheel of it too (GET_PARTICIPANT_VEHICLE_EXCLUSIVE_DRIVER_NUMBER).
+local function driversBefore(seats)
+    local me, n = GetPlayerServerId(PlayerId()), 0
+    for src, team in pairs(M.state.crew or {}) do
+        local id = tonumber(src)
+        if id and id > 0 and id < me and seats[team + 1] == 'driver' then n = n + 1 end
+    end
+    return n
+end
+
+local function unseat()
+    if seatedFor and DoesEntityExist(seatedFor) then ClearAllPedVehicleForcedSeatUsage(seatedFor) end
+    seated, slots, seatedFor = {}, 0, nil
+end
+
+CreateThread(function()
+    while true do
+        local s = M.state
+        if s and s.phase == 'running' and M.mission then
+            local ped = PlayerPedId()
+            if seatedFor ~= ped then unseat() seatedFor = ped end
+            for i, d in ipairs(M.mission.vehicles) do
+                local want = d.seats and d.seats[(s.team or 0) + 1]
+                local v = want and M.entity('vehicles', i - 1)
+                if v and not seated[v] and slots < MAX_SLOTS and not IsPedDeadOrDying(ped, true) then
+                    seated[v] = true
+                    if want == 'driver' then
+                        local n = driversBefore(d.seats)
+                        if n < 2 then SetVehicleExclusiveDriver_2(v, ped, n) end            -- (the game keeps two of them)
+                    end
+                    Citizen.InvokeNative(FORCED_SEAT, ped, v, slots, want == 'rear' and REAR or FRONT, -2)
+                    slots = slots + 1
+                end
+            end
+        elseif seatedFor then
+            unseat()
+        end
+        Wait(500)
+    end
+end)
+
+AddEventHandler('pd_core:client:respawned', unseat)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() then unseat() end
 end)
