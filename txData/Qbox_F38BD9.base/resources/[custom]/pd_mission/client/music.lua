@@ -205,7 +205,7 @@ end
 local function ending(s)
     local now = GetGameTimer()
     if not T.endedAt then
-        if s.phase == 'passed' and M.mission.endMocap and M.endSceneDone ~= s.sid then return end
+        if s.phase == 'passed' and M.mission.endMocap and M.endSceneDone ~= M.runKey(s) then return end
         T.endedAt = now
         if s.phase == 'failed' then
             radio(true)

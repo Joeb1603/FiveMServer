@@ -114,10 +114,19 @@ function Cash.checkpoint(s)
 end
 
 function Cash.restart(s)
-    local k = (s.checkpoint or 0) > 0 and s.cashKept or nil
+    local k = (s.checkpoint or 0) > 0 and s.cashKept or s.cashBrought
     s.cash = k and { take = k.take, drop = k.drop, shown = k.shown, piles = lib.table.deepclone(k.piles),
                      involved = lib.table.deepclone(k.involved), hitAt = {} } or nil
     s.cashGrabbed = k and k.grabbed or nil
+end
+
+--- Into a mission's second part: the crew's take comes along, and a retry there starts with it.
+function Cash.nextPart(s)
+    local k = s.cash
+    s.cashKept = nil
+    s.cashBrought = k and { take = k.take, drop = k.drop, shown = k.shown, piles = {}, involved = lib.table.deepclone(k.involved),
+                            grabbed = s.cashGrabbed } or nil
+    Cash.restart(s)
 end
 
 function Cash.dropped(s) return s.cash and s.cash.drop or 0 end

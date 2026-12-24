@@ -307,7 +307,7 @@ local function pass()
             reset()
             -- Their quick restart: the lines flagged for it aren't said again.
             for n, d in ipairs(M.mission.dialogue) do
-                if ((s.attempt or 1) > 1 and bit(d.bits, B.SKIP_QUICK_RESTART)) or ((s.checkpoint or 0) >= 2 and bit(d.bits2, B2.SKIP_QUICK_RESTART2)) then
+                if (s.retried and bit(d.bits, B.SKIP_QUICK_RESTART)) or ((s.checkpoint or 0) >= 2 and bit(d.bits2, B2.SKIP_QUICK_RESTART2)) then
                     played[n - 1] = true
                 end
             end

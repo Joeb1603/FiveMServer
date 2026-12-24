@@ -2385,10 +2385,11 @@ CreateThread(function()
                     blipFor(id, ped, info)
                     local bag = Entity(ped).state
                     if bag.pdBotHost == me and not NetworkHasControlOfEntity(ped) then NetworkRequestControlOfEntity(ped) end
-                    if NetworkHasControlOfEntity(ped) and not IsPedDeadOrDying(ped, true) and bag.pdBot then
+                    local offBus = M.offBus and M.offBus[ped]          -- (getting off the prison bus: client/busexit.lua)
+                    if not offBus and NetworkHasControlOfEntity(ped) and not IsPedDeadOrDying(ped, true) and bag.pdBot then
                         local ok, err = pcall(body, ped, bag.pdBot)
                         if not ok then print('[pd_mission] bot body: ' .. tostring(err)) end
-                    elseif st[ped] then
+                    elseif st[ped] and not offBus then
                         dropProp(st[ped])
                         st[ped] = nil                       -- another client has it now: it applies it all again
                     end

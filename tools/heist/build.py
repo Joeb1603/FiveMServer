@@ -153,6 +153,8 @@ class Builder:
                # each speaker number of the conversations.
                "speakers": self.speakers(g), "dialogue": self.dialogue(g, len(teams)),
                "endMocap": self.end_mocap(g),
+               # the missions it goes straight on with (their strand missions): the usual one, then what a rule may choose
+               "next": [r for r in (g["tl23NextContentID"][k] for k in range(self.script.enums["FMMC_MAX_STRAND_MISSIONS"])) if r],
                "finale": doc["root"] in self.finales,
                # The police of the whole mission: the most stars it can give (iPolice), the prison's alarm with the first
                # of them (ciTRIGGER_ALARMS_ON_WANTED), and whether a death takes them away for good
@@ -1587,6 +1589,8 @@ class Builder:
                 # (the clock over several rules shows all the same)
                 "clockShown": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_OVERRIDE_HIDEHUD_SHOW_MULTIRULE_TIMER", r) for r in range(n)],
                 "counter": self.counter(g, ec, t, n),
+                # the two in the prison bus get off it as a guard and his prisoner (iSecondaryAnim)
+                "busExit": [ec["iSecondaryAnim"][r] == self.script.enums["ciSECONDARY_ANIM_HANDCUFFED_ALT"] for r in range(n)],
                 # done with its part: its players may watch the others (client/spectate.lua)
                 "spectate": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_ENABLE_SPECTATE", r) for r in range(n)],
                 # the last ten seconds of the rule's own limit are counted down aloud

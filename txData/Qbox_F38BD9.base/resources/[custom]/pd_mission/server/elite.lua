@@ -92,7 +92,7 @@ function Elite.judge(s)
         parts[#parts + 1] = { what = what, ok = ok, target = target, actual = actual }
         done = done and ok
     end
-    if (s.attempt or 1) > 1 then
+    if s.everRetried then
         part('restart', false)
         return { done = false, reward = want.reward, parts = parts }
     end

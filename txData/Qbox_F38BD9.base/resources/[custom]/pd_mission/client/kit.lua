@@ -51,7 +51,7 @@ local function run(s) return ('%s:%s'):format(s.sid, s.attempt) end
 local function midDue(s, m)
     if not m then return false end
     local rule = s.rules and s.rules[tostring(m.team)]
-    return rule ~= nil and rule >= m.rule and rule < Mission.MAX_RULES and (not m.restart or (s.attempt or 1) > 1)
+    return rule ~= nil and rule >= m.rule and rule < Mission.MAX_RULES and (not m.restart or s.retried)
 end
 
 CreateThread(function()

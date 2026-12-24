@@ -107,7 +107,7 @@ function Session:removeMember(src, why)
     if not was then return end
     -- The run is decided already: it is announced now, with everyone still on it, or whoever leaves early (or all of
     -- them) would get nothing of it. A failed one only by its last member: the others may still retry.
-    if self.phase == 'passed' or self.phase == 'failed' and next(self.members, next(self.members)) == nil then self:announce() end
+    if self.phase == 'passed' and not self.nextRoot or self.phase == 'failed' and next(self.members, next(self.members)) == nil then self:announce() end
     local ped = GetPlayerName(src) and GetPlayerPed(src) or 0
     local at = ped ~= 0 and vec4(GetEntityCoords(ped), GetEntityHeading(ped)) or nil
     self.members[src] = nil
@@ -263,7 +263,7 @@ function Session:spawn(kind, i)
     local p, h = Mission.vec(d.pos), (d.heading or 0.0) + 0.0
     -- A retry from a checkpoint: a vehicle with a restart place of its own stands there (their vRestartPos).
     local cp = self.checkpoint or 0
-    if kind == 'vehicles' and (self.attempt or 1) > 1 and cp > 0 and d.restartPos and not Mission.isZero(d.restartPos[cp]) then
+    if kind == 'vehicles' and self.retried and cp > 0 and d.restartPos and not Mission.isZero(d.restartPos[cp]) then
         p, h = Mission.vec(d.restartPos[cp]), (d.restartHeading[cp] or 0.0) + 0.0
     end
     -- One that comes back (server/waves.lua): where a player's game found room.
@@ -557,7 +557,7 @@ function Session:snapshot(src)
              points = points, counters = Rules.counters(self, info and info.team or 0),
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
+             attempt = self.attempt or 1, retried = self.retried, more = self.nextRoot ~= nil, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
              noticed = Session.noticedOn(self, info and info.team or 0), chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), skip = Skip.snapshot(self, src, info and info.team or 0), bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
@@ -651,7 +651,7 @@ function Session:announce()
     for src, info in pairs(self.members) do members[#members + 1] = { src = src, team = info.team } end
     local bots = {}                          -- (paid nobody: a bot's cut is the crew's, as story mode's)
     for _, b in pairs(self.bots or {}) do bots[#bots + 1] = { team = b.team, name = b.name } end
-    TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.root, phase = self.phase, reason = self.reason,
+    TriggerEvent('pd_mission:server:finished', { sid = self.id, root = self.firstRoot or self.root, phase = self.phase, reason = self.reason,
                                                  members = members, bots = bots, leader = self.leader, difficulty = self.difficulty,
                                                  tripSkip = self.skipCost or {}, elapsedMs = (os.time() - self.started) * 1000,
                                                  elite = self.eliteResult, repair = Elite.repair(self), dropped = Cash.dropped(self) })
@@ -675,6 +675,8 @@ function Session:finish(phase, reason)
         end
     end
     log(self, '%s (%s)', phase, tostring(reason))
+    -- (a mission in two parts goes on after its end cutscene: Session:nextPart)
+    self.nextRoot = phase == 'passed' and Rules.nextRoot(self) or nil
     local attempt = self.attempt or 1
     if phase == 'failed' and self.leader and self.members[self.leader] and not self.watchRun then   -- (a watched run: no retry)
         self.retryUntil = GetGameTimer() + RETRY_MS
@@ -691,7 +693,7 @@ function Session:finish(phase, reason)
         wait, self.endSeen = END_MOCAP_MS, {}
     end
     SetTimeout(wait, function()
-        if (self.attempt or 1) == attempt then self:leave(phase) end
+        if (self.attempt or 1) == attempt and self.phase ~= 'closed' then self:over(phase) end
     end)
 end
 
@@ -732,13 +734,13 @@ function Session:endSeenByAll()
         if not self.endSeen[member] then return end
     end
     self.endSeen = nil
+    if self.nextRoot then return self:over('passed') end
     SetTimeout(END_MS, function() self:leave('passed') end)
 end
 
---- The leader's answer to a fail: go again from the last checkpoint (or the start), or end it.
-function Session:retry(src, again)
-    if self.phase ~= 'failed' or src ~= self.leader or not self.retryUntil then return end
-    if not again then return self:leave('failed') end
+--- Everything a run has got to goes back to nothing, for a retry or the mission's next part: its things deleted, and what
+--- each game keeps by the attempt starts over.
+function Session:reset()
     self.attempt = (self.attempt or 1) + 1
     self.retryUntil, self.reason = nil, nil
     self:deleteEntities()
@@ -746,17 +748,57 @@ function Session:retry(src, again)
     self.released = { peds = {}, vehicles = {}, objects = {} }
     self.collected, self.carried, self.midpoint, self.losing, self.wantedSeen = {}, {}, {}, {}, {}
     self.crewWait = nil
-    self.deaths = { all = 0, team = {} }
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.spook, self.aggroRules, self.failedBy, self.along = nil, nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
     self.deliver, self.world, self.apart, self.skip, self.score = nil, nil, nil, nil, nil
-    if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.burning, self.burnt, self.swiped, self.guarded = nil, nil, nil, nil
-    Cash.restart(self)
     Crowd.restart(self)
     self.brokenEarly, self.scenes, self.castWait = nil, nil, nil
+    for _, info in pairs(self.members) do info.dead, info.deaths, info.work, info.downAt = nil, nil, nil, nil end
+end
+
+--- The next part of a mission in two (their strand missions, joined by the first one's end cutscene): the same crew in the
+--- same roles, straight on. Its deaths count on against the crew's lives, and its time, its take and the drives skipped
+--- are the whole mission's; a retry from here on is of this part.
+function Session:nextPart()
+    local root = self.nextRoot
+    self.nextRoot = nil
+    self.firstRoot = self.firstRoot or self.root
+    self.root, self.mission = root, Mission.load(root)
+    self.checkpoint, self.retried, self.passedOrFailed, self.eliteResult = 0, nil, nil, nil
+    self.endGo, self.endReady, self.endSeen = nil, nil, nil
+    self:reset()
+    Cash.nextPart(self)
+    Rules.notePlaces(self)
+    self:holdRules()
+    Rules.init(self)
+    log(self, 'part two (%s)', root)
+    Bots.restart(self)
+    local n = {}
+    for src, info in pairs(self.members) do
+        n[info.team] = (n[info.team] or 0) + 1
+        TriggerClientEvent('pd_mission:client:begin', src, self.id, Session.startPoint(self, info.team, n[info.team] - 1), self.attempt)
+    end
+    self:broadcast()
+end
+
+--- After the end cutscene and the big message: on to the next part, or out.
+function Session:over(phase)
+    if phase == 'passed' and self.nextRoot then return self:nextPart() end
+    self:leave(phase)
+end
+
+--- The leader's answer to a fail: go again from the last checkpoint (or the start), or end it.
+function Session:retry(src, again)
+    if self.phase ~= 'failed' or src ~= self.leader or not self.retryUntil then return end
+    if not again then return self:leave('failed') end
+    self.retried, self.everRetried = true, true
+    self:reset()
+    self.deaths = { all = 0, team = {} }
+    if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)
+    Cash.restart(self)
     local cp = self.checkpoint or 0
     local from, places = {}, {}
     for t = 0, self.mission.teamCount - 1 do          -- (every team: one of bots alone restarts with the others)
@@ -765,7 +807,6 @@ function Session:retry(src, again)
         if restart and restart.rule and restart.rule > 0 then from[t] = restart.rule end
     end
     for src2, info in pairs(self.members) do
-        info.dead, info.deaths, info.work, info.downAt = nil, nil, nil, nil
         local tm = self.mission.teams[info.team + 1]
         places[src2] = cp > 0 and tm.restart and tm.restart[cp]
     end
@@ -790,7 +831,7 @@ function Session:retry(src, again)
             at = vec4(p[1] + 0.0 + (restart.points[n[info.team]] and 0.0 or 1.5 * (n[info.team] - 1)), p[2] + 0.0, p[3] + 0.0,
                       (restart.headings[n[info.team]] or restart.headings[1] or 0.0) + 0.0)
         end
-        TriggerClientEvent('pd_mission:client:begin', src2, self.id, at or Session.startPoint(self, info.team, n[info.team] - 1), self.attempt)
+        TriggerClientEvent('pd_mission:client:begin', src2, self.id, at or Session.startPoint(self, info.team, n[info.team] - 1), self.attempt, true)
     end
     self:broadcast()
 end

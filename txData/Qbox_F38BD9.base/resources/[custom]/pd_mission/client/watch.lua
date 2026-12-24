@@ -133,7 +133,7 @@ CreateThread(function()
             -- player free) held still and out of sight where it was. Found 2026-12-23: put back in the picture with
             -- nothing under it, the watcher fell through the map till the run closed.
             if attachedTo or spectating then release() end
-            if s.phase ~= 'passed' or not (M.mission and M.mission.endMocap) or M.endSceneDone == s.sid then
+            if s.phase ~= 'passed' or not (M.mission and M.mission.endMocap) or M.endSceneDone == M.runKey(s) then
                 local ped = PlayerPedId()
                 SetEntityVisible(ped, false, false)
                 SetEntityCollision(ped, false, false)

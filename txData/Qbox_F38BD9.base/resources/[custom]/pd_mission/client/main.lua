@@ -9,10 +9,13 @@ M.serverId = serverId
 
 RegisterNetEvent('pd_mission:client:state', function(state)
     if type(state) ~= 'table' then return end
-    if not M.state or M.state.sid ~= state.sid then M.mission = Mission.load(state.root) end
+    if not M.state or M.state.sid ~= state.sid or M.state.root ~= state.root then M.mission = Mission.load(state.root) end
     M.state = state
     M.changed = true
 end)
+
+--- A run's attempt (a retry and a mission's second part are new ones), as a key.
+function M.runKey(s) return ('%s:%s'):format(s.sid, s.attempt or 1) end
 
 -- Who puts the player somewhere now: a number that goes up with every start, retry and end. A respawn or a cutscene
 -- still under way compares it after each wait and leaves the player alone once it has changed.
@@ -90,7 +93,7 @@ AddEventHandler('onResourceStop', function(res) if res == GetCurrentResourceName
 
 --- The start: under a black screen, to the team's start, ground loaded, then the picture back. The server's rules wait
 --- for it (Session:holding).
-RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt)
+RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt, retried)
     M.place = M.place + 1
     CreateThread(function()
         M.black()
@@ -103,7 +106,7 @@ RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt)
             if GetResourceState('pd_core') == 'started' then exports.pd_core:respawnDone() end
             TriggerServerEvent('pd_mission:server:respawned')
         end
-        if (attempt or 1) > 1 and not (LocalPlayer.state.pdMission and LocalPlayer.state.pdMission.watch) then
+        if retried and not (LocalPlayer.state.pdMission and LocalPlayer.state.pdMission.watch) then
             SetEntityHealth(ped, GetEntityMaxHealth(ped))      -- a retry starts everyone alike, whoever had died
             SetPedArmour(ped, 100)
         end

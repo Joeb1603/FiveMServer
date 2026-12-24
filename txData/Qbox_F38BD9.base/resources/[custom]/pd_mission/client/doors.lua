@@ -336,7 +336,7 @@ CreateThread(function()
             local now = ('%s:%s'):format(s.sid, s.attempt or 1)
             if run ~= now then
                 if next(added) or next(linked) then clear() end
-                run, startedAt = now, (s.attempt or 1) > 1 and s.checkpoint or 0
+                run, startedAt = now, s.retried and s.checkpoint or 0
             end
             for n, d in ipairs(M.mission.doors) do
                 local updated = changed(n - 1, d, s)

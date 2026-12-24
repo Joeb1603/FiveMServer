@@ -51,6 +51,7 @@ client_scripts {
     'client/brain.lua',
     'client/talk.lua',
     'client/anims.lua',
+    'client/busexit.lua',
     'client/scenes.lua',
     'client/mocap.lua',
     'client/cutscene.lua',

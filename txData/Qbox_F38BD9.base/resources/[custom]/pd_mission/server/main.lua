@@ -24,6 +24,12 @@ local function startPointOf(s, team)
         local v = Mission.vec(tm0.start)
         return vec4(v.x, v.y, v.z, (tm0.heading or 0.0) + 0.0)
     end
+    -- (a mission's second part starts where the scene before it leaves everyone: the team's own place, as theirs)
+    if s.firstRoot and not Mission.isZero(s.mission.teams[team + 1].start) then
+        local tm = s.mission.teams[team + 1]
+        local v = Mission.vec(tm.start)
+        return vec4(v.x, v.y, v.z, (tm.heading or 0.0) + 0.0)
+    end
     for _, ob in ipairs(Rules.objectivesFor(s, team)) do
         local d = s.mission[ob.kind][ob.i + 1]
         local p = d and d.pos

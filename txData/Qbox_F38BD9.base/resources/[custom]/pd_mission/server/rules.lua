@@ -87,6 +87,14 @@ function Rules.init(s, from)
     s:broadcast()
 end
 
+--- The mission a passed one goes on with, or nil: the first it names, or the one a hostage's death has chosen (their
+--- iNextMission, tl23NextContentID).
+function Rules.nextRoot(s)
+    local parts = s.mission.next
+    local root = parts and parts[(s.nextPick or 0) + 1]
+    return root and Mission.load(root) and root or nil
+end
+
 --- The team's current rule (priority), -1 before the first, MAX_RULES when it has none left.
 function Rules.teamRule(s, team)
     return s.rule[team] or -1

@@ -18,7 +18,7 @@ local ANIMATE, DONT_ANIMATE = 0, 3              -- their CU_ANIMATE_EXISTING_SCR
 local PED_OPTIONS = 67                          -- ignore the model name, keep blood (their heist cutscenes' flags)
 local MAX_PLAYERS = 4
 local GO_WAIT_MS = 15000                        -- the longest to wait for the server's go (it sends one by 10 s)
-local played                                    -- the sid whose end cutscene this client has played
+local played                                    -- the attempt (M.runKey) whose end cutscene this client has played
 local goSid                                     -- the sid the server has said "go" for (the end cutscene)
 local goKey                                     -- the mid-mission mocap the server has said "go" for
 local last = {}
@@ -363,19 +363,19 @@ local function playEnd(s, scene)
         SetEntityVisible(me, true, false)
     end
     last.state = last.state == 'playing' and 'played' or last.state
-    M.endSceneDone = s.sid
+    M.endSceneDone = M.runKey(s)
     TriggerServerEvent('pd_mission:server:endSeen')
-    fade(false)
+    if not s.more then fade(false) end                     -- (the next part's start brings the picture back)
 end
 
 CreateThread(function()
     while true do
         local s = M.state
         local scene = s and s.phase == 'passed' and M.mission and M.mission.endMocap
-        if scene and played ~= s.sid then
-            played = s.sid
+        if scene and played ~= M.runKey(s) then
+            played, goSid = M.runKey(s), nil
             safely(playEnd, function()
-                M.endSceneDone = s.sid
+                M.endSceneDone = M.runKey(s)
                 TriggerServerEvent('pd_mission:server:endSeen')
             end, s, scene)
         end
