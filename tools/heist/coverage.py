@@ -22,11 +22,11 @@ BUILT_OBJECTIVES = {("locations", "GO_TO"), ("vehicles", "GO_TO"), ("peds", "GO_
                     ("peds", "GET_AND_DELIVER"), ("vehicles", "GET_AND_DELIVER"), ("peds", "KILL"), ("vehicles", "KILL"),
                     ("objects", "KILL"), ("playerRules", "SCRIPTED_CUTSCENE"), ("locations", "LEAVE_LOCATION"),
                     ("objects", "PROTECT"), ("vehicles", "PROTECT"), ("peds", "PROTECT"), ("playerRules", "GET_MASKS"),
-                    ("objects", "GET_AND_DELIVER"), ("locations", "CAPTURE")}
-# Stand-ins, counted as not built: ("objects", "MINIGAME") is a hold, ("peds", "CROWD_CONTROL") has no fear meter.
+                    ("objects", "GET_AND_DELIVER"), ("locations", "CAPTURE"), ("objects", "MINIGAME"),
+                    ("peds", "CROWD_CONTROL"), ("vehicles", "PHOTO")}
 BUILT_SPAWNS = {"OFF", "ON", "ON_COLLECTION", "ON_OBJECTIVE_ONLY", "OnImminentAggroFail"}
-# The minigames built as theirs (pd_mission's client `M.games`): an object's `minigame`. The rest is the hold.
-BUILT_MINIGAMES = {"DRILLING"}
+# The minigames built as theirs (pd_mission's client `M.games`): an object's `minigame`.
+BUILT_MINIGAMES = {"DRILLING", "BLOW_DOOR", "HUMANE_LABS_SYNC", "CASH_GRAB", "HACK_COMPUTER", "HACK_COMPUTER2"}
 BUILT_DROPS = {"CYLINDER", "AREA", "SPHERE", "VEHICLE", "LEADER_GARAGE", "PROPERTY"}
 # Their bit names per bitset field: field -> the constants' prefix (a constant's value is the bit number).
 BITSETS = {"iRuleBitset": "ciBS_RULE_", "iRuleBitsetTwo": "ciBS_RULE2_", "iRuleBitsetThree": "ciBS_RULE3_",
@@ -47,6 +47,11 @@ STRUCTS = [("Mission (g_FMMC_STRUCT)", ("g_FMMC_STRUCT",)),
            ("Zones (sPlacedZones)", ("g_FMMC_STRUCT_ENTITIES", "sPlacedZones", "*")),
            ("Doors (sSelectedDoor)", ("g_FMMC_STRUCT_ENTITIES", "sSelectedDoor", "*")),
            ("Props (sPlacedProp)", ("g_FMMC_STRUCT_ENTITIES", "sPlacedProp", "*")),
+           ("Loose props (sPlacedDynoProp)", ("g_FMMC_STRUCT_ENTITIES", "sPlacedDynoProp", "*")),
+           ("World props (sWorldProps)", ("g_FMMC_STRUCT_ENTITIES", "sWorldProps", "*")),
+           ("Pickups (sPlacedWeapon)", ("g_FMMC_STRUCT_ENTITIES", "sPlacedWeapon", "*")),
+           ("Cover points (sPlacedCoverPoints)", ("g_FMMC_STRUCT_ENTITIES", "sPlacedCoverPoints", "*")),
+           ("Dummy blips (sDummyBlips)", ("g_FMMC_STRUCT_ENTITIES", "sDummyBlips", "*")),
            ("Dialogue triggers (sDialogueTriggers)", ("g_FMMC_STRUCT", "sDialogueTriggers", "*")),
            ("Scripted cutscenes (sScriptedCutsceneData)", ("g_FMMC_STRUCT", "sScriptedCutsceneData", "*")),
            ("Mocap cutscenes (sMocapCutsceneData)", ("g_FMMC_STRUCT", "sMocapCutsceneData", "*")),
@@ -154,7 +159,7 @@ def main() -> None:
             if x.get("minigame"):
                 games.setdefault(x["minigame"], set()).add(r)
     table("Minigames (an object's MINIGAME rule: the first bit set of iLegacyMiniGameBitSet, in their order)",
-          [(n, "yes" if n in BUILT_MINIGAMES else "**no** (a hold stands in)", used_in(rs))
+          [(n, "yes" if n in BUILT_MINIGAMES else "**no**", used_in(rs))
            for n, rs in sorted(games.items(), key=lambda kv: (kv[0] in BUILT_MINIGAMES, -len(kv[1])))],
           ["Minigame", "Built", "Missions"])
     table("Spawn modes (iAssociatedSpawn)",
