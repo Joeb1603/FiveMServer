@@ -910,7 +910,12 @@ local function travel(s, b, to, radius, onFoot)
             b.boatStill = afloat and { veh = veh, at = GetGameTimer() } or nil
         end
         local stays = afloat and (d <= radius or GetGameTimer() - b.boatStill.at < BOAT_STILL_MS)
-        if d < WALK_RANGE and (driver == ped or driver == 0) and not stays and not playersIn(s, veh) then
+        -- (against a clock one that has come from further off rolls on in, and walks only from where it stops: found
+        -- 2026-12-24, on the getaway getting off 80 m short of each place and back on cost two bots the last minute)
+        if d >= WALK_RANGE then b.rodeTo = to end
+        local rolls = driver == ped and s.world and s.world.clock[b.team] and b.rodeTo and flat(b.rodeTo, to) < 5.0
+            and #GetEntityVelocity(veh) > 1.5
+        if d < WALK_RANGE and (driver == ped or driver == 0) and not stays and not rolls and not playersIn(s, veh) then
             return { act = 'move', to = plain(to), radius = radius }
         end
         -- A passenger whose way ends close by gets out once the car has stopped there (a bot holding Lester, driven

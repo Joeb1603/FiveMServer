@@ -1011,6 +1011,9 @@ local function dropAt(veh, y)
 end
 
 local function offTheEdge(veh, tight)
+    -- (not a motorbike: it turns within the road. Found 2026-12-24: at the hairpins below the getaway's cliff it was stopped
+    -- and turned back for a minute, and five bikes left to GTA's driving all took them)
+    if GetVehicleClass(veh) == 8 then return false end
     if GetEntitySpeed(veh) > EDGE_SPEED or GetEntitySpeedVector(veh, true).y < 0.3 or IsEntityInAir(veh) then return false end
     local _, front = GetModelDimensions(GetEntityModel(veh))
     return dropAt(veh, front.y + (tight and TIGHT_AHEAD or EDGE_AHEAD) + GetEntitySpeed(veh) * 0.7)
@@ -1060,7 +1063,16 @@ local function ontoRoad(veh, x, p, to)
     if ok and to then
         local has, _, flags = GetVehicleNodeProperties(node.x, node.y, node.z)
         local a = math.rad(hd)
-        if has and flags & 8 ~= 0 and -math.sin(a) * (to.x - node.x) + math.cos(a) * (to.y - node.y) < 0.0 then hd = (hd + 180.0) % 360.0 end
+        if has and flags & 8 ~= 0 then
+            -- (by the way there from a little further on and further back, a track up a mountain doubles back on itself; as the
+            -- crow flies where GTA knows no way)
+            local ax, ay = -math.sin(a) * 12.0, math.cos(a) * 12.0
+            local on = CalculateTravelDistanceBetweenPoints(node.x + ax, node.y + ay, node.z, to.x, to.y, to.z)
+            local back = CalculateTravelDistanceBetweenPoints(node.x - ax, node.y - ay, node.z, to.x, to.y, to.z)
+            local wrong = ax * (to.x - node.x) + ay * (to.y - node.y) < 0.0
+            if on < 99999.0 and back < 99999.0 and math.abs(on - back) > 1.0 then wrong = on > back end
+            if wrong then hd = (hd + 180.0) % 360.0 end
+        end
     end
     if not ok or #(node - p) >= 150.0 then ok, node, hd = sideRoad(p) end
     if not ok or #(node - p) >= 150.0 then return false end
