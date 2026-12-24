@@ -474,15 +474,7 @@ local function inCylinder(p, centre, radius, height)
     return flat(p, centre) <= radius and math.abs(p.z - centre.z) <= (height or math.max(radius, 3.0))
 end
 
---- An angled area as the game's: a box from one end's face to the other's, `width` across, between the ends' z.
-function Rules.inAngledArea(p, a, b, width)
-    local dx, dy = b.x - a.x, b.y - a.y
-    local len2 = dx * dx + dy * dy
-    if len2 == 0 then return false end
-    local t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2
-    local across = math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / math.sqrt(len2)
-    return t >= 0 and t <= 1 and across <= width / 2 and p.z >= math.min(a.z, b.z) and p.z <= math.max(a.z, b.z)
-end
+Rules.inAngledArea = Mission.inAngledArea
 
 --- The drop-off of rule r for a team: { type, pos, pos2, radius, vehicle (0-based), garages }.
 function Rules.drop(s, team, r)
@@ -778,6 +770,44 @@ function Rules.mocapSeen(s, src, key)
     if run and s.members[src] then run.seen[src] = true end
 end
 
+-- A location's own bits (their ciLoc_BS_*).
+local CUSTOM_TEAMS_BIT, ON_FOOT_BIT = 12, 30
+local STOPPED = 0.6                  -- m/s: a vehicle brought to a halt (their 0.1, seen from the server)
+local STOPPED_BOAT = 2.5             -- (theirs: the waves never let one lie still)
+
+--- Is this member in the place as the location wants it: in its team's vehicle or on foot, and a driver at a place
+--- that stops vehicles (client/limits.lua) once it has?
+local function atPlace(d, t, m)
+    if not Mission.inShape(d, GetEntityCoords(m.ped)) then return false end
+    local veh = GetVehiclePedIsIn(m.ped, false)
+    if (d.bits or 0) >> ON_FOOT_BIT & 1 == 1 and veh ~= 0 then return false end
+    local model = d.look.vehicle and d.look.vehicle[t + 1] or 0
+    if model ~= 0 and (veh == 0 or GetEntityModel(veh) & 0xFFFFFFFF ~= model & 0xFFFFFFFF) then return false end
+    return not d.stop or veh == 0 or GetPedInVehicleSeat(veh, -1) ~= m.ped or #GetEntityVelocity(veh) < (GetVehicleType(veh) == 'boat' and STOPPED_BOAT or STOPPED)
+end
+
+--- Are as many at a location as it takes (their iWholeTeamAtLocation: 0 anyone of the team, 1 all of it, 2 everybody,
+--- 3 all of the teams it names, 4 and up two and up of anybody)? `leave`: out of it instead (0: anyone of the team).
+--- Whoever is waiting to come back isn't waited for. at(member): is this one there.
+local function enoughAt(s, t, d, leave, at)
+    local whole = d.look.whole and d.look.whole[t + 1] or 0
+    local teams = whole <= 1 and 1 << t or 0xF
+    if whole == 3 then teams = (d.bits or 0) >> (CUSTOM_TEAMS_BIT + t * 4) & 0xF end
+    local there, all, near = 0, 0, not d.second
+    for _, m in ipairs(s:actors()) do
+        if teams >> s:actorInfo(m.src).team & 1 == 1 then
+            all = all + 1
+            if at(m) then
+                there = there + 1
+                near = near or #(GetEntityCoords(m.ped) - Mission.vec(d.pos)) < d.second
+            end
+        end
+    end
+    if all == 0 then return false end
+    local need = whole == 0 and 1 or whole >= 4 and math.min(whole - 2, all) or all
+    return (leave and all - there or there) >= need and near
+end
+
 --- Is objective (kind, i) of team t done at rule r? Also collects peds as players reach them.
 local function complete(s, t, r, kind, i, logic)
     local members = memberPeds(s, t)
@@ -787,28 +817,23 @@ local function complete(s, t, r, kind, i, logic)
             local d = o.data
             local places = Rules.apartmentPlaces(s, d)
             if places then                         -- "return to the heist apartment": the leader's front door
-                for _, m in ipairs(members) do
+                return enoughAt(s, t, d, false, function(m)
                     for _, at in ipairs(places) do
                         if inCylinder(GetEntityCoords(m.ped), at, APARTMENT_RADIUS) then return true end
                     end
-                end
-                return false
+                    return false
+                end)
             end
-            local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
-            for _, m in ipairs(members) do
-                if inCylinder(GetEntityCoords(m.ped), centre, radius) then return true end
-            end
-            return false
+            return enoughAt(s, t, d, false, function(m) return atPlace(d, t, m) end)
         end
         if logic == L.CAPTURE then                 -- held by the team for the rule's capture time (not all at once)
             local d = o.data
-            local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
             local need = s.mission.teams[t + 1].captureMs
             need = need and need[r + 1] or 0
             if need <= 0 then need = DEFAULT_CAPTURE_MS end
             local inside = false
             for _, m in ipairs(members) do
-                if inCylinder(GetEntityCoords(m.ped), centre, radius) then inside = true end
+                if Mission.inShape(d, GetEntityCoords(m.ped)) then inside = true end
             end
             o.held = o.held or {}
             if inside then o.held[t] = (o.held[t] or 0) + TICK_MS end
@@ -820,13 +845,8 @@ local function complete(s, t, r, kind, i, logic)
             end
             return (o.held[t] or 0) >= need
         end
-        if logic == L.LEAVE_LOCATION then          -- done once nobody of the team is left inside
-            local d = o.data
-            local centre, radius = Mission.vec(d.pos), (d.radius or 3.0) + 0.0
-            for _, m in ipairs(members) do
-                if inCylinder(GetEntityCoords(m.ped), centre, radius) then return false end
-            end
-            return #members > 0
+        if logic == L.LEAVE_LOCATION then
+            return enoughAt(s, t, o.data, true, function(m) return Mission.inShape(o.data, GetEntityCoords(m.ped)) end)
         end
     elseif kind == 'playerRules' then
         if logic == L.GET_MASKS then                -- theirs: everyone on the team wears a mask (its bots too)
@@ -1301,7 +1321,7 @@ function Rules.hackEnd(s, src, pass)
         local r = s.rule[h.team]
         if h.passes and r and r >= 0 and r < Mission.MAX_RULES then Rules.skip(s, h.team) end
     elseif h.failOnFail then
-        return s:finish('failed', 'the hack failed')
+        return s:finish('failed', 'LHACK')
     end
     s:broadcast()
 end
@@ -1312,28 +1332,43 @@ end
 -- _OBJ_DEAD; the custom-name forms need a custom ped name, which none of these files' critical entities has).
 local LOST = { peds = 'LDEADPED', vehicles = 'LDEADVEH', objects = 'LDEADOBJ' }
 
+--- The run fails for this team: by the rule's own words for it when it has some (their tl63FailReason), else `why`.
+function Rules.fail(s, team, why)
+    local r, tm = s.rule[team], s.mission.teams[team + 1]
+    local own = r and r >= 0 and r < tm.rules and tm.failReason[r + 1]
+    return s:finish('failed', own and own ~= '' and own or why)
+end
+
+--- What killed or broke an entity, for the log (as a bot's death is logged).
+local function lostTo(s, kind, i)
+    local e = s:entity(kind, i)
+    if kind ~= 'peds' or not e or not DoesEntityExist(e) then return '' end
+    local src, how, c = GetPedSourceOfDeath(e), GetPedCauseOfDeath(e), GetEntityCoords(e)
+    local info = src ~= 0 and DoesEntityExist(src) and Entity(src).state.pdMission
+    return (': killed by %s, weapon %d, at %.0f,%.0f,%.0f'):format(src == 0 and 'nothing known' or IsPedAPlayer(src) and 'a player'
+        or info and ('mission %s %s'):format(info.kind, tostring(info.i)) or ('model %d (type %d)'):format(GetEntityModel(src), GetEntityType(src)),
+        how, c.x, c.y, c.z)
+end
+
+--- Their RUN_TEAM_VEH_FAIL_CHECKS and friends: a ped, vehicle or object lost fails a team it still has something to do
+--- for when that rule is marked so (iTeamFailBitset); on another it is an objective less (one of Signal's four boats,
+--- one of the Valkyrie base's helicopters: found 2026-12-23, any of them failed the run here). Crowd control's peds fail it
+--- always: their own check for them isn't built. Returns the team and the label.
 local function failChecks(s)
+    local moved = false
     for _, kind in ipairs({ 'peds', 'vehicles', 'objects' }) do
         for i, o in pairs(s.obj[kind]) do
             if entityGone(s, kind, i) and not s.released[kind][i] then
                 for t = 0, s.mission.teamCount - 1 do
-                    if s:teamPlayed(t) then
-                        local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
-                        if pri and pri < Mission.MAX_RULES and logic ~= L.KILL then
-                            -- (and by what, for a ped: as a bot's death is logged)
-                            local e = s:entity(kind, i)
-                            local by = ''
-                            if kind == 'peds' and e and DoesEntityExist(e) then
-                                local src, how = GetPedSourceOfDeath(e), GetPedCauseOfDeath(e)
-                                local info = src ~= 0 and DoesEntityExist(src) and Entity(src).state.pdMission
-                                by = (': killed by %s, weapon %d, at %s'):format(src == 0 and 'nothing known'
-                                    or IsPedAPlayer(src) and 'a player' or info and ('mission %s %s'):format(info.kind, tostring(info.i))
-                                    or ('model %d (type %d)'):format(GetEntityModel(src), GetEntityType(src)), how,
-                                    (function(c) return ('%.0f,%.0f,%.0f'):format(c.x, c.y, c.z) end)(GetEntityCoords(e)))
-                            end
-                            s:log('%s %d (needed for rule %d) was destroyed%s', kind, i, pri, by)
-                            return LOST[kind]
+                    local pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
+                    while pri and pri < Mission.MAX_RULES and logic ~= L.KILL do
+                        if s:teamPlayed(t) then
+                            local fails = s.mission.teams[t + 1].failLost[pri + 1] or logic == L.CROWD_CONTROL
+                            s:log('team %d: %s %d (needed for rule %d) was destroyed%s%s', t, kind, i, pri, lostTo(s, kind, i), fails and '' or ': an objective less')
+                            if fails then return t, LOST[kind] end
                         end
+                        o.cursor[t], moved = (o.cursor[t] or 1) + 1, true
+                        pri, logic = Mission.current(o.data.chain[t + 1], o.cursor[t])
                     end
                 end
             end
@@ -1350,10 +1385,36 @@ local function failChecks(s)
                 for _, entry in ipairs(entries) do
                     local i, untilRule = entry[1], entry[2]
                     if (untilRule < 0 or (s.rule[t] or 0) < untilRule) and not s.released[kind][i] and entityGone(s, kind, i) then
-                        s:log('team %d: critical %s %d was destroyed', t, kind, i)
-                        return LOST[kind]
+                        s:log('team %d: critical %s %d was destroyed%s', t, kind, i, lostTo(s, kind, i))
+                        return t, LOST[kind]
                     end
                 end
+            end
+        end
+    end
+    if moved then Rules.recalculate(s) end
+end
+
+--- Their ciBS_RULE_FAIL_ON_WANTED: a rule on which nobody of the team may be wanted. The stars have to stay on for a
+--- moment: a retry takes away what the try before gave.
+local WANTED_FAIL_MS = 1000
+local function wantedCheck(s, t, r)
+    if not s.mission.teams[t + 1].failWanted[r + 1] then return end
+    for src, info in pairs(s.members) do
+        if info.team == t and not info.watch then
+            if (Player(src).state.pdWanted or 0) > 0 then
+                -- (its clock is the try's own: one left from the try before failed the retry at once)
+                if info.wantedTry ~= s.attempt then info.wantedAt, info.wantedTry = nil, s.attempt end
+                info.wantedAt = info.wantedAt or GetGameTimer()
+                if GetGameTimer() - info.wantedAt >= WANTED_FAIL_MS then
+                    s:log('team %d rule %d: %s is wanted', t, r, s:actorName(src))
+                    s.failedBy = { id = src, name = s:actorName(src) }
+                    info.wantedAt = nil
+                    Rules.fail(s, t, 'GNWTDLPART')
+                    return true
+                end
+            else
+                info.wantedAt = nil
             end
         end
     end
@@ -1363,19 +1424,20 @@ end
 
 function Rules.tick(s)
     if s.phase ~= 'running' or s:holding() then return end
-    local why = failChecks(s)
-    if why then return s:finish('failed', why) end
+    local failed, why = failChecks(s)
+    if failed then return Rules.fail(s, failed, why) end
     local anyTeam, allDone = false, true
     for t = 0, s.mission.teamCount - 1 do
         if s:teamPlayed(t) then
             anyTeam = true
             local r = s.rule[t]
             local tm = s.mission.teams[t + 1]
+            if r < Mission.MAX_RULES and wantedCheck(s, t, r) then return end
             local limit = r < Mission.MAX_RULES and tm.timeLimitMs and tm.timeLimitMs[r + 1] or 0
             if limit > 0 and GetGameTimer() - (s.ruleAt and s.ruleAt[t] or GetGameTimer()) >= limit then
                 -- Their objective timer: out of time fails the run when the rule says so (ciBS_RULE3_OBJECTIVE_TIMER_FAIL1/2),
                 -- otherwise the rule is over and the next one starts.
-                if tm.timerFails[r + 1] then return s:finish('failed', 'out of time') end
+                if tm.timerFails[r + 1] then return Rules.fail(s, t, 'LTIMEEXP') end
                 s:log('team %d rule %d: its %d ms are up', t, r, limit)
                 passRule(s, t, r)
                 r = s.rule[t]
@@ -1429,6 +1491,7 @@ function Rules.tick(s)
         end
     end
     if s.hack and s.hack.state == 'find' then hackFindPlayer(s) end
+    if Bounds.tick(s) then return end
     if anyTeam and not allDone then Rules.ghosts(s) end
     Rules.spawnsAndCleanups(s)
     watchHeld(s)

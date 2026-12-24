@@ -51,12 +51,35 @@ RegisterNetEvent('pd_mission:client:respawn', function(sid)
             if M.place == mine then DoScreenFadeIn(FADE_MS) end
             return
         end
-        local at = spotNear(fell, interior)
+        -- In the area the rule has for it, facing where it says, else near where they fell.
+        local area, look = M.respawnArea(fell)
+        local at, heading
+        if area then
+            local c = Mission.centre(area)
+            SetFocusPosAndVel(c.x, c.y, c.z, 0.0, 0.0, 0.0)           -- (its ground and pavements loaded, to find a spot)
+            RequestCollisionAtCoord(c.x, c.y, c.z)
+            local t = GetGameTimer()
+            while GetGameTimer() - t < 1500 and not off() do Wait(0) end
+            if off() then                      -- (over, or started again, while it loaded: as above)
+                ClearFocus()
+                if M.place == mine then DoScreenFadeIn(FADE_MS) end
+                return
+            end
+            at = M.spotIn(area)
+            ClearFocus()
+            heading = look and GetHeadingFromVector_2d(look.x - at.x, look.y - at.y)
+            M.respawnedIn = { at.x, at.y, at.z }
+        else
+            at = spotNear(fell, interior)
+        end
+        heading = heading or GetEntityHeading(PlayerPedId())
         RequestCollisionAtCoord(at.x, at.y, at.z)
-        NetworkResurrectLocalPlayer(at.x, at.y, at.z, GetEntityHeading(PlayerPedId()), true, false)
+        NetworkResurrectLocalPlayer(at.x, at.y, at.z, heading, true, false)
         local ped = PlayerPedId()
         ClearPedTasksImmediately(ped)
         SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
+        SetEntityHeading(ped, heading)
+        SetGameplayCamRelativeHeading(0.0)
         SetEntityHealth(ped, GetEntityMaxHealth(ped))
         ClearPedBloodDamage(ped)
         M.respawns = (M.respawns or 0) + 1

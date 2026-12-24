@@ -582,7 +582,18 @@ class Builder:
     def location(self, loc, extra, teams) -> dict:
         # Their GET_LOCATION_VECTOR: the place is vLoc[0] for every team (the other slots are unused in these files).
         # jump: per team, the rule getting there takes it to (iJumpToObjectivePass; 0: just the next).
-        return {"pos": loc["vLoc"][0], "radius": loc["fRadius"][0], "bits": loc["iLocBS"],
+        # area: an angled area in place of the sphere (their IS_PED_IN_LOCATION). second: one player at least has to be
+        # this near for a whole-team place to count. stop: whoever arrives in a vehicle is brought to a halt first
+        # (ciLoc_BS_StopVehicle), within so many metres and held for so many ms (IS_MY_VEHICLE_STOPPED).
+        out = {}
+        if any(loc["vLoc1"]) and any(loc["vLoc2"]):
+            out["area"] = [loc["vLoc1"], loc["vLoc2"], loc["fWidth"]]
+        if loc["fSecondaryRadius"] > 0:
+            out["second"] = loc["fSecondaryRadius"]
+        if self.bit(loc, "iLocBS", "ciLoc_BS_StopVehicle"):
+            dist = loc["fStoppingDist"]
+            out["stop"] = [min(dist, 20.0) if dist > 0 else 10.5, max(loc["iStopTimer"], 0)]
+        return {**out, "pos": loc["vLoc"][0], "radius": loc["fRadius"][0], "bits": loc["iLocBS"],
                 "jump": [loc["iJumpToObjectivePass"][t] for t in range(teams)],
                 "chain": self.chain(loc["iPriority"], loc["iRule"], extra, teams), "look": self.location_look(loc, teams)}
 
@@ -757,7 +768,91 @@ class Builder:
                               "small" if self.on_rule(ec, "iSmallDropOffBitSet", r) else
                               "exact" if self.on_rule(ec, "iExactDropOffBitSet", r) else "") for r in range(n)],
                 # (exact counts for an area whatever its size setting: their DRAW_GROUND_DROP_OFF asks it first)
-                "dropExact": [self.on_rule(ec, "iExactDropOffBitSet", r) for r in range(n)]}
+                "dropExact": [self.on_rule(ec, "iExactDropOffBitSet", r) for r in range(n)],
+                "bounds": [self.bounds(ec, r) for r in range(n)],
+                # a wanted level on the rule fails the run, and what the fail then says
+                "failWanted": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_FAIL_ON_WANTED", r) for r in range(n)],
+                "failReason": per_rule("tl63FailReason"),
+                # the rules a lost ped, vehicle or object of theirs fails the run on (iTeamFailBitset); lost on another
+                # it is only an objective less, unless it is critical (`critical`)
+                "failLost": [self.on_rule(ec, "iTeamFailBitset", r) for r in range(n)],
+                # Their PROCESS_DISABLED_CONTROLS. noExit: locked in any vehicle (-1), in these of the mission's (a
+                # bitset), from the rule's midpoint only (noExitMid); 0 not at all. noExitDrop: near the drop-off.
+                # noControl: no controls for so many ms (-1: the whole rule, 0: they work).
+                "noExit": [(ec["iLockedInVehBS"][r] or -1) if self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_CANNOT_EXIT_VEHICLE", r) else 0
+                           for r in range(n)],
+                "noExitMid": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_CANNOT_EXIT_VEHICLE_MIDPOINT", r) for r in range(n)],
+                "noExitDrop": [self.rule_bit(ec, "iRuleBitsetThree", "ciBS_RULE3_CANT_GET_OUT_NEAR_DELIVERY", r) for r in range(n)],
+                "noControl": [(ec["iDisableControlTimer"][r] * 1000 or -1) if self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_DISABLE_CONTROL", r)
+                              else 0 for r in range(n)],
+                "hitSound": per_rule("iHitSound")}
+
+    def rule_bit(self, ec, field, name, r) -> bool:
+        return bool((ec[field][r] & 0xFFFFFFFF) >> self.script.enums[name] & 1)
+
+    def bounds(self, ec, r):
+        """A rule's mission bounds (their PROCESS_MISSION_BOUNDS): up to two areas, `a` (theirs: sBoundsStruct) and `b`
+        (sBoundsStruct2), a sphere (pos, radius) or an angled area (area). Per area:
+        kind   play: leaving it (once in it, or from the start of the rule with `now`) for `ms` fails the run; leave:
+               being in it for `ms` does. None: neither.
+        spawn  the dead come back in it: 'always', or 'inside' only when they were in it; look: facing this point
+        stars  the wanted level entering it gives (keep: and it can't be lost inside), not in vehicle model `safeIn`
+               (nor, with `safeOutfit`, in that outfit), harder: one star more on hard and less on easy
+        follow the thing it moves with (kind, index)
+        text: what the player is told meanwhile; shard: on the big message too (their WRONG_WAY_SHARD), wrongWay its own
+        words; bar: the countdown shows; blip: the area is blipped meanwhile (a, b)."""
+        e = self.script.enums
+        out = {}
+        for key, struct, play, leave, spawn, inside, ms, keep in (
+                ("a", "sBoundsStruct", "iPlayAreaBitset", "iLeaveAreaBitset", "iSpawnAreaBitset", "iSpawnWhileInArea",
+                 "iBoundsPriTimer", "iWantedLevelBounds"),
+                ("b", "sBoundsStruct2", "iPlayArea2Bitset", "iLeaveArea2Bitset", "iSecSpawnAreaBitset", "iSecSpawnWhileInArea",
+                 "iBoundsSecTimer", "iWantedLevelBounds2")):
+            b = ec[struct][r]
+            if b["fRadius"] > 0:
+                area = {"pos": b["vPos"], "radius": b["fRadius"]}
+            elif b["fWidth"] > 0 and any(b["vPos1"]) and any(b["vPos2"]):
+                area = {"area": [b["vPos1"], b["vPos2"], b["fWidth"]]}
+            else:
+                continue
+            if self.on_rule(ec, play, r) or self.on_rule(ec, leave, r):
+                area["kind"] = "leave" if self.on_rule(ec, leave, r) else "play"
+                area["ms"] = ec[ms][r]
+            if area.get("kind") == "play" and self.rule_bit(ec, *(("iRuleBitsetTwo", "ciBS_RULE2_PLAY_AREA_TRIGGER_ON_START") if key == "a"
+                                                                 else ("iRuleBitsetThree", "ciBS_RULE3_PLAY_AREA_2_TRIGGER_ON_START")), r):
+                area["now"] = True
+            if self.on_rule(ec, spawn, r):
+                area["spawn"] = "inside" if self.on_rule(ec, inside, r) else "always"
+                if any(b["vHeadingVec"]):
+                    area["look"] = b["vHeadingVec"]
+            if b["iWantedToGive"] > 0:
+                area["stars"] = b["iWantedToGive"]
+                if b["MNIgnoreWantedVeh"]:
+                    area["safeIn"] = b["MNIgnoreWantedVeh"]
+                if b["iIgnoreWantedOutfit"] > 0:
+                    area["safeOutfit"] = b["iIgnoreWantedOutfit"]
+                if self.rule_bit(ec, "iRuleBitsetFour", "ciBS_RULE4_INCREASE_WANTED_LEVEL_ON_THIS_RULE", r):
+                    area["harder"] = True
+            if self.on_rule(ec, keep, r):
+                area["keep"] = True
+            if b["iEntityType"] in (e["ciRULE_TYPE_PED"], e["ciRULE_TYPE_VEHICLE"], e["ciRULE_TYPE_OBJECT"]) and b["iEntityID"] >= 0:
+                area["follow"] = [{e["ciRULE_TYPE_PED"]: "peds", e["ciRULE_TYPE_VEHICLE"]: "vehicles",
+                                   e["ciRULE_TYPE_OBJECT"]: "objects"}[b["iEntityType"]], b["iEntityID"]]
+            if area.keys() - {"pos", "radius", "area"}:
+                out[key] = area
+        if not out:
+            return False
+        if any(a.get("kind") for a in out.values()):
+            out["text"] = ec["tl63BoundsFailMessage"][r] or ""
+            if self.rule_bit(ec, "iRuleBitsetTwo", "ciBS_RULE2_WRONG_WAY_SHARD", r):
+                out["shard"] = True
+                if ec["tl63WrongWayMessage"][r]:
+                    out["wrongWay"] = ec["tl63WrongWayMessage"][r]
+            out["bar"] = (not self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_HIDE_HUD", r)
+                          or self.rule_bit(ec, "iRuleBitsetTwo", "ciBS_RULE2_FORCE_BOUNDS_TIMER", r))
+            out["blip"] = [not self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_HIDE_BLIP_ON_BOUNDS_FAIL", r),
+                           not self.rule_bit(ec, "iRuleBitsetThree", "ciBS_RULE3_HIDE_BLIP_ON_BOUNDS_2_FAIL", r)]
+        return out
 
     @staticmethod
     def on_rule(ec, field, r) -> bool:

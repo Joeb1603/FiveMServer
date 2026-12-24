@@ -486,7 +486,7 @@ function Session:snapshot(src)
              lives = Lives.left(self, src), difficulty = self.difficulty,
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, bots = Bots.snapshot(self), watch = info and info.watch or nil }
+             attempt = self.attempt or 1, failedBy = self.failedBy, bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
 --- The alarm, ped by ped as theirs (PROCESS_FMMC_PED_AGGROED: iPedAggroedBitset, each ped from what it perceives,

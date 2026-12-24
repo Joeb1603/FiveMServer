@@ -160,7 +160,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 - **A bot flying one of ours only gets away from enemy aircraft, it never attacks them** (seen 2026-12-22): bots alone can't finish Humane Raid - EMP, whose rule 9 is to shoot down the jets from the Hydra. Someone in the crew has to fly it.
 - **Engine, not built yet** (later milestones in `PLAN.md`):
   - spectating; the mission's own respawn points (a respawn is near where the player fell); peds' and objects' restart places on a retry; their rule that a quick restart pays nothing
-  - the rules' fake wanted level (`iFakeWantedLevel`), wanted levels given by a rule's bounds, the Easy / Hard one-star difference, no-helicopter rules
+  - the rules' fake wanted level (`iFakeWantedLevel`), the Easy / Hard one-star difference (built for the areas that give stars only), no-helicopter rules
   - the mid-mission mocaps other than the Station's two and the Prison Break finale's jump are built but not played yet (Wet Work, the other finales: their own special cases by name are not built; `MPH_PRI_FIN_MCS2`'s jump is); their scripted cutscenes' vehicle-relative shots; the heist intro and finale-intro cutscenes in the apartment
   - peds' aggro proper (sight cones, stealth, who alerts whom) and idle animations; their brain is cut down (see "The ped brain")
   - dialogue: triggers that wait for a team score (39 of the 725: scores aren't built) or for witnesses killed in crowd control, the carrier-only wanted bits, their trip-skip flags; lines are judged with the local player's wanted level, not the team's

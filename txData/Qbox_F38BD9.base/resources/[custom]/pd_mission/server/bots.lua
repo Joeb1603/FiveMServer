@@ -435,14 +435,6 @@ end
 
 -- ---- what the team needs ----------------------------------------------------------------------------------------
 
---- The place of a location objective (the heist apartment's door when it is that) and its radius.
-local function placeOf(s, ob)
-    local o = s.obj[ob.kind][ob.i]
-    local places = Rules.apartmentPlaces(s, o.data)
-    if places then return places[1], 4.0 end
-    return Mission.vec(o.data.pos), (o.data.radius or 3.0) + 0.0
-end
-
 --- The nearest point inside an angled area (their IS_ENTITY_IN_ANGLED_AREA: a box from one end's face to the
 --- other's, `width` across) to `from`, a few metres in from its edges, at from's height held inside its z range.
 --- Found 2026-11-21: the Kuruma setup's drop-off is a box 3.5 km wide reaching below the ground, and its centre
@@ -463,6 +455,20 @@ local function intoArea(a, b2, width, from)
     local c = math.max(-half, math.min(half, rx * nx + ry * ny))
     local z = math.max(math.min(a.z, b2.z) + 1.0, math.min(math.max(a.z, b2.z) - 1.0, from.z))
     return vector3(a.x + ux * t + nx * c, a.y + uy * t + ny * c, z)
+end
+
+--- The place of a location objective (the heist apartment's door when it is that) and its radius, for a bot at `from`.
+--- In an angled area, the nearest point inside it.
+local function placeOf(s, ob, from)
+    local o = s.obj[ob.kind][ob.i]
+    local places = Rules.apartmentPlaces(s, o.data)
+    if places then return places[1], 4.0 end
+    local d = o.data
+    if d.area then
+        local c = Mission.centre(d)
+        return intoArea(Mission.vec(d.area[1]), Mission.vec(d.area[2]), d.area[3] + 0.0, from or c), math.min(3.0, d.area[3] / 2)
+    end
+    return Mission.vec(d.pos), (d.radius or 3.0) + 0.0
 end
 
 --- The rule's drop-off as a point to get to (from `from`, the bot's place), and how near counts.
@@ -511,7 +517,7 @@ function Bots.target(s, team, from)
     for _, ob in ipairs(objectives) do
         if not ob.done and not unmarked(s, ob, objectives) then
             local logic = ob.logic
-            if ob.kind == 'locations' and (logic == L.GO_TO or logic == L.CAPTURE) then return placeOf(s, ob) end
+            if ob.kind == 'locations' and (logic == L.GO_TO or logic == L.CAPTURE) then return placeOf(s, ob, from) end
             if logic == L.GET_AND_DELIVER then
                 local e = s:entity(ob.kind, ob.i)
                 local held = ob.kind == 'vehicles' and e and heldVehicle(s, e)
@@ -1239,9 +1245,22 @@ local function execute(s, b, ob)
         return withCrew(s, b)
     end
     if kind == 'locations' then
-        local at, radius = placeOf(s, ob)
+        local at, radius = placeOf(s, ob, me)
+        local data = s.obj.locations[i].data
         if logic == L.LEAVE_LOCATION then
-            if flat(me, at) > radius then return withCrew(s, b) end
+            if not Mission.inShape(data, me) then return withCrew(s, b) end
+            if data.area then                           -- out over its nearest side
+                local a, b2, w = Mission.vec(data.area[1]), Mission.vec(data.area[2]), data.area[3]
+                local dx, dy = b2.x - a.x, b2.y - a.y
+                local len = math.max(0.01, math.sqrt(dx * dx + dy * dy))
+                local ux, uy = dx / len, dy / len
+                local t, off = (me.x - a.x) * ux + (me.y - a.y) * uy, -(me.x - a.x) * uy + (me.y - a.y) * ux
+                local side, best = nil, math.huge
+                for _, o in ipairs({ { t, -ux, -uy }, { len - t, ux, uy }, { w / 2 + off, uy, -ux }, { w / 2 - off, -uy, ux } }) do
+                    if o[1] < best then side, best = o, o[1] end
+                end
+                return travel(s, b, vector3(me.x + side[2] * (best + 15.0), me.y + side[3] * (best + 15.0), me.z), 6.0)
+            end
             -- (out on the map, at the bot's own height: found 2026-11-23, taken along the line from Wet Work's
             -- mansion area's centre, 50 m up, the way out stood 1 m outside the area and the bot held inside it)
             local away = vector3(me.x - at.x, me.y - at.y, 0.0)
@@ -1263,7 +1282,7 @@ local function execute(s, b, ob)
             local mine = flat(mateAt, at)
             for _, other in ipairs(Rules.objectivesFor(s, team)) do
                 if other.kind == 'locations' and other.logic == L.GO_TO and other.i ~= i then
-                    local oat = placeOf(s, other)
+                    local oat = placeOf(s, other, mateAt)
                     if oat and flat(mateAt, oat) < mine then elsewhere = true break end
                 end
             end

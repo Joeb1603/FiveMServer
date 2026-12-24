@@ -259,7 +259,7 @@ local function arrivalResults(s, i, d)
         if a and s:teamPlayed(t) then
             if listed(a.fail, i) and rightRule(s, bd, t, true) then
                 s:log('team %d failed: ped %d got where it was going', t, i)
-                return s:finish('failed', 'LPEDARV')
+                return Rules.fail(s, t, 'LPEDARV')
             elseif listed(a.pass, i) and rightRule(s, bd, t, false) then
                 local now, pr = s.rule[t] or -1, bd.progresses and bd.progresses[t + 1] or -2
                 if now < Mission.MAX_RULES then

@@ -44,6 +44,28 @@ function Mission.isZero(t)
     return not t or (t[1] == 0 and t[2] == 0 and t[3] == 0)
 end
 
+--- An angled area as the game's: a box from one end's face to the other's, `width` across, between the ends' z.
+function Mission.inAngledArea(p, a, b, width)
+    local dx, dy = b.x - a.x, b.y - a.y
+    local len2 = dx * dx + dy * dy
+    if len2 == 0 then return false end
+    local t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2
+    local across = math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / math.sqrt(len2)
+    return t >= 0 and t <= 1 and across <= width / 2 and p.z >= math.min(a.z, b.z) and p.z <= math.max(a.z, b.z)
+end
+
+--- Is p in a place of the mission: its angled area, or the sphere round its position (or round `centre`, when it moves)?
+function Mission.inShape(d, p, centre)
+    if d.area then return Mission.inAngledArea(p, Mission.vec(d.area[1]), Mission.vec(d.area[2]), d.area[3] + 0.0) end
+    return #(p - (centre or Mission.vec(d.pos))) < (d.radius or 3.0) + 0.0
+end
+
+--- Its middle.
+function Mission.centre(d)
+    if d.area then return (Mission.vec(d.area[1]) + Mission.vec(d.area[2])) / 2 end
+    return Mission.vec(d.pos)
+end
+
 --- An objective's current (priority, logic) for a team, given its cursor in the chain (1-based), or nil.
 function Mission.current(chain, cursor)
     local entry = chain and chain[cursor or 1]

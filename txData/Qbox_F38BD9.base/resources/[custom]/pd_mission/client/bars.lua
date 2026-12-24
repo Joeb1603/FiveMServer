@@ -7,10 +7,10 @@ local X, WIDTH, HEIGHT = 0.918, 0.165, 0.035          -- the strip's centre, as 
 local FIRST_Y, STEP = 0.955, 0.038                    -- the lowest strip's centre (0.984 hung off the bottom edge); each next one this much higher
 local RIGHT = X + WIDTH / 2
 
-local function text(str, scale, wrapEnd, x, y)
+local function text(str, scale, wrapEnd, x, y, red)
     SetTextFont(0)
     SetTextScale(0.0, scale)
-    SetTextColour(240, 240, 240, 255)
+    if red then SetTextColour(224, 50, 50, 255) else SetTextColour(240, 240, 240, 255) end
     SetTextRightJustify(true)
     SetTextWrap(0.0, wrapEnd)
     BeginTextCommandDisplayText('STRING')
@@ -18,7 +18,7 @@ local function text(str, scale, wrapEnd, x, y)
     EndTextCommandDisplayText(x, y)
 end
 
---- Draw the bars for this frame, the first of the list lowest: { { label = , value = }, ... }.
+--- Draw the bars for this frame, the first of the list lowest: { { label = , value = , red = }, ... }.
 function Bars.draw(list)
     if #list == 0 then return end
     if not HasStreamedTextureDictLoaded('timerbars') then
@@ -28,7 +28,7 @@ function Bars.draw(list)
     for n, bar in ipairs(list) do
         local y = FIRST_Y - (n - 1) * STEP
         DrawSprite('timerbars', 'all_black_bg', X, y, WIDTH, HEIGHT, 0.0, 255, 255, 255, 140)
-        text(bar.label, 0.288, RIGHT - 0.062, X, y - 0.011)
-        text(bar.value, 0.425, RIGHT - 0.008, X, y - 0.0165)
+        text(bar.label, 0.288, RIGHT - 0.062, X, y - 0.011, bar.red)
+        text(bar.value, 0.425, RIGHT - 0.008, X, y - 0.0165, bar.red)
     end
 end

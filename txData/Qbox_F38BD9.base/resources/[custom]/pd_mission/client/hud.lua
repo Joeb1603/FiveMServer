@@ -42,6 +42,7 @@ end
 --- The current rule's text for the local player: their tl63Objective; tl63Objective1 for whoever has the thing (or
 --- rides with them), is in the place or at the minigame; tl63Objective2 for the others, once all of it is held.
 local function ruleText(c)
+    if c.bounds then return M.boundsText(), true end
     if c.lose == 'me' then return M.label('MC_LOSE_COPS', 'Lose the Cops.'), true end
     if c.lose == 'team' then return M.label('MC_HLOSE_COP', 'Help lose the Cops.'), true end
     local n = c.r + 1
@@ -195,6 +196,10 @@ CreateThread(function()
                 elseif s.phase == 'failed' then
                     -- a reason that is one of their labels (LDEADVEH...) is shown as the game's text for it
                     local why = s.reason or ''
+                    if why == 'GNWTDLPART' and s.failedBy then      -- (who the cops saw: you, or a name)
+                        if s.failedBy.id == M.serverId() then why = 'GNWTDLYOU'
+                        else why = GetLabelText(why):gsub('~a~', function() return s.failedBy.name end) end
+                    end
                     if why ~= '' and DoesTextLabelExist(why) then why = GetLabelText(why) end
                     bigMessage('~r~MISSION FAILED', why)
                 end
@@ -208,6 +213,7 @@ CreateThread(function()
                     bars[1] = { label = M.mission and M.mission.livesMode == 'player' and GetLabelText('MBOX_YOUR') or 'TEAM LIVES',
                                 value = tostring(s.lives) }
                 end
+                bars[#bars + 1] = M.boundsBar()
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
                 for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
                     if ob.logic == L.CAPTURE and ob.progress and not ob.done then
