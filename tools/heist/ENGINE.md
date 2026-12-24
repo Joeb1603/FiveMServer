@@ -560,3 +560,6 @@ The finale's second part, in two versions, their published files `E38ZVD7V00KCPJ
 - **The Elite Challenge covers both parts** (`Elite.nextPart`: times and kills added, the worse of the damages).
 - **Boxes to break open** (an object's `crate`): three armour pickups each, once per box (`client/objects.lua`, event `crate`).
 - **Everybody on a bike** (rule 5 waits for all four teams, `waitAny`): once they all have been, it holds for each of those teams (`s.crewIn`). Theirs all see it in the same moment; ours judges one team after another, and the first to go on left the other three waiting for it.
+- **A bot that dies with no player near** comes back beside the nearest of the crew's bots on foot (within 150 m), else where it fell, as a player does near where they fell. It used to go back to the team's start: on the getaway that was the bank's door, behind the police, alone, until its lives ran out.
+- **The time of the Elite Challenge** stops when the first part is passed: the cutscene between the parts isn't counted.
+
