@@ -286,7 +286,7 @@ local function shots(cut, on, rolling)
             PointCamAtEntity(cam, veh, shot.on.look[1], shot.on.look[2], shot.on.look[3], true)
         end
         if shot.shake then
-            if shaking ~= shot.shake[1] or shot.new then ShakeCam(cam, SHAKES[shot.shake[1]], shot.shake[2]) end
+            if shaking ~= shot.shake[1] or shot.new then ShakeCam(cam, SHAKES[shot.shake[1] + 1], shot.shake[2] + 0.0) end
             shaking = shot.shake[1]
         elseif shaking then
             StopCamShaking(cam, true)
