@@ -17,9 +17,33 @@ function M.heldStill()
     return d ~= nil and d.phase == 'hold'
 end
 
+--- A place where whoever drives in has to get out (ciLoc_BS_PedsLeaveVehInLocation; client/limits.lua has stopped the
+--- car): the local player, and the bots this game owns.
+local GET_OUT, SLOW = 11, 0.6
+local function outAtPlaces(s)
+    local function out(ped, team)
+        local veh = GetVehiclePedIsIn(ped, false)
+        local rule = veh ~= 0 and GetEntitySpeed(veh) < SLOW and s.rules and s.rules[tostring(team)]
+        if not rule then return end
+        for _, d in ipairs(M.mission.locations or {}) do
+            if (d.bits or 0) >> GET_OUT & 1 == 1 and Mission.inShape(d, GetEntityCoords(ped)) then
+                for _, pair in ipairs(d.chain[team + 1] or {}) do
+                    if pair[1] == rule and pair[2] == Mission.LOGIC.GO_TO then putOut(ped, veh) end
+                end
+            end
+        end
+    end
+    out(PlayerPedId(), s.team)
+    for _, b in pairs(s.bots or {}) do
+        local ped = NetworkDoesNetworkIdExist(b.net) and NetworkGetEntityFromNetworkId(b.net) or 0
+        if ped ~= 0 and NetworkHasControlOfEntity(ped) then out(ped, b.team) end
+    end
+end
+
 CreateThread(function()
     while true do
         local s = M.state
+        if s and s.phase == 'running' and M.mission then outAtPlaces(s) end
         local list = s and s.phase == 'running' and s.deliver or nil
         local keep = {}
         for net, d in pairs(list or {}) do

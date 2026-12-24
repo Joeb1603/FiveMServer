@@ -489,6 +489,8 @@ end
 
 -- ---- carried objects (their GET_AND_DELIVER on an object: whoever walks into it has it) -----------------------
 
+local PICKUP_HEARD = 30.0
+
 --- Give object i to a member, or (src nil) put it down where its carrier is.
 function Session:setCarried(i, src)
     local before = self.carried[i]
@@ -501,6 +503,16 @@ function Session:setCarried(i, src)
             SetEntityCoords(e, at.x, at.y, at.z, false, false, false, false)
         end
         Entity(e).state:set('pdMissionCarried', src or false, true)
+    end
+    -- heard by whoever took it and those near them (their "Friend_Pick_Up", within 30 m)
+    local by = src and src ~= before and self:actorPed(src) or 0
+    if by ~= 0 then
+        for member, info in pairs(self.members) do
+            local ped = GetPlayerPed(member)
+            if ped ~= 0 and not info.watch and #(GetEntityCoords(ped) - GetEntityCoords(by)) <= PICKUP_HEARD then
+                TriggerClientEvent('pd_mission:client:pickedUp', member)
+            end
+        end
     end
     self:broadcast()
 end

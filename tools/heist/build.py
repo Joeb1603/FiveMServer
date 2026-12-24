@@ -1641,6 +1641,7 @@ class Builder:
                 "ruleBits3": per_rule("iRuleBitsetThree"),
                 # what the map calls the rule's things, and one of them ("Get in the ~a~")
                 "blipName": per_rule("tl23ObjBlip"), "thing": per_rule("tl23ObjSingular"),
+                "hitSound": per_rule("iHitSound"),       # getting to its place chimes (GOTO_HIT_SOUND_*)
                 "needed": per_rule("iRequiredDeliveries"),
                 # The drop-off's GPS (their iGPSDrop: -1 none, over 0 only further off than that; never on a rule of
                 # iDropOffGPSBitSet) and marker (small, exact: its real size; air: a ring; hook: under the Cargobob).

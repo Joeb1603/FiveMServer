@@ -1071,7 +1071,7 @@ function Rules.mocapSeen(s, src, key)
 end
 
 -- A location's own bits (their ciLoc_BS_*).
-local CUSTOM_TEAMS_BIT, ON_FOOT_BIT = 12, 30
+local CUSTOM_TEAMS_BIT, ON_FOOT_BIT, GET_OUT_BIT = 12, 30, 11    -- (get out: client/deliver.lua sees to it)
 local STOPPED = 0.6                  -- m/s: a vehicle brought to a halt (their 0.1, seen from the server)
 local STOPPED_BOAT = 2.5             -- (theirs: the waves never let one lie still)
 
@@ -1080,7 +1080,7 @@ local STOPPED_BOAT = 2.5             -- (theirs: the waves never let one lie sti
 local function atPlace(d, t, m)
     if not Mission.inShape(d, GetEntityCoords(m.ped)) then return false end
     local veh = GetVehiclePedIsIn(m.ped, false)
-    if (d.bits or 0) >> ON_FOOT_BIT & 1 == 1 and veh ~= 0 then return false end
+    if veh ~= 0 and ((d.bits or 0) >> ON_FOOT_BIT | (d.bits or 0) >> GET_OUT_BIT) & 1 == 1 then return false end
     local model = d.look.vehicle and d.look.vehicle[t + 1] or 0
     if model ~= 0 and (veh == 0 or GetEntityModel(veh) & 0xFFFFFFFF ~= model & 0xFFFFFFFF) then return false end
     return not d.stop or veh == 0 or GetPedInVehicleSeat(veh, -1) ~= m.ped or #GetEntityVelocity(veh) < (GetVehicleType(veh) == 'boat' and STOPPED_BOAT or STOPPED)
@@ -1118,6 +1118,19 @@ local function collectedBy(s, t, r, i, veh)
         if a.ped == driver then
             s.driven[i] = a.src
             Rules.ticker(s, t, r, 'collected', a.src)
+        end
+    end
+end
+
+--- A place is done: it chimes for each player who is in it (theirs: whoever sends its completion).
+local function arrived(s, t, r, d)
+    local places = Rules.apartmentPlaces(s, d)
+    for _, m in ipairs(memberPeds(s, t)) do
+        local at = GetEntityCoords(m.ped)
+        local there = not places and Mission.inShape(d, at)
+        for _, p in ipairs(places or {}) do there = there or inCylinder(at, p, APARTMENT_RADIUS) end
+        if there and not m.bot then
+            TriggerClientEvent('pd_mission:client:arrived', m.src, s.mission.teams[t + 1].hitSound[r + 1], d.look.ring == true)
         end
     end
 end
@@ -1931,6 +1944,7 @@ function Rules.tick(s)
                         if complete(s, t, r, ob.kind, ob.i, ob.logic) then
                             o.done[t] = r
                             if ob.kind == 'vehicles' and ob.logic == L.GET_AND_DELIVER then Deliver.lock(s, ob.i, t, r) end
+                            if ob.kind == 'locations' and ob.logic == L.GO_TO then arrived(s, t, r, o.data) end
                             s:log('team %d rule %d: %s %d %s done', t, r, ob.kind, ob.i, Mission.logicName[ob.logic] or ob.logic)
                             s:broadcast()                -- (one of several: its blip goes, the count and the voice lines follow)
                         else

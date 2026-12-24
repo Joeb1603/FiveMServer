@@ -531,9 +531,11 @@ local function ward(ped, leader, d)
         SetEntityInvincible(ped, soft)
         softened[ped] = soft
     end
-    if far == warded[ped] then return end              -- (nil: this game has just come to own it)
-    SetEntityOnlyDamagedByPlayer(ped, far or (d ~= nil and d.playerDamageOnly == true))
-    warded[ped] = far
+    -- (the mission's own such protection is off while the ped is in a vehicle, as theirs)
+    local only = far or d ~= nil and d.playerDamageOnly == true and not IsPedInAnyVehicle(ped, false)
+    if only == warded[ped] then return end             -- (nil: this game has just come to own it)
+    SetEntityOnlyDamagedByPlayer(ped, only)
+    warded[ped] = only
 end
 
 local catching = {}

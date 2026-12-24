@@ -284,3 +284,25 @@ RegisterNetEvent('pd_mission:client:ticker', function(what, name, thing, mine)
     if thing ~= '' then AddTextComponentSubstringPlayerName(thing) end
     EndTextCommandThefeedPostTicker(false, true)
 end)
+
+-- ---- what the player hears ---------------------------------------------------------------------------------------
+
+local HIT = { [0] = 'CHECKPOINT_PERFECT', [1] = 'CHECKPOINT_NORMAL' }                    -- GOTO_HIT_SOUND_*: 2 none
+local BOMB_DISARM = 3
+
+--- At a place of the rule: a chime, another for a ring in the air.
+RegisterNetEvent('pd_mission:client:arrived', function(sound, ring)
+    if not M.state then return end
+    if ring then
+        PlaySoundFrontend(-1, 'Player_Collect', 'DLC_PILOT_MP_HUD_SOUNDS', false)
+        StartAudioScene('DLC_PILOT_MP_COLLECT_FLAG_SCENE')
+    elseif HIT[sound] then
+        PlaySoundFrontend(-1, HIT[sound], 'HUD_MINI_GAME_SOUNDSET', false)
+    elseif sound == BOMB_DISARM then
+        PlaySoundFrontend(-1, 'Bomb_Disarmed', 'GTAO_Speed_Convoy_Soundset', false)
+    end
+end)
+
+RegisterNetEvent('pd_mission:client:pickedUp', function()
+    if M.state then PlaySoundFrontend(-1, 'Friend_Pick_Up', 'HUD_FRONTEND_MP_COLLECTABLE_SOUNDS', false) end
+end)
