@@ -93,8 +93,9 @@ AddEventHandler('onResourceStop', function(res) if res == GetCurrentResourceName
 
 --- The start: under a black screen, to the team's start, ground loaded, then the picture back. The server's rules wait
 --- for it (Session:holding).
-RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt, retried)
+RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt, retried, scene)
     M.place = M.place + 1
+    local place = M.place
     CreateThread(function()
         M.black()
         local ped = PlayerPedId()
@@ -109,15 +110,20 @@ RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt, retried)
         if retried and not (LocalPlayer.state.pdMission and LocalPlayer.state.pdMission.watch) then
             SetEntityHealth(ped, GetEntityMaxHealth(ped))      -- a retry starts everyone alike, whoever had died
             SetPedArmour(ped, 100)
+            ClearPedBloodDamage(ped)
         end
         ClearPlayerWantedLevel(PlayerId())
         if IsPedInAnyVehicle(ped, false) then ClearPedTasksImmediately(ped) end
         RequestCollisionAtCoord(at.x, at.y, at.z)
         SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
         SetEntityHeading(ped, at.w + 0.0)
+        SetGameplayCamRelativeHeading(0.0)
+        SetGameplayCamRelativePitch(0.0, 1.0)
         local t = GetGameTimer()
         while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 5000 do Wait(0) end
         Wait(300)
+        if scene and M.place == place then M.retryScene(scene, FADE_MS) end
+        if M.place ~= place then return end
         TriggerServerEvent('pd_mission:server:arrived', attempt or 1)
         DoScreenFadeIn(FADE_MS)
     end)

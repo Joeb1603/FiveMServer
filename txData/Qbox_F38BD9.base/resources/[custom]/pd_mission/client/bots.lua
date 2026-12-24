@@ -1461,7 +1461,20 @@ function A.fight(ped, it, x)
             -- and the four bots under it waited for good)
             -- (never warped there: their Time is the time before a warp, and 8 s of it put bots 20 m on, through
             -- whatever stood between; found 2026-11-26 in Rockstar's notes on the native)
-            if idle and #(te - here) > ((x.blindSince or stalled) and 12.0 or 35.0)
+            -- (the last way in took it nowhere: another one in turn, the paths round, then a spot with a clear line; found
+            -- 2026-12-24, three of Signal's crew walked at the wall of the island's hut for minutes, 5 m short of a cop behind it)
+            x.way = idle and (x.wayFrom and #(here - x.wayFrom) < 2.5 and ((x.way or 0) + 1) % 3 or 0) or nil
+            x.wayFrom = idle and here or nil
+            if x.way == 2 and #(te - here) < 40.0 then
+                local spot = shootingSpot(ped, e)
+                if spot and #(spot - here) > 2.0 then
+                    goRound(ped, x, true)
+                    TaskFollowNavMeshToCoord(ped, spot.x, spot.y, spot.z, 2.0, -1, 1.0, 0, 0.0)
+                    x.issued = 'closing'
+                    return
+                end
+            end
+            if idle and x.way ~= 1 and #(te - here) > ((x.blindSince or stalled) and 12.0 or 35.0)
                 and (math.abs(te.z - here.z) < 4.0 or slopes(here, te)) then
                 local to = here + (te - here) / #(te - here) * math.min(20.0, #(te - here) - 8.0)
                 TaskFollowNavMeshToCoord(ped, to.x, to.y, to.z, 2.0, -1, 2.0, 0, 0.0)
@@ -2164,6 +2177,7 @@ local function body(ped, bag)
         dressed[ped] = nil
     end
     dress(ped, bag.look)
+    if M.state.holding then return end                      -- (everybody still arriving, or the retry's scene: client/retry.lua)
     -- In a fight or calm: its kit used as a player uses theirs, and falling back to heal when badly hurt.
     if IsPedInCombat(ped, 0) or IsPedShooting(ped) or HasEntityBeenDamagedByAnyPed(ped) then
         x.calmSince = nil

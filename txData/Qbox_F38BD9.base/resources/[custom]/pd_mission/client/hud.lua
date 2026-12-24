@@ -116,7 +116,7 @@ local function refreshText(c)
     else
         shown = {}
     end
-    if M.hideText then t = '' end                        -- a minigame's full screen (theirs clears the objective text)
+    if M.hideText or M.inRetry then t = '' end                        -- a minigame's full screen (theirs clears the objective text)
     local missing = t ~= '' and t ~= ' ' and not IsMessageBeingDisplayed() and IsScreenFadedIn() and now - (M.textAt or 0) > 1000
     if t ~= M.hudText or missing or (t ~= '' and now - (M.textAt or 0) > 50000) then
         M.hudText, M.textAt = t, now
@@ -257,7 +257,7 @@ CreateThread(function()
                         bars[#bars + 1] = { label = 'CAPTURING', value = ('%d%%'):format(ob.progress * 5) }
                     end
                 end
-                if not IsCutsceneActive() and not M.inShots then Bars.draw(bars) end       -- (theirs: none during a cutscene)
+                if not IsCutsceneActive() and not M.inShots and not M.inRetry then Bars.draw(bars) end       -- (theirs: none during a cutscene)
             end
             M.drawMarkers()
             Wait(0)

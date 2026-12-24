@@ -399,18 +399,20 @@ local function oneRoute(c, want)
 end
 
 --- Where Quick GPS leads (their HINT_CAM_AND_QUICK_GPS_PROCESSING): the drop-off once it is on the map, else the
---- nearest thing of the rule that is.
+--- nearest thing of the rule that is. The focus camera (client/focus.lua) turns to the same; neither on a rule that
+--- turns both off.
 local function quickGps(c, want)
-    local best, bestD
+    if c.team.noFocus[c.r + 1] then return nil end
+    local best, bestD, bestKey
     local function try(key)
         local w = want[key]
         local d = w and #(w.pos - c.at)
-        if d and (not best or d < bestD) then best, bestD = w, d end
+        if d and (not best or d < bestD) then best, bestD, bestKey = w, d, key end
     end
     if c.deliver and not c.blocked then
         for key in pairs(want) do if key:find('^drop') then try(key) end end
     end
-    if best then return { pos = best.pos, drop = true } end
+    if best then return { pos = best.pos, drop = true, e = best.e, key = bestKey } end
     for key, w in pairs(want) do
         if not w.second and not w.radius then
             for _, ob in ipairs(c.s.objectives or {}) do
@@ -419,7 +421,7 @@ local function quickGps(c, want)
             end
         end
     end
-    return best and { pos = best.pos } or nil
+    return best and { pos = best.pos, e = best.e, key = bestKey } or nil
 end
 
 -- ---- drawing them ------------------------------------------------------------------------------------------------
@@ -505,6 +507,7 @@ function M.refreshBlips(c)
         if back then want.bounds = { pos = back, colour = YELLOW, priority = PRIORITY_HIGHEST, short = short } end
         oneRoute(c, want)
         M.quickGps = quickGps(c, want)
+        if M.quickGps then M.quickGps.stage = ('%s.%s.%s'):format(c.s.attempt, c.r, c.mid and true or false) end
     else
         M.quickGps = nil
         oneRoute(nil, want)

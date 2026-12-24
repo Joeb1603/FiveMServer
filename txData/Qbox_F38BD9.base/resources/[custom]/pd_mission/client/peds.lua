@@ -773,7 +773,11 @@ CreateThread(function()
                         if GetEntityHealth(ped) <= 0 and not Entity(ped).state.pdDead then
                             Entity(ped).state:set('pdDead', true, true)
                         end
-                        if not crowd then
+                        if s.holding then                      -- (nobody acts before the run does: theirs aren't told anything until then)
+                            seat(ped, i)
+                            if not crowd then setupPed(ped, M.mission and M.mission.peds[i + 1]) end
+                            SetBlockingOfNonTemporaryEvents(ped, true)
+                        elseif not crowd then
                             seat(ped, i)
                             setupPed(ped, M.mission and M.mission.peds[i + 1])
                             M.tendPed(ped, M.mission and M.mission.peds[i + 1])

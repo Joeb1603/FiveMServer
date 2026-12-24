@@ -359,6 +359,18 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local botCount = bots ~= 'none' and exports.pd_mission:botCount(sid) or 0
     runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale,
                   cuts = isFinale and cuts(crew, src, botCount) or nil }
+    -- What each of them stands to get, for a retry's title card (the leader of a setup gets nothing: no line).
+    local takes = {}
+    for _, member in ipairs(crew) do
+        local ok, theirs = pcall(load, crewCids[member])
+        if isFinale then
+            local times = ok and (member == src and theirs.leader[root] or member ~= src and theirs.crew[root]) or 0
+            takes[member] = Payout.finale({ root = root, difficulty = difficulty, pass = true, cut = runs[sid].cuts[member] or 0, replay = times > 0 })
+        elseif member ~= src then
+            takes[member] = Payout.setup({ root = root, difficulty = difficulty, pass = true })
+        end
+    end
+    exports.pd_mission:setTakes(sid, takes)
     return true
 end)
 

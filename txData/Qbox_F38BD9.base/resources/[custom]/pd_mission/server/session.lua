@@ -283,9 +283,9 @@ function Session:spawn(kind, i)
     local spawned, attempt = self.spawned, self.attempt or 1
     spawned[kind][i] = true
     local p, h = self:placeOf(kind, i)
-    -- A retry from a checkpoint: a vehicle with a restart place of its own stands there (their vRestartPos).
+    -- A retry from a checkpoint: one with a restart place of its own stands there (their vRestartPos).
     local cp = self.checkpoint or 0
-    if kind == 'vehicles' and self.retried and cp > 0 and d.restartPos and not Mission.isZero(d.restartPos[cp]) then
+    if self.retried and cp > 0 and d.restartPos and not Mission.isZero(d.restartPos[cp]) then
         p, h = Mission.vec(d.restartPos[cp]), (d.restartHeading[cp] or 0.0) + 0.0
     end
     -- One that comes back (server/waves.lua): where a player's game found room.
@@ -592,6 +592,7 @@ function Session:snapshot(src)
              lives = Lives.shown(self, src), difficulty = self.difficulty,
              points = points, counters = Rules.counters(self, info and info.team or 0),
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
+             holding = self.arriving ~= nil or nil,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
              attempt = self.attempt or 1, retried = self.retried, more = self.nextRoot ~= nil, wall = self.wall, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
              noticed = Session.noticedOn(self, info and info.team or 0), chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), skip = Skip.snapshot(self, src, info and info.team or 0), bots = Bots.snapshot(self), watch = info and info.watch or nil }
@@ -850,6 +851,26 @@ function Session:wallSeenByAll()
     self:leave(self.phase)
 end
 
+--- The scene a retry starts with (client/retry.lua): from a checkpoint, or in a mission's second part (at the start of the
+--- first the crew are outside the apartment again). None in the Pacific Standard's first part, nor from the Humane Labs
+--- Raid's second checkpoint (their OK_TO_PLAY_RESTART_ANIM_ON_STRAND). Returns what gives each member theirs, or nil.
+local SCENE_MS = 25000                             -- (how much longer the rules wait for it)
+local NO_SCENE = { ['hKSf9RCT8UiaZlykyGrMwg'] = 0, ['a_hWnpMUz0-7Yd_Rc5pJ4w'] = 2 }
+function Session:retryScene()
+    local cp = self.checkpoint or 0
+    if cp == 0 and not self.firstRoot or NO_SCENE[self.root] and cp >= NO_SCENE[self.root] then return nil end
+    local owns, bots = {}, 0
+    for t = 0, self.mission.teamCount - 1 do
+        local own = self.mission.teams[t + 1].retryClip
+        owns[tostring(t)] = own and own[1] or nil
+    end
+    for _ in pairs(self.bots or {}) do bots = bots + 1 end
+    return function(src, n, of, team, k)
+        local own = self.mission.teams[team + 1].retryClip
+        return { n = n, of = of, bots = bots, own = own and own[k] or nil, owns = owns, take = self.takes and self.takes[src] or nil }
+    end
+end
+
 --- The leader's answer to a fail: go again from the last checkpoint (or the start), or end it.
 function Session:retry(src, again)
     if self.phase ~= 'failed' or src ~= self.leader or not self.retryUntil then return end
@@ -871,7 +892,8 @@ function Session:retry(src, again)
         local tm = self.mission.teams[info.team + 1]
         places[src2] = cp > 0 and tm.restart and tm.restart[cp]
     end
-    self:holdRules()
+    local scene = self:retryScene()
+    self:holdRules(scene and SCENE_MS)
     Rules.init(self, from)
     log(self, 'retry %d from checkpoint %d', self.attempt, cp)
     -- The bots stand at their team's restart points too, after the players.
@@ -883,7 +905,9 @@ function Session:retry(src, again)
         local spare = restart.points[n] and 0.0 or 1.5 * (n - 1)
         return vec4(p[1] + spare, p[2] + 0.0, p[3] + 0.0, (restart.headings[n] or restart.headings[1] or 0.0) + 0.0)
     end)
-    local n = {}
+    local n, nth, order = {}, {}, self:memberList()
+    table.sort(order)
+    for i, src2 in ipairs(order) do nth[src2] = i end
     for src2, info in pairs(self.members) do
         n[info.team] = (n[info.team] or 0) + 1
         local restart, at = places[src2], nil
@@ -892,7 +916,8 @@ function Session:retry(src, again)
             at = vec4(p[1] + 0.0 + (restart.points[n[info.team]] and 0.0 or 1.5 * (n[info.team] - 1)), p[2] + 0.0, p[3] + 0.0,
                       (restart.headings[n[info.team]] or restart.headings[1] or 0.0) + 0.0)
         end
-        TriggerClientEvent('pd_mission:client:begin', src2, self.id, at or Session.startPoint(self, info.team, n[info.team] - 1), self.attempt, true)
+        TriggerClientEvent('pd_mission:client:begin', src2, self.id, at or Session.startPoint(self, info.team, n[info.team] - 1), self.attempt, true,
+                           scene and not info.watch and scene(src2, nth[src2], #order, info.team, n[info.team]) or nil)
     end
     self:broadcast()
 end
@@ -900,8 +925,8 @@ end
 --- The rules wait until every member's game says it stands at its start (client/main.lua), or ARRIVE_MS: a retry passed
 --- its first rule from where the crew had failed.
 local ARRIVE_MS = 10000
-function Session:holdRules()
-    self.arriving, self.arriveBy = {}, GetGameTimer() + ARRIVE_MS
+function Session:holdRules(more)
+    self.arriving, self.arriveBy = {}, GetGameTimer() + ARRIVE_MS + (more or 0)
     for src in pairs(self.members) do self.arriving[src] = true end
 end
 

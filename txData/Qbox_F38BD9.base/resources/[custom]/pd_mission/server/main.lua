@@ -114,6 +114,11 @@ exports('botCount', function(sid)
     for _ in pairs(s and s.bots or {}) do n = n + 1 end
     return n
 end)
+--- What each player stands to get for this run (pd_heist): { [source] = amount }, on a retry's title card.
+exports('setTakes', function(sid, takes)
+    if Sessions[sid] then Sessions[sid].takes = takes end
+end)
+
 exports('inMission', function(src) return Sessions.bySource[src] ~= nil end)
 
 --- What the client says killed it, as words for the log (it only describes: nothing is decided on it).

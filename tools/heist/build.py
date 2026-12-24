@@ -287,6 +287,13 @@ class Builder:
     # ---- what the HUD reads (client/blips.lua): their blips, markers and GPS settings ---------------------------------
 
     @staticmethod
+    def retry_clips(ec):
+        """The clip number of each of a team's players on a retry, or False."""
+        first, second = ec["iUnarmedAnimOnCheckPoint0"], ec["iUnarmedAnimOnCheckPoint1"]
+        out = [first[k] if first[k] > -1 else second[k] if second[k] > -1 else False for k in range(4)]
+        return out if any(v is not False for v in out) else False
+
+    @staticmethod
     def mid_others(ec, team, n):
         rows = [[-1 if o == team else ec["iObjectiveMidPointProgressOtherTeamLogic"][r][o - (o > team)] for o in range(TEAMS)] for r in range(n)]
         return rows if any(x != -1 for row in rows for x in row) else False
@@ -450,6 +457,10 @@ class Builder:
                "range": p["fRange"],
                "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
                **self.spawn(p)}
+        # where it stands instead on a retry from checkpoint 1 or 2 (Series A Funding's one)
+        if any(any(abs(v) > 0.01 for v in p["vRestartPos"][c]) for c in range(2)):
+            out["restartPos"] = [p["vRestartPos"][c] for c in range(2)]
+            out["restartHeading"] = [p["fRestartHeading"][c] for c in range(2)]
         if self.bit(p, "iPedBitsetThree", "ciPED_BSThree_DynamicApartmentSpawnOverride"):
             out["atHome"] = True                                # outside the leader's apartment (data/starts.json)
         if self.bit(p, "iInventoryBS", "ciPED_INV_Briefcase_prop_ld_case_01"):
@@ -1614,6 +1625,8 @@ class Builder:
                 "checkpoint": [1 if (ec["iRuleBitset"][r] & 0xFFFFFFFF) >> self.script.enums["ciBS_RULE_UPDATE_CHECKPOINT_0"] & 1
                                else 2 if (ec["iRuleBitsetThree"][r] & 0xFFFFFFFF) >> self.script.enums["ciBS_RULE3_UPDATE_CHECKPOINT_1"] & 1
                                else 0 for r in range(n)],
+                # on a retry, the clip each of the team's players stands there with (iUnarmedAnimOnCheckPoint0, else 1; none: false)
+                "retryClip": self.retry_clips(ec),
                 "restart": [{"rule": g["iRestartRule"][t][c],
                              "points": [g["vTeamRestartPoint"][t][c][k] for k in range(self.script.enums["FMMC_MAX_RESTART_POINTS_PER_RESTART"])],
                              "headings": [g["fTeamRestartHeading"][t][c][k] for k in range(self.script.enums["FMMC_MAX_RESTART_POINTS_PER_RESTART"])]}
@@ -1624,6 +1637,7 @@ class Builder:
                 # stops, 0 where it goes on as it was. Out of time fails the run.
                 "clock": [-1 if self.on_mask(g["iTimerStop"][t], r) else
                           self.time_ms(ec["iTimeLimit"][r]) if self.on_mask(g["iTimerStart"][t], r) else 0 for r in range(n)],
+                "noFocus": [self.rule_bit(ec, "iRuleBitsetFive", "ciBS_RULE5_TOGGLE_QUICK_GPS_AND_HINTCAM", r) for r in range(n)],
                 "noHud": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_HIDE_HUD", r) for r in range(n)],
                 # (the clock over several rules shows all the same)
                 "clockShown": [self.rule_bit(ec, "iRuleBitset", "ciBS_RULE_OVERRIDE_HIDEHUD_SHOW_MULTIRULE_TIMER", r) for r in range(n)],

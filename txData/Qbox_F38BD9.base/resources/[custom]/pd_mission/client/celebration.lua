@@ -20,10 +20,10 @@ local function raw(text) return { text = text } end                       -- sho
 local function label(name, sub) return { label = name, sub = sub } end    -- one of the game's texts, with what goes in it
 local function float(n) return { float = n + 0.0 } end
 
---- The same call to all three movies, as theirs. A plain string is the name of a text the movie looks up.
-local function call(method, ...)
+--- The same call to all three of these movies, as theirs. A plain string is the name of a text the movie looks up.
+function M.wallCall(list, method, ...)
     local args = { ... }
-    for _, sf in ipairs(movies) do
+    for _, sf in ipairs(list) do
         BeginScaleformMovieMethod(sf, method)
         for _, a in ipairs(args) do
             if type(a) == 'string' then ScaleformMovieMethodAddParamPlayerNameString(a)
@@ -44,6 +44,8 @@ local function call(method, ...)
         EndScaleformMovieMethod()
     end
 end
+
+local function call(method, ...) M.wallCall(movies, method, ...) end
 
 local function pause(ms) call('PAUSE', raw(WALL), float(ms / 1000)) end
 

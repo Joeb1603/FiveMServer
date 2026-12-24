@@ -183,7 +183,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 - **Tunables are their script defaults**, not Online's live cloud values (Pacific on Hard is held at $1.5M by the default maximum take).
 - **A bot flying one of ours only gets away from enemy aircraft, it never attacks them** (seen 2026-12-22): bots alone can't finish Humane Raid - EMP, whose rule 9 is to shoot down the jets from the Hydra. Someone in the crew has to fly it.
 - **Engine, not built yet** (later milestones in `PLAN.md`):
-  - the mission's own respawn points (a respawn is near where the player fell, but for a Seashark on Signal's open water); peds' and objects' restart places on a retry
+  - the mission's own respawn points (a respawn is near where the player fell, but for a Seashark on Signal's open water)
   - the rules' fake wanted level (`iFakeWantedLevel`), the Easy / Hard one-star difference (built for the areas that give stars only), no-helicopter rules
   - dialogue: triggers that wait for a team score (39 of the 725: scores aren't built) or for witnesses killed in crowd control, the carrier-only wanted bits, their trip-skip flags; lines are judged with the local player's wanted level, not the team's
   - the phone hack: the other players seeing the hacker's phone (their fake phone prop), their phone intro before the game
@@ -193,9 +193,8 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
   - **the Plane setup with bots alone passes on Normal most of the time, not always** (2026-11-23): 3 of 3 in the last batch (7.4-10.4 min), about 2 of 3 in the batches before it; a run can still fail when the ground team loses two bots in the fight (Normal gives the crew one spare life). After the alarm per ped (2026-11-24) it fell to 1 of 3 on two new stalls, both fixed, then 3 of 3 (5.4-8.9 min): a bot at a pond's edge east of McKenzie Field flipped between wet and dry every few seconds for twenty minutes, so neither the ashore tries nor the 40 s walk check ever added up (time in the water now counts as walking, and back in the water within 30 s the tries go on counting); and the ground team held 60-75 m from a Vago it couldn't see, its combat task ending at once each time it was given, so moving the defensive area moved nobody (an idle bot whose target is past 35 m now walks 20 m nearer on the navmesh, 8 s a go, until it is in combat); on 2026-11-26 (evening) 3 of 3 (10.8-11.3 min, no deaths) with the go-around ("The Plane setup's Velum flew out to sea from its landing")
   - **a plane a bot parks is frozen where it stands** (`pdParked`, `client/flight.lua` M.park) until a bot flies it or a player sits at its controls (`client/peds.lua`, on the game that owns it): the player's side is not tried. What started the parked Velum's engine now and then, with no task of ours running, was never found (the freeze makes it harmless).
   - **FiveM's own client crash** ("productId != ProductID::INVALID", after 2-7 hours open) still happens on long batches: `drive.py botrun` relaunches the game and runs that mission again.
-  - the start at the leader's apartment; the heist intro and finale-intro cutscenes there
+  - the heist intro and finale-intro cutscenes in the apartment
   - The Pacific Standard Job's second half, the getaway: its two mission files aren't in the repo, so the run ends at the bank. Everything that moves a run into a second part is built (`Session:nextPart`)
-  - Online's own end screen (`HEIST_CELEBRATION`)
 - **The end deletes every mission entity**, including a mission car a player still sits in.
 - **Found on the two-player run of 2026-11-21, and fixed the same day:**
   - **A destroyed Cargobob left the run stuck** (it isn't an objective, so nothing failed): now their mission-critical rule fails it (see "Fails"). Tested with two players: the Cargobob exploded at the getaway, the run failed with "Vehicle destroyed".

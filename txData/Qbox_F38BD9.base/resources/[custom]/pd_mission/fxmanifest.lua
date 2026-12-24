@@ -38,6 +38,8 @@ client_scripts {
     'client/bars.lua',
     'client/blips.lua',
     'client/hud.lua',
+    'client/focus.lua',
+    'client/retry.lua',
     'client/setup.lua',
     'client/spook.lua',
     'client/waves.lua',
