@@ -287,19 +287,9 @@ Not started. The order: the robbery reports in section 3 fixed and checked, then
 
 ---
 
-## 5. The heists: parked (Joe, 2026-12-08)
-- "I think I got ahead of myself, they're further down the line if I even keep working on that at all." What was left is in `FUTURE.md`, "Rockstar's console heists".
-- Seen while checking the code review's fixes (2026-12-23), not fixed or built:
-  - Mission peds in vehicles don't drop their task to fight (Rockstar's `CancelTasksToCombatPlayers`; 11 peds in Convoy, 9 in Plane, some elsewhere): only those on foot do. Needs Joe's OK.
-  - A crewmate far away (over about 420 m) has their wanted level read as none by the dialogue (`client/dialogue.lua` `watchWanted`) and by the bots (`client/bots.lua` `anyoneWanted`).
-  - Prison Break - Wet Work fails with bots alone within 2 minutes: Popov gets where he is going (`LPEDARV`) while his team's bots are held near the mansion, out of the watching player's sight, who is with the other team at City Hall (2026-12-23, 5 of 5 runs, two of them on the code before the Station's fixes).
-  - Prison Break - Bus can't be finished by bots alone (without Auto's simulation): they stop at "Take out the aerial escort" (team 0 rule 3) for good, sitting in their vehicles near 1920, 2603 and 1840, 2683 with the helicopter 80-240 m off (2026-12-23, one run).
-  - Pacific Standard - Convoy fails with bots alone: they circle on the narrow shelf near -115, 4290 trying to turn the truck round until the enemy helicopter destroys it (2026-12-24). A weakness of the test bots: a player turns it.
-  - The Kuruma setup's third vehicle ended up a deck lower in the car park in three runs of three.
-- **Our heists against Rockstar's code, one area at a time (Joe, 2026-12-23: "Every single line for heists in the source code should have an equivalent in our code"):** list what the 33 missions use, mark what is missing or different in ours, fix it, check it on screen as a player.
-  - Markers, map blips, GPS routes and objective text: done (2026-12-23, `tools/heist/ENGINE.md`, "The map and the markers"). Gang chases (17 missions), Quick GPS and the garage route by way of a point: done (2026-12-23, "Gang chases" there).
-  - What finishes and fails an objective: mission areas, whole-team places, needed vehicles, stopping places, locked exits, fail on wanted, what a lost entity fails: done (2026-12-23, `ENGINE.md`, "What finishes and fails a rule").
-  - **"Fix everything until everything is perfect please" (Joe, 2026-12-23).** Next, a pull request each: the rules' other options (starting weapons, traffic, night vision and blackout, countdown sound, health bars, how a delivery stops and empties the car); the enemies (what they do and when they come); then the minigames that are still a held button.
+## 5. The heists: parked again (Joe, 2026-12-24)
+- "maybe finish up the heists when you can. I'm probably not really going to play them, at least for a while. Just make sure to document in a lot of detail what still needs to be done."
+- **Everything open is in `tools/heist/REMAINING.md`**: each mission's state, known problems, his play-test reports of November, what isn't built, what was never seen working, two players, the bots, and how to pick it up. Nothing in it is a next step until he asks.
 
 ---
 
