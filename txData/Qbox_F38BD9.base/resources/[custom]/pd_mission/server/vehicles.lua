@@ -30,6 +30,8 @@ function Vehicles.tick(s)
                 local r = s.rule[t]
                 if r and r >= open.rule and r < Mission.MAX_RULES then
                     Entity(e).state:set('pdUnlocked', true, true)
+                    -- (held in its container and that never opened, the rule skipped or simulated: let go)
+                    if s.mission.vehicles[i + 1].inObject then FreezeEntityPosition(e, false) end
                     s:log('vehicle %d is unlocked', i)
                     break
                 end

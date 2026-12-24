@@ -176,6 +176,7 @@ local function setup(ped, bag)
     SetPedConfigFlag(ped, 184, true)               -- PreventAutoShuffleToDriversSeat: the wheel is the brain's call
     SetPedConfigFlag(ped, 32, false)               -- WillFlyThroughWindscreen
     SetPedConfigFlag(ped, 281, true)               -- NoWrithe
+    SetDriverAbility(ped, 1.0)                     -- (the best there is: a crew member drives like a player)
     SetPedPathCanUseClimbovers(ped, true)
     SetPedPathCanUseLadders(ped, true)
     -- (no drops from height on its way: found 2026-11-26, fighting in the prison yard the bots climbed onto a
@@ -953,7 +954,10 @@ local function ontoRoad(veh, x, p)
 end
 
 local ROOTED_MS, ROOTED_RANGE = 60000, 15.0
+local ROAM_MS, ROAM_RANGE = 120000, 70.0   -- likewise, going to and fro in a wider place
+local LOST_MS, OUT_MS = 10000, 40000       -- no further than ROOTED_RANGE for so long: to the nearest road, for so long
 local rooted = {}                   -- vehicle -> { at, since, last }: driven, and no further than this from `at`
+local roaming = {}                  -- vehicle -> { at, since }, by ROAM_RANGE
 
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
@@ -1045,12 +1049,17 @@ function A.drive(ped, it, x)
     -- backing off from the edge before it, over and over, never counted as wedged, below).
     local rt = rooted[veh]
     if not rt or #(p - rt.at) > ROOTED_RANGE or now() - rt.last > 5000 then
-        rt = { at = p, since = now() }
+        rt = { at = p, since = now(), last = now() }
         rooted[veh] = rt
     end
+    local rm = roaming[veh]
+    if not rm or #(p - rm.at) > ROAM_RANGE or now() - rt.last > 5000 then
+        rm = { at = p, since = now() }
+        roaming[veh] = rm
+    end
     rt.last = now()
-    if it.keep and now() - rt.since > ROOTED_MS and NetworkHasControlOfEntity(veh) then
-        rooted[veh] = nil
+    if it.keep and (now() - rt.since > ROOTED_MS or now() - rm.since > ROAM_MS) and NetworkHasControlOfEntity(veh) then
+        rooted[veh], roaming[veh] = nil, nil
         if ontoRoad(veh, x, p) then return end
     end
     if x.reverseUntil then
@@ -1093,7 +1102,7 @@ function A.drive(ped, it, x)
             if not w or flat(p, w.at) > 60.0 then w = { n = 0, at = p } x.wedgedIn[k] = w end
             w.n = w.n + 1
             -- (the long-range task over with the car standing: no use trying it again here)
-            if k == 'far' and GetScriptTaskStatus(ped, 0x93A5526E) == 7 then w.n = math.max(w.n, 3) end
+            if k == 'far' and GetScriptTaskStatus(ped, 0x21D33957) == 7 then w.n = math.max(w.n, 3) end
         end
         -- Wedged: six back-offs within WEDGED_RANGE of the first, counted for the car (each new intent starts x afresh:
         -- found 2026-11-23, the crew car stuck in the Vagos camp for 18 minutes, its driver told to drive and to wait
@@ -1159,10 +1168,16 @@ function A.drive(ped, it, x)
     end
     -- By the roads with traffic only, from a yard or a track that is none: out to the nearest of them first (found
     -- 2026-12-24: Weed's truck went round the sawmill for four minutes looking for a way that wasn't closed to it).
+    -- And from any place off them where it gets nowhere (found the same day: the Station's quay, whose ways GTA's driving
+    -- to a goal 6 km off doesn't find: it steered straight for it, into a crane and at the water, for four minutes under
+    -- fire).
     local out
-    if phase == 'far' and it.area then
+    if d > 90.0 and (phase == 'far' or phase == 'road') then
         local ok, node = GetClosestVehicleNode(p.x, p.y, p.z, 0, 3.0, 0)
-        if ok and #(node - p) > (x.phase == 'out' and 25.0 or 60.0) then phase, out = 'out', node end
+        local dn = ok and #(node - p) or 0.0
+        if dn > 25.0 and now() - rt.since > LOST_MS then x.outUntil = now() + OUT_MS end
+        if x.outUntil and (now() > x.outUntil or dn <= 10.0) then x.outUntil = nil end
+        if dn > 0.0 and (x.outUntil or it.area and dn > (x.phase == 'out' and 25.0 or 60.0)) then phase, out = 'out', node end
     end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
@@ -1170,8 +1185,13 @@ function A.drive(ped, it, x)
             TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, it.area and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
             x.retaskAt = now() + 30000
         elseif phase == 'out' then
-            TaskVehicleDriveToCoordLongrange(ped, veh, out.x, out.y, out.z, SPEED_ROAD, STYLE_ROAD, 10.0)
-            x.retaskAt = now() + 30000
+            if #(out - p) < 100.0 then
+                TaskVehicleDriveToCoord(ped, veh, out.x, out.y, out.z, 10.0, 0, GetEntityModel(veh), STYLE_ROAD, 4.0, 0.0)
+                x.retaskAt = now() + 8000
+            else
+                TaskVehicleDriveToCoordLongrange(ped, veh, out.x, out.y, out.z, SPEED_ROAD, STYLE_ROAD, 10.0)
+                x.retaskAt = now() + 30000
+            end
         elseif phase == 'road' then
             TaskVehicleDriveToCoord(ped, veh, to.x, to.y, tz, 8.0, 0, GetEntityModel(veh), STYLE_ROAD, 2.0, 0.0)
             x.retaskAt = now() + 8000

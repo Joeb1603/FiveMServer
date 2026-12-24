@@ -288,6 +288,21 @@ local function clearOut(z)
     ClearAreaLeaveVehicleHealth(x, y, found and ground or z.min[3] + 0.0, r, true, false, false, false)
 end
 
+--- The roads in a zone switched off to traffic, or back on. Not while bots are in the crew: a road that is off is no way
+--- to GTA's driving at all, and the places are the ones the crew drives out of (found 2026-12-24: the Station's docks, and
+--- Weed's sawmill and canyon, where the bots steered straight at a goal kilometres off, into walls, a gully and the sea;
+--- seven cars out of seven, with any way of driving, and on their way within seconds with the roads on).
+local function zoneRoads(z, on, off)
+    if not z.roads or (on.roadsOff or false) == off then return end
+    on.roadsOff = off
+    local x1, y1, z1, x2, y2, z2 = box(z)
+    if off then
+        SetRoadsInArea(x1, y1, z1, x2, y2, z2, false, false)
+    else
+        SetRoadsBackToOriginal(x1, y1, z1, x2, y2, z2, false)
+    end
+end
+
 local function openZone(s, z)
     local x1, y1, z1, x2, y2, z2 = box(z)
     local on = {}
@@ -298,7 +313,6 @@ local function openZone(s, z)
         if z.kind ~= 'peds' then
             SetAllVehicleGeneratorsActiveInArea(x1, y1, z1, x2, y2, z2, false, false)
             on.generators = true
-            if z.roads then SetRoadsInArea(x1, y1, z1, x2, y2, z2, false, false) end
         end
         if not z.keep then clearOut(z) end
     elseif z.kind == 'cover' then
@@ -313,12 +327,12 @@ local function openZone(s, z)
 end
 
 local function closeZone(z, on)
+    zoneRoads(z, on, false)
     local x1, y1, z1, x2, y2, z2 = box(z)
     if on.area and DoesPopMultiplierAreaExist(on.area) then RemovePopMultiplierArea(on.area, false) end
     if on.scenarios then RemoveScenarioBlockingArea(on.scenarios, false) end
     if on.generators then
         SetAllVehicleGeneratorsActiveInArea(x1, y1, z1, x2, y2, z2, true, false)
-        if z.roads then SetRoadsBackToOriginal(x1, y1, z1, x2, y2, z2, false) end
     end
     if z.kind == 'cover' then
         Citizen.InvokeNative(0x1F351CF1C6475734, x1, y1, z1, x2, y2, z2, false, false, true, true)   -- REMOVE_SPECIFIC_COVER_BLOCKING_AREAS
@@ -351,6 +365,7 @@ local function zones(b, s)
             closeZone(z, b.zones[i])
             b.zones[i], b.zoneAt[i] = nil, nil
         end
+        if b.zones[i] and b.zones[i].generators then zoneRoads(z, b.zones[i], next(s.bots or {}) == nil) end
     end
     ocean(b, GetEntityCoords(PlayerPedId()))
 end
