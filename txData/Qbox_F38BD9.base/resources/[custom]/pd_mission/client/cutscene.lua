@@ -352,6 +352,42 @@ local function stand(places, slot)
     SetEntityHeading(ped, p[4] + 0.0)
 end
 
+-- Scope Out: Lester on the back seat holds his phone up through the scene, and whoever sits in front turns to it
+-- (MANAGE_PLAYER_CUTSCENE_ANIM_TASK), and back when the scene is over.
+local LESTER = 'anim@heists@fleeca_bank@scope_out@lester_in_car'
+local SECONDARY, FIRM, HOLD, LOOP = 32, 8, 2, 1
+
+local function lookAtPhone()
+    local mine = M.lastCutscene
+    CreateThread(function()
+        local ped = PlayerPedId()
+        local veh = GetVehiclePedIsIn(ped, false)
+        local who = veh ~= 0 and (GetPedInVehicleSeat(veh, -1) == ped and 'DRIVER' or GetPedInVehicleSeat(veh, 0) == ped and 'PASSENGER')
+        local lester = who and GetPedInVehicleSeat(veh, 2) or 0
+        if lester == 0 then return end
+        RequestAnimDict(LESTER)
+        local stage
+        local function still() return not mine.done and M.lastCutscene == mine and GetVehiclePedIsIn(ped, false) == veh and not IsEntityDead(ped) end
+        while still() do
+            if not stage and HasAnimDictLoaded(LESTER) and IsEntityPlayingAnim(lester, LESTER, 'Lester_INTRO', 3) then
+                stage = 'INTRO'
+                TaskPlayAnim(ped, LESTER, who .. '_INTRO', 8.0, -1000.0, -1, SECONDARY | FIRM | HOLD, 0.0, false, false, false)
+            elseif stage == 'INTRO' and IsEntityPlayingAnim(ped, LESTER, who .. '_INTRO', 3)
+                and GetEntityAnimCurrentTime(ped, LESTER, who .. '_INTRO') >= 0.99 then
+                stage = 'LOOP'
+                TaskPlayAnim(ped, LESTER, who .. '_LOOP', 1000.0, -1000.0, -1, SECONDARY | FIRM | LOOP | HOLD, 0.0, false, false, false)
+            end
+            mine.look = stage
+            Wait(0)
+        end
+        if stage and GetVehiclePedIsIn(ped, false) == veh and not IsEntityDead(ped) then
+            TaskPlayAnim(ped, LESTER, who .. '_OUTRO', 1000.0, -8.0, -1, SECONDARY, 0.0, false, false, false)
+            mine.look = 'OUTRO'
+        end
+        RemoveAnimDict(LESTER)
+    end)
+end
+
 -- ---- a scene -----------------------------------------------------------------------------------------------------
 
 RegisterNetEvent('pd_mission:client:cutscene', function(key, index, slot, hacker)
@@ -369,6 +405,7 @@ RegisterNetEvent('pd_mission:client:cutscene', function(key, index, slot, hacker
                 TriggerServerEvent('pd_mission:server:cutsceneRolling', key)
                 return
             end
+            lookAtPhone()
             if cut.hint then hint(cut.hint, on) end
             if cut.unlock then unlock(key, hacker, on) end
             if cut.phoneUp and not M.nightVision() then phoneUp(on) else phone('putAway') end

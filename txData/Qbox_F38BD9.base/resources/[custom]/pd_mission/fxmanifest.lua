@@ -78,6 +78,7 @@ client_scripts {
     'client/kit.lua',
     'client/world.lua',
     'client/scenery.lua',
+    'client/trevor.lua',
     'client/sky.lua',
     'client/music.lua',
     'client/options.lua',

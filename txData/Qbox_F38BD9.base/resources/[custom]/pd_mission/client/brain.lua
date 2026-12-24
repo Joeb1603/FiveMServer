@@ -242,6 +242,113 @@ local function nearestPlayerPos(here)
     return best
 end
 
+--- Their ciTASK_TAKE_COVER: it stays in cover within its range of its place, turned to where it takes cover from. Looked at
+--- again all the time, as theirs: one that is out of it goes back.
+local TREVOR, RASHKOVSKY = -1686040670, 940330470              -- PLAYER_TWO, IG_RASHCOSVKI
+local STAY_IN_COVER = joaat('SCRIPT_TASK_STAY_IN_COVER')
+
+local function takeCover(ped, d)
+    if IsPedInGroup(ped) or IsPedInCombat(ped, 0) then return end
+    SetPedUsingActionMode(ped, true, -1, 'DEFAULT_ACTION')
+    if not d.brain.alwaysCover then SetBlockingOfNonTemporaryEvents(ped, false) end
+    if GetVehiclePedIsIn(ped, false) ~= 0 then return TaskLeaveAnyVehicle(ped, 0, 0) end
+    local special = d.model == TREVOR or d.model == RASHKOVSKY
+    local covered = IsPedInCover(ped, false)
+    if GetScriptTaskStatus(ped, STAY_IN_COVER) ~= 7 then
+        if special and covered then SetCombatFloat(ped, 5, 1.0) end                 -- CCF_STRAFE_WHEN_MOVING_CHANCE
+        return
+    end
+    if M.trevorBusy and M.trevorBusy(ped) then return end                           -- (client/trevor.lua)
+    local here = GetEntityCoords(ped)
+    local near = nearestPlayerPos(here)
+    if not near or #(near - here) > 250.0 then
+        if d.model ~= RASHKOVSKY then SetPedToLoadCover(ped, false) end
+        return
+    end
+    SetPedToLoadCover(ped, true)
+    local at = d.brain.coverAt and Mission.vec(d.brain.coverAt) or here
+    if not IsPedDefensiveAreaActive(ped, false) or d.brain.coverAt and #(GetPedDefensiveAreaPosition(ped, false) - at) > 0.5 then
+        SetPedSphereDefensiveArea(ped, at.x, at.y, at.z, (d.range or 0) + 0.0, false, false)
+    end
+    if d.brain.coverFrom then
+        local from = Mission.vec(d.brain.coverFrom)
+        SetPedDefensiveAreaDirection(ped, from.x, from.y, from.z, false)
+    end
+    if d.model == RASHKOVSKY then
+        SetCombatFloat(ped, 0, 1.0)                             -- CCF_BLIND_FIRE_CHANCE
+        SetCombatFloat(ped, 3, 4.25)                            -- CCF_TIME_BETWEEN_BURSTS_IN_COVER
+        SetPedCombatAttributes(ped, 12, true)                   -- CA_BLIND_FIRE_IN_COVER
+    elseif d.model == TREVOR then
+        SetPedConfigFlag(ped, 130, true)                        -- PCF_ForcePedToFaceRightInCover
+    end
+    if special and not covered then SetCombatFloat(ped, 5, 0.0) end
+    SetPedCanPeekInCover(ped, false)
+    if d.model == TREVOR and covered then return end
+    TaskStayInCover(ped)
+end
+
+--- Waiting at a route point (their GET_PED_FMMC_GOTO_WAIT_SCENARIO_STRING): a stance by the weapon in hand, for as
+--- long as the point says; in a vehicle, on the phone.
+local GROUP_MELEE, GROUP_THROWN, GROUP_PISTOL = joaat('GROUP_MELEE'), joaat('GROUP_THROWN'), joaat('GROUP_PISTOL')
+
+--- Theirs are scenarios of the heists' own data file, which FiveM leaves switched off (TaskStartScenarioInPlace does
+--- nothing with their names): the same clips, in the scenario's order. Into the stance, standing in it, something small
+--- every couple of seconds (its NextIdleTime), and out of it as the wait ends.
+local STANCE = 'anim@amb@code_human_patrol@male@%s@%s'
+local PARTS = { enter = { 'enter' }, base = { 'base' }, idle_a = { 'idle_a', 'idle_b', 'idle_c' }, exit = { 'exit' } }
+
+local function stance(ped, hands, ms)
+    local len, ready = {}, true
+    for part in pairs(PARTS) do
+        local dict = STANCE:format(hands, part)
+        if not HasAnimDictLoaded(dict) then RequestAnimDict(dict) ready = false end
+    end
+    if not ready then return false end
+    for part, clips in pairs(PARTS) do
+        for _, c in ipairs(clips) do len[c] = math.floor(GetAnimDuration(STANCE:format(hands, part), c) * 1000) end
+    end
+    local seq = OpenSequenceTask(0)
+    local function play(part, clip, dur, flags)
+        TaskPlayAnim(0, STANCE:format(hands, part), clip, 4.0, -4.0, dur, flags, 0.0, false, false, false)
+    end
+    local left = ms - len.enter - len.exit
+    if left > 0 then play('enter', 'enter', -1, 0) else left = ms end
+    for _ = 1, 3 do
+        local clip = PARTS.idle_a[math.random(3)]
+        if len[clip] <= 0 or left < 2000 + len[clip] then break end
+        play('base', 'base', 2000, 1)
+        play('idle_a', clip, -1, 0)
+        left = left - 2000 - len[clip]
+    end
+    if left > 0 then play('base', 'base', left, 1) end
+    if ms > len.enter + len.exit then play('exit', 'exit', -1, 0) end
+    CloseSequenceTask(seq)
+    TaskPerformSequence(ped, seq)
+    ClearSequenceTask(seq)
+    return true
+end
+
+local function waitAt(ped, d, t)
+    local pt = d.route and t.k ~= 'sec' and d.route.points[t.n + 1]
+    local ms = pt and pt.wait or 0
+    if ms <= 0 then return true end
+    if IsPedInAnyVehicle(ped, false) then
+        SetPedConfigFlag(ped, 242, false)                       -- PCF_PhoneDisableTextingAnimations
+        SetPedConfigFlag(ped, 243, false)                       -- PCF_PhoneDisableTalkingAnimations
+        TaskUseMobilePhoneTimed(ped, ms)
+        return true
+    end
+    local has, weapon = GetCurrentPedWeapon(ped, true)
+    local group = has and weapon ~= joaat('WEAPON_UNARMED') and GetWeapontypeGroup(weapon) or GROUP_THROWN
+    if group == GROUP_MELEE or group == GROUP_PISTOL or weapon == joaat('WEAPON_MICROSMG') or weapon == joaat('WEAPON_STUNGUN') then
+        return stance(ped, '1h', ms)
+    elseif group ~= GROUP_THROWN then
+        return stance(ped, '2h', ms)
+    end
+    TaskStandStill(ped, ms)
+    return true
+end
+
 --- Give the ped what its state asks for. Returns false when it couldn't be given yet (try again next look), and
 --- for an aircraft pilot's defend or attack the mode it was given (re-given when that changes).
 local function act(ped, d, t)
@@ -270,7 +377,7 @@ local function act(ped, d, t)
         return true
     end
     if st == 'goto' then
-        if t.wait then return true end                              -- (waiting at the point: nothing to do)
+        if t.wait then return waitAt(ped, d, t) end
         local pt, prev, to
         if t.k == 'sec' then
             to = Mission.vec(d.secondary.pos)
@@ -304,9 +411,7 @@ local function act(ped, d, t)
         if not e then return false end
         TaskAimGunAtEntity(ped, e, -1, false)
     elseif st == 'cover' then
-        local from = nearestPlayerPos(GetEntityCoords(ped))
-        if not from then return false end
-        TaskSeekCoverFromPos(ped, from.x, from.y, from.z, -1, false)
+        takeCover(ped, d)
     elseif st == 'wander' then
         TaskWanderStandard(ped, 10.0, 10)
     elseif st == 'bail' then
@@ -772,6 +877,8 @@ CreateThread(function()
                         if not g or g.v ~= t.v or g.pending or stalled or (g.air and air and air ~= g.air) then
                             local ok, mode = act(ped, d, t)
                             given[ped] = { v = t.v, at = now, from = GetEntityCoords(ped), pending = not ok, air = mode }
+                        elseif t.st == 'cover' then
+                            takeCover(ped, d)
                         elseif GOING[t.st] and t.k and not t.wait then
                             -- Their drive speed is set again as the ped nears the point (SET_DRIVE_TASK_CRUISE_SPEED).
                             local veh = GetVehiclePedIsIn(ped, false)

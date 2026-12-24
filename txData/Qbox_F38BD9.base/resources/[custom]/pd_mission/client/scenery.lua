@@ -563,6 +563,7 @@ local function clear()
     for _, p in ipairs(b.peds) do if DoesEntityExist(p) then DeleteEntity(p) end end
     for i in pairs(b.pickups) do dropPickup(b, i) end
     for i, on in pairs(b.zones) do closeZone(b.data.zones[i], on) end
+    for _, c in ipairs(b.cover) do RemoveCoverPoint(c) end
     if b.ocean then ResetDeepOceanScaler() end
     if b.zoomed then SetRadarZoomPrecise(0.0) end
     unhide(b)
@@ -574,8 +575,11 @@ CreateThread(function()
         local key = s and M.mission and M.mission.scenery and s.phase ~= 'closed' and ('%s:%s'):format(s.sid, s.attempt)
         if built and built.key ~= key then clear() end
         if key and not built and s.phase == 'running' then
-            built = { key = key, data = M.mission.scenery, props = {}, peds = {}, pickups = {}, zones = {}, zoneAt = {}, alarms = {}, flares = {}, hidden = {} }
+            built = { key = key, data = M.mission.scenery, props = {}, peds = {}, pickups = {}, zones = {}, zoneAt = {}, alarms = {}, flares = {}, hidden = {}, cover = {} }
             hide(built)
+            for _, c in ipairs(built.data.cover or {}) do
+                built.cover[#built.cover + 1] = AddCoverPoint(c.pos[1], c.pos[2], c.pos[3], c.heading + 0.0, c.usage, c.height, c.arc, false)
+            end
         end
         if built and s.phase == 'running' then
             local b = built
@@ -609,5 +613,5 @@ exports('devScenery', function()
         if o and DoesEntityExist(o) then made = made + 1 elseif o then missing[#missing + 1] = i end
     end
     return { key = b.key, props = made, of = #b.data.props, lost = missing, pickups = count(b.pickups), zones = count(b.zones), alarms = count(b.alarms),
-             flares = count(b.flares), hidden = #b.hidden, ocean = b.ocean, fired = b.fired, peds = #b.peds }
+             flares = count(b.flares), hidden = #b.hidden, ocean = b.ocean, fired = b.fired, peds = #b.peds, cover = #b.cover }
 end)

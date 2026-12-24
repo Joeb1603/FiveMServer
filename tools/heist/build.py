@@ -527,16 +527,19 @@ class Builder:
 
     BREAKOUTS = {"SIT_ON_FLOOR", "WITSEC_CHAIR_SNOOZE", "UNFSHDBIZ_JUDGE_IDLE"}     # idles the alarm ends with their special one
 
+    def idle_name(self, value):
+        if not hasattr(self, "anim_names"):
+            prefix = "ciPED_IDLE_ANIM__"
+            self.anim_names = {v: n[len(prefix):] for v, n in self.names(prefix).items() if v != self.script.enums["ciPED_IDLE_ANIM__NONE"]}
+        return self.anim_names.get(value)
+
     def ped_anim(self, p):
         """What it does while it stands about (iIdleAnim, on which of a team's rules) and its special animation (iSpecialAnim:
         on one rule, when one of iSpecialAnimTriggerTeamBitset's players is within fSpecialAnimTriggerRange, or when the
         alarm wakes it): client/anims.lua. A special with a range and no team never plays, in their game either."""
         c = self.script.enums
-        if not hasattr(self, "anim_names"):
-            prefix = "ciPED_IDLE_ANIM__"
-            self.anim_names = {v: n[len(prefix):] for v, n in self.names(prefix).items() if v != c["ciPED_IDLE_ANIM__NONE"]}
         two = lambda name: self.bit(p, "iPedBitsetTwo", "ciPED_BSTwo_" + name)
-        idle, special = self.anim_names.get(p["iIdleAnim"]), self.anim_names.get(p["iSpecialAnim"])
+        idle, special = self.idle_name(p["iIdleAnim"]), self.idle_name(p["iSpecialAnim"])
         out = {}
         if idle:
             out["idle"] = idle
@@ -737,6 +740,8 @@ class Builder:
                "canMove": bit("iPedBitset", "ciPED_BS_CanMoveBeforeCombat"),
                "stayOnAggro": bit("iPedBitsetFour", "ciPED_BSFour_StayInTasks_On_Aggro"),
                "alwaysCover": bit("iPedBitsetFour", "ciPED_BSFour_TakeCover_AlwaysTakeCover"),
+               # where it takes cover (its own place if nowhere is named), and the place it takes cover from
+               **{k: v for k, v in (("coverAt", p["vCoverLoc"]), ("coverFrom", p["vTakeCoverFromThisLoc"])) if any(v)},
                # how near an enemy has to be for the ped to drop its tasks and fight (0: it never does)
                "cancel": (100 if bit("iPedBitsetThree", "ciPED_BSThree_CancelTasksWSpookedChecks") else 60)
                          if bit("iPedBitsetThree", "ciPED_BSThree_CancelTasksToCombatPlayers")
@@ -1299,6 +1304,9 @@ class Builder:
                           for w in (e["sWorldProps"][i] for i in range(e["iNumberOfWorldProps"])) if w["mn"] and self.bit(w, "iBitset", "ciFMMC_WorldPropHidden")],
                "zones": [z for z in zones if z]}
         out["props"] = [p for p in out["props"] if p]
+        cover = [e["sPlacedCoverPoints"][i] for i in range(e["iNumberOfCoverPoints"])]
+        out["cover"] = [{"pos": p["vPos"], "heading": p["fDirection"], "usage": p["iCoverUsage"], "height": p["iCoverHeight"], "arc": p["iCoverArc"]}
+                        for p in cover]
         if any(z["kind"] == "rockets" for z in out["zones"]):
             out["rockets"] = [e["vFMMCZoneRocketPositions"][i] for i in range(e["iNumberOfRocketPositions"])]
         out["map"] = {k: True for k, field, bit in (("carrier", "iIPLOptions", "IPL_CARRIER"), ("yacht", "iIPLOptions", "IPL_YACHT_CHUMASH"),
@@ -1416,6 +1424,8 @@ class Builder:
                    "vehDamage": d["iVehicleDamage"], "crowdKills": d["iCrowdControlKills"], "hackVehicle": d["iVehMinigameIndex"],
                    "ruleLimit": [d["iTeamRuleLimit"][t] for t in range(teams)], "pedInRange": d["iPedInRangeTrigger"][0],
                    "midpoint": bool(mid[i // 32] >> (i % 32) & 1)}
+            if d["iPedAnimation"] > 0:              # (what its speaker does as it is said: only Trevor's, client/trevor.lua)
+                row["anim"] = self.idle_name(d["iPedAnimation"])
             out.append(row)
         return out
 

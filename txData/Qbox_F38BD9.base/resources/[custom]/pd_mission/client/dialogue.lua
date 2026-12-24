@@ -27,9 +27,10 @@ local log = {}                      -- what played, for the dev export
 
 local function bit(v, b) return ((v or 0) >> b) & 1 == 1 end
 
-local function loadBlock(block)
+--- `story`: one of story mode's, which Online borrows (it isn't among the DLC's text).
+local function loadBlock(block, story)
     if HasThisAdditionalTextLoaded(block, TEXT_SLOT) then return true end
-    RequestAdditionalTextForDlc(block, TEXT_SLOT)
+    if story then RequestAdditionalText(block, TEXT_SLOT) else RequestAdditionalTextForDlc(block, TEXT_SLOT) end
     local deadline = GetGameTimer() + 3000
     while not HasThisAdditionalTextLoaded(block, TEXT_SLOT) and GetGameTimer() < deadline do Wait(0) end
     return HasThisAdditionalTextLoaded(block, TEXT_SLOT)
@@ -53,20 +54,23 @@ end
 --- own turns: they have no voice in Online). False when nothing of it could be said.
 local function converse(d)
     local m = M.mission
-    if d.block == '' or d.root == '' or not loadBlock(d.block) then return false end
+    if d.block == '' or d.root == '' or not loadBlock(d.block, d.story) then return false end
     if not m or M.mission ~= m then return false end           -- (the player left while its text loaded)
     local speakers = m.speakers or {}
     local sl, lf, master = labelText(d.root .. 'SL'), labelText(d.root .. 'LF'), labelText(d.root .. 'IF')
     local lines, peds, firstSpeaker, voiced = {}, {}, nil, 0
-    for n = 1, math.min(60, #sl // 3) do
+    for n = d.line or 1, math.min(60, d.line or #sl // 3) do
         local label = ('%s_%d'):format(d.root, n)
-        if DoesTextLabelExist(label .. 'A') then
+        -- (a root with an "A" of its own instead of numbered lines: one line, its take picked by the game)
+        local random = n == 1 and not DoesTextLabelExist(label .. 'A') and DoesTextLabelExist(d.root .. 'A')
+        if random then label = d.root end
+        if random or DoesTextLabelExist(label .. 'A') then
             local at, flags = (n - 1) * 3, (n - 1) * 7
             local speaker = char(sl, at + 1) or 0
             if speaker > 0 and not peds[speaker] then
                 -- Theirs: the first speaker met is the trigger's ped (if it names one), the next its second ped;
                 -- the voice is the mission's for that speaker number, or the one of the trigger's dialogue file.
-                local voice = speakers[speaker + 1]
+                local voice = d.who or speakers[speaker + 1]
                 if not voice or voice == '' then voice = d.voice end
                 local index = firstSpeaker == nil and d.ped or d.ped2
                 firstSpeaker = firstSpeaker or speaker
@@ -74,8 +78,9 @@ local function converse(d)
                 peds[speaker] = { ped = ped, voice = voice or '' }
             end
             local audio = GetFilenameForAudioConversation(label .. 'A')
-            if peds[speaker] and peds[speaker].voice ~= '' and DoesTextLabelExist(label) then voiced = voiced + 1 end
-            lines[#lines + 1] = { speaker = speaker, audio = audio, subtitle = DoesTextLabelExist(label) and label or audio,
+            local shown = random or DoesTextLabelExist(label)
+            if peds[speaker] and peds[speaker].voice ~= '' and shown then voiced = voiced + 1 end
+            lines[#lines + 1] = { speaker = speaker, audio = audio, subtitle = shown and label or audio, random = random,
                                   listener = char(sl, at + 2) or 9, volume = char(sl, at + 3) or 0,
                                   interruptible = char(lf, flags + 1) == 1, ducksRadio = char(lf, flags + 2) == 1,
                                   ducksScore = char(lf, flags + 3) == 1, audibility = char(lf, flags + 4) or 0,
@@ -88,13 +93,18 @@ local function converse(d)
         if who.voice ~= '' then AddPedToConversation(speaker, who.ped, who.voice) end
     end
     for _, line in ipairs(lines) do
-        AddLineToConversation(line.speaker, line.audio, line.subtitle, line.listener, line.volume, false, line.interruptible,
+        AddLineToConversation(line.speaker, line.audio, line.subtitle, line.listener, line.volume, line.random, line.interruptible,
                               line.ducksRadio, line.ducksScore, line.audibility, line.headset, line.noSpecial, line.padSpeaker)
     end
     StartScriptConversation(true, true, false, char(master, 1) == 1)
     return true
 end
 M.converse = converse
+
+--- The trigger whose lines are being said now.
+function M.speaking()
+    return current and IsScriptedConversationOngoing() and M.mission and M.mission.dialogue[current + 1] or nil
+end
 
 local function showHelp(label)
     if not DoesTextLabelExist(label) then return end
