@@ -1,6 +1,6 @@
 # Shop robberies, the next level: the plan
 
-Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Nothing here is built yet.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
+Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
 
 How sure each thing is:
 
@@ -222,7 +222,7 @@ Each is its own branch and pull request, can be merged by itself, and leaves the
 - If one can't be made to happen, it stays open and Joe is told so.
 - This also covers `ROADMAP.md` 4b's "a clerk who can be robbed or shoots back": the Ammu-Nation clerk does both already, once his fight is fixed.
 
-**M1. One place to report a crime.** Nothing should look different.
+**M1. One place to report a crime. Built 2026-12-24** (`tools/playtest/rob_alarm.py`). Nothing should look different.
 - *Test:* each reason the police hear of a robbery, before and after: same stars, same delay. Two robbers, one of whom dies.
 
 **M2. The clerk talks.** Text and voice for everything he already does.

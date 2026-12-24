@@ -1,6 +1,6 @@
 -- The player's side of a hold-up (Rockstar's PLAYER_ACTION_CHECKS): notices what the local player does in
 -- a store (weapon out, aiming at the clerk, shooting, shouting) and reports it; shows the prompts for the
--- cash bag and the till; runs the till-by-hand scene; applies the wanted level the server hands out.
+-- cash bag and the till; runs the till-by-hand scene.
 -- Everything reported is checked again by the server (server/robbery.lua).
 
 local R = Rob.rules
@@ -107,26 +107,8 @@ local function stopHeadAnim(ped)
     end
 end
 
--- Three natives FiveM's Lua only has under their hash: SET_LAW_RESPONSE_DELAY_OVERRIDE(seconds),
--- RESET_LAW_RESPONSE_DELAY_OVERRIDE() and SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME(player).
-local function setLawDelay(seconds) Citizen.InvokeNative(0xB45EFF719D8427A6, seconds + 0.0) end
-local function resetLawDelay() Citizen.InvokeNative(0x0032A6DBA562C518) end
+-- FiveM's Lua only has it under its hash: SUPPRESS_LOSING_WANTED_LEVEL_IF_HIDDEN_THIS_FRAME(player).
 local function keepWantedThisFrame(player) Citizen.InvokeNative(0x4669B3ED80F24B4E, player) end
-
---- The police have heard of it. `delay`: seconds they are held back before they set off (Rockstar's law
---- response delay, as their hold-up script uses it); 0 when they are on their way already.
-RegisterNetEvent('pd_robbery:client:wanted', function(level, delay)
-    local id = cache.playerId
-    level = math.min(tonumber(level) or 0, GetMaxWantedLevel())
-    delay = tonumber(delay) or 0
-    if level <= GetPlayerWantedLevel(id) then return end
-    if delay > 0 then setLawDelay(delay) end
-    SetPlayerWantedLevel(id, level, delay > 0)
-    SetPlayerWantedLevelNow(id, delay > 0)
-    if delay > 0 then
-        SetTimeout((delay + 5) * 1000, resetLawDelay)
-    end
-end)
 
 --- Bystanders in the store: living people who are neither a player nor the clerk.
 local witnessCount, witnessAt = 0, 0

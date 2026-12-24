@@ -83,7 +83,11 @@ end
 -- ---- the police -------------------------------------------------------------------------------------------
 -- Nobody is wanted for pointing a gun at a clerk in an empty store: the police have to hear of it first.
 -- `raiseAlarm` is that moment (see tools/robbery/robrules.py for what sets it off). From then on everybody
--- who took part gets their stars, and the police set off after Rockstar's law response delay.
+-- who took part gets their stars, and the police set off after Rockstar's law response delay: both are
+-- pd_core's to do (reportCrime, pd_core/server/crime.lua). When, how bad and for whom is decided here.
+
+-- Who told the police, in reportCrime's words.
+local TOLD_BY = { suspicious = 'alarm', linger = 'alarm', witness = 'witness', shots = 'shots', fight = 'shots', clerk = 'clerk', left = 'clerk' }
 
 --- The stars this robbery is worth to somebody on their `streak`-th store in a row, as things stand.
 local function starsFor(post, streak)
@@ -120,7 +124,10 @@ local function sendStars(src, post)
     if stars > (part.stars or 0) then
         local delay = part.stars and 0 or rob.alarm.delay   -- the police are held back the first time only
         part.stars = stars
-        TriggerClientEvent('pd_robbery:client:wanted', src, stars, delay)
+        rob.crime = exports.pd_core:reportCrime({
+            id = rob.crime, kind = 'robbery', by = TOLD_BY[rob.alarm.reason], coords = post.def.clerk.xyz,
+            stars = { [src] = stars }, delay = delay,
+        })
     end
 end
 
