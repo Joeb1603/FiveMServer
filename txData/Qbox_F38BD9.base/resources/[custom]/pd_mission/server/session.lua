@@ -713,6 +713,7 @@ function Session:finish(phase, reason)
     self.phase, self.reason, self.passedOrFailed = phase, reason, phase
     -- (a mission in two parts goes on after its end cutscene: Session:nextPart)
     self.nextRoot = phase == 'passed' and Rules.nextRoot(self) or nil
+    self.passedAt = phase == 'passed' and GetGameTimer() or nil
     if phase == 'passed' and not self.nextRoot then
         self.eliteResult = Elite.judge(self)
         for _, p in ipairs(self.eliteResult and self.eliteResult.parts or {}) do

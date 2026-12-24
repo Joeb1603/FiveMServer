@@ -384,14 +384,30 @@ function Bots.fill(s, want)
 end
 
 --- Where a bot comes back after dying: behind the nearest player of the run (the body seats it in their vehicle
---- or stands it on the ground), or at its team's start. Second answer: the aircraft it is seated in, when that player
+--- or stands it on the ground); with no player near, by one of the crew's bots on foot close by, or where it fell, as a
+--- player does (found 2026-12-24: put back at the Pacific Standard's door each time, the crew gone on, one bot fought the
+--- police behind them alone and used up its lives); else at its team's start. Second answer: the aircraft it is seated in, when that player
 --- flies one with a seat free (behind it, in the air, it fell to its death). It is made to the side of that aircraft,
 --- clear of the rotor (found 2026-12-23: 2 m over a Maverick the blades killed it).
 local ROTOR_CLEAR = 12.0
-local function respawnPoint(s, b, near)
+local CREW_NEAR, FAR_PLAYER = 150.0, 300.0
+local function byCrew(s, b, fell)
+    local best, bestD
+    for _, o in pairs(s.bots or {}) do
+        if o ~= b and not o.dead and alive(o.ped) and GetVehiclePedIsIn(o.ped, false) == 0 and GetEntityVelocity(o.ped).z > -4.0 then
+            local d = #(GetEntityCoords(o.ped) - fell)
+            if d < CREW_NEAR and (not bestD or d < bestD) then best, bestD = o.ped, d end
+        end
+    end
+    local p = best and GetEntityCoords(best) or fell
+    return vec4(p.x, p.y, p.z, best and GetEntityHeading(best) or 0.0)
+end
+
+local function respawnPoint(s, b, near, fell)
     local h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0))
     if h and h.team ~= b.team and aloft(h) then h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0), b.team) end
     if h and aloft(h) and not hasRoom(h.veh) or h and h.veh == 0 and GetEntityVelocity(h.ped).z < -4.0 then h = nil end      -- (or falling)
+    if fell and (not h or h.team ~= b.team and not aloft(h) and #(GetEntityCoords(h.ped) - fell) > FAR_PLAYER) then return byCrew(s, b, fell) end
     if h then
         local p, heading = GetEntityCoords(h.ped), GetEntityHeading(h.ped)
         local r = math.rad(heading)
@@ -407,6 +423,10 @@ function Bots.died(s, b, why)
     if b.dead then return end
     b.deadAt = GetGameTimer()
     local at = b.ped and DoesEntityExist(b.ped) and GetEntityCoords(b.ped)
+    -- (where it can stand again: not up in the air nor in the sea)
+    local own = at and GetVehiclePedIsIn(b.ped, false) or 0
+    local fell = at and at.z > 1.0 and GetEntityVelocity(b.ped).z > -4.0
+                 and (own == 0 or GetVehicleType(own) == 'automobile' or GetVehicleType(own) == 'bike') and at or nil
     -- What killed it, for the log (as a player's death says: client/main.lua killer()).
     local by, how = 0, 0
     if b.ped and DoesEntityExist(b.ped) then by, how = GetPedSourceOfDeath(b.ped), GetPedCauseOfDeath(b.ped) end
@@ -424,7 +444,7 @@ function Bots.died(s, b, why)
     local attempt = s.attempt or 1
     SetTimeout(RESPAWN_MS, function()
         if s.phase == 'running' and (s.attempt or 1) == attempt and s.bots and s.bots[b.id] == b and b.dead then
-            local where, inVeh = respawnPoint(s, b, at)
+            local where, inVeh = respawnPoint(s, b, at, fell)
             b.bornIn = inVeh
             Bots.spawn(s, b, where)
             if inVeh and b.ped then Bots.seat(b.ped, inVeh) end
@@ -680,7 +700,7 @@ local function driveTo(s, veh, to, radius, ped, flatOnly, stop)
     if waitingFor(s, veh, team, to) then return { act = 'park', veh = netOf(veh), waiting = true } end
     -- (keep: one the rules still use is never given up as wedged or wrecked, client/bots.lua A.drive)
     return { act = 'drive', veh = netOf(veh), to = plain(to), radius = radius, flat = flatOnly or nil, area = area,
-             stop = stop, keep = needed(s, veh) or nil }
+             stop = stop, keep = needed(s, veh) or nil, clock = s.world and s.world.clock[team] and true or nil }
 end
 
 --- How near a car taken to its drop-off has to stop, when that is smaller than DRIVE_ARRIVE (nil: as anywhere). Found

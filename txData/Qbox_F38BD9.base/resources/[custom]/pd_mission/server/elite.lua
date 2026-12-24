@@ -120,8 +120,10 @@ end
 --- and the kills together, the worse of the two damages).
 function Elite.nextPart(s)
     local st = stateOf(s)
-    s.elitePast = { ms = GetGameTimer() - st.at, vehicles = st.vehicles, peds = st.peds, kills = st.kills,
-                    extraction = st.extraction or 0, repair = st.repair }
+    -- (up to when it was passed: the cutscene between the two is nobody's time)
+    local over = s.passedAt or GetGameTimer()
+    s.elitePast = { ms = over - st.at, vehicles = st.vehicles, peds = st.peds, kills = st.kills,
+                    extraction = st.extraction or st.from and over - st.from or 0, repair = st.repair }
 end
 
 --- What the heist's own car costs to put right (their iHeistVehRepairCost), as its driver's game last worked it out.

@@ -202,6 +202,9 @@ CreateThread(function()
     end
 end)
 
+--- A run is over: the game reuses entity numbers.
+function M.forgetWays() ways, trail = {}, {} end
+
 exports('devWays', function() return ways, M.lastWay end)
 --- Feel out a way for this vehicle now: { state, nodes, looked, pts } (dest: as wayOut's `blocked`).
 exports('devFeel', function(veh, dest)

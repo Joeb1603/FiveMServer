@@ -493,6 +493,7 @@ local function leap(ped, to, x)
         local way = x.leapWay
         x.glide = p + way * 500.0
         x.leapOff, x.leapTo = now(), nil
+        x.leapNot = p                                  -- (still up here after it: another way down)
         SetEntityHeading(ped, GetHeadingFromVector_2d(way.x, way.y))
         TaskParachute(ped, true, true)
         SetEntityVelocity(ped, way.x * LEAP_OUT, way.y * LEAP_OUT, LEAP_UP)
@@ -1151,12 +1152,13 @@ function A.drive(ped, it, x)
     -- Driven for ROOTED_MS and still here, whatever it tried (found 2026-12-24: Weed's Benson lay nose down in a gully, and
     -- backing off from the edge before it, over and over, never counted as wedged, below).
     local rt = rooted[veh]
-    if not rt or #(p - rt.at) > ROOTED_RANGE or now() - rt.last > 5000 then
+    local paused = not rt or now() - rt.last > 5000             -- (it stood waiting, or was driven by nobody: both start anew)
+    if paused or #(p - rt.at) > ROOTED_RANGE then
         rt = { at = p, since = now(), last = now() }
         rooted[veh] = rt
     end
     local rm = roaming[veh]
-    if not rm or #(p - rm.at) > ROAM_RANGE or now() - rt.last > 5000 then
+    if not rm or paused or #(p - rm.at) > ROAM_RANGE then
         rm = { at = p, since = now() }
         roaming[veh] = rm
     end
@@ -1308,7 +1310,7 @@ function A.drive(ped, it, x)
         if phase == 'far' then
             -- (against a clock as a racer drives: measured 2026-12-24, five Bensons side by side on the coast road for 40 s,
             -- 850 m with both of these at 1 and 490 at best without; Weed's clock ran out 2.5 km short)
-            local hurry = it.area or M.timeLeft('clock')
+            local hurry = it.area or it.clock
             SetDriverRacingModifier(ped, hurry and 1.0 or 0.0)
             SetDriverAggressiveness(ped, hurry and 1.0 or 0.0)
             TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, hurry and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
@@ -2290,7 +2292,8 @@ local COMBAT_OK = { idle = true, hold = true, follow = true, ride = true, park =
 local function reset(x)
     dropProp(x)
     local keep = { setup = x.setup, held = x.held, ghost = x.ghost, collisionVeh = x.collisionVeh, bailed = x.bailed,
-                   sawAt = x.sawAt, passBy = x.passBy }
+                   sawAt = x.sawAt, passBy = x.passBy,
+                   leapOff = x.leapOff, leapNot = x.leapNot, glide = x.glide, glideAt = x.glideAt }     -- (a jump goes on, whatever the new order)
     for k in pairs(x) do x[k] = nil end
     for k, v in pairs(keep) do x[k] = v end
 end
@@ -2606,7 +2609,8 @@ local function clearAll()
     end
     for _, x in pairs(st) do dropProp(x) end
     blips, st, dressed, yielded = {}, {}, {}, {}
-    walked, wedged, circling, roadAt = {}, {}, {}, {}                              -- (the game reuses entity numbers)
+    walked, wedged, circling, roadAt, rooted, roaming, farOut = {}, {}, {}, {}, {}, {}, {}      -- (the game reuses entity numbers)
+    M.forgetWays()
 end
 
 --- Bot ped by bot id (negative), or nil (client/peds.lua: a ped a bot collected follows it).
