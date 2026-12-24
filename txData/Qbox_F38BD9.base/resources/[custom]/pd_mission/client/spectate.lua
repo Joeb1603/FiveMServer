@@ -105,8 +105,12 @@ local function black()
     while not IsScreenFadedOut() do Wait(0) end
 end
 
---- A cutscene has begun: the screen is the scene's.
-local function sceneOn() return M.lastCutscene ~= nil and not M.lastCutscene.done end
+--- A cutscene has begun, or the run's ending is about to: the screen is the scene's.
+local function sceneOn()
+    local s = M.state
+    return M.lastCutscene ~= nil and not M.lastCutscene.done
+        or s ~= nil and s.phase == 'passed' and M.mission ~= nil and M.mission.endMocap and M.endSceneDone ~= M.runKey(s) or false
+end
 
 --- Back to themself: all of it at once.
 local function restore()
