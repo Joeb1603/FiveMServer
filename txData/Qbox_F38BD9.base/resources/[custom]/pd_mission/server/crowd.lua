@@ -500,6 +500,7 @@ local function settle(s, c)
         return Rules.fail(s, c.team, WHY[c.lost.reason] or 'LCCALARMPED')
     end
     s.nooseCalled = true
+    s.nextPick = 1                              -- (the getaway with the NOOSE in it: the hostages' iNextMissionToPlayFail)
     for i in pairs(c.peds) do
         local o = s.obj.peds[i]
         for t = 0, s.mission.teamCount - 1 do

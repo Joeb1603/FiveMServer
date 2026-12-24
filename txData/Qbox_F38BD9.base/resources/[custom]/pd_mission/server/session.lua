@@ -598,7 +598,7 @@ function Session:snapshot(src)
              loseCops = self.losing[info and info.team or 0] == true, aggro = self.aggro == true,
              holding = self.arriving ~= nil or nil,
              retryMs = self.retryUntil and math.max(0, self.retryUntil - GetGameTimer()) or nil, leader = self.leader,
-             attempt = self.attempt or 1, retried = self.retried, more = self.nextRoot ~= nil, wall = self.wall, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
+             attempt = self.attempt or 1, retried = self.retried, more = self.nextRoot ~= nil, branch = self.nextPick, wall = self.wall, replay = self.replay, failedBy = self.failedBy, world = World.snapshot(self, info and info.team or 0),
              noticed = Session.noticedOn(self, info and info.team or 0), chase = Chase.snapshot(self, info and info.team or 0), deliver = Deliver.snapshot(self), skip = Skip.snapshot(self, src, info and info.team or 0), bots = Bots.snapshot(self), watch = info and info.watch or nil }
 end
 
@@ -711,15 +711,15 @@ end
 function Session:finish(phase, reason)
     if self.phase == 'passed' or self.phase == 'failed' or self.phase == 'closed' then return end
     self.phase, self.reason, self.passedOrFailed = phase, reason, phase
-    if phase == 'passed' then
+    -- (a mission in two parts goes on after its end cutscene: Session:nextPart)
+    self.nextRoot = phase == 'passed' and Rules.nextRoot(self) or nil
+    if phase == 'passed' and not self.nextRoot then
         self.eliteResult = Elite.judge(self)
         for _, p in ipairs(self.eliteResult and self.eliteResult.parts or {}) do
             log(self, 'elite challenge: %s %s (%s, target %s)', p.what, p.ok and 'met' or 'missed', tostring(p.actual), tostring(p.target))
         end
     end
     log(self, '%s (%s)', phase, tostring(reason))
-    -- (a mission in two parts goes on after its end cutscene: Session:nextPart)
-    self.nextRoot = phase == 'passed' and Rules.nextRoot(self) or nil
     local attempt = self.attempt or 1
     if phase == 'failed' and self.leader and self.members[self.leader] and not self.watchRun then   -- (a watched run: no retry)
         self.retryUntil = GetGameTimer() + RETRY_MS
@@ -796,10 +796,36 @@ function Session:reset()
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
     self.deliver, self.world, self.apart, self.skip, self.score = nil, nil, nil, nil, nil
     self.brain, self.skipRules, self.opened = nil, nil, nil
-    self.burning, self.burnt, self.swiped, self.guarded = nil, nil, nil, nil
+    self.burning, self.burnt, self.swiped, self.guarded, self.crates = nil, nil, nil, nil, nil
     Crowd.restart(self)
     self.brokenEarly, self.scenes, self.castWait, self.driven = nil, nil, nil, nil
     for _, info in pairs(self.members) do info.dead, info.deaths, info.work, info.downAt = nil, nil, nil, nil end
+end
+
+--- The crew on the second part's teams, where the mission shares one of the first's out over several (its `split`): its
+--- members in turn, the players before the bots.
+local function splitTeams(self)
+    local split = self.mission.split
+    if not split then return end
+    local crew, n = {}, {}
+    for src, info in pairs(self.members) do if not info.watch then crew[#crew + 1] = { src = src, info = info } end end
+    for id, b in pairs(self.bots or {}) do crew[#crew + 1] = { bot = -id, src = id, info = b } end
+    table.sort(crew, function(x, y)
+        if (x.bot ~= nil) ~= (y.bot ~= nil) then return y.bot ~= nil end
+        return (x.bot or x.src) < (y.bot or y.src)
+    end)
+    for _, one in ipairs(crew) do
+        local was = one.info.team
+        local to = split[was + 1]
+        if to then
+            n[was] = (n[was] or 0) + 1
+            one.info.team = to[(n[was] - 1) % #to + 1]
+            if one.info.team ~= was then log(self, '%s goes from team %d to team %d', self:actorName(one.src), was, one.info.team) end
+            if not one.bot then
+                Player(one.src).state:set('pdMission', { sid = self.id, root = self.root, team = one.info.team }, true)
+            end
+        end
+    end
 end
 
 --- The next part of a mission in two (their strand missions, joined by the first one's end cutscene): the same crew in the
@@ -807,12 +833,14 @@ end
 --- are the whole mission's; a retry from here on is of this part.
 function Session:nextPart()
     local root = self.nextRoot
-    self.nextRoot = nil
+    Elite.nextPart(self)
+    self.nextRoot, self.nextPick = nil, nil
     self.firstRoot = self.firstRoot or self.root
     self.root, self.mission = root, Mission.load(root)
     self.checkpoint, self.retried, self.passedOrFailed, self.eliteResult = 0, nil, nil, nil
     self.endGo, self.endReady, self.endSeen, self.talkedAt = nil, nil, nil, nil
     self:reset()
+    splitTeams(self)
     Cash.nextPart(self)
     Rules.notePlaces(self)
     self:holdRules()
@@ -881,6 +909,7 @@ function Session:retry(src, again)
     if self.wallSeen then return end                       -- (given up already: its results screen is up)
     if not again then return self:over('failed') end
     self.retried, self.everRetried = true, true
+    if not self.firstRoot then self.nextPick, self.nooseCalled = nil, nil end      -- (the hostages are there to be kept calm again)
     self:reset()
     self.deaths = { all = 0, team = {} }
     if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)

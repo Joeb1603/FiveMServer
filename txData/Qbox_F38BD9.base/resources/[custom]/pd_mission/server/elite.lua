@@ -87,6 +87,8 @@ function Elite.judge(s)
     local want = s.mission.elite
     if not want or s.difficulty == 'easy' then return nil end
     local st = stateOf(s)
+    local past = s.elitePast or { ms = 0, vehicles = 0.0, peds = 0.0, kills = 0, extraction = 0 }
+    local vehicles, peds = math.ceil(math.max(st.vehicles, past.vehicles)), math.ceil(math.max(st.peds, past.peds))
     local parts, done = {}, true
     local function part(what, ok, target, actual)
         parts[#parts + 1] = { what = what, ok = ok, target = target, actual = actual }
@@ -97,16 +99,16 @@ function Elite.judge(s)
         return { done = false, reward = want.reward, parts = parts }
     end
     if want.time then
-        local ms = GetGameTimer() - st.at
+        local ms = GetGameTimer() - st.at + past.ms
         part('time', ms <= want.time, want.time, ms)
     end
-    if want.vehDamage then part('vehDamage', math.ceil(st.vehicles) <= want.vehDamage, want.vehDamage, math.ceil(st.vehicles)) end
-    if want.pedDamage then part('pedDamage', math.ceil(st.peds) <= want.pedDamage, want.pedDamage, math.ceil(st.peds)) end
-    if want.kills then part('kills', st.kills >= want.kills, want.kills, st.kills) end
+    if want.vehDamage then part('vehDamage', vehicles <= want.vehDamage, want.vehDamage, vehicles) end
+    if want.pedDamage then part('pedDamage', peds <= want.pedDamage, want.pedDamage, peds) end
+    if want.kills then part('kills', st.kills + past.kills >= want.kills, want.kills, st.kills + past.kills) end
     if want.noose then part('noose', not s.nooseCalled) end
     if want.cash then part('cash', s.cashGrabbed == true) end
     if want.extraction then
-        local ms = st.extraction or st.from and GetGameTimer() - st.from or 0
+        local ms = (st.extraction or st.from and GetGameTimer() - st.from or 0) + past.extraction
         part('extraction', ms <= want.extraction.ms, want.extraction.ms, ms)
     end
     if want.noDeaths then part('noDeaths', s.deaths.all == 0, 0, s.deaths.all) end
@@ -114,7 +116,15 @@ function Elite.judge(s)
     return { done = done, reward = want.reward, parts = parts }
 end
 
+--- Into a mission's second part: what the first came to is judged with it (their g_TransitionSessionNonResetVars: the times
+--- and the kills together, the worse of the two damages).
+function Elite.nextPart(s)
+    local st = stateOf(s)
+    s.elitePast = { ms = GetGameTimer() - st.at, vehicles = st.vehicles, peds = st.peds, kills = st.kills,
+                    extraction = st.extraction or 0, repair = st.repair }
+end
+
 --- What the heist's own car costs to put right (their iHeistVehRepairCost), as its driver's game last worked it out.
 function Elite.repair(s)
-    return s.elite and s.elite.repair or 0
+    return s.elite and s.elite.repair or s.elitePast and s.elitePast.repair or 0
 end

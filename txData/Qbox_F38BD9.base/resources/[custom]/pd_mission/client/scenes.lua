@@ -371,6 +371,9 @@ local function without(handles)
     for _, handle in ipairs(handles) do RegisterEntityForCutscene(0, handle, DONT_ANIMATE, 0, IGNORE_MODEL) end
 end
 
+--- The Pacific Standard's crowd was lost: the NOOSE is waiting outside.
+local function nooseOut() return M.state ~= nil and M.state.branch == 1 end
+
 local LEFT_OUT = {
     -- (the room's own chair is the one kicked over: MANUALLY_REGISTER_SPECIFIC_ENTITIES)
     MPH_HUM_FIN_MCS1 = function(x)
@@ -387,6 +390,7 @@ local LEFT_OUT = {
     end,
     -- (REMOVE_SWAT_FOR_mph_pac_fin_mcs1: police outside only, the SWAT team is for a crew that shot its hostages)
     MPH_PAC_FIN_MCS1 = function()
+        if nooseOut() then return end
         local list = { 'MPH_Riot', 'MPH_Riot^1' }
         for i = 1, 8 do
             list[#list + 1] = 'MPH_Swat_' .. i
@@ -397,7 +401,7 @@ local LEFT_OUT = {
     end,
 }
 
---- The parts of the scene that play, where not all do.
+--- The parts of the scene that play, where not all do (the whole of it with the NOOSE outside).
 local SECTIONS = { MPH_PAC_FIN_MCS1 = 1 | 2 | 4 | 16 }
 
 -- ---- the apartment ---------------------------------------------------------------------------------------------
@@ -485,7 +489,7 @@ function M.scenes.dropped(x)
     if x.buzzard and DoesEntityExist(x.buzzard) then FreezeEntityPosition(x.buzzard, false) end
 end
 
-function M.scenes.sections(name) return SECTIONS[key(name)] end
+function M.scenes.sections(name) return not nooseOut() and SECTIONS[key(name)] or nil end
 function M.scenes.players(name) return PLAYERS[key(name)] or 4 end
 function M.scenes.masked(name) return MASKED[key(name)] == true end
 function M.scenes.splash(name) return not NO_SPLASH[key(name)], key(name) == 'MPH_PRI_FIN_EXT' and 100 or 750 end

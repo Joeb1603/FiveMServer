@@ -197,6 +197,18 @@ RegisterNetEvent('pd_mission:server:broken', function(i)
     if s and s.phase == 'running' then Rules.broken(s, source, i) end
 end)
 
+-- A box was broken open: the first game to see it makes what falls out, once.
+RegisterNetEvent('pd_mission:server:crate', function(i)
+    local s = sessionOf(source)
+    local d = s and s.phase == 'running' and math.type(i) == 'integer' and s.mission.objects[i + 1]
+    if not d or not d.crate then return end
+    s.crates = s.crates or {}
+    if s.crates[i] then return end
+    s.crates[i] = source
+    s:log('box %d broken open', i)
+    TriggerClientEvent('pd_mission:client:crate', source, i, s.id, s.attempt or 1)
+end)
+
 RegisterNetEvent('pd_mission:server:lockShot', function(i, bot)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.lockShot(s, source, i, tonumber(bot)) end

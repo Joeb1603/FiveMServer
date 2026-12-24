@@ -93,6 +93,12 @@ class Builder:
         self.ignore = e["FMMC_PRIORITY_IGNORE"]
         rs = json.loads((HERE / "rs_heists.json").read_text(encoding="utf-8"))
         self.finales = {f["root"] for f in rs["payouts"]["finale"]}
+        # (a finale in two parts: what the first goes on with is the finale too, the Pacific Standard Job's getaway)
+        for root in list(self.finales):
+            first = HERE / "missions" / f"{root}.json.gz"
+            if first.exists():
+                g = json.loads(gzip.decompress(first.read_bytes()))["fmmc"]["g_FMMC_STRUCT"]
+                self.finales |= {r for r in (g.get("tl23NextContentID") or {}).values() if r}
         self.heights = json.loads((HERE / "vehicle_heights.json").read_text(encoding="utf-8"))
         self.pickup_types = {}                  # PICKUP_* value -> name (pickup())
         self.creator = {}                       # ciSELECTION_* value -> their controller's rule type
@@ -155,6 +161,9 @@ class Builder:
                "endMocap": self.end_mocap(g),
                # the missions it goes straight on with (their strand missions): the usual one, then what a rule may choose
                "next": [r for r in (g["tl23NextContentID"][k] for k in range(self.script.enums["FMMC_MAX_STRAND_MISSIONS"])) if r],
+               # a second part its crew comes into on other teams: per team of the first, the teams its members go to in
+               # turn (iTeamStreaming, SET_UP_TEAM_SWAP_FOR_STRAND_MISSIONS), or False where they stay
+               **({"split": self.team_split(g)} if g["iTeamStreaming"] else {}),
                "finale": doc["root"] in self.finales,
                # the drink on a finished heist: where (iCelebrationType; none named is the roof)
                "celebration": doc["root"] in self.finales and
@@ -1151,6 +1160,13 @@ class Builder:
         # Station's Casco is inside): its doors and lock are made beside it (CREATE_AND_ATTACH_CRATE_DOORS).
         if game and o["mn"] == fmmc.signed_hash("prop_container_ld"):
             out["container"] = True
+        # A box to break open (iFragableCrate), and the three things that fall out of it (CLIENT_MANAGE_FRAG_CRATE_PICKUPS).
+        if o["mn"] in [fmmc.signed_hash(n) for n in ("prop_box_wood02a_pu", "prop_box_wood02a_mws", "prop_box_wood02a",
+                                                     "prop_container_ld_pu", "sr_prop_sr_boxwood_01")] and o["iCrateContents"]:
+            e = self.script.enums
+            if o["iCrateContents"] != e["ciCRATE_CONTENTS_WEAPON"] or o["iCrateValue"] not in (e["PICKUP_ARMOUR_STANDARD"], e["PICKUP_HEALTH_STANDARD"]):
+                raise SystemExit(f"a crate with something that isn't built in it: {o['iCrateContents']}, {o['iCrateValue']}")
+            out["crate"] = {"pickup": o["iCrateValue"], "amount": 500}
         out.update(self.goto_range(o["iGotoRange"], o["iObjectBitSet"], "cibsOBJ_IgnoreProximityPrimaryRule"))
         out["blip"] = self.object_blip(o, teams)
         self.not_after(out, o, "iObjectBitSet", "cibsOBJ_DontSpawnOnCheckpoint_")
@@ -1746,6 +1762,10 @@ class Builder:
             out["extraction"] = {"ms": g["iHeistRewardMMTimerThreshold"], "team": g["iHeistRewardMMTimerTeam"],
                                  "from": g["iHeistRewardMMTimerStartRule"], "to": g["iHeistRewardMMTimerEndRule"]}
         return out
+
+    def team_split(self, g):
+        n = self.script.enums["FMMC_MAX_TEAMS"]
+        return [[to for to in range(n) if g["iTeamStreaming"] >> (team * n + to) & 1] or False for team in range(n)]
 
     def crowd(self, g, e, teams):
         """The bank whose hostages are to be controlled (server/crowd.lua), or False: the team and the rule it is on, the

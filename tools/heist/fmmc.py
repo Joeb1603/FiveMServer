@@ -748,6 +748,10 @@ def root_of(script, published: str) -> str:
     candidates = [x for x in row["from"] if x != published]
     if row["type"] == "Heist" and len(candidates) == 1:
         return candidates[0]
+    # A later part of a finale (the Pacific Standard Job's getaway) is in no table: the mission before it names it.
+    if len(candidates) == 1 and any(f'"{candidates[0]}"'.encode() in f.read_bytes()
+                                    for f in MISSIONS.glob("*.json") if f.stem != published):
+        return candidates[0]
     table = set()
     for n in range(64):
         rcid = script.call("GET_ROOT_CONTENT_ID_FOR_PLANNING_MISSION", n)

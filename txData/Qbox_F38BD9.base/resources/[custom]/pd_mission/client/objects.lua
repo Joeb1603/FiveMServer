@@ -49,6 +49,55 @@ CreateThread(function()
     end
 end)
 
+-- ---- boxes to break open ---------------------------------------------------------------------------------------------
+
+-- (their PROCESS_DESTRUCTIBLE_CRATES, CLIENT_MANAGE_FRAG_CRATE_PICKUPS: body armour, by the Pacific Standard's getaway bikes.
+-- Whichever game sees it broken first is told to make the three; they are shared, first come first served)
+local BOX_FLAGS = 1 << 0 | 1 << 3 | 1 << 4 | 1 << 13       -- PLACEMENT_FLAG_MAP, SNAP_TO_GROUND, ORIENT_TO_GROUND, ON_OBJECT
+local seen, spilt = {}, {}                                 -- the boxes seen whole or told of; the pickups made here
+
+RegisterNetEvent('pd_mission:client:crate', function(i, sid, attempt)
+    local s, d = M.state, M.mission and M.mission.objects[i + 1]
+    if not s or s.sid ~= sid or s.attempt ~= attempt or not d or not d.crate then return end
+    local at, h = Mission.vec(d.pos), math.rad(d.heading + 0.0)
+    for n = 0, 2 do
+        local side = 0.5 - n * 0.5
+        spilt[#spilt + 1] = CreateAmbientPickup(d.crate.pickup, at.x + math.cos(h) * side, at.y + math.sin(h) * side, at.z + 0.10,
+                                                BOX_FLAGS, d.crate.amount, 0, true, true)
+    end
+end)
+
+local function mopUp()
+    for _, o in ipairs(spilt) do if DoesEntityExist(o) then DeleteEntity(o) end end
+    seen, spilt = {}, {}
+end
+
+CreateThread(function()
+    local key
+    while true do
+        local s = M.state
+        local now = s and s.phase == 'running' and M.mission and M.runKey(s) or nil
+        if now ~= key then
+            key = now
+            mopUp()
+        end
+        for i, d in ipairs(key and M.mission.objects or {}) do
+            local o = d.crate and seen[i] ~= 'open' and M.entity('objects', i - 1)
+            if o then
+                if HasObjectBeenBroken(o) or IsEntityDead(o) then
+                    if seen[i] then
+                        seen[i] = 'open'
+                        TriggerServerEvent('pd_mission:server:crate', i - 1)
+                    end
+                else
+                    seen[i] = 'whole'
+                end
+            end
+        end
+        Wait(500)
+    end
+end)
+
 -- ---- a briefcase in the hand -----------------------------------------------------------------------------------------
 
 -- The prosecutors' lawyer (Wet Work; their ciPED_INV_Briefcase, SET_UP_FMMC_PED_RC): the case is each game's own copy, gone
@@ -103,5 +152,8 @@ CreateThread(function()
 end)
 
 AddEventHandler('onResourceStop', function(res)
-    if res == GetCurrentResourceName() then dropCases({}) end
+    if res == GetCurrentResourceName() then
+        dropCases({})
+        mopUp()
+    end
 end)
