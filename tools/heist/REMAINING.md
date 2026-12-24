@@ -36,7 +36,7 @@ Contents:
 | Prison Break | Wet Work | `opjT3-kJLUOJt16LHNtbUw`, `JJ9OzPbPo02eQbaniO8E3g` | first copy passed 2026-11-26; second failed 2026-12-23 in 2 min | Popov gets away (section 4) |
 | Prison Break | The Prison Break | `A6UBSyF61kiveglc58lm2Q` | passed 2026-11-26 (Normal, on Auto) | not played since |
 | Humane Labs | Key Codes, part 1 | `BWsCWtmnvEWXBrprK9hDHA` | not run by bots | |
-| Humane Labs | Key Codes, part 2 | `CvGcgHoGwUuA_1hEo-f8Hg` | @@KEY2@@ | |
+| Humane Labs | Key Codes, part 2 | `CvGcgHoGwUuA_1hEo-f8Hg` | passed 2026-12-24, 4.3 min, no deaths (bots alone) | |
 | Humane Labs | Insurgents | `6k6LOpnf2E-GG38OhjS-TA` | not run by bots | |
 | Humane Labs | EMP | `nSWwSwAf3EaHZWsk449lBg`, `qRsMyKTHCEaL0qJQJR7JKQ` | bots alone can't: rule 9 needs the jets shot down | a person must fly the Hydra |
 | Humane Labs | Valkyrie | `ciWN4gwmakid4lW-nSllcA` | not run by bots | |
