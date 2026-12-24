@@ -463,6 +463,8 @@ CreateThread(function()
     end
 end)
 
+local joinedTo = {}                 -- ped -> the leader it was made ready to follow
+
 --- leader: the ped it follows (the local player, or a bot this client owns: client/bots.lua), or nil.
 local function follow(ped, leader, d)
     local group = GetPedGroupIndex(leader or PlayerPedId())
@@ -485,10 +487,18 @@ local function follow(ped, leader, d)
             end
             SetGroupFormationSpacing(group, (w.spacing or (w.beside and 2.5 or 6.0)) + 0.0, -1.0, -1.0)
             if w.seat then SetPedGroupMemberPassengerIndex(ped, w.seat) end
-            joined(ped, d, w)
+            -- (once for each leader: found 2026-12-24, in one run of the Signal the game never took Avi Schwartzman into
+            -- his collector's group, and this, done again each pass, cleared his walk to the car every half second)
+            if joinedTo[ped] ~= leader then
+                joinedTo[ped] = leader
+                joined(ped, d, w)
+            end
         end
-    elseif IsPedInGroup(ped) then                      -- (the player's, or the group of a bot that delivered it)
-        RemovePedFromGroup(ped)
+    else
+        joinedTo[ped] = nil
+        if IsPedInGroup(ped) then                      -- (the player's, or the group of a bot that delivered it)
+            RemovePedFromGroup(ped)
+        end
     end
 end
 
@@ -599,7 +609,9 @@ local function keepUp(ped, leader)
             end
         end
         catching[ped] = GetGameTimer() + 8000
-    elseif lv == 0 and pv == 0 and #(GetEntityCoords(ped) - GetEntityCoords(leader)) > 4.0 and GetEntitySpeed(ped) < 0.5 then
+    elseif pv == 0 and #(GetEntityCoords(ped) - GetEntityCoords(leader)) > 4.0 and GetEntitySpeed(ped) < 0.5 then
+        -- (or its leader sits in a vehicle further off than it is sent to board from, above: found 2026-12-24, the
+        -- Signal's crew sat in their car for the rest of the clock, waiting for Avi Schwartzman 135 m behind them)
         -- Out of sight and far from the camera, where no path is loaded for it to walk, it is put at its leader's side
         -- after STILL_PUT_MS still, as the bots themselves travel off-screen (client/bots.lua). Found 2026-11-26: the
         -- finale's Rashkovsky stood at the prison's inner gate, his walk to his collector running with no way to walk
@@ -609,7 +621,14 @@ local function keepUp(ped, leader)
         local cam = GetFinalRenderedCamCoord()
         local far = #(cam - GetEntityCoords(ped)) > FAR_CAM and #(cam - GetEntityCoords(leader)) > FAR_CAM
             and IsEntityOnScreen(ped) ~= 1
-        if far and GetGameTimer() - stillSince[ped] > STILL_PUT_MS then
+        local put = far and GetGameTimer() - stillSince[ped] > STILL_PUT_MS
+        if put and lv ~= 0 then
+            -- (into its seat: put down beside the car, it fell through ground not loaded yet)
+            for seat = 0, GetVehicleMaxNumberOfPassengers(lv) - 1 do
+                if IsVehicleSeatFree(lv, seat) then SetPedIntoVehicle(ped, lv, seat) break end
+            end
+            stillSince[ped] = nil
+        elseif put then
             local at = GetOffsetFromEntityInWorldCoords(leader, 1.0, -1.5, 0.0)
             SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
             if not HasCollisionLoadedAroundEntity(ped) then
@@ -619,7 +638,7 @@ local function keepUp(ped, leader)
             end
             stillSince[ped] = nil
         else
-            TaskGoToEntity(ped, leader, -1, 1.5, 2.0, 1073741824.0, 0)
+            TaskGoToEntity(ped, lv ~= 0 and lv or leader, -1, lv ~= 0 and 4.0 or 1.5, 2.0, 1073741824.0, 0)
         end
         catching[ped] = GetGameTimer() + 3000
     end
@@ -789,7 +808,7 @@ CreateThread(function()
                             ward(ped, leader, M.mission and M.mission.peds[i + 1])
                         end
                     else
-                        applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped] = nil, nil, nil, nil, nil
+                        applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped], joinedTo[ped] = nil, nil, nil, nil, nil, nil
                     end
                 end
             end
