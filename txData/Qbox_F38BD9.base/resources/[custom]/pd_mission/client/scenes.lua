@@ -229,6 +229,15 @@ local BEFORE = {
             end
         end
     end,
+    -- (the Velum stands with its wheels down and its engine off)
+    MPH_PRI_PLA_EXT = function(x)
+        for _, e in ipairs(x.entities) do
+            if e.handle:upper() == 'PLANE' and e.entity and NetworkHasControlOfEntity(e.entity) then
+                SetVehicleEngineOn(e.entity, false, true, false)
+                ControlLandingGear(e.entity, 2)
+            end
+        end
+    end,
     MPH_NAR_COK_EXT = function(x)
         if x.clear then RemoveParticleFxInRange(x.clear.pos[1] + 0.0, x.clear.pos[2] + 0.0, x.clear.pos[3] + 0.0, x.clear.radius + 0.0) end
     end,
@@ -394,6 +403,12 @@ function M.scenes.prepare(name, entities, cast, clear)
         if entity and kind == 'vehicles' and not IsVehicleDriveable(entity, false) and NetworkHasControlOfEntity(entity) then
             SetVehicleFixed(entity)
             StopEntityFire(entity)
+        elseif entity and kind == 'vehicles' and NetworkHasControlOfEntity(entity) then
+            if IsEntityOnFire(entity) then
+                StopEntityFire(entity)
+                if name == 'MPH_NAR_FIN_EXT' and e.handle == 'Mule_01' then SetVehicleFixed(entity) end
+            end
+            if GetVehicleEngineHealth(entity) < 200.0 then SetEntityHealth(entity, 1000) end
         end
         if entity and kind == 'vehicles' and IsEntityDead(entity) then entity = nil end
         -- (out of this game's range, not gone: theirs have every game keep the mission's things, ours plays the scene's own)

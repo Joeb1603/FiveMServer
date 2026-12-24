@@ -124,7 +124,7 @@ local function refreshText(c)
     end
 end
 
-local function bigMessage(title, subtitle)
+local function bigMessage(title, subtitle, quiet)
     local phase, attempt = M.state and M.state.phase, M.state and M.state.attempt
     -- (up until its time, or until the run goes on: a retry taken meanwhile)
     local function on() return not M.state or M.state.phase == phase and M.state.attempt == attempt end
@@ -137,7 +137,7 @@ local function bigMessage(title, subtitle)
         ScaleformMovieMethodAddParamPlayerNameString(title)
         ScaleformMovieMethodAddParamPlayerNameString(subtitle)
         EndScaleformMovieMethod()
-        PlaySoundFrontend(-1, title:find('PASSED') and 'Mission_Pass_Notify' or 'ScreenFlash', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', true)
+        if not quiet then PlaySoundFrontend(-1, title:find('PASSED') and 'Mission_Pass_Notify' or 'ScreenFlash', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', true) end
         local t = GetGameTimer()
         while GetGameTimer() - t < 6000 and on() do
             DrawScaleformMovieFullscreen(sf, 255, 255, 255, 255, 0)
@@ -193,7 +193,7 @@ CreateThread(function()
             -- (a passed run's end cutscene plays first: client/mocap.lua)
             local held = s.phase == 'passed' and M.mission and M.mission.endMocap and M.endSceneDone ~= M.runKey(s)
             if s.phase ~= lastPhase and not held then
-                if s.phase == 'passed' and not s.more then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '')
+                if s.phase == 'passed' and not s.more then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '', M.passHeard == M.runKey(s))
                 elseif s.phase == 'failed' then
                     -- a reason that is one of their labels (LDEADVEH...) is shown as the game's text for it
                     local why = s.reason or ''

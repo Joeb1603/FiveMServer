@@ -148,13 +148,23 @@ local function standIn(m)
     return ped
 end
 
+local performing = false
+
+--- The player's car radio is off for the scene: what to put back after it.
+local function radioOff()
+    local veh = GetVehiclePedIsIn(PlayerPedId(), false)
+    if veh == 0 or not IsPlayerVehRadioEnable() or not NetworkHasControlOfEntity(veh) then return nil end
+    local station = GetPlayerRadioStationName()
+    SetVehRadioStation(veh, 'OFF')
+    return station and { veh = veh, station = station } or nil
+end
+
 --- Load, cast and play one mocap under a black screen, and leave the screen black. cast: the peds for MP_1, MP_2...
 --- in order (their copies play; the real ones are hidden); ready(): tell the server it's loaded; go(): has the
 --- server said go; stillOn(): is the run still on (cut short if it closes meanwhile: a dev end, the last member
 --- leaving). x, for the bank's cashier (M.crowdScene): `section` alone of the cutscene, a ped of the mission whose look
 --- its actor `handle` takes and who is out of sight meanwhile, `event` of that actor's animation -> hit(), begun().
 --- What a scene needs by its name is client/scenes.lua's. clear: the area cleared for it; property: the leader's apartment.
-local performing = false
 local function perform(name, entities, cast, ready, go, stillOn, x, clear, property)
     fade(true)
     -- One at a time: a scene cut short as the run ended lets go of it first, else the game has that one loaded still, or
@@ -187,13 +197,14 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
         Wait(0)
     end
     last.flagged = flagged
-    local clones = {}
+    local clones, radio = {}, nil
     if HasCutsceneLoaded() and stillOn() then
         -- (made before anything is handed over: a stand-in's model takes a moment)
         for _, m in ipairs(cast) do
             if (m.ped == 0 or not DoesEntityExist(m.ped)) then m.stand = standIn(m) end
         end
         M.freeHeldVehicle()
+        radio = radioOff()
         -- Their RUN_MOCAP_CUTSCENE: NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) (the player invincible and hidden; the
         -- other players are hidden below too). Left out 2026-11-24 to 2026-12-08: in FiveM leaving it left the
         -- player's ped fixed for good (no walking, no gravity); pd_core's client/mpcutscene.lua now unfixes them.
@@ -288,6 +299,7 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
         ready()                                                 -- (so the others aren't held waiting for this one)
     end
     RemoveCutscene()
+    if radio and GetVehiclePedIsIn(PlayerPedId(), false) == radio.veh then SetVehRadioStation(radio.veh, radio.station) end
     if inside then
         ClearFocus()
         UnpinInterior(inside)
@@ -356,6 +368,7 @@ local function playEnd(s, scene)
     if splash then
         AnimpostfxPlay('HeistLocate', 0, false)
         PlaySoundFrontend(-1, 'Mission_Pass_Notify', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', false)
+        M.passHeard = M.runKey(s)                          -- (not again with the message after the scene: client/hud.lua)
         Wait(ms)
     end
     fade(true)
