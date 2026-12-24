@@ -204,9 +204,9 @@ local function burn(d)
     ClearAreaOfProjectiles(o.x, o.y, o.z, 1.5, 1)
     local up = at.z - o.z
     UseParticleFxAsset(PTFX_DRIP)
-    d.drip = StartNetworkedParticleFxLoopedOnEntity('scr_heist_ornate_metal_drip', obj, NODE.x, NODE.y, up, 0.0, 0.0, 0.0, 1.0, false, false, false)
+    d.drip = M.fxOn('scr_heist_ornate_metal_drip', obj, NODE.x, NODE.y, up, 0.0, 0.0, 0.0)
     UseParticleFxAsset(PTFX_BURN)
-    d.spark = StartNetworkedParticleFxLoopedOnEntity('scr_heist_ornate_thermal_burn_patch', obj, NODE.x, NODE.y + 1.0, up, 0.0, 0.0, 0.0, 1.0, false, false, false)
+    d.spark = M.fxOn('scr_heist_ornate_thermal_burn_patch', obj, NODE.x, NODE.y + 1.0, up, 0.0, 0.0, 0.0)
 end
 
 local function stopFx(d, name)

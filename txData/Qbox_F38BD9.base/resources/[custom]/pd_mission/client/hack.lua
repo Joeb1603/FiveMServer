@@ -31,7 +31,7 @@ CreateThread(function()
             if IsPedSittingInAnyVehicle(ped) and not IsEntityDead(ped) then
                 -- Theirs: the phone in the hand, held as for texting, for as long as the hack is on.
                 if not IsPedRunningMobilePhoneTask(ped) then
-                    TaskUseMobilePhone(ped, true, 1)
+                    M.phones(ped)
                     phoneOut = true
                 end
                 if not playing then

@@ -862,7 +862,7 @@ local function crashIfBroken(ped)
     if not plane or crashing[ped] or not IsEntityInAir(veh) or ArePlaneControlPanelsIntact(veh, true) then return end
     if not NetworkHasControlOfEntity(veh) then NetworkRequestControlOfEntity(veh) return end
     crashing[ped] = true
-    SetVehicleBrokenPartsDontAffectAiHandling(veh, true)
+    Citizen.InvokeNative(0xC361AA040D6637A8, veh, true)         -- SET_VEHICLE_BROKEN_PARTS_DONT_AFFECT_AI_HANDLING (not there by name)
     local p = GetEntityCoords(ped)
     TaskPlaneMission(ped, veh, 0, 0, p.x, p.y, p.z, MISSION_CRASH, GetEntitySpeed(veh), 0.0, -1.0, 0, 0, false)
 end

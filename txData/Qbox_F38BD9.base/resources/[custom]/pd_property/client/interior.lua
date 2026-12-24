@@ -321,6 +321,7 @@ end)
 -- tower showed half-drawn outside the windows: a floating slab of the balcony below with nothing under it
 -- (feedback 2026-11-18, Eclipse Towers). Their table per property is recorded by tools/property/rockstar.py
 -- (`CULL_MODEL_NAMES_OF_BUILDING`: models, shadow-culled models, occlusion off). Not while walking out (busy).
+local SHADOW_CULL = 0x50C375537449F369                      -- ENABLE_SHADOW_CULL_MODEL_THIS_FRAME (not there by name)
 CreateThread(function()
     while true do
         local me = Prop.me
@@ -330,7 +331,7 @@ CreateThread(function()
         if cull then
             SetDisableDecalRenderingThisFrame()
             for _, m in ipairs(cull[1] or {}) do EnableExteriorCullModelThisFrame(type(m) == 'string' and joaat(m) or m) end
-            for _, m in ipairs(cull[2] or {}) do EnableShadowCullModelThisFrame(type(m) == 'string' and joaat(m) or m) end
+            for _, m in ipairs(cull[2] or {}) do Citizen.InvokeNative(SHADOW_CULL, type(m) == 'string' and joaat(m) or m) end
             if cull[3] then DisableOcclusionThisFrame() end
             Wait(0)
         else

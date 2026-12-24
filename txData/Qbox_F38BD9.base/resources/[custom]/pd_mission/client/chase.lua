@@ -129,7 +129,7 @@ local function setUpCar(v, c)
     SetEntityLoadCollisionFlag(v, false)
     held[v] = nil
     FreezeEntityPosition(v, false)
-    SetVehicleOnGroundProperly(v)
+    M.toGround(v)
     SetVehicleHasStrongAxles(v, true)
     Citizen.InvokeNative(FREEZE_FOR_COLLISION, v, true)
     Citizen.InvokeNative(GOTO_ANY_MEANS, v, true)

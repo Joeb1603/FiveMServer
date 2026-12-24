@@ -20,6 +20,18 @@ end)
 local SAY = 0x8E04FEDD28D42462                                    -- PLAY_PED_AMBIENT_SPEECH_NATIVE
 function M.say(ped, line, params) Citizen.InvokeNative(SAY, ped, line, params, true) end
 
+--- A phone to its ear (their mode 1, to call, which the wrapper leaves out).
+function M.phones(ped) Citizen.InvokeNative(0xBD2A8EC3AF4DE7DB, ped, true, 1) end
+
+--- A looping effect on an entity that everyone sees, in its own colours (the wrapper leaves out the colour: black).
+function M.fxOn(name, entity, x, y, z, rx, ry, rz)
+    return Citizen.InvokeNative(0x6F60E89A7B64EE1D, name, entity, x, y, z, rx, ry, rz, 1.0, false, false, false, 1.0, 1.0, 1.0, false,
+                                Citizen.ResultAsInteger())
+end
+
+--- A vehicle put on the ground it is over, or up to 5 m under (their default, which the wrapper leaves out).
+function M.toGround(veh) return Citizen.InvokeNative(0x49733E92263139D1, veh, 5.0) end
+
 --- A run's attempt (a retry and a mission's second part are new ones), as a key.
 function M.runKey(s) return ('%s:%s'):format(s.sid, s.attempt or 1) end
 

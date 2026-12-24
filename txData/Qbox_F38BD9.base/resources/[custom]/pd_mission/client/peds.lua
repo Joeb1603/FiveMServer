@@ -282,7 +282,7 @@ local function settle(v, d)
             if not aboard and ok and math.abs(gz - st.at.z) < 2.0 then
                 SetEntityCoords(v, st.at.x, st.at.y, st.at.z + 0.5, false, false, false, false)
                 SetEntityHeading(v, st.h)
-                SetVehicleOnGroundProperly(v)
+                M.toGround(v)
             end
             FreezeEntityPosition(v, false)
         end

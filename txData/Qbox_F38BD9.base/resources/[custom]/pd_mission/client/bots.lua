@@ -1009,7 +1009,7 @@ function A.drive(ped, it, x)
             local ok, gz = GetGroundZFor_3dCoord(to.x, to.y, to.z + 2.0, false)
             SetEntityCoords(veh, to.x, to.y, (ok and gz or tz) + 0.5, false, false, false, false)
             SetVehicleForwardSpeed(veh, 0.0)
-            SetVehicleOnGroundProperly(veh)
+            M.toGround(veh)
             circling[veh] = nil
             return brake(ped, veh, x)
         end
@@ -1080,7 +1080,7 @@ function A.drive(ped, it, x)
             if not aboard and ok and #(node - p) < 150.0 then
                 SetEntityCoords(veh, node.x, node.y, node.z + 0.5, false, false, false, false)
                 SetEntityHeading(veh, hd)
-                SetVehicleOnGroundProperly(veh)
+                M.toGround(veh)
                 wedged[veh], x.phase, x.wedgedIn = nil, nil, nil
                 unstick(x)
                 return
@@ -2043,7 +2043,7 @@ function grounded(ped, x, it)
                     M.ground(x.held)
                     SetEntityCoords(x.held, hp.x, hp.y, gzG + 1.0, false, false, false, false)
                     ControlLandingGear(x.held, 2)
-                    SetVehicleOnGroundProperly(x.held)
+                    M.toGround(x.held)
                     SetEntityVelocity(x.held, 0.0, 0.0, 0.0)
                 else
                     SetVehicleEngineOn(x.held, true, true, false)

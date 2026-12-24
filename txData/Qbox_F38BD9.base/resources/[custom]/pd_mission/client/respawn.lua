@@ -75,7 +75,7 @@ local function rideFor(model, ped, at, heading)
     local veh = CreateVehicle(model, at.x, at.y, at.z, heading, true, false)
     SetModelAsNoLongerNeeded(model)
     if veh == 0 then return end
-    SetVehicleOnGroundProperly(veh)
+    M.toGround(veh)
     SetPedIntoVehicle(ped, veh, -1)
     SetVehicleEngineOn(veh, true, true, false)
     SetEntityAsNoLongerNeeded(veh)                             -- (the world's once it is left)

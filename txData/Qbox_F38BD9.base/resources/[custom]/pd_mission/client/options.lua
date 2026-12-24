@@ -58,7 +58,9 @@ function M.healthBars()
         local e = v.healthBar and M.entity('vehicles', n - 1)
         if e then
             local most = v.healthBar
-            last[n] = GetVehicleHealthPercentage(e, most[1] + 0.0, most[2] + 0.0, most[3] + 0.0, 1000.0, 1000.0, 1000.0)
+            -- (GET_VEHICLE_HEALTH_PERCENTAGE by hash: FiveM's wrapper takes the vehicle alone)
+            last[n] = Citizen.InvokeNative(0xB8EF61207C2393A9, e, most[1] + 0.0, most[2] + 0.0, most[3] + 0.0, 1000.0, 1000.0, 1000.0,
+                                           Citizen.ResultAsFloat())
         end
         if v.healthBar and s.net.vehicles[tostring(n - 1)] and last[n] then
             local label = team.blipName[s.rule + 1]

@@ -133,7 +133,7 @@ function STAGES.out(d)
     end
     if veh then
         SetGameplayVehicleHint(veh, 0.0, 100.0, 0.0, true, PULL_MS + 1500, PULL_MS, 0)
-        SetGameplayHintCameraRelativeVerticalOffset(3.0)
+        Citizen.InvokeNative(0xC92717EF615B6704, 3.0)           -- SET_GAMEPLAY_HINT_CAMERA_RELATIVE_VERTICAL_OFFSET (not there by name)
         SetGameplayHintBaseOrbitPitchOffset(0.0)
         SetGameplayHintFollowDistanceScalar(2.0)
         if drives(veh) and GetEntitySpeed(veh) > 1.0 then
@@ -172,7 +172,7 @@ function STAGES.warp(d)
     while not HasCollisionLoadedAroundEntity(veh) and GetGameTimer() - t < 10000 and mine(r) do Wait(0) end
     if not DoesEntityExist(veh) then return end
     FreezeEntityPosition(veh, false)
-    SetVehicleOnGroundProperly(veh)
+    M.toGround(veh)
     SetVehicleEngineOn(veh, true, true, false)
     NetworkFadeInEntity(veh, false)
     TriggerServerEvent('pd_mission:server:skipSaid', 'warp')

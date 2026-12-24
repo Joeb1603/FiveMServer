@@ -23,7 +23,8 @@ local function density(cars, peds)
     if area and DoesPopMultiplierAreaExist(area) then RemovePopMultiplierArea(area, true) end
     area, areaFor = nil, want
     if cars and (cars < 1.0 or peds < 1.0) then
-        area = AddPopMultiplierArea(-16000.0, -16000.0, -1700.0, 16000.0, 16000.0, 2700.0, peds + 0.0, cars + 0.0, true, true)
+        area = Citizen.InvokeNative(0x67F6413D3220E18D, -16000.0, -16000.0, -1700.0, 16000.0, 16000.0, 2700.0, peds + 0.0, cars + 0.0,
+                                    true, true, Citizen.ResultAsInteger())        -- (ADD_POP_MULTIPLIER_AREA: the wrapper drops its last)
     end
 end
 

@@ -275,7 +275,7 @@ local function begin(ped, x, w, d)
     elseif w.phone then
         SetPedConfigFlag(ped, 242, false)                       -- PCF_PhoneDisableTextingAnimations
         SetPedConfigFlag(ped, 243, false)                       -- PCF_PhoneDisableTalkingAnimations
-        TaskUseMobilePhone(ped, true, 1)
+        M.phones(ped)
     elseif w.scenario then
         TaskStartScenarioInPlace(ped, w.scenario, 0, not w.noEntry)
     elseif w.seq then
@@ -447,7 +447,7 @@ function M.animate(ped, d)
     if x.a == 'FLOOR_STAND_REACT' and not x.broke and not x.called and IsEntityPlayingAnim(ped, x.dict, x.clip, 3)
         and GetEntityAnimCurrentTime(ped, x.dict, x.clip) > 0.9 then
         x.called = true
-        TaskUseMobilePhone(ped, true, 1)
+        M.phones(ped)
     end
     if a.holds then SetRagdollBlockingFlags(ped, BUMPS) end
     if x.a == a.idle and not w.inCar and not given(ped, TASK.look) then
