@@ -1046,9 +1046,21 @@ local function nearestByRoad(p)
     return best, len
 end
 
-local function ontoRoad(veh, x, p)
+local function ontoRoad(veh, x, p, to)
     if playerAboard(veh) then return false end
     local ok, node, hd = GetClosestVehicleNodeWithHeading(p.x, p.y, p.z, 0, 3.0, 0)
+    -- (the track it is on, where the nearest road with traffic is another way altogether: found 2026-12-24, from the trail up
+    -- to the getaway's cliff a bike was put on the river road, 60 m below)
+    if not ok or #(node - p) > 40.0 then
+        local okS, nodeS, hdS = sideRoad(p)
+        if okS and (not ok or #(nodeS - p) < #(node - p) * 0.5) then ok, node, hd = okS, nodeS, hdS end
+    end
+    -- (a track is driven both ways: facing where it is going)
+    if ok and to then
+        local has, _, flags = GetVehicleNodeProperties(node.x, node.y, node.z)
+        local a = math.rad(hd)
+        if has and flags & 8 ~= 0 and -math.sin(a) * (to.x - node.x) + math.cos(a) * (to.y - node.y) < 0.0 then hd = (hd + 180.0) % 360.0 end
+    end
     if not ok or #(node - p) >= 150.0 then ok, node, hd = sideRoad(p) end
     if not ok or #(node - p) >= 150.0 then return false end
     SetEntityCoords(veh, node.x, node.y, node.z + 0.5, false, false, false, false)
@@ -1171,7 +1183,7 @@ function A.drive(ped, it, x)
     local stuckMs = it.clock and (M.botUnseen(veh) and CLOCK_UNSEEN_MS or CLOCK_ROOTED_MS) or ROOTED_MS
     if (it.keep or it.clock) and (now() - rt.since > stuckMs or it.keep and now() - rm.since > ROAM_MS) and NetworkHasControlOfEntity(veh) then
         rooted[veh], roaming[veh] = nil, nil
-        if ontoRoad(veh, x, p) then return end
+        if ontoRoad(veh, x, p, to) then return end
     end
     if x.reverseUntil then
         if now() < x.reverseUntil and not (x.backFrom and backedEnough(veh, x)) then return end
@@ -1232,7 +1244,7 @@ function A.drive(ped, it, x)
         -- 2026-11-24: the Kuruma came down the car park's ramps to a level GTA's road driving finds no way out of,
         -- the task standing still whichever way the car faced, for nine minutes).
         if wg.n >= 8 and NetworkHasControlOfEntity(veh) then
-            if ontoRoad(veh, x, p) then return end
+            if ontoRoad(veh, x, p, to) then return end
         end
         -- Back off and try again: their brake-and-reverse, with a push back (found 2026-11-22: with temp action 28
         -- the Kuruma stayed nosed into a parked car on the car park's roof for 25 minutes), steering one way and the
