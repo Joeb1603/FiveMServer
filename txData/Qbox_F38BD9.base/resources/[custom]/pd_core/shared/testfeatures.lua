@@ -29,7 +29,8 @@ PD.testFeatures = {
         tp = vec4(26.82, -1345.52, 29.5, 92.9),
         steps = {
             'Aim at the clerk: he fills a bag from the till. Shouting into your mic or a shot near him hurries him up.',
-            'When his hands go up, E by the bag takes the cash. 2 stars, more for stores robbed in a row.',
+            'When his hands go up, E by the bag takes the cash.',
+            'The police only hear of it once you leave, fire a loud shot, hang about for a minute, or somebody sees or gets away: then 1 star (more for a shot, a killing, a gun shop or several stores in a row), and they set off 18-28 s later. "Show wanted stars" on the main page shows it.',
             'Kill him or scare him off before the bag has anything in it, then go behind the counter: E at the till empties it by hand.',
             'Any other till in the shop (the 24/7s and clothes shops have two or three): go behind it during the hold-up, E empties it by hand and its drawer springs open.',
             'Stop aiming and a clerk with a hidden gun draws it and fights. There is nothing to do about that but keep him covered.',

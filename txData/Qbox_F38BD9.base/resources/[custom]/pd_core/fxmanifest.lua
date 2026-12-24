@@ -27,6 +27,7 @@ server_scripts {
     'server/testmode.lua',
     'server/needs.lua',
     'server/join.lua',
+    'server/crime.lua',
 }
 
 client_scripts {
@@ -42,6 +43,7 @@ client_scripts {
     'client/killfx.lua',
     'client/gta.lua',
     'client/police.lua',
+    'client/crime.lua',
     'client/carjack.lua',
     'client/testmenu.lua',
     'client/testdamage.lua',
