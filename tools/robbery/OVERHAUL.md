@@ -141,7 +141,7 @@ Do as he says, or leave, and it's forgotten. Ignore him and he calls the police:
 
 ### 2.5 How you rob
 
-**My suggestion (D1): aiming gets his hands up, and E makes it a robbery.**
+**Decided (D1, Joe, 2026-12-24): aiming gets his hands up, and E makes it a robbery.**
 
 1. Aim: hands up, he stops what he's doing. "Press E to rob".
 2. **E while aiming:** he empties the till, exactly as today from there on.
@@ -202,7 +202,7 @@ exports.pd_core:reportCrime({
 
 | | Question | My suggestion | Why |
 |---|---|---|---|
-| D1 | Aim to rob, or press E? | **Aim gets hands up, E robs** | No robbery by accident, and it makes room for other orders. Easy to undo |
+| D1 | Aim to rob, or press E? | **Decided (Joe, 2026-12-24): aim gets hands up, E robs** | No robbery by accident, and it makes room for other orders. Easy to undo |
 | D2 | Where do his words show? | **Subtitles at the bottom** | GTA's own look, readable on a TV, and never off screen when you stand close. Above the head suits a crowd better; the chat box is too easy to miss |
 | D3 | How long does a shop remember? | **One level wears off every 48 minutes; your face for 96** | An evening of robbing the same shop gets hard, and the next day is a fresh start |
 | D4 | Does a mask hide you? | **Yes: he can't recognise you later, but he's nervous at once** | Makes a mask a real choice, not only a downside |
@@ -210,7 +210,7 @@ exports.pd_core:reportCrime({
 | D6 | Long guns on the back (holstering)? | **Not part of this** | It isn't in the game now and touches every weapon. Its own item, later; the clerk's check gets a place for it |
 | D7 | Any ped at gunpoint: in this, or later? | **In, but last** | The riskiest part, and everything before it is finished without it |
 
-D1, D2 and D3 matter most. The rest can stay as suggested unless Joe minds.
+D1 is settled. D2 and D3 matter most of what is left; the rest can stay as suggested unless Joe minds.
 
 ## 5. Milestones
 
