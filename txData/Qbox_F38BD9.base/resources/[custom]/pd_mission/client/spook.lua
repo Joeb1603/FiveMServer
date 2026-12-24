@@ -82,7 +82,7 @@ end
 
 -- ---- what its owner sees ----------------------------------------------------------------------------------------
 
-local function speak(ped, line) PlayPedAmbientSpeechNative(ped, line, 'SPEECH_PARAMS_FORCE_SHOUTED_CRITICAL') end
+local function speak(ped, line) M.say(ped, line, 'SPEECH_PARAMS_FORCE_SHOUTED_CRITICAL') end
 
 --- The noise or touch it goes to look at, the body it runs to: a noticing that isn't one yet.
 local function hunt(ped, i, h)

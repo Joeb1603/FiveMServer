@@ -833,6 +833,9 @@ class Builder:
         out["future"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateFutureRule_T{t}") for t in range(TEAMS)]
         out["upTo"] = [bit("iPedBitsetSix", f"ciPED_BSSix_GotoProgressesRule_InvalidateAllRulesUpToAndIncl_T{t}") for t in range(TEAMS)]
         out["onTaskDone"] = bit("iPedBitsetSix", "ciPED_BSSix_PedArrivalResultsTriggerOnTaskCompletion")
+        # on foot, put there after this long (ms) if it hasn't got there itself (without: never)
+        if p["iWarpTimer"] != -1:
+            out["warp"] = p["iWarpTimer"]
         # on foot at a sprint once alarmed; and hostile as soon as its tasks start (their defensive ped with a goto and an
         # activation range, PROCESS_PED_BODY)
         if bit("iPedBitsetThree", "ciPED_BSThree_SprintTaskOnAgro"):

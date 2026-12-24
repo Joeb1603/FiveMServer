@@ -445,7 +445,7 @@ local function dress(b, w, have)
     end
     if changed('flash') then SetBlipFlashes(b, w.flash == true) end
     if changed('short') then SetBlipAsShortRange(b, w.short == true) end
-    if changed('cone') then SetBlipShowCone(b, w.cone == true) end
+    if changed('cone') then Citizen.InvokeNative(0x13127EC3665E8EE1, b, w.cone == true, 11) end
     if (sprite or changed('name')) and w.name then
         BeginTextCommandSetBlipName('STRING')
         AddTextComponentSubstringPlayerName(w.name)

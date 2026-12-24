@@ -100,7 +100,7 @@ local function speak(ped, i, d, dist, near)
     end
     local line = LINES[d.line]
     if d.line == WARNING then line = dist < 15.0 and 'PROVOKE_TRESPASS' or 'SHOUT_THREATEN_PED' end
-    if line and (near or dist < FAR) then PlayPedAmbientSpeechNative(ped, line, PARAMS) end
+    if line and (near or dist < FAR) then M.say(ped, line, PARAMS) end
 end
 
 --- Is it dealing with somebody who came near (client/anims.lua: it doesn't go back to its cigarette meanwhile)?

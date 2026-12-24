@@ -72,6 +72,9 @@ local function aircraftOf(ped)
     return nil
 end
 
+-- (by hash: FiveM's wrappers drop the last argument, the warp time and how near a vehicle stops; client/main.lua M.say)
+local ANY_MEANS, ANY_MEANS_CRUISE = 0x1DD45F9ECFDB1BC9, 0xB8ECD61F531A7B02
+
 --- Their TASK_PED_GOTO_ANY_MEANS to a place.
 local function goTo(ped, d, t, to, pt, prev)
     local b = d.brain or {}
@@ -105,8 +108,8 @@ local function goTo(ped, d, t, to, pt, prev)
             dm = DF.STOPFORCARS | DF.UseSwitchedOffNodes | DF.AdjustCruiseSpeedBasedOnRoadSpeed | DF.DriveIntoOncomingTraffic
             if pt and hasBit(pt.bits, PT.FORCENAVMESH) then dm = dm | DF.PreferNavmeshRoute end
         end
-        TaskGoToCoordAnyMeansExtraParamsWithCruiseSpeed(ped, to.x, to.y, to.z, RUN, veh, dist >= 300.0, dm, shoot, 0.0, 10.0,
-                                                        gotoFlags(d, t), cruise(d, t, pt, dist, false), arrive)
+        Citizen.InvokeNative(ANY_MEANS_CRUISE, ped, to.x, to.y, to.z, RUN, veh, dist >= 300.0, dm, shoot, 0.0, 10.0,
+                                                        gotoFlags(d, t), cruise(d, t, pt, dist, false) + 0.0, arrive)
         return
     end
     local onFoot = b.sprint and Entity(ped).state.pdAggro and SPRINT or b.walk and WALK or RUN
@@ -123,7 +126,7 @@ local function goTo(ped, d, t, to, pt, prev)
         if (IsThisModelAHeli(model) or IsThisModelAPlane(model)) and driver ~= 0 and not IsPedDeadOrDying(driver, true) then return false end
         local dt = driver ~= 0 and not IsPedDeadOrDying(driver, true) and Entity(driver).state.pdMissionTask
         if dt and dt.st == 'goto' and dist > 12.0 then return false end
-        TaskGoToCoordAnyMeansExtraParams(ped, to.x, to.y, to.z, speed, veh, dist >= 300.0, DF.AVOIDCARS | DF.UseSwitchedOffNodes
+        Citizen.InvokeNative(ANY_MEANS, ped, to.x, to.y, to.z, speed, veh, dist >= 300.0, DF.AVOIDCARS | DF.UseSwitchedOffNodes
                                          | DF.DriveIntoOncomingTraffic, shoot, 0.0, 10.0, gotoFlags(d, t), -1.0)
         return
     end
@@ -138,12 +141,12 @@ local function goTo(ped, d, t, to, pt, prev)
         if b.keepIfMoving then tg = tg | TGCAM.NEVER_ABANDON_VEHICLE_IF_MOVING end
         if b.neverLeave then tg = tg | TGCAM.NEVER_ABANDON_VEHICLE end
         if shoot > 0 then tg = tg | TGCAM.USE_AI_TARGETING_FOR_THREATS end
-        TaskGoToCoordAnyMeansExtraParams(ped, to.x, to.y, to.z, speed, 0, false, DF.AVOIDCARS | DF.UseSwitchedOffNodes
-                                         | DF.DriveIntoOncomingTraffic, shoot, 100000.0, 10.0, tg, -1.0)
+        Citizen.InvokeNative(ANY_MEANS, ped, to.x, to.y, to.z, speed, 0, false, DF.AVOIDCARS | DF.UseSwitchedOffNodes
+                                         | DF.DriveIntoOncomingTraffic, shoot, 100000.0, 10.0, tg, (b.warp or -1) + 0.0)
         return
     end
     SetPedCombatAttributes(ped, 1, true)
-    TaskGoToCoordAnyMeansExtraParams(ped, to.x, to.y, to.z, speed, 0, dist >= 300.0, DF.AVOIDCARS | DF.UseSwitchedOffNodes
+    Citizen.InvokeNative(ANY_MEANS, ped, to.x, to.y, to.z, speed, 0, dist >= 300.0, DF.AVOIDCARS | DF.UseSwitchedOffNodes
                                      | DF.DriveIntoOncomingTraffic, shoot, 0.0, 10.0, gotoFlags(d, t), -1.0)
 end
 

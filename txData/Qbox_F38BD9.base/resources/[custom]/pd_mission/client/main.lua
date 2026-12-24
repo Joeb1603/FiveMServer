@@ -14,6 +14,12 @@ RegisterNetEvent('pd_mission:client:state', function(state)
     M.changed = true
 end)
 
+--- FiveM's own wrappers drop the last argument of some natives, and the game then reads 0 for it. Found 2026-12-24: without
+--- its warp time (-1, never) a ped sent somewhere on foot was put there after two seconds, 660 m off; and what a ped says is
+--- heard by nobody else without its last one.
+local SAY = 0x8E04FEDD28D42462                                    -- PLAY_PED_AMBIENT_SPEECH_NATIVE
+function M.say(ped, line, params) Citizen.InvokeNative(SAY, ped, line, params, true) end
+
 --- A run's attempt (a retry and a mission's second part are new ones), as a key.
 function M.runKey(s) return ('%s:%s'):format(s.sid, s.attempt or 1) end
 

@@ -303,7 +303,7 @@ local function begin(ped, x, w, d)
     if w.unarmed then SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true) end
     if w.frozen then FreezeEntityPosition(ped, true) end
     if w.frozen or w.blocks then SetRagdollBlockingFlags(ped, w.blocks or BUMPS) end
-    if w.says then PlayPedAmbientSpeechNative(ped, w.says, 'SPEECH_PARAMS_FORCE') end
+    if w.says then M.say(ped, w.says, 'SPEECH_PARAMS_FORCE') end
     if w.at then SetPedLegIkMode(ped, 0) end
     x.at = GetGameTimer()
     return true
