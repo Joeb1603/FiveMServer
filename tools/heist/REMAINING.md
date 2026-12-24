@@ -51,7 +51,7 @@ Contents:
 | Pacific Standard | Vans | `zCxFg29teE2ReKGnr0L4Bg` | not run by bots | |
 | Pacific Standard | Signal | `6ClY8ZA_DkuBUdZ_fPn6Rw` | @@SIG@@ | |
 | Pacific Standard | Hack | `OiSO3Z0YdkCaEqVHhhkj4Q` | not run by bots | |
-| Pacific Standard | Convoy | `Cy2OZSwCt0-mSXY00o4SNw` | @@CONV@@ | turning the truck (section 4) |
+| Pacific Standard | Convoy | `Cy2OZSwCt0-mSXY00o4SNw` | bots alone fail, twice on 2026-12-24 (3.4 min each): the truck is lost before it is on the road. Not tried with a player at the wheel | turning the truck (section 4) |
 | Pacific Standard | Bikes | `Y4zpRQDfvkawfFDR1Uxi2A` | passed 2026-12-23 (2.3 min) | |
 | Pacific Standard | The finale (bank) | `hKSf9RCT8UiaZlykyGrMwg` | passed 2026-12-24, the bank and the getaway in one go (18.9 min, one death), the first time the two were ever joined. Four faults on the way fixed the same day: nobody was sent into the bank, the first scene left the crew outside its locked doors, the bots' cars came into the bank with them, and the run froze as the getaway began | goes on into the getaway |
 | Pacific Standard | Getaway, police | `4nyFvNlY70ukS43v0Og9DA` | passed 2026-12-24 (12.5 min with the ending, no deaths) | only ever played by bots |
@@ -72,7 +72,7 @@ Record it (`tools/fivem/record.py`) and go through the video afterwards, as he a
 
 - **Prison Break - Bus:** bots alone stop for good at "Take out the aerial escort" (team 0 rule 3), sitting in their vehicles near 1920, 2603 and 1840, 2683 with the helicopter 80-240 m off (2026-12-23). A player shoots it down. Start: why the bots don't get out or fire at an aircraft from their seats (`server/bots.lua`, the kill rule).
 - **Prison Break - Wet Work:** bots alone fail within 2 minutes: Popov gets where he is going (`LPEDARV`) while his team's bots are held near the mansion, out of the watching player's sight, who is with the other team at City Hall (5 runs of 5). A run with the player on Popov's side passed in November (`wetwork_mansion.ps1`).
-- **Pacific Standard - Convoy:** bots circled on the narrow shelf near -115, 4290 turning the truck round until the enemy helicopter destroyed it (2026-12-24, before the bots' new way of driving).
+- **Pacific Standard - Convoy:** bots circled on the narrow shelf near -115, 4290 turning the truck round until the enemy helicopter destroyed it (2026-12-24, before the bots' new way of driving). With the new driving, the same day: the truck went off the shelf into the river (found under water at -104, 4220, 27) about 85 s after they took it.
 - **Prison Break - Station:** once, on 2026-12-23, the Casco was destroyed 16 s after leaving its container. The cause was never found; it didn't happen in nine later runs. The log now says what state a lost vehicle was in.
 - **Kuruma setup:** the third vehicle ended a deck lower in the car park in three runs of three.
 - **Enemies in vehicles don't drop what they do to fight** (Rockstar's `CancelTasksToCombatPlayers`: 11 peds in Convoy, 9 in Plane, some elsewhere); only those on foot do. Needs Joe's OK, as it makes those missions harder.
