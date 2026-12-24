@@ -522,6 +522,29 @@ local WHERE_RANGE = 250.0           -- nearer than this their own game has them
 
 --- Where the things a member's map shows are, for those too far off for their game to have (Online's games all have
 --- every mission entity; ours only what is near, and a car that had been driven off was blipped where it had stood).
+--- What a ped of the mission carries (an object's `heldBy`: the Wet Work deposition): out of sight on it, and lying
+--- where it fell once it is dead. Nobody can take it before that.
+local function heldByPeds(s)
+    for i, d in ipairs(s.mission.objects) do
+        i = i - 1
+        local o = d.heldBy and s:entity('objects', i)
+        if o then
+            s.guarded = s.guarded or {}
+            local ped = s:entity('peds', d.heldBy)
+            local held = s.guarded[i]
+            if ped and held ~= false and not entityGone(s, 'peds', d.heldBy) then
+                if not held then Entity(o).state:set('pdMissionCarried', 'ped', true) end
+                s.guarded[i] = GetEntityCoords(ped)
+            elseif held then
+                SetEntityCoords(o, held.x, held.y, held.z, false, false, false, false)
+                Entity(o).state:set('pdMissionCarried', false, true)
+                s.guarded[i] = false
+                s:log('object %d dropped by ped %d', i, d.heldBy)
+            end
+        end
+    end
+end
+
 --- A carried object is where its carrier is.
 local function sendWhere(s)
     if GetGameTimer() - (s.whereAt or 0) < WHERE_MS then return end
@@ -541,7 +564,7 @@ local function sendWhere(s)
             end
             if shown and not s.released[kind][i] and DoesEntityExist(e) and not entityGone(s, kind, i) then
                 local carrier = kind == 'objects' and s:actorPed(s.carried[i]) or 0
-                at[kind .. i] = GetEntityCoords(carrier ~= 0 and carrier or e)
+                at[kind .. i] = kind == 'objects' and s.guarded and s.guarded[i] or GetEntityCoords(carrier ~= 0 and carrier or e)
             end
         end
     end
@@ -1038,6 +1061,7 @@ local function complete(s, t, r, kind, i, logic)
             -- chain). An object with no range is done once picked up (walked into, as a delivery's is); a ped with
             -- none isn't done by players at all (the Wet Work prosecutors: their escort's arrival moves the rule on).
             local d = o.data
+            if kind == 'objects' and s.guarded and s.guarded[i] then return false end
             local range = d.gotoRange or 0
             local proximity = range ~= 0
             for _, n in ipairs(d.noProximity or {}) do
@@ -1087,6 +1111,7 @@ local function complete(s, t, r, kind, i, logic)
                 -- Picked up by walking into it, carried (hidden, client/tasks.lua) and delivered where its
                 -- carrier stands. A carrier who dies or leaves drops it where they were (Session.setCarried).
                 local carrier = s.carried[i]
+                if s.guarded and s.guarded[i] then return false end
                 if not carrier or not s:actorInfo(carrier) then
                     for _, m in ipairs(members) do
                         if #(GetEntityCoords(m.ped) - GetEntityCoords(e)) <= PICKUP_RANGE then
@@ -1778,6 +1803,7 @@ function Rules.tick(s)
     Rules.spawnsAndCleanups(s)
     Waves.tick(s)
     Scenery.tick(s)
+    heldByPeds(s)
     watchHeld(s)
     sendWhere(s)
     Brain.tick(s)

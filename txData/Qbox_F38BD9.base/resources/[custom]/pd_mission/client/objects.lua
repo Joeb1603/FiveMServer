@@ -44,3 +44,60 @@ CreateThread(function()
         Wait(500)
     end
 end)
+
+-- ---- a briefcase in the hand -----------------------------------------------------------------------------------------
+
+-- The prosecutors' lawyer (Wet Work; their ciPED_INV_Briefcase, SET_UP_FMMC_PED_RC): the case is each game's own copy, gone
+-- in a car and at its death; the arm is the one that owns the ped's to pose. (Theirs masks the pose to the right arm, which
+-- needs their TASK_SCRIPTED_ANIMATION: here it is the upper body's.)
+local CASE, HAND = joaat('prop_ld_case_01'), 28422
+local CARRY = { dict = 'weapons@misc@jerrycan@mp_male', clip = 'idle', flags = 1 | 8 | 16 | 32 | 1048576 }
+local cases = {}                                           -- ped -> the case in its hand
+
+local function carry(ped)
+    if not cases[ped] then
+        if not HasModelLoaded(CASE) then return RequestModel(CASE) end
+        local at = GetEntityCoords(ped)
+        local case = CreateObjectNoOffset(CASE, at.x, at.y, at.z, false, false, false)
+        SetEntityLodDist(case, 500)
+        AttachEntityToEntity(case, ped, GetPedBoneIndex(ped, HAND), 0.094, 0.020, -0.005, -92.24, 63.64, 150.24, true, true, false, false, 2, true)
+        SetModelAsNoLongerNeeded(CASE)
+        cases[ped] = case
+    end
+    local riding = IsPedInAnyVehicle(ped, false)
+    SetEntityVisible(cases[ped], not riding, false)
+    if not riding and NetworkHasControlOfEntity(ped) and not IsEntityPlayingAnim(ped, CARRY.dict, CARRY.clip, 3) then
+        if not HasAnimDictLoaded(CARRY.dict) then return RequestAnimDict(CARRY.dict) end
+        TaskPlayAnim(ped, CARRY.dict, CARRY.clip, 8.0, -4.0, -1, CARRY.flags, 0.0, false, false, false)
+    end
+end
+
+local function dropCases(keep)
+    for ped, case in pairs(cases) do
+        if not keep[ped] then
+            if DoesEntityExist(case) then DeleteEntity(case) end
+            cases[ped] = nil
+        end
+    end
+end
+
+CreateThread(function()
+    while true do
+        local s, keep = M.state, {}
+        if s and s.phase == 'running' and M.mission then
+            for i, d in ipairs(M.mission.peds or {}) do
+                local ped = d.briefcase and M.entity('peds', i - 1)
+                if ped and not IsPedDeadOrDying(ped, true) then
+                    keep[ped] = true
+                    carry(ped)
+                end
+            end
+        end
+        dropCases(keep)
+        Wait(250)
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() then dropCases({}) end
+end)

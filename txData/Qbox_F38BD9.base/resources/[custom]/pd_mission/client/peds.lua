@@ -209,10 +209,17 @@ end
 --- Their SET_UP_FMMC_VEH_RC, the parts that make a mission vehicle hold up: its entity health (iHealth percent of
 --- 1000), strong axles, an engine that doesn't wear down, tyres that don't burst where the mission says, and no
 --- explosion from heavy explosive damage at 4000 health or more.
+local BARRACKS, CAB_SEATS = joaat('barracks3'), 2
 local function setupVehicle(v, d)
     if not d or setUpHere(v) then return end
     -- (how many it seats: the server's bots go by it, server/bots.lua)
-    if not Entity(v).state.pdSeats then Entity(v).state:set('pdSeats', GetVehicleMaxNumberOfPassengers(v) + 1, true) end
+    if not Entity(v).state.pdSeats then
+        local seats = GetVehicleMaxNumberOfPassengers(v) + 1
+        -- (nobody gets on the back of a Barracks with a load there: found 2026-12-24, in Convoy three bots tried for 20 s
+        -- while the driver waited for them and the attack helicopter came)
+        if d.look and d.look.cargo and d.look.cargo.solid and GetEntityModel(v) == BARRACKS then seats = CAB_SEATS end
+        Entity(v).state:set('pdSeats', seats, true)
+    end
     local health = d.health or 1000
     SetEntityMaxHealth(v, health)
     M.dressVehicle(v, d, not Entity(v).state.pdMissionSetup)
@@ -320,7 +327,7 @@ end
 --- (whom it goes for is its group's to say).
 local function relationsOf(info, ped)
     local out, worst = {}, R.LIKE
-    local aggro = Entity(ped).state.pdAggro
+    local aggro = Entity(ped).state.pdAggro or Entity(ped).state.pdTalked      -- (or it ran out of patience: client/talk.lua)
     for t = 1, M.mission and M.mission.teamCount or 1 do
         local rel = info.relation and info.relation[t] or R.DISLIKE
         if rel == R.DISLIKE and aggro then rel = R.HATE end
@@ -768,7 +775,8 @@ CreateThread(function()
                             seat(ped, i)
                             setupPed(ped, M.mission and M.mission.peds[i + 1])
                             M.tendPed(ped, M.mission and M.mission.peds[i + 1])
-                            behave(ped, info, collector)
+                            if not M.animBreaking[ped] then behave(ped, info, collector) end
+                            M.animate(ped, M.mission and M.mission.peds[i + 1])
                             follow(ped, leader, M.mission and M.mission.peds[i + 1])
                             keepUp(ped, leader)
                             ward(ped, leader, M.mission and M.mission.peds[i + 1])

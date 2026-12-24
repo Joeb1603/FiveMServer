@@ -22,6 +22,7 @@ local function sees(ped, target)
     return Citizen.InvokeNative(0x06087579E7AA85A9, ped, target, -1.0, -1.0, -1.0, -1.0, Citizen.ReturnResultAnyway(), Citizen.ResultAsInteger()) ~= 0
         and HasEntityClearLosToEntity(ped, target, LOS)
 end
+M.pedSees = sees
 
 --- GET_OWNER_OF_EXPLOSION_IN_ANGLED_AREA (FiveM has no name for it).
 local function blastOwner(kind, x1, y1, z1, x2, y2, z2, wide)
@@ -258,7 +259,7 @@ end
 --- Has the ped seen its enemy (for client/peds.lua: a guard keeps its post until then)? One in an armed vehicle always.
 function M.aware(ped)
     local bag = Entity(ped).state
-    if bag.pdAggro or bag.pdAware then return true end
+    if bag.pdAggro or bag.pdAware or bag.pdTalked then return true end
     local v = GetVehiclePedIsIn(ped, false)
     return v ~= 0 and M.combatVehicles[GetEntityModel(v)] == true
 end

@@ -94,6 +94,7 @@ local function converse(d)
     StartScriptConversation(true, true, false, char(master, 1) == 1)
     return true
 end
+M.converse = converse
 
 local function showHelp(label)
     if not DoesTextLabelExist(label) then return end

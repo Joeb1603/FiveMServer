@@ -753,7 +753,7 @@ function Session:retry(src, again)
     self.deliver, self.world, self.apart, self.skip, self.score = nil, nil, nil, nil, nil
     if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)
     self.brain, self.skipRules, self.opened = nil, nil, nil
-    self.burning, self.burnt, self.swiped = nil, nil, nil
+    self.burning, self.burnt, self.swiped, self.guarded = nil, nil, nil, nil
     Cash.restart(self)
     Crowd.restart(self)
     self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil

@@ -882,6 +882,22 @@ local function areaRoad(veh, area, to, p)
     return r.at or to
 end
 
+--- A slow car about to go over a drop: the ground a few metres past its nose is far below it (found 2026-12-24: the
+--- Convoy truck, facing away from where it had to go on a road above a river, was swung round over the bank by GTA's
+--- driving, four runs out of four). Further ahead the faster it goes; at speed GTA's driving keeps to the road. After
+--- one it creeps for TIGHT_MS: pulling away from its last reverse it went over all the same, at 10 m/s.
+local EDGE_SPEED, EDGE_AHEAD, EDGE_DROP = 14.0, 4.5, 4.0
+local TIGHT_MS, TIGHT_SPEED = 9000, 4.0
+local REVERSE_LEFT, REVERSE_RIGHT = 13, 14
+
+local function offTheEdge(veh)
+    if GetEntitySpeed(veh) > EDGE_SPEED or GetEntitySpeedVector(veh, true).y < 0.3 or IsEntityInAir(veh) then return false end
+    local _, front = GetModelDimensions(GetEntityModel(veh))
+    local at = GetOffsetFromEntityInWorldCoords(veh, 0.0, front.y + EDGE_AHEAD + GetEntitySpeed(veh) * 0.7, 0.5)
+    local ok, z = GetGroundZFor_3dCoord(at.x, at.y, at.z + 1.0, false)
+    return ok and GetEntityCoords(veh).z - z > EDGE_DROP
+end
+
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -968,6 +984,20 @@ function A.drive(ped, it, x)
         if now() < x.reverseUntil then return end
         x.reverseUntil, x.phase = nil, nil
         unstick(x)
+    end
+    if offTheEdge(veh) then
+        -- (backwards on the other lock, a three-point turn; its nose is over nothing, so stopped dead first)
+        if NetworkHasControlOfEntity(veh) then SetVehicleForwardSpeed(veh, 0.0) end
+        TaskVehicleTempAction(ped, veh, GetVehicleSteeringAngle(veh) >= 0.0 and REVERSE_RIGHT or REVERSE_LEFT, 1800)
+        x.phase, x.reverseUntil, x.tightUntil = nil, now() + 1900, now() + 1900 + TIGHT_MS
+        return
+    end
+    if x.tightUntil then
+        if now() < x.tightUntil then
+            if x.phase then SetDriveTaskCruiseSpeed(ped, TIGHT_SPEED) end
+        else
+            x.tightUntil, x.phase = nil, nil                -- (told again, at its own speed)
+        end
     end
     if x.phase and x.phase ~= 'brake' and GetEntitySpeed(veh) < 1.0 and stuck(x, veh, 4000) then
         if x.phase == 'road' then x.roadStuck = (x.roadStuck or 0) + 1 end

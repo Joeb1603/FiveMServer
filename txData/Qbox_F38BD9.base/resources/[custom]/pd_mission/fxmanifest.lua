@@ -48,6 +48,8 @@ client_scripts {
     'client/sea.lua',
     'client/routes.lua',
     'client/brain.lua',
+    'client/talk.lua',
+    'client/anims.lua',
     'client/mocap.lua',
     'client/respawn.lua',
     'client/mask.lua',

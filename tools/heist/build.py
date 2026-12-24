@@ -437,6 +437,8 @@ class Builder:
                "range": p["fRange"],
                "vehicle": p["iVehicle"], "seat": p["iVehicleSeat"], "chain": self.chain(p["iPriority"], p["iRule"], extra, teams),
                **self.spawn(p)}
+        if self.bit(p, "iInventoryBS", "ciPED_INV_Briefcase_prop_ld_case_01"):
+            out["briefcase"] = True
         # a hostage of the bank: which of the crowd it is (iCrowdControlID: 0 and 1 the cashiers, 2 to 9 the customers)
         if any(rule[1] == self.script.enums["FMMC_OBJECTIVE_LOGIC_CROWD_CONTROL"] for team in out["chain"] for rule in team):
             out["crowd"] = p["iCrowdControlID"]
@@ -516,6 +518,65 @@ class Builder:
         aggro = self.ped_aggro(p, teams)
         if aggro:
             out["aggro"] = aggro
+        if p["iDialogueTeam"] != -1:
+            out["talk"] = self.ped_talk(p)
+        anim = self.ped_anim(p)
+        if anim:
+            out["anim"] = anim
+        return out
+
+    BREAKOUTS = {"SIT_ON_FLOOR", "WITSEC_CHAIR_SNOOZE", "UNFSHDBIZ_JUDGE_IDLE"}     # idles the alarm ends with their special one
+
+    def ped_anim(self, p):
+        """What it does while it stands about (iIdleAnim, on which of a team's rules) and its special animation (iSpecialAnim:
+        on one rule, when one of iSpecialAnimTriggerTeamBitset's players is within fSpecialAnimTriggerRange, or when the
+        alarm wakes it): client/anims.lua. A special with a range and no team never plays, in their game either."""
+        c = self.script.enums
+        if not hasattr(self, "anim_names"):
+            prefix = "ciPED_IDLE_ANIM__"
+            self.anim_names = {v: n[len(prefix):] for v, n in self.names(prefix).items() if v != c["ciPED_IDLE_ANIM__NONE"]}
+        two = lambda name: self.bit(p, "iPedBitsetTwo", "ciPED_BSTwo_" + name)
+        idle, special = self.anim_names.get(p["iIdleAnim"]), self.anim_names.get(p["iSpecialAnim"])
+        out = {}
+        if idle:
+            out["idle"] = idle
+            mode = next((m for m, bit in (("just", "IdleAnimOnJustThisRule"), ("before", "IdleAnimBeforeAndInclThisRule"),
+                                          ("after", "IdleAnimAfterAndInclThisRule")) if two(bit)), None)
+            if mode:
+                if p["iIdleAnimTeam"] == -1 or p["iIdleAnimRule"] == -1:
+                    del out["idle"]
+                else:
+                    out["idleOn"] = [p["iIdleAnimTeam"], p["iIdleAnimRule"], mode, two("IdleAnim_On_Midpoint")]
+        breaks = idle in self.BREAKOUTS and not self.bit(p, "iPedBitsetEleven", "ciPED_BSEleven_DontPlayBreakoutAnimWhenSpooked")
+        reach = p["fSpecialAnimTriggerRange"] < c["cfMAX_SPECIALANIM_TRIGGER_DIST"]
+        lester = (special or "").startswith("HEIST_TUT_LESTER")             # (his, in Scope Out, goes by the rule alone)
+        if special and not lester and reach and not p["iSpecialAnimTriggerTeamBitset"] and not breaks:
+            special = None
+        if special:
+            out["special"] = special
+            if p["iSpecialAnimTeam"] != -1 and p["iSpecialAnimRule"] != -1 and (lester or not reach or p["iSpecialAnimTriggerTeamBitset"]):
+                out["specialOn"] = [p["iSpecialAnimTeam"], p["iSpecialAnimRule"], two("SpecialAnim_On_Midpoint")]
+                if reach and not lester:
+                    out["range"], out["teams"] = p["fSpecialAnimTriggerRange"], p["iSpecialAnimTriggerTeamBitset"]
+            if breaks:
+                out["breaks"] = True
+        if out and self.bit(p, "iPedBitsetTwelve", "ciPed_BSTwelve_DontDisruptAnim"):
+            out["holds"] = True
+        return out or None
+
+    def ped_talk(self, p):
+        """What a ped says to who comes near, and how long it puts up with them (their HANDLE_PED_SPEECH; client/talk.lua)."""
+        out = {"team": p["iDialogueTeam"], "rule": p["iDialogueObjective"], "when": p["iDialogueTiming"], "line": p["iDialogueLine"],
+               "range": p["iDialogueRange"]}
+        if p["iAggroTime"] != -1:
+            out["hostile"] = p["iAggroTime"]
+        if p["iDialogueTiming"] == self.script.enums["FMMC_DIALOGUE_IN_ANGLED_AREA"]:
+            out["area"] = [p["vDialogueAAPos1"], p["vDialogueAAPos2"], p["fDialogueAAWidth"]]
+        for key, name in (("los", "ciPed_BS_LOSCheckForDialogue"), ("any", "ciPED_BS_PedDialogueAnyTime")):
+            if self.bit(p, "iPedBitset", name):
+                out[key] = True
+        if p["iDialogueDelay"] > 0:
+            raise SystemExit("a ped's line with a delay: client/talk.lua has none")
         return out
 
     @staticmethod
@@ -1003,6 +1064,8 @@ class Builder:
                "chain": self.chain(o["iPriority"], o["iRule"], extra, teams), **self.spawn(o)}
         if any(o["vRot"]):                        # theirs: SET_ENTITY_ROTATION(vRot) unless it is zero, else the heading
             out["rot"] = o["vRot"]
+        if o["iObjectAttachmentPed"] > -1:        # carried by this ped until it dies (ATTACH_PORTABLE_PICKUP_TO_PED)
+            out["heldBy"] = o["iObjectAttachmentPed"]
         game = self.minigame(o["iLegacyMiniGameBitSet"])
         if game:
             out["minigame"] = game
@@ -1191,6 +1254,8 @@ class Builder:
             out["grounded"] = True
         if self.bit(w, "iPlacedBitset", "ciFMMC_WEP_Can_Pickup_in_vehicle"):
             out["inVehicle"] = True
+        if parts := [c for c in (w["wctComponents"][i] for i in range(self.script.enums["FMMC_MAX_WEAPON_COMPONENTS"])) if c not in (0, -1)]:
+            out["parts"] = parts
         if self.bit(w, "iPlacedBitset", "ciFMMC_WEP_Hide_Blip"):
             del out["sprite"]
         if w["iAssociatedObjective"] != -1 and w["iAssociatedSpawn"] and w["iAssociatedTeam"] > -1:

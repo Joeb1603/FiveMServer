@@ -217,6 +217,22 @@ local function dropPickup(b, i)
     b.pickups[i] = false
 end
 
+--- The parts Rockstar put on a gun lying there (PROCESS_WEAPON_ATTACHMENTS): on again each time it comes back.
+local function dress(p, parts)
+    local gun = GetPickupObject(p.pickup)
+    if gun == 0 or not DoesEntityExist(gun) or not IsPickupWeaponObjectValid(gun) then return end
+    for _, part in ipairs(parts) do
+        if not HasWeaponGotWeaponComponent(gun, part) then
+            local model = GetWeaponComponentTypeModel(part)
+            RequestModel(model)
+            if HasModelLoaded(model) then
+                GiveWeaponComponentToWeaponObject(gun, part)
+                SetModelAsNoLongerNeeded(model)
+            end
+        end
+    end
+end
+
 local function pickups(b, s)
     for i, d in ipairs(b.data.pickups) do
         local p = b.pickups[i]
@@ -225,7 +241,10 @@ local function pickups(b, s)
             elseif due(s, d.when) then b.pickups[i] = { pickup = makePickup(d) } end
         elseif p and over(s, d) then
             dropPickup(b, i)
-        elseif p and d.sprite then
+        elseif p and d.parts then
+            dress(p, d.parts)
+        end
+        if p and b.pickups[i] and d.sprite then
             -- (its blip goes while it is taken and comes back with it)
             local there = DoesPickupObjectExist(p.pickup)
             if there and not p.blip then
