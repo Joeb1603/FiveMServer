@@ -339,10 +339,33 @@ local function hide(till, on)
     hidden[till.key] = on and till or nil
 end
 
+-- A till hidden as its scene till was made stays hidden this long whatever the watcher finds: the scene till isn't on
+-- its spot until the scene starts, and at the stores the watcher took that for "no scene till", showed the map's
+-- again and left the two in each other for its next 250 ms (33 frames at the Strawberry 24/7, 2026-12-24).
+local HELD_MS = 1500
+local heldUntil = {}    -- till key -> when the watcher may show it again
+
 --- Hides the map's till now: a scene till was just made in its place.
 function Rob.hideTill(till)
+    heldUntil[till.key] = GetGameTimer() + HELD_MS
     if not hidden[till.key] then hide(till, true) end
 end
+
+-- The other players' games only learn of a scene till when it arrives: looked for every frame while a hold-up is on.
+CreateThread(function()
+    while true do
+        local post = Rob.near()
+        local state = post and Rob.state(post)
+        if state and state.state ~= 'idle' and state.state ~= 'wary' then
+            for _, till in ipairs(Rob.tills(post)) do
+                if not hidden[till.key] and Rob.standIn(till) then hide(till, true) end
+            end
+            Wait(0)
+        else
+            Wait(100)
+        end
+    end
+end)
 
 --- Called by the post watcher (client/holdup.lua) a few times a second: hides a map till a scene till stands in
 --- for, and (on the client that controls it) keeps an open drawer open once nothing animates it.
@@ -351,7 +374,7 @@ function Rob.hideStoodIn(post, state)
     for _, till in ipairs(Rob.tills(post)) do
         local standIn = Rob.standIn(till)
         if standIn and not hidden[till.key] then hide(till, true)
-        elseif not standIn and hidden[till.key] then hide(till, false) end
+        elseif not standIn and hidden[till.key] and GetGameTimer() > (heldUntil[till.key] or 0) then hide(till, false) end
         if standIn and open[till.main and 'main' or till.key] and NetworkHasControlOfEntity(standIn)
             and not IsEntityPlayingAnim(standIn, DICT, TILL_ANIM, 3) then
             Rob.holdDrawer(till, standIn)
