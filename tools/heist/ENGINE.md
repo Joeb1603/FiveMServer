@@ -546,3 +546,17 @@ What the full bot runs of Weed and the Station taught about GTA's driving AI:
 - **Off-screen travel begins 250 m from the camera and the player and ends 180 m from them.** With one distance for both, the first hop set Weed's truck down beside its track at 249 m, and it was driven on from the ditch.
 - **A place that wants one kind of vehicle** (`look.vehicle`: the Station's police station, 6 km across, for the cruiser) sends the bots to that vehicle first. They stood ten minutes where they began, being "there" already.
 - **The Station's Casco** is driven straight out of its container and over the ship's side (`M.offShip`, `client/mocap.lua`), with Rockstar's push.
+- **Against a clock** (or a long way to a wide area): racing modifier 1 with aggressiveness 1 took five Bensons 850 m in 40 s, the modifier alone 770, neither 490 at best. Along a yard's track 14 m/s, in the yard itself 9.
+- **Off-screen, a bot goes as near as it is told to** (its intent's `radius`), in a car and on foot: nothing loads round it there to walk or drive the rest on. A place on a bridge that isn't loaded: at the bridge's height (`deckToCome`), not on the riverbed 19 m under it (Weed's drop-off).
+- **A container's lock from out there** goes after 6 s (`FAR_LOCK_MS`): no shot can be fired. And what the camera happens to look at from more than 450 m (300 m a ped), or for more than 8 s, isn't on screen for the hops.
+- **Off a cliff** (`leap`): with the mission's parachute (its team's `kit`) and a goal 60 m or more down, a bot looks for an edge whose drop a glide of 2.5 to 1 clears for 200 m, runs to it, jumps at 14 m/s, one bot every 3 s, and turns for its goal once no hill is in the way.
+
+## The Pacific Standard's getaway (2026-12-24)
+
+The finale's second part, in two versions, their published files `E38ZVD7V00KCPJi-Rhds2Q` (root `4nyFvNlY70ukS43v0Og9DA`, the normal police) and `JHxCljoF8Eefe2Lk9dY6gA` (root `ubEd4iDWfUKOvdrDieKLaw`, NOOSE):
+
+- **Which one:** a crowd that was lost (`server/crowd.lua` `settle`) sets `s.nextPick = 1`, the NOOSE one; its exit scene is played whole (`client/scenes.lua` `nooseOut`), and the snapshot's `branch` tells the clients.
+- **Four teams from three:** the first part's crowd control team is split (the file's `split`, their `iTeamStreaming`; `splitTeams` in `server/session.lua`), players before bots.
+- **The Elite Challenge covers both parts** (`Elite.nextPart`: times and kills added, the worse of the damages).
+- **Boxes to break open** (an object's `crate`): three armour pickups each, once per box (`client/objects.lua`, event `crate`).
+- **Everybody on a bike** (rule 5 waits for all four teams, `waitAny`): once they all have been, it holds for each of those teams (`s.crewIn`). Theirs all see it in the same moment; ours judges one team after another, and the first to go on left the other three waiting for it.
