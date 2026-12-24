@@ -439,7 +439,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
             -- offer comes when it is first picked at the console.
             local src = run.leaderSrc
             CreateThread(function()
-                for _ = 1, 180 do                                  -- (the results screen first)
+                for _ = 1, 240 do                                  -- (the results screen first)
                     if not GetPlayerName(src) or not exports.pd_mission:inMission(src) then break end
                     Wait(1000)
                 end

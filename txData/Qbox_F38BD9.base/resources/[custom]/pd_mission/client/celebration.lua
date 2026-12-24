@@ -9,7 +9,7 @@ local DISPLAY_MS, WIPE_MS = 2333, 333
 local FLAG = 10                                   -- ACTIONSCRIPT_GLOBAL_ID: 1 coming in, 3 falling away, 5 gone
 local MEDAL = { platinum = { 'CELEB_PLATINUM', 'HUD_COLOUR_PLATINUM' }, gold = { 'CELEB_GOLD', 'HUD_COLOUR_GOLD' },
                 silver = { 'CELEB_SILVER', 'HUD_COLOUR_SILVER' }, bronze = { 'CELEB_BRONZE', 'HUD_COLOUR_BRONZE' } }
-local EFFECTS = { 'MP_Celeb_Preload_Fade', 'HeistCelebPass', 'HeistCelebPassBW', 'HeistCelebEnd' }
+local EFFECTS = { 'MP_Celeb_Preload_Fade', 'HeistCelebPass', 'HeistCelebPassBW', 'HeistCelebEnd', 'HeistCelebToast' }
 
 local on = false
 local movies = {}
@@ -137,6 +137,18 @@ local function effect(name)
     if name then AnimpostfxPlay(name, 0, true) end
 end
 
+local mixed                                       -- the audio scene on (their SET_CELEBRATION_AUDIO_STAGE: one at a time)
+local function mix(name)
+    if mixed then StopAudioScene(mixed) end
+    mixed = name
+    if name then StartAudioScene(name) end
+end
+
+local function draw()
+    DrawScaleformMovieFullscreenMasked(movies[1], movies[2], 255, 255, 255, 255)
+    DrawScaleformMovieFullscreen(movies[3], 255, 255, 255, 255, 0)
+end
+
 local function hideRest()
     HideHudAndRadarThisFrame()
     HideHelpTextThisFrame()
@@ -169,12 +181,12 @@ local function show(r)
         Wait(0)
     end
     local most = fill(r)
+    mix('DLC_HEIST_CELEB_STATS_SCENE')
     local came, fell, gone
     t = GetGameTimer()
     while GetGameTimer() - t < most and not (gone and GetGameTimer() - gone > 2000) do
         hideRest()
-        DrawScaleformMovieFullscreenMasked(movies[1], movies[2], 255, 255, 255, 255)
-        DrawScaleformMovieFullscreen(movies[3], 255, 255, 255, 255, 0)
+        draw()
         local flag = GetGlobalActionscriptFlag(FLAG)
         if not came and flag >= 1 then
             came = GetGameTimer()
@@ -205,9 +217,16 @@ local function celebrate(r)
             while not IsScreenFadedOut() do Wait(0) end
         end
         if #movies > 0 then pcall(call, 'CLEANUP', raw(WALL)) end
+        TogglePausedRenderphases(true)
+        effect(nil)
+        if r.finale and M.state and #movies > 0 then
+            mix('DLC_HEIST_POST_STATS_SCREEN_FADE_WHITE_SCENE')
+            ok, err = pcall(M.toast, { call = call, raw = raw, float = float, effect = effect, mix = mix, draw = draw, flag = FLAG })
+            if not ok then print(('^1[pd_mission] toast: %s^7'):format(tostring(err))) end
+            pcall(call, 'CLEANUP', raw('WINNER'))
+        end
         for _, sf in ipairs(movies) do SetScaleformMovieAsNoLongerNeeded(sf) end
         movies = {}
-        TogglePausedRenderphases(true)
         effect(nil)
         ReleaseNamedScriptAudioBank('HUD_321_GO')
         on = false
@@ -216,6 +235,8 @@ local function celebrate(r)
         local t = GetGameTimer()
         while M.state and not M.restoring and GetGameTimer() - t < 20000 do Wait(100) end
         if not M.restoring and IsScreenFadedOut() then DoScreenFadeIn(500) end
+        while M.restoring do Wait(0) end
+        mix(nil)
     end)
     return true
 end
@@ -228,5 +249,6 @@ AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() or not on then return end
     TogglePausedRenderphases(true)
     effect(nil)
+    mix(nil)
     DoScreenFadeIn(0)
 end)

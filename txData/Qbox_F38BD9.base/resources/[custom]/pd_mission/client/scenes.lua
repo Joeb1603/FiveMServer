@@ -356,9 +356,19 @@ end
 
 M.scenes = {}
 
+local ORIGIN = {}
+
+--- A scene described elsewhere (client/toast.lua): how many of the crew, where, and what is done at each step.
+function M.scenes.extend(name, x)
+    name = key(name)
+    PLAYERS[name], ORIGIN[name], BEFORE[name] = x.players, x.origin, x.before
+    LEFT_OUT[name], RUNNING[name], FINISH[name] = x.register, x.running, x.finished
+end
+
 --- Where a scene plays when not where it was made: a place and heading, and the interior held for it.
 function M.scenes.origin(name, property)
     name = key(name)
+    if ORIGIN[name] then return ORIGIN[name](property) end
     if APARTMENT[name] then return room(property) end
     local best, near
     local me = GetEntityCoords(PlayerPedId())

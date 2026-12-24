@@ -97,7 +97,7 @@ RegisterNetEvent('pd_heist:client:result', function(r)
     local wall = r.pass and exports.pd_mission:celebrate({ finale = r.finale, leader = r.leader, medals = r.medals, pay = r.amount,
                                                            take = r.take, elite = r.elite })
     local t = GetGameTimer()
-    while wall and (exports.pd_mission:celebrating() or LocalPlayer.state.pdMission) and GetGameTimer() - t < 180000 do Wait(500) end
+    while wall and (exports.pd_mission:celebrating() or LocalPlayer.state.pdMission) and GetGameTimer() - t < 240000 do Wait(500) end
     if r.amount > 0 then
         feed('Lester', r.name, ('%s. Your cut: $%d of heist money (you have $%d).'):format(r.pass and 'Job done' or 'It went wrong',
                                                                                     r.amount, r.cash or 0))

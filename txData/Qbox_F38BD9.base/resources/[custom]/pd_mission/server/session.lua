@@ -657,7 +657,7 @@ end
 
 local RETRY_MS = 30000              -- how long the leader has to choose a retry after a fail
 local END_MS = 8000                 -- the big message's time before everyone goes back to the shared world
-local WALL_MS = 120000              -- the results screen's longest, for everyone (a finale's takes about a minute)
+local WALL_MS = 210000              -- the results screen's longest, for everyone (a finale's is about a minute, and the drink on it)
 local TALLY_MS = 1500               -- each game's count for the medals comes in (server/medals.lua)
 local END_MOCAP_MS = 240000        -- (over once everybody has seen it; Scope Out's lasts 101 s)
 

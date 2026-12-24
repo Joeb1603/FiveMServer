@@ -58,6 +58,7 @@ client_scripts {
     'client/cutscene.lua',
     'client/medals.lua',
     'client/celebration.lua',
+    'client/toast.lua',
     'client/respawn.lua',
     'client/mask.lua',
     'client/tasks.lua',
@@ -95,6 +96,7 @@ files {
     'data/fmmc.json',
     'data/circuit.json',
     'data/apartments.json',
+    'data/toasts.json',
     'data/missions/*.json',
 }
 

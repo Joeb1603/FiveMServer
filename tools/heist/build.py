@@ -156,6 +156,9 @@ class Builder:
                # the missions it goes straight on with (their strand missions): the usual one, then what a rule may choose
                "next": [r for r in (g["tl23NextContentID"][k] for k in range(self.script.enums["FMMC_MAX_STRAND_MISSIONS"])) if r],
                "finale": doc["root"] in self.finales,
+               # the drink on a finished heist: where (iCelebrationType; none named is the roof)
+               "celebration": doc["root"] in self.finales and
+               {0: "roof", 1: "bar", 2: "strip", 3: "apartment", 4: "trevor"}.get(g["iCelebrationType"], "roof"),
                # The police of the whole mission: the most stars it can give (iPolice), the prison's alarm with the first
                # of them (ciTRIGGER_ALARMS_ON_WANTED), and whether a death takes them away for good
                # (ciWANTED_CLEARED_ON_DEATH: otherwise they are given back at the respawn).

@@ -221,6 +221,7 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
         if not NetworkIsInMpCutscene() then NetworkSetInMpCutscene(true, true) end
         M.scenes.clear(clear)
         M.scenes.register(name, set)
+        set.clones = clones
         local inSlot = {}
         for n, slot in pairs(M.scenes.slots(name, set)) do inSlot[slot] = cast[n] end
         for slot = 1, MAX_PLAYERS do
@@ -308,6 +309,23 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
         if DoesEntityExist(clone) then DeleteEntity(clone) end
     end
     performing = false
+end
+
+--- The drink on it (client/toast.lua): the crew in a scene of its own, black before and after.
+function M.playToast(s, name, ready, go)
+    last = { name = name, sid = s.sid, state = 'loading' }
+    M.holdPlayer(true)
+    local ok, err = pcall(perform, name, {}, members(s), ready, go, function() return M.state ~= nil and M.state.sid == s.sid end,
+                          nil, nil, s.property)
+    M.releasePlayer()
+    if not ok then
+        performing = false
+        if IsCutscenePlaying() then StopCutsceneImmediately() end
+        if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
+        RemoveCutscene()
+        error(err, 0)
+    end
+    last.state = last.state == 'playing' and 'played' or last.state
 end
 
 -- ---- the end cutscene ------------------------------------------------------------------------------------------
