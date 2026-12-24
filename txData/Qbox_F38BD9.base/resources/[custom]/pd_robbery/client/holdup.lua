@@ -399,7 +399,13 @@ local function tossBag(post, bag, phase)
         local from, t0 = GetEntityCoords(bag), GetGameTimer()
         SetEntityCollision(bag, false, false)
         FreezeEntityPosition(bag, true)
-        while DoesEntityExist(bag) and NetworkHasControlOfEntity(bag) do
+        while DoesEntityExist(bag) and GetGameTimer() - t0 < 5000 do
+            -- control gone to another client half way: asked back, or the bag would hang frozen in the air
+            while DoesEntityExist(bag) and not NetworkHasControlOfEntity(bag) and GetGameTimer() - t0 < 5000 do
+                NetworkRequestControlOfEntity(bag)
+                Wait(0)
+            end
+            if not DoesEntityExist(bag) then return end
             local k = math.min((GetGameTimer() - t0) / TOSS_MS, 1.0)
             local c = from + (land - from) * k
             SetEntityCoordsNoOffset(bag, c.x, c.y, c.z + TOSS_UP * 4.0 * k * (1.0 - k), false, false, false)
@@ -454,7 +460,8 @@ local function stopScene(post, state)
         Rob.holdDrawer(main, till)
     end
     local clerks = runningScene(state)
-    local phase = clerks and GetSynchronizedScenePhase(clerks) or reached[post.id]    -- his death can end it first
+    -- His death can end it first: then as far as it was seen, here or by the server (another client may have gone on).
+    local phase = clerks and GetSynchronizedScenePhase(clerks) or math.max(reached[post.id] or 0.0, state.phase or 0.0)
     if clerks then NetworkStopSynchronisedScene(state.scene) end
     if runningScene(state, 2) then NetworkStopSynchronisedScene(state.scene2) end
     starting[post.id], stopped[post.id] = nil, true
@@ -462,7 +469,7 @@ local function stopScene(post, state)
     local bag = Rob.prop(post, 'bag')
     if bag and NetworkHasControlOfEntity(bag) and IsEntityVisible(bag) then
         SetEntityCollision(bag, true, true)
-        if phase and state.state ~= 'handsup' then tossBag(post, bag, phase) end
+        if state.state ~= 'handsup' then tossBag(post, bag, phase) end
     end
 end
 
