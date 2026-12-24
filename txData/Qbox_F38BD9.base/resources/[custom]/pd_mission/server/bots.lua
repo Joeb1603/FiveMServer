@@ -1368,6 +1368,12 @@ function execute(s, b, ob)
             end
             if mate then return withCrew(s, b) end
             if best then return execute(s, b, { kind = 'vehicles', i = best, logic = L.GO_TO }) end
+        elseif model ~= 0 then
+            -- (in it, all the way, however short: found the same day, 75 m from the police station both got out to walk,
+            -- back in for the cruiser, and out again, for six minutes)
+            local driver = driverOf(s, veh)
+            if driver ~= ped and driver ~= 0 then return { act = 'ride', veh = netOf(veh), combat = true } end
+            return driveTo(s, veh, at, math.max(radius * 0.6, 1.5), ped)
         end
         -- A spot to stand on among the enemy (the Plane setup's pilot, at the Velum in the Vagos camp): the same hang
         -- back and fight as hands-on work.
