@@ -441,6 +441,7 @@ local function seatCount(e) return tonumber(Entity(e).state.pdSeats) or 4 end
 --- Their IS_VEHICLE_WAITING_FOR_PLAYERS: getting in vehicle d counts for team t once everyone it waits for is in one of
 --- the vehicles their rule wants, or those have no seat left; a full vehicle counts by itself unless it says not
 --- (waitFull). A team whose rule has no vehicle to get in isn't waited for, unless the vehicle (or the rule) says so.
+--- Also the teams it waited for, once they are all in.
 local function waitsForCrew(s, t, r, veh, d)
     local teams, any, full = d.wait, d.waitAny, d.waitFull
     if teams == 'rule' then
@@ -480,7 +481,7 @@ local function waitsForCrew(s, t, r, veh, d)
             end
         end
     end
-    return aboard < total and aboard < seats
+    return aboard < total and aboard < seats, teams
 end
 
 --- Who has each thing the team's rule wants held, and whether it waits for the rest of the crew to get in: the HUD's
@@ -1215,7 +1216,17 @@ local function complete(s, t, r, kind, i, logic)
             if kind == 'vehicles' then
                 for _, m in ipairs(members) do
                     if GetVehiclePedIsIn(m.ped, false) == e then
-                        if waitsForCrew(s, t, r, e, o.data) then return false end
+                        -- (all of them in once is enough for each of those teams: theirs all see it at the same moment. Found
+                        -- 2026-12-24 on the Pacific Standard's getaway: the first team went on, and the other three on their
+                        -- bikes then waited for it to be on one for good)
+                        s.crewIn = s.crewIn or {}
+                        if s.crewIn[t] ~= r then
+                            local waits, teams = waitsForCrew(s, t, r, e, o.data)
+                            if waits then return false end
+                            for tt = 0, teams and s.mission.teamCount - 1 or -1 do
+                                if teams >> tt & 1 == 1 then s.crewIn[tt] = s.rule[tt] end
+                            end
+                        end
                         Rules.ticker(s, t, r, 'arrived', m.src)
                         return true
                     end

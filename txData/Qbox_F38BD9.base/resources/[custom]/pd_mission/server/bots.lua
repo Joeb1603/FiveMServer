@@ -1161,7 +1161,7 @@ local function standOff(s, b, pos, always)
     -- In the very vehicle it is to keep off (the Velum): out, and away on foot.
     local veh = GetVehiclePedIsIn(b.ped, false)
     if veh ~= 0 and #(GetEntityCoords(veh) - pos) < 10.0 then
-        return { act = 'move', to = plain(pos + dir * WAIT_OFF), radius = 10.0 }
+        return { act = 'move', to = plain(pos + dir * WAIT_OFF), radius = 10.0, standOff = true }
     end
     if len > WAIT_OFF + 25.0 then
         return travel(s, b, pos + dir * WAIT_OFF, 10.0)            -- on its way: up to the ring, on its own side
@@ -1169,7 +1169,11 @@ local function standOff(s, b, pos, always)
     if len >= WAIT_OFF - 15.0 then
         return { act = 'hold', at = plain(me), combat = true, standOff = true }
     end
-    return travel(s, b, pos + dir * WAIT_OFF, 6.0)
+    -- (part of the wait: found 2026-12-24, on the Pacific Standard's getaway a bot 74 m from a place the police keep coming
+    -- back to stepped back to the ring and in again for good, its clock started anew by every step)
+    local back = travel(s, b, pos + dir * WAIT_OFF, 6.0)
+    back.standOff = true
+    return back
 end
 
 --- Is a bot of another team doing quiet work among the enemy (the pilot while the ground team holds): on its way, getting in, at work or waiting (not

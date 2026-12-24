@@ -794,7 +794,7 @@ function Session:reset()
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
     self.spook, self.aggroRules, self.failedBy, self.along = nil, nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
-    self.deliver, self.world, self.apart, self.skip, self.score = nil, nil, nil, nil, nil
+    self.deliver, self.world, self.apart, self.skip, self.score, self.crewIn = nil, nil, nil, nil, nil, nil
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.burning, self.burnt, self.swiped, self.guarded, self.crates = nil, nil, nil, nil, nil
     Crowd.restart(self)
