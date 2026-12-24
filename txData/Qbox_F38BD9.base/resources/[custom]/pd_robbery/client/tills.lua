@@ -201,8 +201,7 @@ end
 local added = {}    -- post id -> the till object
 
 --- Keeps a till of ours in its shop's interior: an object that isn't in the interior's list isn't drawn from inside
---- it, and ours are made from 40 m off (Joe, 2026-12-12: at a barber "a cash register disappeared"; not yet seen
---- happening, the likeliest cause read from the code). Asked again only while it isn't in there, five times at most
+--- it, and ours are made from 40 m off. Asked again only while it isn't in there, five times at most
 --- (each time takes it out of view for a frame, see Rob.retain).
 local putInside = {}    -- entity -> how often it was put back without it taking
 local function keepInside(entity, post)
@@ -256,11 +255,13 @@ end)
 local movedCopy = {}    -- post id -> the copy
 local hidden = {}   -- till key -> the till, while hidden here
 
+-- The hide leaves script objects alone: CreateModelHide also hid our copy, 0.3 m along the same counter, so a barber's
+-- counter stood empty (Joe, 2026-12-12: "a cash register disappeared"; seen at all six on 2026-12-24).
 local function mapHide(till, on)
     for _, part in ipairs(till.parts) do
         if part.keepHidden then
             local p = part.pos
-            if on then CreateModelHide(p.x, p.y, p.z, 0.2, part.model, true)
+            if on then CreateModelHideExcludingScriptObjects(p.x, p.y, p.z, 0.2, part.model, true)
             else RemoveModelHide(p.x, p.y, p.z, 0.2, part.model, false) end
             if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, not on, false) end
         end
