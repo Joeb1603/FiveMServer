@@ -140,12 +140,21 @@ RegisterNetEvent('pd_mission:server:arrived', function(attempt)
 end)
 
 --- A member has seen a rule's scripted cutscene to its end.
-RegisterNetEvent('pd_mission:server:cutsceneSeen', function(rule)
+RegisterNetEvent('pd_mission:server:cutsceneSeen', function(key)
     local s = sessionOf(source)
-    if not s or type(rule) ~= 'number' then return end
-    s.cutSeen = s.cutSeen or {}
-    s.cutSeen[source] = s.cutSeen[source] or {}
-    s.cutSeen[source][rule] = true
+    if s then Rules.sceneSeen(s, source, key) end
+end)
+
+--- The first shot is on a member's screen (their midpoint broadcast: the vault opens on it).
+RegisterNetEvent('pd_mission:server:cutsceneRolling', function(key)
+    local s = sessionOf(source)
+    if s then Rules.sceneRolling(s, source, key) end
+end)
+
+--- The hacker has opened the vault with the phone: the others' scene goes on.
+RegisterNetEvent('pd_mission:server:cutsceneUnlocked', function(key)
+    local s = sessionOf(source)
+    if s then Rules.sceneUnlocked(s, source, key) end
 end)
 
 RegisterNetEvent('pd_mission:server:mask', function(wearing)
@@ -399,6 +408,7 @@ end)
 exports('devSkip', function(src, team)
     local s = sessionOf(src)
     if not s then return false end
+    s.hackedBy = s.hackedBy or src                -- (a skipped phone hack was this player's)
     Rules.skip(s, tonumber(team) or s.members[src].team)
     return true
 end)

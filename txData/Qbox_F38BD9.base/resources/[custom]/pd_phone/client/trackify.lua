@@ -13,17 +13,14 @@ local GONE = -99                                       -- an angle that takes th
 
 local targets                                          -- { vector3 or false, ... }, nil: the app isn't there
 
-local function entry()
-    for n, a in ipairs(P.data.apps) do if a.app == 'trackify' then return n end end
-end
-
---- On the phone or not: its row among the apps, and its icon among the home screen's calls.
-local function install(on)
-    local n = entry()
+--- A job's app on the phone or not: its row among the apps, and its icon among the home screen's calls (one at a time).
+function P.jobApp(key, on, icon, label, script)
+    local n
+    for k, a in ipairs(P.data.apps) do if a.app == key then n = k end end
     if (n ~= nil) == on then return end
     if on then
-        P.data.apps[#P.data.apps + 1] = { app = 'trackify', icon = ICON, label = 'CELL_28', script = 'appTrackify', slot = SLOT }
-        P.data.home[#P.data.home + 1] = { 'SET_DATA_SLOT', { { 'i', 1 }, { 'i', SLOT }, { 'i', ICON }, { 'i', 0 }, { 'l', 'CELL_28', {} }, { 'i', 255 } } }
+        P.data.apps[#P.data.apps + 1] = { app = key, icon = icon, label = label, script = script, slot = SLOT }
+        P.data.home[#P.data.home + 1] = { 'SET_DATA_SLOT', { { 'i', 1 }, { 'i', SLOT }, { 'i', icon }, { 'i', 0 }, { 'l', label, {} }, { 'i', 255 } } }
     else
         table.remove(P.data.apps, n)
         for k = #P.data.home, 1, -1 do
@@ -101,7 +98,7 @@ exports('trackify', function(list)
     else
         targets = nil
     end
-    install(targets ~= nil)
+    P.jobApp('trackify', targets ~= nil, ICON, 'CELL_28', 'appTrackify')
     return true
 end)
 

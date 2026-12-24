@@ -4,7 +4,7 @@
 -- while it has nothing else to do; `pdAnim` tells the others what it is at, and each game hangs the things in its hands on it.
 
 local LEFT_HAND, RIGHT_HAND = 60309, 28422                  -- PH_L_HAND, PH_R_HAND
-local LOOP, HOLD, FIRM, OFFSET, OVERRIDE, AFTER, KINEMATIC, MOVER, HURT = 1, 2, 8, 4096, 1024, 8192, 262144, 524288, 16777216
+local LOOP, HOLD, FIRM, OFFSET, OVERRIDE, AFTER, KINEMATIC, MOVER = 1, 2, 8, 4096, 1024, 8192, 262144, 524288
 local INSTANT, NORMAL, SLOW, SLOWER, WALK = 1000.0, 8.0, 4.0, 2.0, 1.5
 local BUMPS = 32768 | 8192 | 16 | 16384                     -- ragdoll blocked: bumped by a ped or a player, a player's impact
 local LOOK = 4 | 32 | 64                                    -- while not in view, widest yaw, widest pitch
@@ -43,8 +43,8 @@ local PLAYS = {
     DOOR_KNOCK = { clip = { 'anim@heists@narcotics@funding@horny_biker', 'horny_biker_loop', NORMAL, NORMAL, LOOP } },
     SIT_DOWN_DRINKING = { clip = { 'anim@heists@narcotics@funding@gang_chat', 'gang_chatting_combined', INSTANT, NORMAL, OFFSET | OVERRIDE | LOOP },
         unarmed = true, at = 'chair' },
-    HOSTAGE_2 = { clip = { CROWD .. 'ped_c@', 'idle', SLOWER, SLOWER, LOOP | FIRM | KINEMATIC | MOVER | HURT }, firm = true, cower = true },
-    HOSTAGE_4 = { clip = { CROWD .. 'ped_e@', 'idle', SLOWER, SLOWER, LOOP | FIRM | KINEMATIC | MOVER | HURT }, firm = true, cower = true },
+    HOSTAGE_2 = { clip = { CROWD .. 'ped_c@', 'idle', SLOWER, SLOWER, LOOP | FIRM | KINEMATIC | MOVER }, firm = true, cower = true },
+    HOSTAGE_4 = { clip = { CROWD .. 'ped_e@', 'idle', SLOWER, SLOWER, LOOP | FIRM | KINEMATIC | MOVER }, firm = true, cower = true },
     PRISONBREAK_BUS_GUARD_A_IDLE_CHAT = { clip = { 'anim@heists@prison_heistig_2_p1_exit_bus', 'loop_a_guard_a', NORMAL, NORMAL, LOOP } },
     PRISONBREAK_RASHKOVSKY_IDLE = { clip = { 'anim@heists@prison_heistig_5_p1_rashkovsky_idle', 'idle_180', SLOW, SLOW, LOOP | FIRM },
         firm = true, frozen = true, blind = true },

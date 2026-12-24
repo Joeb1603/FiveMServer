@@ -168,6 +168,15 @@ local function roomFor(s, e, b)
             free = free - 1
         end
     end
+    -- One on its way in has its seat (found 2026-12-24: three bots went for the convoy truck's one free seat). Of
+    -- those already on their way, the first by number.
+    local net = NetworkGetNetworkIdFromEntity(e)
+    local function comes(o) return o.intent and o.intent.act == 'enter' and o.intent.veh == net end
+    for _, o in pairs(s.bots or {}) do
+        if o ~= b and not o.dead and comes(o) and GetVehiclePedIsIn(o.ped, false) ~= e and (not comes(b) or o.n < b.n) then
+            free = free - 1
+        end
+    end
     return free > 0
 end
 
@@ -923,7 +932,7 @@ local function travel(s, b, to, radius, onFoot)
         if island then boats = true
         elseif s.landed and s.landed[b.team] and flat(s.landed[b.team], to) < 50.0 then boats = false end
         local e = runVehicleNear(s, me, island and ISLAND_RANGE or 60.0, b.team, boats)
-        if e and landedFor(e, to) then e = nil end
+        if e and (landedFor(e, to) or not roomFor(s, e, b)) then e = nil end
         if e then return board(s, e, true) end
         local car = crewCar(s, b, me)
         if car then return board(s, car, true) end
@@ -1017,8 +1026,8 @@ local function withCrew(s, b)
         local lv = GetVehiclePedIsIn(lead.ped, false)
         if lv ~= 0 then
             if veh == lv then return { act = 'ride', veh = netOf(lv), combat = true } end
-            -- (a boat without a seat for it, one kept for whoever they bring: its own way there)
-            if GetVehicleType(lv) == 'boat' and not roomFor(s, lv, b) then
+            -- (no seat in it for this one, or one kept for whoever they bring: its own way there)
+            if not roomFor(s, lv, b) then
                 local to, radius = Bots.target(s, b.team, GetEntityCoords(ped))
                 if to then return travel(s, b, to, radius) end
             end
@@ -1093,6 +1102,24 @@ local function hostilesNear(s, team, pos, range, wary, released, filter)
         end
     end
     return n, nearest
+end
+
+local COVER_RANGE = 180.0
+--- The pilot of the nearest enemy aircraft in the air within range (whatever gun he has himself), or nil.
+local function flyerNear(s, team, pos, range)
+    local nearest, nd
+    for i, e in pairs(s.ents.peds) do
+        local d = s.mission.peds[i + 1]
+        if d and not s.released.peds[i] and d.relation and d.relation[team + 1] == REL.HATE and DoesEntityExist(e) and GetEntityHealth(e) > 0 then
+            local v = GetVehiclePedIsIn(e, false)
+            local vt = v ~= 0 and GetVehicleType(v)
+            if (vt == 'heli' or vt == 'plane') and GetPedInVehicleSeat(v, -1) == e and GetEntitySpeed(v) > 1.0 then
+                local dist = #(GetEntityCoords(v) - pos)
+                if dist <= range and (not nd or dist < nd) then nearest, nd = e, dist end
+            end
+        end
+    end
+    return nearest
 end
 
 --- The enemy the bot is fighting, while it is alive and within `range`: kept rather than turning to whoever is
@@ -1370,6 +1397,19 @@ local function execute(s, b, ob)
                 local driver = driverOf(s, veh)
                 if driver == ped or driver == 0 then return driveTo(s, veh, pos, ALONGSIDE * 0.6, ped, true) end
                 return { act = 'ride', veh = netOf(veh), combat = true }
+            end
+            -- No seat in it for this one (found 2026-12-24: three bots stood at the full convoy truck while the attack
+            -- helicopter came for it): it covers those aboard, or goes where they go, its own way.
+            local driver = driverOf(s, e)
+            if driver ~= 0 and driver ~= ped and not roomFor(s, e, b) then
+                local _, near = hostilesNear(s, team, me, COVER_RANGE)
+                local flyer = flyerNear(s, team, me, COVER_RANGE)
+                near = flyer or near
+                if near then return { act = 'fight', target = netOf(near), at = plain(GetEntityCoords(near)), focus = true } end
+                local to, radius = nil, nil
+                if logic == L.GET_AND_DELIVER then to, radius = dropPoint(s, team, me) end
+                if to then return travel(s, b, to, radius) end
+                return { act = 'follow', target = netOf(driver), slot = b.n, combat = true }
             end
             return board(s, e)
         end

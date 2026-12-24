@@ -833,6 +833,96 @@ local function castWaits(s, key, teamIn)
     return GetGameTimer() - s.castWait[key] < CAST_WAIT_MS
 end
 
+-- ---- scripted cutscenes ------------------------------------------------------------------------------------------
+-- Their PROCESS_SCRIPTED_CUTSCENE, the server's part: who is in it (the rule's team, and those the mission pulls in with
+-- it), each one's place among them, and who of them did the hack that comes before it. Played by client/cutscene.lua.
+
+local INTRO_MS = { unlock = 42000, phoneUp = 8000 }
+local BOT_UNLOCK_MS = 6000           -- a bot (or nobody) at the vault's phone app: this long
+
+local function sceneTeams(cut, t)
+    local teams = { [t] = true }
+    for _, o in ipairs(cut and cut.pull or {}) do teams[o] = true end
+    return teams
+end
+
+--- The scene of that key, if src is in it.
+local function sceneFor(s, src, key)
+    local sc = type(key) == 'string' and s.scenes and s.scenes[key]
+    if not sc then return nil end
+    for _, who in ipairs(sc.cast) do if who == src then return sc end end
+end
+
+function Rules.sceneSeen(s, src, key)
+    local sc = sceneFor(s, src, key)
+    if sc then sc.seen[src] = true end
+end
+
+function Rules.sceneRolling(s, src, key)
+    local sc = sceneFor(s, src, key)
+    if sc and not sc.rolled and s.rule[sc.team] == sc.rule then
+        sc.rolled = true
+        Rules.midpoint(s, sc.team, sc.rule)
+    end
+end
+
+local function unlockScene(s, sc)
+    if sc.unlocked then return end
+    sc.unlocked = true
+    for _, src in ipairs(sc.cast) do
+        if s.members[src] then TriggerClientEvent('pd_mission:client:cutsceneUnlocked', src) end
+    end
+end
+
+function Rules.sceneUnlocked(s, src, key)
+    local sc = sceneFor(s, src, key)
+    if sc and sc.hacker == src then unlockScene(s, sc) end
+end
+
+local function sceneRule(s, t, r, cut, index)
+    s.scenes = s.scenes or {}
+    local key = ('%d:%d:%d'):format(s.attempt or 1, t, r)
+    local sc, teams = s.scenes[key], sceneTeams(cut, t)
+    if not sc then
+        if castWaits(s, 'cut:' .. key, function(team) return teams[team] == true end) then return false end
+        local length = 3000
+        if cut and #cut.shots > 0 then
+            length = CUTSCENE_PAD_MS + 1000
+            for _, shot in ipairs(cut.shots) do length = shot.turned and length + cut.shots[1].ms or length + shot.ms if shot.turned then break end end
+            if cut.hint then length = length + cut.hint.turn + cut.hint.hold end
+        end
+        sc = { team = t, rule = r, at = GetGameTimer(), cast = {}, seen = {} }
+        local all = {}
+        for src, info in pairs(s.members) do if teams[info.team] and not info.watch then all[#all + 1] = src end end
+        table.sort(all, function(a, b)
+            local ta, tb = s.members[a].team, s.members[b].team
+            return ta == tb and a < b or ta ~= tb and (ta == t or tb ~= t and ta < tb)
+        end)
+        sc.cast = all
+        if cut and cut.unlock then
+            for _, src in ipairs(all) do if src == s.hackedBy then sc.hacker = src end end
+        end
+        -- (the intros run at the players' pace: only a scene with somebody in it waits for them)
+        sc.length = length + (cut and #all > 0 and ((cut.unlock and INTRO_MS.unlock or 0) + (cut.phoneUp and INTRO_MS.phoneUp or 0)) or 0)
+        s.scenes[key] = sc
+        for slot, src in ipairs(all) do TriggerClientEvent('pd_mission:client:cutscene', src, key, index, slot, sc.hacker == src) end
+        s:log('team %d rule %d: scene %s for %s', t, r, cut and cut.name or '-', json.encode(all))
+    end
+    local since, waiting = GetGameTimer() - sc.at, false
+    if #sc.cast == 0 and not sc.rolled then
+        sc.rolled = true
+        Rules.midpoint(s, t, r)
+    end
+    if cut and cut.unlock and not sc.unlocked and (sc.hacker and not s.members[sc.hacker] or not sc.hacker and since > BOT_UNLOCK_MS) then
+        unlockScene(s, sc)
+    end
+    -- Over once everyone in it has seen it to the end (a far first shot takes a while to load); with nobody to say so,
+    -- after its length.
+    for _, src in ipairs(sc.cast) do if s.members[src] and not sc.seen[src] then waiting = true end end
+    if #sc.cast > 0 and not waiting then return true end
+    return since > sc.length + (waiting and CUTSCENE_LATE_MS or 0)
+end
+
 local function mocapRule(s, t, r, mocap, members)
     s.mocapRuns = s.mocapRuns or {}
     local key = ('%d:%d:%d:%d'):format(s.attempt or 1, t, r, mocap.index)
@@ -1000,38 +1090,13 @@ local function complete(s, t, r, kind, i, logic)
             return s:teamPlayed(t)
         end
         if logic == L.SCRIPTED_CUTSCENE then
-            -- Their scripted cutscene: the camera shots of the cutscene the rule names (the mission's
-            -- `cutscenes`), played on each member's client for as long as the shots take. One with no shots
-            -- here (an end mocap, or shots tied to a vehicle) is a short fade. One that names a mid-mission
-            -- mocap plays it (mocapRule).
+            -- Their scripted cutscene: the camera shots of the cutscene the rule names (the mission's `cutscenes`,
+            -- sceneRule), or a mid-mission mocap (mocapRule).
             local mocap = Rules.ruleMocap(s, o.data.limit and o.data.limit[t + 1])
             if mocap then return mocapRule(s, t, r, mocap, members) end
             local index = (o.data.limit and o.data.limit[t + 1] or 0) + 1
             local cut = s.mission.cutscenes and s.mission.cutscenes[index]
-            local length = 3000
-            if cut and #cut.shots > 0 then
-                length = CUTSCENE_PAD_MS
-                for _, shot in ipairs(cut.shots) do length = length + math.max(shot.ms or 0, 500) end
-            end
-            o.cutsceneAt, o.cutsceneCast = o.cutsceneAt or {}, o.cutsceneCast or {}
-            if not o.cutsceneAt[t] then
-                if castWaits(s, ('cut:%d:%d'):format(t, r), function(team) return team == t end) then return false end
-                o.cutsceneAt[t], o.cutsceneCast[t] = GetGameTimer(), {}
-                for _, m in ipairs(members) do
-                    if not m.bot then
-                        o.cutsceneCast[t][#o.cutsceneCast[t] + 1] = m.src
-                        TriggerClientEvent('pd_mission:client:cutscene', m.src, r, index)
-                    end
-                end
-            end
-            -- Over once everyone in it has seen it to the end (a far first shot takes a while to load); with nobody to
-            -- say so, after its length.
-            local since, waiting = GetGameTimer() - o.cutsceneAt[t], false
-            for _, src in ipairs(o.cutsceneCast[t]) do
-                if s.members[src] and not (s.cutSeen and s.cutSeen[src] and s.cutSeen[src][r]) then waiting = true end
-            end
-            if #o.cutsceneCast[t] > 0 and not waiting then return true end
-            return since > length + (waiting and CUTSCENE_LATE_MS or 0)
+            return sceneRule(s, t, r, cut, index)
         end
     else
         local e = s:entity(kind, i)
@@ -1592,6 +1657,7 @@ function Rules.hackEnd(s, src, pass)
     s.hack = nil
     s.hackResult[h.dialogue] = pass and 'done' or 'failed'
     s.hackLast = pass and 'done' or 'failed'
+    if pass then s.hackedBy = src end
     s:log('the phone hack %s', pass and 'passed' or 'failed')
     if pass then
         local r = s.rule[h.team]

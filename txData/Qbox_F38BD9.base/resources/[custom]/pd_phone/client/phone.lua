@@ -545,6 +545,11 @@ local function step()
         elseif P.incomingPending and P.incomingPending() and mayTakeOut() then
             takeOut()                              -- being called: the phone comes out by itself
             P.openApp('contacts')
+        elseif P.wantApp and mayTakeOut() then
+            local key = P.wantApp                  -- a job opens an app on it (their LAUNCH_CELLPHONE_APPLICATION)
+            P.wantApp = nil
+            takeOut()
+            P.openApp(key)
         else
             Wait(0)
         end

@@ -313,9 +313,16 @@ local function abandon(ped, veh, x)
     leave(ped, x)
 end
 
-local function freeSeat(veh)
-    for seat = 0, GetVehicleMaxNumberOfPassengers(veh) - 1 do
+--- A passenger seat to get into, or nil. bodies: with none free, one with a dead ped in it (to be pulled out).
+local function freeSeat(veh, bodies)
+    -- (pdSeats: fewer than its model has where some can't be got into, a loaded Barracks' back)
+    local seats = math.min(GetVehicleMaxNumberOfPassengers(veh) + 1, tonumber(Entity(veh).state.pdSeats) or 99)
+    for seat = 0, seats - 2 do
         if IsVehicleSeatFree(veh, seat) then return seat end
+    end
+    for seat = 0, bodies and seats - 2 or -1 do
+        local p = GetPedInVehicleSeat(veh, seat)
+        if p ~= 0 and not IsPedAPlayer(p) and IsPedDeadOrDying(p, true) then return seat end
     end
 end
 
@@ -426,7 +433,7 @@ local function enter(ped, veh, driver, x, keep)
     -- (not the wheel a player is taking, or has just been given: found 2026-11-21, the bot made way and got
     -- straight back in at the wheel)
     driver = driver and not playerTakingWheel(veh) and not (yielded[ped] and now() - yielded[ped] < 8000)
-    local seat = driver and wheelFree(veh) and -1 or freeSeat(veh) or -2
+    local seat = driver and wheelFree(veh) and -1 or freeSeat(veh, true) or -2
     if seat == -2 then
         -- No seat: stay by it (the brain sees it and chooses again).
         noSeat(ped, veh, x)
@@ -451,7 +458,11 @@ local function enter(ped, veh, driver, x, keep)
         -- its door, trying for minutes): after two tries it is put in its seat, out of sight if it can be,
         -- after a third whatever.
         x.enterTries = x.issued == key and (x.enterTries or 0) + 1 or 0
-        local pull = seat == -1 and GetPedInVehicleSeat(veh, -1) ~= 0      -- (out with whoever is at the wheel first)
+        local inIt = GetPedInVehicleSeat(veh, seat)
+        local pull = inIt ~= 0                                  -- (out with whoever is in it first)
+        if pull and x.enterTries >= 2 and IsPedDeadOrDying(inIt, true) and NetworkHasControlOfEntity(inIt) then
+            ClearPedTasksImmediately(inIt)                      -- (a body that won't be pulled out)
+        end
         -- The warp tried as well and it is still out (found 2026-11-24: a bots' run, both crew on "enter" 7 m from
         -- the Kuruma on the car park's top deck, each try ending at once, warps too, for ten minutes): put in.
         -- (or out of sight, however far: found 2026-11-26, after the Prison Break finale's jump Crew 3 landed on the
@@ -887,15 +898,32 @@ end
 --- driving, four runs out of four). Further ahead the faster it goes; at speed GTA's driving keeps to the road. After
 --- one it creeps for TIGHT_MS: pulling away from its last reverse it went over all the same, at 10 m/s.
 local EDGE_SPEED, EDGE_AHEAD, EDGE_DROP = 14.0, 4.5, 4.0
-local TIGHT_MS, TIGHT_SPEED = 9000, 4.0
+local TIGHT_MS, TIGHT_SPEED, TIGHT_AHEAD, BACK_MS = 9000, 4.0, 1.5, 4500
 local REVERSE_LEFT, REVERSE_RIGHT = 13, 14
 
-local function offTheEdge(veh)
-    if GetEntitySpeed(veh) > EDGE_SPEED or GetEntitySpeedVector(veh, true).y < 0.3 or IsEntityInAir(veh) then return false end
-    local _, front = GetModelDimensions(GetEntityModel(veh))
-    local at = GetOffsetFromEntityInWorldCoords(veh, 0.0, front.y + EDGE_AHEAD + GetEntitySpeed(veh) * 0.7, 0.5)
+local function dropAt(veh, y)
+    local at = GetOffsetFromEntityInWorldCoords(veh, 0.0, y, 0.5)
     local ok, z = GetGroundZFor_3dCoord(at.x, at.y, at.z + 1.0, false)
     return ok and GetEntityCoords(veh).z - z > EDGE_DROP
+end
+
+local function offTheEdge(veh, tight)
+    if GetEntitySpeed(veh) > EDGE_SPEED or GetEntitySpeedVector(veh, true).y < 0.3 or IsEntityInAir(veh) then return false end
+    local _, front = GetModelDimensions(GetEntityModel(veh))
+    return dropAt(veh, front.y + (tight and TIGHT_AHEAD or EDGE_AHEAD) + GetEntitySpeed(veh) * 0.7)
+end
+
+--- Backing up in a turn: as far as there is ground behind it and it still moves, BACK_MS at most (found 2026-12-24: at
+--- a fixed 1.9 s the convoy truck shuffled to and fro on a shelf 20 m wide for 15 s, coming round a few degrees a time,
+--- until the helicopter came).
+local function backedEnough(veh, x)
+    local since = now() - x.backFrom
+    if since < 900 then return false end
+    if since > BACK_MS or GetEntitySpeed(veh) < 0.3 then return true end
+    -- (round: its nose along the road the other way)
+    if x.roadOut and math.abs((GetEntityHeading(veh) - x.roadOut + 180.0) % 360.0 - 180.0) < 20.0 then return true end
+    local rear = GetModelDimensions(GetEntityModel(veh))
+    return dropAt(veh, rear.y - TIGHT_AHEAD - GetEntitySpeed(veh) * 0.7)
 end
 
 function A.drive(ped, it, x)
@@ -981,15 +1009,27 @@ function A.drive(ped, it, x)
         end
     end
     if x.reverseUntil then
-        if now() < x.reverseUntil then return end
-        x.reverseUntil, x.phase = nil, nil
+        if now() < x.reverseUntil and not (x.backFrom and backedEnough(veh, x)) then return end
+        if x.backFrom then
+            if NetworkHasControlOfEntity(veh) then SetVehicleForwardSpeed(veh, 0.0) end
+            x.tightUntil = now() + TIGHT_MS
+        end
+        x.reverseUntil, x.phase, x.backFrom = nil, nil, nil
         unstick(x)
     end
-    if offTheEdge(veh) then
+    if offTheEdge(veh, x.tightUntil ~= nil) then
         -- (backwards on the other lock, a three-point turn; its nose is over nothing, so stopped dead first)
         if NetworkHasControlOfEntity(veh) then SetVehicleForwardSpeed(veh, 0.0) end
-        TaskVehicleTempAction(ped, veh, GetVehicleSteeringAngle(veh) >= 0.0 and REVERSE_RIGHT or REVERSE_LEFT, 1800)
-        x.phase, x.reverseUntil, x.tightUntil = nil, now() + 1900, now() + 1900 + TIGHT_MS
+        -- (the same way round till it is out of the tight place: else it undoes its own turn)
+        if not x.tightUntil then
+            x.backLock = GetVehicleSteeringAngle(veh) >= 0.0 and REVERSE_RIGHT or REVERSE_LEFT
+            local found, _, h = GetClosestVehicleNodeWithHeading(p.x, p.y, p.z, 1, 3.0, 0)
+            local along = found and math.abs((GetEntityHeading(veh) - h + 180.0) % 360.0 - 180.0) < 90.0
+            x.roadOut = found and (along and (h + 180.0) % 360.0 or h) or nil
+        end
+        TaskVehicleTempAction(ped, veh, x.backLock, BACK_MS)
+        x.phase, x.backFrom, x.reverseUntil = nil, now(), now() + BACK_MS
+        x.tightUntil = x.reverseUntil + TIGHT_MS
         return
     end
     if x.tightUntil then

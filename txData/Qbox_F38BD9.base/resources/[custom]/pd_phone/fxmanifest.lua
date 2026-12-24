@@ -28,6 +28,7 @@ client_scripts {
     'client/browser.lua',
     'client/gps.lua',
     'client/trackify.lua',
+    'client/vlsi.lua',
     'client/dev.lua',
 }
 

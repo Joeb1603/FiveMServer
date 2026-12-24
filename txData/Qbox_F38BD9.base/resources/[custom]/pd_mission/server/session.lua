@@ -756,7 +756,7 @@ function Session:retry(src, again)
     self.burning, self.burnt, self.swiped, self.guarded = nil, nil, nil, nil
     Cash.restart(self)
     Crowd.restart(self)
-    self.brokenEarly, self.cutSeen, self.castWait = nil, nil, nil
+    self.brokenEarly, self.scenes, self.castWait = nil, nil, nil
     local cp = self.checkpoint or 0
     local from, places = {}, {}
     for t = 0, self.mission.teamCount - 1 do          -- (every team: one of bots alone restarts with the others)

@@ -51,6 +51,7 @@ client_scripts {
     'client/talk.lua',
     'client/anims.lua',
     'client/mocap.lua',
+    'client/cutscene.lua',
     'client/respawn.lua',
     'client/mask.lua',
     'client/tasks.lua',

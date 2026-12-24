@@ -123,7 +123,7 @@ local function openCamera(app, s)
     local pos = GetMobilePhonePosition()
     local rot = GetMobilePhoneRotation(0)
     cam.pos, cam.rot = vector3(pos.x, pos.y, pos.z), vector3(rot.x, rot.y, rot.z)
-    if s.hidden then cam.stage = 'activate' end -- first person: no turning on screen (their bypass)
+    if s.hidden then cam.stage = P.jobCamera and 'held' or 'activate' end -- first person: no turning on screen (their bypass)
 end
 
 local function activate()
@@ -158,6 +158,7 @@ local function closeCamera(toHome)
     SetScaleformMovieAsNoLongerNeeded(cam.buttons)
     local s = cam.s
     cam = nil
+    P.jobCamera = nil
     if toHome and s and s.movie then
         local _, finish = P.positions()
         if not s.hidden then
@@ -176,9 +177,10 @@ local function frame()
                           towards(cam.pos.z, WIDE_POS.z, POS_STEP.z))
         SetMobilePhoneRotation(cam.rot.x, cam.rot.y, cam.rot.z, 0)
         SetMobilePhonePosition(cam.pos.x, cam.pos.y, cam.pos.z)
-        if #(cam.rot - WIDE_ROT) < 0.01 and #(cam.pos - WIDE_POS) < 0.01 then cam.stage = 'activate' end
+        if #(cam.rot - WIDE_ROT) < 0.01 and #(cam.pos - WIDE_POS) < 0.01 then cam.stage = P.jobCamera and 'held' or 'activate' end
         return
     end
+    if cam.stage == 'held' then return end
     if cam.stage == 'activate' then
         activate()
         return
@@ -270,3 +272,12 @@ end
 
 -- Is the phone's camera up (pd_mission takes the night vision off meanwhile, as theirs does)?
 exports('cameraOn', function() return cam ~= nil end)
+
+-- A job's security cameras are watched through the phone (their LAUNCH_CELLPHONE_APPLICATION of the camera, with
+-- bSecurityCamActive: the picture never becomes the phone's own): it comes out and turns up to the face.
+exports('openCamera', function()
+    if P.state() ~= 'away' then return false end
+    P.wantApp, P.jobCamera = 'camera', true
+    return true
+end)
+exports('cameraReady', function() return cam ~= nil and cam.stage == 'held' end)

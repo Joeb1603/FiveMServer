@@ -6,6 +6,6 @@ Journals (every log line with its time) in `botrun/` (gitignored).
 
 | Mission | Run | Result | Minutes | Bot deaths | Longest still (s) | Script errors | Notes |
 |---|---|---|---|---|---|---|---|
-| Pacific Standard - Convoy | 1 | failed | 2.7 | 0 | 62 | 0 | reason: LDESCUST; rules at the end: {"0": 3}; stuck 62 s: Crew 2 (enter) at [-212, 4204, 44], rules {"0": 1} |
+| Pacific Standard - Convoy | 1 | failed | 2.5 | 1 | 62 | 0 | reason: LDESCUST; rules at the end: {"0": 3}; stuck 62 s: Crew 2 (enter) at [-206, 4206, 44], rules {"0": 1} |
 
 0 of 1 passed.

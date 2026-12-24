@@ -1420,8 +1420,16 @@ class Builder:
         return out
 
     def cutscenes(self, g) -> list:
-        """Their scripted cutscenes: a name and camera shots (from / to place, rotation and field of view over a
-        time). A shot placed relative to a vehicle (no world place) is left out."""
+        """Their scripted cutscenes: a name, camera shots (from / to place, rotation and field of view over a time, or
+        on a vehicle; the security camera's look, name and place; a shake) and what comes before and after. Only the
+        settings of the four scenes the missions play are read (client/cutscene.lua)."""
+        e = self.script.enums
+
+        def places(at, heading, wanted):
+            if not wanted or c[at][0] == [0.0, 0.0, 0.0]:
+                return False
+            return [c[at][k] + [c[heading][k]] for k in range(4) if c[at][k] != [0.0, 0.0, 0.0]]
+
         out = []
         for i in range(self.script.call("FMMC_GET_MAX_SCRIPTED_CUTSCENES")):
             c = g["sScriptedCutsceneData"][i]
@@ -1429,10 +1437,42 @@ class Builder:
             for k in range(c["iNumCamShots"]):
                 if c["vCamStartPos"][k] == [0.0, 0.0, 0.0]:
                     continue
-                shots.append({"from": c["vCamStartPos"][k], "to": c["vCamEndPos"][k], "rotFrom": c["vCamStartRot"][k],
-                              "rotTo": c["vCamEndRot"][k], "fov": c["fStartCamFOV"][k], "fovTo": c["fEndCamFOV"][k],
-                              "ms": c["iInterpTime"][k]})
-            out.append({"name": c["tlName"], "shots": shots})
+                bits = c["iCutsceneShotBitSet"][k]
+
+                def has(name):
+                    return bool(bits & (1 << e["ciCSS_BS_" + name]))
+
+                shot = {"from": c["vCamStartPos"][k], "to": c["vCamEndPos"][k], "rotFrom": c["vCamStartRot"][k],
+                        "rotTo": c["vCamEndRot"][k], "fov": c["fStartCamFOV"][k],
+                        "fovTo": c["fEndCamFOV"][k] or c["fStartCamFOV"][k], "ms": c["iInterpTime"][k],
+                        "graph": c["CamType"][k]}
+                for key, name in (("filter", "SecurityCamFilter"), ("new", "NewShot"), ("turned", "Allow_manual_control"),
+                                  ("adapt", "Interior_to_Exterior")):
+                    if has(name):
+                        shot[key] = True
+                if shot.get("filter"):
+                    shot["cam"], shot["place"] = c["sCamName"][k] or False, c["sLocation"][k] or False
+                if has("Attach_Enable"):
+                    shot["on"] = {"vehicle": c["iVehicleToAttachTo"][k], "offset": c["vOffsetPos"][k], "look": c["vLookAtPos"][k]}
+                if c["iShakeType"][k] > 0 and c["fShakeMag"][k]:
+                    shot["shake"] = [c["iShakeType"][k], c["fShakeMag"][k]]
+                if c["vStreamStartPos"][k] != [0.0, 0.0, 0.0]:
+                    shot["stream"], shot["radius"] = c["vStreamStartPos"][k], c["fStreamRadius"][k]
+                shots.append(shot)
+            cut = {"name": c["tlName"], "shots": shots}
+            bits = c["iCutsceneBitset"]
+
+            def on(name):
+                return bool(bits & (1 << e["ci_CSBS_" + name]))
+
+            if shots:
+                cut["pull"] = [t for t in range(TEAMS) if on("Pull_Team%d_In" % t)]
+                cut["starts"] = places("vPlayerStartPos", "fPlayerStartHeading", on("WarpPlayersStart"))
+                cut["ends"] = places("vPlayerEndPos", "fPlayerEndHeading", on("WarpPlayersEnd"))
+                cut["hidden"], cut["unlock"], cut["phoneUp"] = on("Hide_Your_Player"), on("Hacking_App_intro"), on("Phone_Intro")
+                if on("Hint_At_Start"):
+                    cut["hint"] = {"at": c["vIntroCoOrds"], "turn": c["iTransitionInTime"], "hold": c["iTransitionHoldTime"]}
+            out.append(cut)
         while out and not out[-1]["shots"] and not out[-1]["name"]:
             out.pop()
         return out

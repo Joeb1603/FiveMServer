@@ -70,6 +70,9 @@ local OWN_SIGHTS = { [joaat('valkyrie')] = true, [joaat('avenger')] = true, [joa
 local NIGHT_CUT = 'MPH_HUM_FIN_MCS1' -- (played in the dark: the one cutscene seen through the goggles)
 local night, nightRule, nightAt = false, nil, 0
 
+--- Are the goggles on?
+function M.nightVision() return night end
+
 local function setNight(on)
     if on == night then return end
     night = on
