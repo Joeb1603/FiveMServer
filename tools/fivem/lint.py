@@ -35,6 +35,21 @@ def lua_files(paths):
                     yield f
 
 
+# Lua refuses a file with more than 200 local names at its top level, which luacheck doesn't say: the client then has
+# no such script at all (found 2026-12-24, client/bots.lua: the bots stood still for a whole run).
+MAX_LOCALS, WARN_LOCALS = 200, 195
+LOCAL = re.compile(r"local (function )?([^=]+)")
+
+
+def top_locals(lines) -> int:
+    n = 0
+    for l in lines:
+        m = LOCAL.match(l)
+        if m:
+            n += 1 if m.group(1) else len(m.group(2).split("--")[0].split(","))
+    return n
+
+
 def main() -> None:
     if not LUACHECK.exists():
         sys.exit(f"{LUACHECK} missing: download luacheck.exe from github.com/lunarmodules/luacheck/releases")
@@ -42,6 +57,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         mapping = {}
+        crowded = []
         for f in files:
             try:
                 rel = f.relative_to(ROOT)
@@ -51,6 +67,9 @@ def main() -> None:
                 dest = tmp / "_external" / f.name
             dest.parent.mkdir(parents=True, exist_ok=True)
             lines = f.read_text(encoding="utf-8", errors="replace").split("\n")
+            n = top_locals(lines)
+            if n > WARN_LOCALS:
+                crowded.append(f"{rel}: {n} local names at the top level (Lua allows {MAX_LOCALS}): move some to another file")
             lines = [COMPOUND.sub(r"\1 = \1 \2", l) for l in lines]
             dest.write_text("\n".join(lines), encoding="utf-8")
             # Relative to the temp dir (luacheck runs there): absolute paths made the command line too long
@@ -65,7 +84,9 @@ def main() -> None:
         for tmp_path, rel in sorted(mapping.items(), key=lambda kv: -len(kv[0])):
             out = out.replace(tmp_path, rel)
         print(out.rstrip())
-        sys.exit(proc.returncode)
+        for line in crowded:
+            print(line)
+        sys.exit(proc.returncode or bool(crowded))
 
 
 if __name__ == "__main__":

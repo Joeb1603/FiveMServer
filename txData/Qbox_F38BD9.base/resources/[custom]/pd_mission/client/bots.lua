@@ -426,97 +426,10 @@ local function seatUnseen(veh, drive)
 end
 
 --- Into veh: at the wheel (driver) or any passenger seat. keep: the rules still use it: left only when it burns.
-local LEAP_DROP, LEAP_FAR = 60.0, 80.0         -- a goal this far down, and this far off on the map
-local LEAP_REACH, LEAP_STEP = 48.0, 4.0        -- how far off an edge to jump from is looked for
-local LEAP_MS = 15000                          -- a run at one that didn't end in the air: another way down
-local GLIDE, GLIDE_TO = 2.5, 200.0             -- metres forward per metre down under a parachute; as far as that must be clear
-local LEAP_OUT, LEAP_UP = 14.0, 5.0            -- m/s off the edge, a running jump's (theirs is a player's, off a bike or not)
-local LEAP_GAP_MS = 3000                       -- one at a time (four at once, one caught in another's canopy fell)
-local lastLeap = 0
-
---- Is the way down from p to `to` clear of the hills?
-local function glideClear(p, to)
-    for k = 1, 9 do
-        local at = p + (to - p) * (k / 10.0)
-        local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, 1000.0, false)
-        if not ok then gz = GetHeightmapTopZForPosition(at.x, at.y) end
-        if gz > at.z - 3.0 then return false end
-    end
-    return true
-end
-
---- With a parachute on and the goal far below (the Pacific Standard's getaway, off the cliff to the dinghy): run to the
---- nearest edge a parachute gets away from, jump, and glide that way. Cliffs are steep, not sheer: measured there
---- 2026-12-24, 15 to 25 m down in 5. True while at it.
-local function leap(ped, to, x)
-    local p = GetEntityCoords(ped)
-    if x.leapOff then return now() - x.leapOff < 3000 end
-    if p.z - to.z < LEAP_DROP or flat(p, to) < LEAP_FAR or not HasPedGotWeapon(ped, PARACHUTE, false) then return false end
-    if x.leapNot and #(x.leapNot - p) < 30.0 then return false end
-    if not x.leapTo then
-        local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
-        local best, score, way
-        for turn = -165, 180, 15 do
-            local a = math.rad(base + turn)
-            local dir, z = vector3(math.cos(a), math.sin(a), 0.0), p.z - 1.0
-            local function under(d)
-                local at = p + dir * d
-                local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, p.z + 10.0, false)
-                return ok and gz or nil
-            end
-            for step = 1, LEAP_REACH // LEAP_STEP do
-                local d = step * LEAP_STEP
-                local gz, past = under(d), under(d + 20.0)
-                if not gz or not past or math.abs(gz - z) > LEAP_STEP * 1.2 then break end    -- (no way on foot past here)
-                if gz - past > 25.0 then
-                    local clear = true
-                    for far = 30.0, GLIDE_TO, 10.0 do
-                        local g = under(d + far)
-                        if g and g > gz - 10.0 - far / GLIDE then clear = false break end
-                    end
-                    local s = d + math.abs(turn) * 0.2
-                    if clear and (not score or s < score) then best, score, way = p + dir * d, s, dir end
-                    break
-                end
-                z = gz
-            end
-        end
-        if not best then
-            x.leapNot = p
-            return false
-        end
-        x.leapTo, x.leapWay, x.leapAt, x.leapTold = best, way, now(), now()
-        TaskGoStraightToCoord(ped, best.x, best.y, p.z, 3.0, LEAP_MS, GetHeadingFromVector_2d(way.x, way.y), 0.5)
-        x.issued = 'leap'
-    elseif flat(p, x.leapTo) < 2.0 then
-        if now() - lastLeap < LEAP_GAP_MS then
-            x.leapAt = now()
-            return true
-        end
-        lastLeap = now()
-        local way = x.leapWay
-        x.glide = p + way * 500.0
-        x.leapOff, x.leapTo = now(), nil
-        x.leapNot = p                                  -- (still up here after it: another way down)
-        SetEntityHeading(ped, GetHeadingFromVector_2d(way.x, way.y))
-        TaskParachute(ped, true, true)
-        SetEntityVelocity(ped, way.x * LEAP_OUT, way.y * LEAP_OUT, LEAP_UP)
-    elseif now() - x.leapAt > LEAP_MS then
-        x.leapTo, x.leapNot = nil, p
-        return false
-    elseif now() - x.leapTold > 1500 and GetEntitySpeed(ped) < 0.5 then
-        -- (told while it was still getting off its bike, the run is dropped: found 2026-12-24, it stood at the edge till the
-        -- clock ran out)
-        x.leapTold = now()
-        TaskGoStraightToCoord(ped, x.leapTo.x, x.leapTo.y, p.z, 3.0, LEAP_MS, GetHeadingFromVector_2d(x.leapWay.x, x.leapWay.y), 0.5)
-    end
-    return true
-end
-
 local function enter(ped, veh, driver, x, keep)
     local mine = GetVehiclePedIsIn(ped, false)
     if mine == veh then return true end
-    if mine == 0 and leap(ped, GetEntityCoords(veh), x) then return false end
+    if mine == 0 and M.leap(ped, GetEntityCoords(veh), x) then return false end
     -- Not into one about to blow up (on fire, its tank holed, its engine dead), as a player wouldn't; marked wrecked
     -- for the server's brain (found 2026-11-26: the prison bus, shot up through the yard fight, blew up three times
     -- with the bot just in at its wheel).
@@ -736,7 +649,7 @@ end
 
 function A.move(ped, it, x)
     if IsPedInAnyVehicle(ped, false) then return leave(ped, x) end
-    if leap(ped, vec(it.to), x) then return end
+    if M.leap(ped, vec(it.to), x) then return end
     -- Out of the water first, straight (found 2026-11-23: the ground team, out of the crew car in a pond east of
     -- McKenzie Field, stood in its shallows for twenty minutes: no navmesh there, and each way they tried ended).
     if ashore(ped, vec(it.to), x) then return end
@@ -1104,63 +1017,6 @@ local function onTrack(p)
     return (has == true or has == 1) and flags & 1 ~= 0
 end
 
---- The roads of the whole way kept loaded for a long drive against a clock. GTA has only those near the player, and its
---- distances go by them: found 2026-12-24, from the city to the getaway's canyon it went 9.5 km round by the coast, where
---- there is a way of 6.1 (nextLeg). True once they are in.
-local WAY_FAR, WAY_WIDE = 1500.0, 700.0
-local ways = {}                     -- vehicle -> { x1, y1, x2, y2, till }
-local loading = false
-
-local function loadWay(veh, p, to)
-    ways[veh] = { math.min(p.x, to.x) - WAY_WIDE, math.min(p.y, to.y) - WAY_WIDE, math.max(p.x, to.x) + WAY_WIDE,
-                  math.max(p.y, to.y) + WAY_WIDE, now() + 3000 }
-    if not loading then
-        loading = true
-        CreateThread(function()
-            while true do
-                local a
-                for v, w in pairs(ways) do                    -- (one area a frame: round all of theirs)
-                    if now() > w[5] then ways[v] = nil
-                    elseif not a then a = { w[1], w[2], w[3], w[4] }
-                    else a = { math.min(a[1], w[1]), math.min(a[2], w[2]), math.max(a[3], w[3]), math.max(a[4], w[4]) } end
-                end
-                if not a then break end
-                Citizen.InvokeNative(0x07FB139B592FA687, a[1], a[2], a[3], a[4])      -- REQUEST_PATH_NODES_IN_AREA_THIS_FRAME
-                Wait(0)
-            end
-            loading = false
-        end)
-    end
-    local w = ways[veh]
-    local loaded = AreNodesLoadedForArea(w[1], w[2], w[3], w[4])
-    return loaded and loaded ~= 0
-end
-
-local function byRoad(a, b)
-    return CalculateTravelDistanceBetweenPoints(a.x, a.y, a.z, b.x, b.y, b.z)
-end
-
---- The next kilometre of the shortest way (its roads loaded): GTA's long-range driving still goes by the coast with them
---- in, so it is given the way a leg at a time: the point on a road some way off that is on it. nil: as GTA goes.
-local LEG_NEAR, LEG_ON = 1200.0, 120.0
-
-local function nextLeg(p, to)
-    if flat(p, to) < LEG_NEAR then return nil end
-    local best, sum
-    for r = 700.0, 1000.0, 300.0 do
-        for turn = 0, 15 do
-            local a = math.rad(turn * 22.5)
-            local ok, n = GetClosestVehicleNode(p.x + math.cos(a) * r, p.y + math.sin(a) * r, p.z, 0, 3.0, 0)
-            if ok then
-                local here, on = byRoad(p, n), byRoad(n, to)
-                if here > 400.0 and here < 2500.0 and on < 99999.0 and (not sum or here + on < sum - 20.0) then best, sum = n, here + on end
-            end
-        end
-    end
-    -- (no nearer by road than from here: GTA doesn't know the way after all)
-    if best and byRoad(best, to) < byRoad(p, to) then return best end
-end
-
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -1410,16 +1266,7 @@ function A.drive(ped, it, x)
         x.trackAt = now()
         if onTrack(p) ~= x.track then x.retaskAt = 0 end
     end
-    if phase == 'far' and it.clock and d > WAY_FAR then
-        local loaded = loadWay(veh, p, to)
-        if not loaded then x.leg = nil
-        elseif not x.leg or x.leg.to ~= it.seq or x.leg.at and flat(p, x.leg.at) < LEG_ON or not x.leg.at and now() - x.leg.since > 10000 then
-            x.leg = { to = it.seq, at = nextLeg(p, to), since = now() }
-            x.retaskAt = 0
-        end
-    elseif x.leg then
-        x.leg, x.retaskAt = nil, 0
-    end
+    if M.legs(veh, phase == 'far' and it.clock and it.seq, p, to, x) then x.retaskAt = 0 end      -- (client/ways.lua)
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
         if phase ~= 'far' then SetDriverRacingModifier(ped, 0.0) SetDriverAggressiveness(ped, 0.0) end
@@ -2640,7 +2487,7 @@ local function body(ped, bag)
         -- (off a cliff: the way it jumped, until nothing stands between it and its goal)
         if x.glide and to and (x.glideAt or 0) < now() - 1000 then
             x.glideAt = now()
-            if glideClear(GetEntityCoords(ped), vec(to)) then x.glide = nil end
+            if M.glideClear(GetEntityCoords(ped), vec(to)) then x.glide = nil end
         end
         to = x.glide or to
         local key = to and ('%.0f,%.0f'):format(to[1], to[2]) or 'none'

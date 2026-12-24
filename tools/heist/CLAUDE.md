@@ -105,6 +105,7 @@ The plan is `tools/heist/PLAN.md` (Joe's decisions, milestones, status). Goal: T
 | `server/bots.lua` | The bots' brain (see "Bots" below). Dev exports `devBots(src)`, `devAddBot(src, team)`; `botCount(sid)` for pd_heist's cuts |
 | `client/bots.lua` | The bots' body, blips and the F-to-get-in beside a bot (see "Bots"). Dev export `devBots()`; `dressBot(ped, look)` (pd_heist's board portraits) |
 | `client/wayout.lua` | A bot's way by car out of a yard with no road in it, or round something parked across its track (`M.wayOut`). Dev exports `devWays()`, `devFeel(veh, dest)`. See `ENGINE.md`, "Bots at the wheel" |
+| `client/ways.lua` | A bot's long ways: the shortest road to a far-off place against a clock, a kilometre at a time with its roads loaded (`M.legs`), and the jump off a cliff with a parachute (`M.leap`). `client/bots.lua` is near Lua's 200 top-level names a file (lint says from 195): new things for bots go in files like this one |
 | `client/flight.lua` | A bot at the controls of a plane or helicopter: take-off, cruise, the approach and landing on their runways, the last stretch on the ground, helicopter landings and escorts (see "Flying" under "Bots"). Dev exports `devFlyTest(...)`, `devFlight()` |
 | `client/sea.lua` | A bot at the wheel of a boat: the way over open water (`M.sail`), and where it puts in for a place on land (`M.landed`, state bag `pdLanded`). See `ENGINE.md`, "From the in-game checks of 2026-12-23" |
 | `client/watch.lua` | Dev: watching a run the bots play alone (see "Bots alone"). Dev export `devWatch()` |
