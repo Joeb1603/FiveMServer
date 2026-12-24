@@ -934,6 +934,23 @@ end
 
 local BOAT_SLOWS = 150.0
 
+--- One the rules need, stuck with no player aboard: set on the nearest road. True once done.
+local function ontoRoad(veh, x, p)
+    if playerAboard(veh) then return false end
+    local ok, node, hd = GetClosestVehicleNodeWithHeading(p.x, p.y, p.z, 0, 3.0, 0)
+    if not ok or #(node - p) >= 150.0 then ok, node, hd = sideRoad(p) end
+    if not ok or #(node - p) >= 150.0 then return false end
+    SetEntityCoords(veh, node.x, node.y, node.z + 0.5, false, false, false, false)
+    SetEntityHeading(veh, hd)
+    M.toGround(veh)
+    wedged[veh], x.phase, x.wedgedIn, x.tightUntil, x.reverseUntil, x.backFrom = nil, nil, nil, nil, nil, nil
+    unstick(x)
+    return true
+end
+
+local ROOTED_MS, ROOTED_RANGE = 60000, 15.0
+local rooted = {}                   -- vehicle -> { at, since, last }: driven, and no further than this from `at`
+
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -1020,6 +1037,18 @@ function A.drive(ped, it, x)
             return brake(ped, veh, x)
         end
     end
+    -- Driven for ROOTED_MS and still here, whatever it tried (found 2026-12-24: Weed's Benson lay nose down in a gully, and
+    -- backing off from the edge before it, over and over, never counted as wedged, below).
+    local rt = rooted[veh]
+    if not rt or #(p - rt.at) > ROOTED_RANGE or now() - rt.last > 5000 then
+        rt = { at = p, since = now() }
+        rooted[veh] = rt
+    end
+    rt.last = now()
+    if it.keep and now() - rt.since > ROOTED_MS and NetworkHasControlOfEntity(veh) then
+        rooted[veh] = nil
+        if ontoRoad(veh, x, p) then return end
+    end
     if x.reverseUntil then
         if now() < x.reverseUntil and not (x.backFrom and backedEnough(veh, x)) then return end
         if x.backFrom then
@@ -1076,21 +1105,7 @@ function A.drive(ped, it, x)
         -- 2026-11-24: the Kuruma came down the car park's ramps to a level GTA's road driving finds no way out of,
         -- the task standing still whichever way the car faced, for nine minutes).
         if wg.n >= 8 and NetworkHasControlOfEntity(veh) then
-            local aboard = false
-            for s = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
-                local o = GetPedInVehicleSeat(veh, s)
-                if o ~= 0 and IsPedAPlayer(o) then aboard = true end
-            end
-            local ok, node, hd = GetClosestVehicleNodeWithHeading(p.x, p.y, p.z, 0, 3.0, 0)
-            if not ok or #(node - p) >= 150.0 then ok, node, hd = sideRoad(p) end
-            if not aboard and ok and #(node - p) < 150.0 then
-                SetEntityCoords(veh, node.x, node.y, node.z + 0.5, false, false, false, false)
-                SetEntityHeading(veh, hd)
-                M.toGround(veh)
-                wedged[veh], x.phase, x.wedgedIn = nil, nil, nil
-                unstick(x)
-                return
-            end
+            if ontoRoad(veh, x, p) then return end
         end
         -- Back off and try again: their brake-and-reverse, with a push back (found 2026-11-22: with temp action 28
         -- the Kuruma stayed nosed into a parked car on the car park's roof for 25 minutes), steering one way and the
@@ -1657,6 +1672,7 @@ local PLANE_LET_GO_SPEED = 50.0             -- a plane let go in the air from th
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
 local ESCORT_ABOVE = 35.0                   -- a helicopter guarding a vehicle off-screen is put this far over it
 local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has no collision while it is
+local IN_VIEW = 600.0                       -- on screen and nearer than this, it can be seen
 local HOP_STUCK_MS = 15000                  -- off-screen hops that got nowhere this long: put where they lead
 local AIR_CAM_NEAR = 150.0                  -- what stands on the map has loaded round the camera this far
 local HOP_LAND = 8.0                        -- on foot, this near its goal: put on it, at its own height
@@ -1928,7 +1944,9 @@ function grounded(ped, x, it)
         end
         RequestCollisionAtCoord(p.x, p.y, p.z)
         -- (hops only while it is off its goal: inside it, it only waits for the collision)
-        if to and (off or v) and NetworkHasControlOfEntity(e) and not IsEntityOnScreen(e) then
+        -- (the game counts what lies the camera's way as on screen however far off: found 2026-12-24, Weed's Technical
+        -- hung still for minutes 3.9 km from the camera that happened to look its way)
+        if to and (off or v) and NetworkHasControlOfEntity(e) and not (IsEntityOnScreen(e) and #(cam - p) < IN_VIEW) then
             if v and #(GetEntityCoords(v) - p) < 6.0 then
                 local seat = seatUnseen(v, it.driver or it.act == 'park')
                 if seat then
