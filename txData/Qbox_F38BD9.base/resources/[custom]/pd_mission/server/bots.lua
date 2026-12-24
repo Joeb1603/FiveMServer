@@ -525,6 +525,8 @@ local function placeOf(s, ob, from)
         local c = Mission.centre(d)
         return intoArea(Mission.vec(d.area[1]), Mission.vec(d.area[2]), d.area[3] + 0.0, from or c), math.min(3.0, d.area[3] / 2)
     end
+    -- (a second, smaller ring somebody has to be in: found 2026-12-24, the bots all waited in the wide one at the bank)
+    if d.second then return Mission.vec(d.pos), math.min(d.radius, d.second * 0.6) end
     return Mission.vec(d.pos), (d.radius or 3.0) + 0.0
 end
 
@@ -594,11 +596,27 @@ end
 
 -- ---- the brain --------------------------------------------------------------------------------------------------
 
+--- Is e's wheel held for another team (the vehicle's `seats`), and one of them here for it? Found 2026-12-24: one of the
+--- Humane Labs Raid's ground team took the Valkyrie's, nobody jumped, and it flew them all into the car park.
+local WHEEL_NEAR = 100.0
+local function wheelOfOthers(s, e, team)
+    local info = Entity(e).state.pdMission
+    local d = info and info.kind == 'vehicles' and s.mission.vehicles[info.i + 1]
+    local seats = d and d.seats
+    if not seats or seats[team + 1] == 'driver' then return false end
+    for _, a in ipairs(s:actors()) do
+        if seats[s:actorInfo(a.src).team + 1] == 'driver' and alive(a.ped) and #(GetEntityCoords(a.ped) - GetEntityCoords(e)) < WHEEL_NEAR then
+            return true
+        end
+    end
+    return false
+end
+
 --- Get into vehicle e: at the wheel when nobody is there and no player on foot is about to take it, else any
 --- passenger seat (the body asks the game for one: -2).
-local function board(s, e, mayDrive)
+local function board(s, e, mayDrive, team)
     local driver = driverOf(s, e)
-    local drive = driver == 0 and (mayDrive or not humanNear(s, e, 20.0))
+    local drive = driver == 0 and (mayDrive or not humanNear(s, e, 20.0)) and not (team and wheelOfOthers(s, e, team))
     return { act = 'enter', veh = netOf(e), driver = drive and true or false }
 end
 
@@ -1374,6 +1392,10 @@ function execute(s, b, ob)
     if kind == 'locations' then
         local at, radius = placeOf(s, ob, me)
         local data = s.obj.locations[i].data
+        -- (one shown nowhere, no blip, marker or area: only there to keep a team busy till another moves it on. Found
+        -- 2026-12-24: at the bank's cutscene the bots called their cars to drive to it, out at the docks)
+        local shown = data.look
+        if logic == L.CAPTURE and shown.off and shown.bare and shown.noArea then return { act = 'idle' } end
         if logic == L.LEAVE_LOCATION then
             if not Mission.inShape(data, me) then return withCrew(s, b) end
             if data.area then                           -- out over its nearest side
@@ -1444,6 +1466,13 @@ function execute(s, b, ob)
             local off = n >= 2 and not noWaiting(s, team, i, at) and standOff(s, b, at)
             if off then return off end
         end
+        -- (a place in the air, a ring to fly to: those aboard stay aboard; found 2026-12-24, told to come down over the Humane
+        -- Labs the Valkyrie's pilot and gunner took it for a short walk and jumped, 630 m up)
+        if shown.ring and veh ~= 0 and (GetVehicleType(veh) == 'heli' or GetVehicleType(veh) == 'plane') then
+            local driver = driverOf(s, veh)
+            if driver == ped or driver == 0 and not wheelOfOthers(s, veh, team) then return driveTo(s, veh, at, math.max(radius * 0.6, 1.5), ped) end
+            return { act = 'ride', veh = netOf(veh), combat = true }
+        end
         local go = travel(s, b, at, math.max(radius * 0.6, 1.5))
         -- Arrived at a mission place means level with it too, as the rules' cylinder (found 2026-11-23: off-screen
         -- hops put Wet Work's City Hall team on the building's higher part, 18 m over the 7 m vantage point, and
@@ -1494,11 +1523,12 @@ function execute(s, b, ob)
                 if to then return travel(s, b, to, radius) end
                 return { act = 'follow', target = netOf(driver), slot = b.n, combat = true }
             end
-            return board(s, e)
+            return board(s, e, false, team)
         end
         if logic == L.GO_TO then return withCrew(s, b) end
         local to, radius, flatOnly = dropPoint(s, team, me)
         local driver = driverOf(s, e)
+        if driver == 0 and wheelOfOthers(s, e, team) then return { act = 'ride', veh = netOf(e), combat = true } end
         -- (a plane's drop-off on the ground: where it lands later to take people aboard, below)
         if to and GetVehicleType(e) == 'plane' and not flatOnly and radius <= LAND_SPOT then b.landAt = { at = to, radius = radius, veh = e } end
         if to and (driver == ped or driver == 0) then return driveTo(s, e, to, radius, ped, flatOnly, dropStop(s, team, e)) end

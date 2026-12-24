@@ -186,3 +186,26 @@ function M.leap(ped, to, x)
     end
     return true
 end
+
+--- A passenger of an aircraft high over its goal, with a parachute on: out of the door, one at a time, and down to it
+--- (client/bots.lua steers it). Found 2026-12-24, the Humane Labs Raid: the ground team told to go to the parking lot stayed
+--- in the Valkyrie, which never landed, and with a player on that team the rule waits for their bot too. True while at it.
+local OUT_ABOVE, OUT_FAR = 80.0, 400.0          -- at least this high over the goal and the ground; at most this far off on the map
+local OUT_MS = 4000                             -- its own way out of the door that long, then put out
+function M.jumpFrom(ped, veh, to, x)
+    local p = GetEntityCoords(ped)
+    if not IsThisModelAHeli(GetEntityModel(veh)) and not IsThisModelAPlane(GetEntityModel(veh)) then return false end
+    if GetPedInVehicleSeat(veh, -1) == ped or not HasPedGotWeapon(ped, PARACHUTE, false) then return false end
+    if p.z - to.z < OUT_ABOVE or GetEntityHeightAboveGround(veh) < OUT_ABOVE or flat(p, to) > OUT_FAR then return false end
+    if not x.outAt then
+        if now() - lastLeap < LEAP_GAP_MS then return true end
+        lastLeap, x.outAt = now(), now()
+        TaskLeaveVehicle(ped, veh, 4160)                       -- (out, however high and fast)
+    elseif now() - x.outAt > OUT_MS then
+        local side = GetOffsetFromEntityInWorldCoords(veh, 5.0, -2.0, -4.0)
+        x.outAt = nil
+        ClearPedTasksImmediately(ped)
+        SetEntityCoordsNoOffset(ped, side.x, side.y, side.z, false, false, false)
+    end
+    return true
+end

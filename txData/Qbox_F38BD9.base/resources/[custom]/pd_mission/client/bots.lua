@@ -649,7 +649,12 @@ local function ashore(ped, to, x)
 end
 
 function A.move(ped, it, x)
-    if IsPedInAnyVehicle(ped, false) then return leave(ped, x) end
+    local up = GetVehiclePedIsIn(ped, false)
+    if up ~= 0 then
+        if not M.jumpFrom(ped, up, vec(it.to), x) then leave(ped, x) end
+        return
+    end
+    x.outAt = nil
     if M.leap(ped, vec(it.to), x) then return end
     -- Out of the water first, straight (found 2026-11-23: the ground team, out of the crew car in a pond east of
     -- McKenzie Field, stood in its shallows for twenty minutes: no navmesh there, and each way they tried ended).
@@ -2272,7 +2277,7 @@ local COMBAT_OK = { idle = true, hold = true, follow = true, ride = true, park =
 local function reset(x)
     dropProp(x)
     local keep = { setup = x.setup, held = x.held, ghost = x.ghost, collisionVeh = x.collisionVeh, bailed = x.bailed,
-                   sawAt = x.sawAt, passBy = x.passBy,
+                   sawAt = x.sawAt, passBy = x.passBy, outAt = x.outAt,
                    leapOff = x.leapOff, leapNot = x.leapNot, leapNotAt = x.leapNotAt, glide = x.glide, glideAt = x.glideAt }     -- (a jump goes on, whatever the new order)
     for k in pairs(x) do x[k] = nil end
     for k, v in pairs(keep) do x[k] = v end

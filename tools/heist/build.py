@@ -1493,6 +1493,15 @@ class Builder:
                 w = m["sPlayerEndWarp"][k]
                 players.append({"veh": w["iVehID"], "seat": w["iVehSeat"], "pos": m["vPlayerEndPos"][k],
                                 "heading": m["fPlayerEndHeading"][k]})
+            if name == "MPH_PAC_FIN_MCS0" and not any(any(p["pos"]) for p in players):
+                # (into the bank: the file gives no end places, and its front doors stay locked. Theirs puts anyone the
+                # scene leaves elsewhere at these, PROCESS_BANK_CUTSCENE_FAILSAFE_WARP; a standing ped's middle, 1 m up)
+                for k, p in enumerate(players):
+                    at, turn = fmmc.rscript.Cell({0: [0.0, 0.0, 0.0]}, 0), fmmc.rscript.Cell({0: 0.0}, 0)
+                    self.script.invoke("GET_REMOTE_PLAYER_CUTSCENE_COORDS", [(name, None), (k, None), (at.get(), at), (0.0, turn), (0, None), (0, None)])
+                    v = at.get()
+                    v = [v["x"], v["y"], v["z"]] if isinstance(v, dict) else list(v)
+                    p["pos"], p["heading"] = [v[0], v[1], round(v[2] - 1.0, 3)], turn.get() % 360.0
             row = {"index": i, "name": name, "bits": m["iCutsceneBitset"], "entities": entities, "players": players,
                    "rolling": m["fCutsceneRollingStartSpeed"]}
             # where its players are brought to if they are further off than its range (101 m if it names none)
