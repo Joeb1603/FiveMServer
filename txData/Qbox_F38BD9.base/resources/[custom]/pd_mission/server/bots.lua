@@ -525,6 +525,8 @@ local function placeOf(s, ob, from)
         local c = Mission.centre(d)
         return intoArea(Mission.vec(d.area[1]), Mission.vec(d.area[2]), d.area[3] + 0.0, from or c), math.min(3.0, d.area[3] / 2)
     end
+    -- (a second, smaller ring somebody has to be in: found 2026-12-24, the bots all waited in the wide one at the bank)
+    if d.second then return Mission.vec(d.pos), math.min(d.radius, d.second * 0.6) end
     return Mission.vec(d.pos), (d.radius or 3.0) + 0.0
 end
 

@@ -77,7 +77,7 @@ local function ruleText(c)
             if d and not ob.done then
                 local inside = M.inLocation(c, d)
                 if ob.logic == L.GO_TO and not M.inNeededVehicle(c, d) then return filled(one, main) end
-                if ob.logic == L.GO_TO and inside and c.crew > 1 and (d.look.whole and d.look.whole[c.t + 1] or 0) ~= 0 then
+                if ob.logic == L.GO_TO and M.arrivedAt(c, d) and c.crew > 1 and (d.look.whole and d.look.whole[c.t + 1] or 0) ~= 0 then
                     return filled(one, M.label('MC_WAIT_T', ''), main)
                 end
                 if ob.logic == L.CAPTURE and inside then return filled(one, main) end
