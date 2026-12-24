@@ -29,8 +29,10 @@ local CHUTE_OPEN_AT = 150.0              -- a bot still falling this near the gr
 local CHUTE_TASK_ABOVE = 40.0            -- a bot with a parachute this far up, not under one, is put to it
 local PARACHUTE = joaat('GADGET_PARACHUTE')
 local STYLE_ROAD = 787004               -- tested on the Fleeca getaway: through the jam before the tunnel
+local STYLE_TRAFFIC = STYLE_ROAD - 512    -- by the roads with traffic only (without DF_UseSwitchedOffNodes)
 local STYLE_DIRECT = 16777276           -- the last stretch: straight at it (DF_ForceStraightLine and the steer-arounds)
 local SPEED_ROAD = 32.0
+local SPEED_LONG = 42.0                -- the long way round to an area, against a clock (Weed: 11 km in 480 s)
 local MASK = { drawable = 37, texture = 0 }
 local DRILL = { dict = 'anim@heists@fleeca_bank@drilling', clips = { 'drill_straight_idle', 'drill_straight_start', 'drill_straight_fail' },
                 model = joaat('hei_prop_heist_drill') }
@@ -875,7 +877,9 @@ local function areaRoad(veh, area, to, p)
     if r and r.key == key then return r.at or to end
     r = { key = key }
     areaRoads[veh] = r
-    local found, node = GetClosestVehicleNode(to.x, to.y, to.z, 1, 3.0, 0)
+    -- (a road with traffic: found 2026-12-24, by the nearest point of Weed's area runs a track down a canyon, and the truck
+    -- went off it into the same gully in both runs)
+    local found, node = GetClosestVehicleNode(to.x, to.y, to.z, 0, 3.0, 0)
     if flat(p, to) < 150.0 or found and flat(node, to) <= AREA_OFF_ROAD then return to end
     local mid, spots = (a.z + b.z) / 2, {}
     for x = -AREA_LOOK, AREA_LOOK, AREA_STEP do
@@ -1153,10 +1157,20 @@ function A.drive(ped, it, x)
     else
         phase = d > 90.0 and not wedgedIn('far') and 'far' or 'road'
     end
+    -- By the roads with traffic only, from a yard or a track that is none: out to the nearest of them first (found
+    -- 2026-12-24: Weed's truck went round the sawmill for four minutes looking for a way that wasn't closed to it).
+    local out
+    if phase == 'far' and it.area then
+        local ok, node = GetClosestVehicleNode(p.x, p.y, p.z, 0, 3.0, 0)
+        if ok and #(node - p) > (x.phase == 'out' and 25.0 or 60.0) then phase, out = 'out', node end
+    end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
         if phase == 'far' then
-            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, SPEED_ROAD, STYLE_ROAD, 20.0)
+            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, it.area and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
+            x.retaskAt = now() + 30000
+        elseif phase == 'out' then
+            TaskVehicleDriveToCoordLongrange(ped, veh, out.x, out.y, out.z, SPEED_ROAD, STYLE_ROAD, 10.0)
             x.retaskAt = now() + 30000
         elseif phase == 'road' then
             TaskVehicleDriveToCoord(ped, veh, to.x, to.y, tz, 8.0, 0, GetEntityModel(veh), STYLE_ROAD, 2.0, 0.0)
