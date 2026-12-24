@@ -212,8 +212,16 @@ local function atSceneStart(ped, post, at)
         or taskActive(ped, 'SCRIPT_TASK_ACHIEVE_HEADING') then
         -- Pressed against the counter (some barbers' spot is inside its corner): as near as he gets.
         local now, last = GetGameTimer(), stall[post.id]
-        if not last or #(pos - last.pos) > 0.05 then stall[post.id] = { pos = pos, at = now }
-        elseif now - last.at > 1500 and away <= 1.5 and walkMode[post.id] ~= 'turn' then
+        if not last then
+            last = { pos = pos, at = now, best = away, bestAt = now }
+            stall[post.id] = last
+        end
+        if #(pos - last.pos) > 0.05 then last.pos, last.at = pos, now end
+        if away < last.best - 0.05 then last.best, last.bestAt = away, now end
+        -- Or walking on the spot against it (straight at it, no nearer for a while): the mask stall's seller shuffled
+        -- 0.2 m to and fro at his table and never began (2026-12-24).
+        local shuffling = walkMode[post.id] == 'straight' and now - last.bestAt > 2500
+        if (now - last.at > 1500 or shuffling) and away <= 1.5 and walkMode[post.id] ~= 'turn' then
             -- As near as he gets: he faces their way on his feet first, so the scene doesn't spin him round (the
             -- mask stall's seller, short by 0.18 m, was turned 39 degrees in one frame, 2026-11-30).
             if off > FACING then
