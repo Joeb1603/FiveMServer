@@ -80,6 +80,7 @@ RegisterNetEvent('pd_mission:client:ended', function(sid, _, door)
     M.restoring = true
     CreateThread(function()
         M.black()
+        M.thawWall()
         local ped = PlayerPedId()
         local at = type(door) == 'table' and door.x and vec4(door.x + 0.0, door.y + 0.0, door.z + 0.0, (door.w or 0.0) + 0.0) or w.at
         RequestCollisionAtCoord(at.x, at.y, at.z)
@@ -95,6 +96,8 @@ RegisterNetEvent('pd_mission:client:ended', function(sid, _, door)
         SetEntityHealth(ped, math.max(w.health, 101))
         SetPedArmour(ped, w.armour)
         putClothes(ped, w.clothes)
+        ClearPedBloodDamage(ped)                               -- (as they went in: no blood from the run)
+        ResetPedVisibleDamage(ped)
         -- (an error in it must not leave the screen black and the respawn held)
         local ok, err = pcall(function()
             if w.guns and guns() then exports.pd_guns:restore(w.guns) else RemoveAllPedWeapons(ped, true) end

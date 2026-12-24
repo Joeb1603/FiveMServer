@@ -12,6 +12,7 @@
 -- handles, the crew is in it as local copies of their peds (MP_1, MP_2..., as their heist cutscenes take them:
 -- tools/heist/PLAN.md "Mocap probe"), it plays, and the picture goes black again.
 
+local HELD_MS = 450                               -- before the scene's end (their START_CELEBRATION_SCREEN)
 local FADE_MS = 500
 local LOAD_MS = 30000
 local ANIMATE, DONT_ANIMATE = 0, 3              -- their CU_ANIMATE_EXISTING_SCRIPT_ENTITY / CU_DONT_ANIMATE_ENTITY
@@ -165,7 +166,8 @@ end
 --- leaving). x, for the bank's cashier (M.crowdScene): `section` alone of the cutscene, a ped of the mission whose look
 --- its actor `handle` takes and who is out of sight meanwhile, `event` of that actor's animation -> hit(), begun().
 --- What a scene needs by its name is client/scenes.lua's. clear: the area cleared for it; property: the leader's apartment.
-local function perform(name, entities, cast, ready, go, stillOn, x, clear, property)
+--- held(): the picture stands still at the scene's end instead of going black (the results screen comes over it).
+local function perform(name, entities, cast, ready, go, stillOn, x, clear, property, held)
     fade(true)
     -- One at a time: a scene cut short as the run ended lets go of it first, else the game has that one loaded still, or
     -- that one's clean-up takes this one away.
@@ -258,11 +260,16 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
         local rang = false
         fade(false)
         local t0, duration = GetGameTimer(), GetCutsceneTotalDuration()
-        local fadingAt
+        local fadingAt, froze
         while IsCutscenePlaying() and GetGameTimer() - t0 < duration + 5000 and stillOn() do
             -- The fade to black runs over the cutscene's own last frames: started once it had ended, the game's
             -- camera showed through the fade for half a second (found 2026-11-23 in the Station's MCS1).
-            if not fadingAt and GetCutsceneTime() >= duration - FADE_MS - 100 then
+            if held then
+                if not froze and GetCutsceneTime() >= duration - HELD_MS then
+                    froze = true
+                    held()
+                end
+            elseif not fadingAt and GetCutsceneTime() >= duration - FADE_MS - 100 then
                 fadingAt = GetCutsceneTime()
                 DoScreenFadeOut(FADE_MS)
             end
@@ -287,8 +294,8 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
             Wait(0)
         end
         last.rang = rang
-        last.ran, last.fadingAt = GetGameTimer() - t0, fadingAt
-        fade(true)
+        last.ran, last.fadingAt, last.froze = GetGameTimer() - t0, fadingAt, froze
+        if not froze then fade(true) end
         if IsCutscenePlaying() then StopCutsceneImmediately() end
         M.scenes.finished(name, set)
         -- Their CLEANUP_MP_CUTSCENE. pd_core's unfix then parks a player on foot 180 m down for two frames
@@ -394,10 +401,12 @@ local function playEnd(s, scene)
     M.flaresOut()
     perform(scene.name, scene.entities, members(s),
             function() TriggerServerEvent('pd_mission:server:endLoaded') end,
-            function() return goSid == s.sid end, on, nil, scene.clear, s.property)
+            function() return goSid == s.sid end, on, nil, scene.clear, s.property,
+            s.wall and not s.more and function() M.freezeWall(s.wall) end or nil)      -- (the results come over its last picture)
     M.releasePlayer()
     local me = PlayerPedId()
     if not on() then                                       -- (the run closed meanwhile: the wall has put the player back)
+        M.thawWall()
         SetEntityVisible(me, true, false)
         if not M.restoring then fade(false) end
         return
@@ -414,7 +423,10 @@ local function playEnd(s, scene)
     TriggerServerEvent('pd_mission:server:endSeen')
     if s.wall and not s.more then                          -- (the results screen does; if it hasn't come in a while:)
         SetTimeout(12000, function()
-            if M.state and M.state.sid == s.sid and not exports.pd_mission:celebrating() and not M.restoring then fade(false) end
+            if M.state and M.state.sid == s.sid and not exports.pd_mission:celebrating() and not M.restoring then
+                M.thawWall()
+                fade(false)
+            end
         end)
     elseif not s.more then fade(false) end                 -- (the next part's start brings the picture back)
 end

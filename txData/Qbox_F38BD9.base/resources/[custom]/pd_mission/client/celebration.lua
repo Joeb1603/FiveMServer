@@ -167,6 +167,144 @@ local function hideRest()
     DisableAllControlActions(2)
 end
 
+-- ---- the picture behind it ------------------------------------------------------------------------------------------
+-- After an ending scene that scene's own picture stands still, 450 ms before its end (their START_CELEBRATION_SCREEN;
+-- client/mocap.lua calls M.freezeWall). With none, and when the mission failed: a camera before the player's face
+-- (their PLACE_CAMERA_FOR_CELEBRATION_SCREEN), or the cinematic one in a vehicle.
+
+local frozen, faceCam, cinematic
+
+--- The picture stands still, with its sound and its effect. kind: 'finale' or not; failed.
+function M.freezeWall(kind, failed)
+    if frozen then return end
+    frozen = true
+    ClearHelp(true)
+    local near, far = GetFinalRenderedCamNearDof(), GetFinalRenderedCamFarDof()
+    TogglePausedRenderphases(false)
+    SetHidofOverride(true, true, 0.0, near + 0.0, far + 0.0, far + 25.0)
+    PlaySoundFrontend(-1, 'Pre_Screen_Stinger', ('DLC_HEISTS_%s_SCREEN_SOUNDS'):format(failed and 'FAILED' or kind == 'finale' and 'FINALE' or 'PREP'), false)
+    effect(failed and 'HeistCelebFail' or 'HeistCelebPass')
+    CreateThread(function()
+        while frozen do
+            hideRest()
+            Wait(0)
+        end
+    end)
+end
+
+--- And moves again (call it with the screen black).
+function M.thawWall()
+    if frozen then
+        frozen = nil
+        TogglePausedRenderphases(true)
+        SetHidofOverride(false, false, 0.0, 0.0, 0.0, 0.0)
+        effect(nil)
+    end
+    if faceCam then
+        RenderScriptCams(false, false, 0, true, false)
+        DestroyCam(faceCam, false)
+        faceCam = nil
+    end
+    if cinematic then
+        SetCinematicModeActive(false)
+        cinematic = nil
+    end
+end
+
+local function unit(v) return v / #v end
+
+-- { the camera's place from the player, what it looks at, its field of view, where the player looks, with the whole head }
+local FACE = {
+    { vec3(0.6428, 1.0178, 0.0411), vec3(-0.3699, -1.5251, 1.2691), 34.3832, vec3(1.3494, 0.8708, 0.3814) },
+    { vec3(0.6768, 0.9824, 0.1864), vec3(-1.3043, -1.0657, 1.1243), 34.3832, unit(vec3(0.2657, 1.3743, 0.3640)) * 5.0, true },
+    { vec3(0.2419, 1.1082, 0.5226), vec3(0.1327, -1.8846, 0.6999), 34.3832, vec3(0.5182, 1.1454, 0.4312) },
+    { vec3(0.6216, 0.9493, 0.4129), vec3(-1.4273, -1.1768, 0.9439), 34.3832, unit(vec3(0.4529, 1.0868, 0.3650)) * 5.0, true },
+    { vec3(1.7091, 1.1087, 0.3014), vec3(-1.0311, -0.1093, 0.3918), 34.3832, unit(vec3(1.3811, 1.7491, 0.2960)) * 5.0, true },
+    { vec3(0.7036, 1.7661, 0.2981), vec3(0.2668, -1.2009, 0.3770), 34.3832, vec3(1.3494, 0.8708, 0.3814) },
+}
+-- (in cover, by its height; the other way round facing right)
+local FACE_HIGH = {
+    { vec3(-0.5356, 1.4423, 0.3999), vec3(0.9181, -1.1788, 0.5275), 29.2736 },
+    { vec3(0.0181, 1.4527, 0.4043), vec3(-0.1861, -1.5314, 0.6351), 29.2736 },
+    { vec3(-0.5997, 1.0214, 0.4170), vec3(1.4133, -1.1792, 0.7419), 29.2736 },
+}
+local FACE_LOW = {
+    { vec3(-0.5893, 1.4073, -0.0900), vec3(0.8156, -1.2407, -0.2103), 31.7183 },
+    { vec3(-0.0030, 1.4062, -0.0960), vec3(-0.5691, -1.5399, -0.1137), 31.7183 },
+    { vec3(-0.6984, 1.1364, -0.0971), vec3(1.2011, -1.1855, -0.1149), 31.7183 },
+}
+local FACE_TRIES = 6
+local SEEN = 1 + 2 + 4 + 16 + 64 + 256            -- the map, vehicles, people, objects, glass, foliage
+local FLAT_SHOES_Z = vec3(0.0, 0.0, -0.09)
+local HEELS = { [0] = true, [6] = true, [7] = true, [8] = true, [12] = true, [14] = true }
+
+local function highHeels(ped)
+    if GetEntityModel(ped) ~= joaat('mp_f_freemode_01') then return false end
+    local shoe = GetPedDrawableVariation(ped, 6)
+    if HEELS[shoe] then return true end
+    local item = GetHashNameForComponent(ped, 6, shoe, GetPedTextureVariation(ped, 6))
+    return item ~= 0 and DoesShopPedApparelHaveRestrictionTag(item, joaat('HIGH_HEELS'), 0)
+end
+
+local function clearTo(ped, at)
+    local me, going = GetEntityCoords(ped), GetEntityVelocity(ped)
+    local speed = #going
+    if speed > 0.5 then at = at + going / speed end
+    local test = StartShapeTestSweptSphere(at.x, at.y, at.z, me.x, me.y, me.z, 0.25, SEEN, ped, 7)
+    for _ = 1, 30 do
+        local state, hit = GetShapeTestResult(test)
+        if state ~= 1 then return state == 2 and (hit == 0 or hit == false) end
+        Wait(0)
+    end
+    return false
+end
+
+local function facePlayer()
+    local ped = PlayerPedId()
+    if IsEntityDead(ped) or M.state and M.state.watch then return end
+    if IsPedInAnyVehicle(ped, false) then
+        if IsVehicleDriveable(GetVehiclePedIsIn(ped, false), false) then
+            cinematic = true
+            SetCinematicModeActive(true)
+            Wait(0)
+            Wait(0)
+        end
+        return
+    end
+    for _ = 1, FACE_TRIES do
+        local cover = IsPedInCover(ped, false)
+        local list = cover and (IsPedInHighCover(ped) and FACE_HIGH or FACE_LOW) or FACE
+        local f = list[math.random(#list)]
+        local from, look = f[1], f[2]
+        if not cover and not highHeels(ped) then from, look = from + FLAT_SHOES_Z, look + FLAT_SHOES_Z end
+        if cover and not IsPedInCoverFacingLeft(ped) then from, look = vec3(-from.x, from.y, from.z), vec3(-look.x, look.y, look.z) end
+        local at = GetOffsetFromEntityInWorldCoords(ped, from.x, from.y, from.z)
+        if clearTo(ped, at) and not IsPedFalling(ped) and not IsEntityInAir(ped) and not IsEntityInWater(ped) and not IsPedRagdoll(ped)
+        and not IsPedClimbing(ped) then
+            local me = GetEntityCoords(ped)
+            local _, mine = GetGroundZFor_3dCoord(me.x, me.y, me.z, false)
+            local _, its = GetGroundZFor_3dCoord(at.x, at.y, at.z, false)
+            if math.abs(mine - its) <= 5.0 then
+                faceCam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+                AttachCamToEntity(faceCam, ped, from.x, from.y, from.z, true)
+                PointCamAtEntity(faceCam, ped, look.x, look.y, look.z, true)
+                SetCamFov(faceCam, f[3])
+                ShakeCam(faceCam, 'HAND_SHAKE', 0.3)
+                SetCamNearClip(faceCam, 0.15)
+                if f[4] then
+                    local to = GetOffsetFromEntityInWorldCoords(ped, f[4].x, f[4].y, f[4].z)
+                    TaskLookAtCoord(ped, to.x, to.y, to.z, 20000, f[5] and 2048 or 2048 + 8192, 2)
+                end
+                SetCamActive(faceCam, true)
+                RenderScriptCams(true, false, 0, true, false)
+                Wait(0)
+                Wait(0)
+                return
+            end
+        end
+    end
+end
+
 local function show(r)
     local asked = GetGameTimer()
     movies = {}
@@ -177,11 +315,11 @@ local function show(r)
     end
     while not loaded() and GetGameTimer() - asked < 8000 do Wait(0) end
     if not loaded() or not M.state then return end          -- (or they have left the run meanwhile)
-    -- the picture stands still (their FREEZE_SCREEN_FOR_CELEBRATION), and a second later the wall comes in over it
-    ClearHelp(true)
-    TogglePausedRenderphases(false)
-    PlaySoundFrontend(-1, 'Pre_Screen_Stinger', ('DLC_HEISTS_%s_SCREEN_SOUNDS'):format(r.failed and 'FAILED' or r.finale and 'FINALE' or 'PREP'), false)
-    effect(r.failed and 'HeistCelebFail' or 'HeistCelebPass')
+    -- the picture stands still, and a second later the wall comes in over it
+    if not frozen then
+        facePlayer()
+        M.freezeWall(r.finale and 'finale', r.failed)
+    end
     if not r.failed then PlaySoundFrontend(-1, 'Hit_1', 'LONG_PLAYER_SWITCH_SOUNDS', false) end
     if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(500) end
     local t = GetGameTimer()
@@ -226,7 +364,7 @@ local function celebrate(r)
             while not IsScreenFadedOut() do Wait(0) end
         end
         if #movies > 0 then pcall(call, 'CLEANUP', raw(WALL)) end
-        TogglePausedRenderphases(true)
+        M.thawWall()
         effect(nil)
         if r.finale and not r.failed and M.state and #movies > 0 then
             mix('DLC_HEIST_POST_STATS_SCREEN_FADE_WHITE_SCENE')
@@ -255,8 +393,8 @@ exports('celebrating', function() return on end)
 exports('devWallTimes', function() return M.lastWall end)
 
 AddEventHandler('onResourceStop', function(res)
-    if res ~= GetCurrentResourceName() or not on then return end
-    TogglePausedRenderphases(true)
+    if res ~= GetCurrentResourceName() or not on and not frozen then return end
+    M.thawWall()
     effect(nil)
     mix(nil)
     DoScreenFadeIn(0)

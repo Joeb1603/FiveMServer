@@ -58,7 +58,7 @@ function Session.start(root, members, opts)
     end
     s.leader = members[1]
     s.before = opts and opts.before or nil
-    s.wall = opts and opts.wall == true or nil                -- (its results screen is coming: pd_heist's)
+    s.wall = opts and opts.wall or nil                        -- (its results screen is coming, pd_heist's: 'finale' or 'prep')
     s.replay = opts and (opts.played or 0) > 0 or false       -- (the leader has finished this heist before)
     Rules.notePlaces(s)                -- (while the leader is here: their doors are what some rules end at)
     -- Players fill the teams in turn (the first on team 0, the next on team 1...), passing over a team that already

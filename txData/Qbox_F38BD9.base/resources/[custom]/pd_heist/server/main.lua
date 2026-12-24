@@ -343,7 +343,7 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local called, sid, why = pcall(function() return exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
                                                                  played = p.leader[strand.root] or 0, before = before,
                                                                  botAuto = bots == 'auto', botSeed = botSeed(cid),
-                                                                 home = home, wall = true }) end)
+                                                                 home = home, wall = isFinale and 'finale' or 'prep' }) end)
     if not called or not sid then
         -- Nobody goes: back into the apartment, all of them, and the fee back.
         if not called then print(('^1[pd_heist] launch: %s^7'):format(tostring(sid))) end
