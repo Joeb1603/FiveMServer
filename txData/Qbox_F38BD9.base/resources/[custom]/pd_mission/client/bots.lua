@@ -1004,6 +1004,7 @@ function A.drive(ped, it, x)
     -- Wrecked (found 2026-11-23: shot to an engine health of -4000, the crew car was still "driven" for ten minutes
     -- in the Vagos camp): out. (Not one the rules still use, it.keep: server/bots.lua driveTo.)
     if not it.keep and (GetVehicleEngineHealth(veh) <= 0.0 or IsEntityOnFire(veh)) then return abandon(ped, veh, x) end
+    if M.offShip(ped, veh) then x.issued, x.phase = 'drive', nil return end        -- (the Station's Casco: client/mocap.lua)
     local to = vec(it.to)
     local p = GetEntityCoords(veh)
     if it.area then to = areaRoad(veh, it.area, to, p) end
