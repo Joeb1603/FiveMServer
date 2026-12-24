@@ -945,7 +945,7 @@ local BOAT_SLOWS = 150.0
 
 --- One the rules need, stuck with no player aboard: set on the nearest road. True once done.
 local OUT_KEEP_MS = 90000
-local SPEED_OUT = 9.0                   -- m/s, by a yard and its track (at 18 they clipped the Ballas' parked cars at every turn)
+local SPEED_OUT, SPEED_TRACK = 9.0, 14.0                   -- m/s, by a yard and its track (at 18 they clipped the Ballas' parked cars at every turn)
 --- The road with traffic that is soonest driven to from p, and how far that is (found 2026-12-24: the nearest on the map lay up
 --- a cliff from the sawmill's track, and was another one every few metres).
 local function nearestByRoad(p)
@@ -1259,6 +1259,9 @@ function A.drive(ped, it, x)
         end
         x.issued = 'drive'
     end
+    -- (quicker once it is on a track, where little is parked in the way: found 2026-12-24, Weed's truck crept the 500 m from the
+    -- sawmill to the main road and ran out of time)
+    if phase == 'out' then SetDriveTaskCruiseSpeed(ped, IsPointOnRoad(p.x, p.y, p.z, veh) and SPEED_TRACK or SPEED_OUT) end
 end
 
 --- A helicopter keeping with the vehicle the bot's team protects (client/flight.lua), else with the crew on foot.
@@ -2089,6 +2092,9 @@ function grounded(ped, x, it)
                         SetEntityCoords(e, to.x, to.y, to.z + 0.3, false, false, false, false)
                     elseif not v then
                         local at = dryLand(to, to) or to
+                        -- (a bridge that isn't loaded: at its height; found 2026-12-24, Weed's Technical came out on the
+                        -- riverbed 19 m under its drop-off, for good)
+                        if to.z - at.z > 3.0 and deckToCome(to, x.wide) then at = to end
                         SetEntityCoords(e, at.x, at.y, at.z + 0.5, false, false, false, false)
                     end
                 end
