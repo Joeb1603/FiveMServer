@@ -61,7 +61,7 @@ local function centre(s, d)
             if e then return GetEntityCoords(e), true end
         end
     end
-    return Mission.vec(d.pos), false
+    return Mission.vec(d.respawn.second and math.random() < 0.5 and d.respawn.second or d.pos), false
 end
 
 local function nearestPlayer(s, p)

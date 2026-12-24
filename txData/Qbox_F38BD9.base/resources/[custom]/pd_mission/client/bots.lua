@@ -2327,7 +2327,7 @@ local function blipFor(id, ped, info)
         if DoesBlipExist(b) then RemoveBlip(b) end
         b = nil
     end
-    if info.dead then
+    if info.dead or M.unseen(info.team) then
         if b then RemoveBlip(b) end
         blips[id] = nil
         return

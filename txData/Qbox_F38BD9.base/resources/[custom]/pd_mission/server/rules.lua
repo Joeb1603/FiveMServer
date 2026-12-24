@@ -248,6 +248,7 @@ local function passRule(s, team, r)
             local pri, logic = Mission.current(o and o.data.chain[tt + 1], o and o.cursor[tt])
             if pri and logic == L.GET_AND_DELIVER and (tt ~= team or pri > r) then wanted = true end
         end
+        if Rules.followsOn(o and o.data, team, r + 1) then wanted = true end
         if not wanted then
             local who = s:actorInfo(collector)
             if who and who.team == team then s:setCollected(i, nil) end
@@ -574,6 +575,12 @@ local function sendWhere(s)
             local here, far = GetEntityCoords(ped), {}
             for key, p in pairs(at) do
                 if #(p - here) > WHERE_RANGE then far[key] = { p.x, p.y, p.z } end
+            end
+            -- the rest of the crew's players, wherever they are (client/crew.lua)
+            for other, oi in pairs(s.members) do
+                local op = other ~= src and not oi.watch and GetPlayerPed(other) or 0
+                local p = op ~= 0 and GetEntityCoords(op)
+                if p and #(p - here) > WHERE_RANGE then far['crew' .. other] = { p.x, p.y, p.z } end
             end
             if next(far) or info.whereSent then TriggerClientEvent('pd_mission:client:where', src, s.id, far) end
             info.whereSent = next(far) ~= nil
@@ -1074,7 +1081,8 @@ local function complete(s, t, r, kind, i, logic)
                 o.progress[t] = shown                -- twentieths, sent to the HUD when they change
                 s:broadcast()
             end
-            return (o.held[t] or 0) >= need
+            local endless = s.mission.teams[t + 1].endless
+            return (o.held[t] or 0) >= need and not (endless and endless[r + 1])
         end
         if logic == L.LEAVE_LOCATION then
             return enoughAt(s, t, o.data, true, function(m) return Mission.inShape(o.data, GetEntityCoords(m.ped)) end)
@@ -1870,10 +1878,64 @@ function Rules.tick(s)
     Waves.tick(s)
     Scenery.tick(s)
     heldByPeds(s)
+    Rules.followers(s)
     watchHeld(s)
     sendWhere(s)
     Brain.tick(s)
     if anyTeam and allDone then s:finish('passed', 'every rule done') end
+end
+
+--- Their SHOULD_PED_FOLLOW_TEAM_ON_RULE: it goes with the team on this rule, whatever the rule is about.
+function Rules.followsOn(d, team, r)
+    for _, x in ipairs(d and d.follows and d.follows[team + 1] or {}) do
+        if x == r then return true end
+    end
+    return false
+end
+
+--- Those who go along on a rule join whoever of the team comes near them, and stay behind once it is over (unless a rule
+--- of the team is to deliver them).
+function Rules.followers(s)
+    for i, d in ipairs(s.mission.peds) do
+        i = i - 1
+        local e = d.follows and s:entity('peds', i)
+        if e and GetEntityHealth(e) > 0 and not s.released.peds[i] then
+            local who = s.collected[i]
+            local info = who and s:actorInfo(who)
+            if info then
+                local o = s.obj.peds[i]
+                local pri, logic = Mission.current(o and o.data.chain[info.team + 1], o and o.cursor[info.team])
+                local delivering = pri and pri <= (s.rule[info.team] or -1) and logic == L.GET_AND_DELIVER
+                if s.along and s.along[i] and not delivering and not Rules.followsOn(d, info.team, s.rule[info.team]) then
+                    s.along[i] = nil
+                    s:setCollected(i, nil)
+                    s:log('ped %d stops following %d', i, who)
+                end
+            else
+                for t = 0, s.mission.teamCount - 1 do
+                    if Rules.followsOn(d, t, s.rule[t]) then
+                        local ride, at = GetVehiclePedIsIn(e, false), GetEntityCoords(e)
+                        for _, m in ipairs(memberPeds(s, t)) do
+                            if #(GetEntityCoords(m.ped) - at) <= collectRange(m.ped) or ride ~= 0 and GetVehiclePedIsIn(m.ped, false) == ride then
+                                s:setCollected(i, m.src)
+                                s:log('ped %d follows %d', i, m.src)
+                                break
+                            end
+                        end
+                    end
+                    if s.collected[i] then break end
+                end
+            end
+            -- (one it was brought to by a rule about it goes on with them just the same)
+            if s.collected[i] and s:actorInfo(s.collected[i]) then
+                local t = s:actorInfo(s.collected[i]).team
+                if Rules.followsOn(d, t, s.rule[t]) then
+                    s.along = s.along or {}
+                    s.along[i] = true
+                end
+            end
+        end
+    end
 end
 
 --- Pass every rule of a team up to and including r (their INVALIDATE_UP_TO_AND_INCLUDING_OBJECTIVE): a ped's

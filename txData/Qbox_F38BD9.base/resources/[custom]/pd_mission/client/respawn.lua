@@ -44,6 +44,43 @@ local function spotNear(pos, interior)
     return pos
 end
 
+--- Open water near a place, deep enough for a boat, or nil.
+local function waterNear(pos)
+    for ring = 0, 12 do
+        for step = 0, ring == 0 and 0 or 11 do
+            local a, d = step * math.pi / 6, ring * 12.0
+            local x, y = pos.x + math.cos(a) * d, pos.y + math.sin(a) * d
+            local wet, z = GetWaterHeight(x, y, pos.z + 50.0)
+            if not wet then wet, z = GetWaterHeight(x, y, 5.0) end
+            if wet then
+                local ground, gz = GetGroundZFor_3dCoord(x, y, z + 1.0, false)
+                if not ground or z - gz > 1.5 then return vec3(x, y, z) end
+            end
+        end
+    end
+end
+
+--- Back in a vehicle of the team's on a rule that says so (their SET_PLAYER_RESPAWN_IN_VEHICLE): the Signal's jet ski.
+local function rideOf()
+    local t = M.mission and M.state and M.mission.teams[M.state.team + 1]
+    local model = t and t.respawnIn and t.respawnIn[(M.state.rule or 0) + 1] or 0
+    return model ~= 0 and IsModelInCdimage(model) and model or nil
+end
+
+local function rideFor(model, ped, at, heading)
+    RequestModel(model)
+    local t = GetGameTimer()
+    while not HasModelLoaded(model) and GetGameTimer() - t < 5000 do Wait(0) end
+    if not HasModelLoaded(model) then return end
+    local veh = CreateVehicle(model, at.x, at.y, at.z, heading, true, false)
+    SetModelAsNoLongerNeeded(model)
+    if veh == 0 then return end
+    SetVehicleOnGroundProperly(veh)
+    SetPedIntoVehicle(ped, veh, -1)
+    SetVehicleEngineOn(veh, true, true, false)
+    SetEntityAsNoLongerNeeded(veh)                             -- (the world's once it is left)
+end
+
 RegisterNetEvent('pd_mission:client:respawn', function(sid)
     if not M.state or M.state.sid ~= sid then return end
     CreateThread(function()
@@ -80,6 +117,11 @@ RegisterNetEvent('pd_mission:client:respawn', function(sid)
             at = spotNear(fell, interior)
         end
         heading = heading or GetEntityHeading(PlayerPedId())
+        local ride = rideOf()
+        if ride and GetVehicleClassFromName(ride) == 14 then
+            local water = waterNear(at)
+            if water then at = water else ride = nil end
+        end
         RequestCollisionAtCoord(at.x, at.y, at.z)
         NetworkResurrectLocalPlayer(at.x, at.y, at.z, heading, true, false)
         local ped = PlayerPedId()
@@ -93,6 +135,7 @@ RegisterNetEvent('pd_mission:client:respawn', function(sid)
         if held then exports.pd_core:respawnDone() end
         local t = GetGameTimer()
         while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 5000 do Wait(0) end
+        if ride and not off() then rideFor(ride, ped, at, heading) end
         Wait(250)
         if M.place == mine then DoScreenFadeIn(FADE_MS) end
         -- (last: the server may start a cutscene that waited for this player, and the screen is the cutscene's then)

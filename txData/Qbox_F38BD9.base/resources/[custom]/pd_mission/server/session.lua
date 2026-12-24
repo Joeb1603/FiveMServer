@@ -748,7 +748,7 @@ function Session:retry(src, again)
     self.crewWait = nil
     self.deaths = { all = 0, team = {} }
     self.broken, self.worked, self.workBy, self.aggro, self.alive, self.alarms = nil, nil, nil, nil, nil, nil
-    self.spook, self.aggroRules, self.failedBy = nil, nil, nil
+    self.spook, self.aggroRules, self.failedBy, self.along = nil, nil, nil, nil
     self.hack, self.hackResult, self.hackLast, self.dialogueNear, self.lifted = nil, nil, nil, nil, nil
     self.deliver, self.world, self.apart, self.skip, self.score = nil, nil, nil, nil, nil
     if (self.checkpoint or 0) == 0 then self.skipCost = nil end      -- (from the start: the drive skipped is ahead again)

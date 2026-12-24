@@ -158,6 +158,13 @@ local function pointOpen(s, d, n)
     return true
 end
 
+--- Its second task waits until it is this near what that is about, if it says so.
+local function nearTarget(s, sa, ped)
+    if not sa.within then return true end
+    local e = s:entity(sa.target.kind, sa.target.i)
+    return e ~= nil and #(GetEntityCoords(e) - GetEntityCoords(ped)) <= sa.within
+end
+
 --- Their PROCESS_PED_TASK_NOTHING_BRAIN: what the ped does now.
 local function choose(s, b, d, ped)
     local bd = d.brain or {}
@@ -168,7 +175,8 @@ local function choose(s, b, d, ped)
         local sa = bd.secondary
         if sa and sa.action and sa.action ~= ACTION.NOTHING then
             if sa.action == ACTION.COMBAT or sa.action == ACTION.THROW then b.st = 'combat' return end
-            local tgt = ruleTarget(s, sa.team, sa.rule, GetEntityCoords(ped))
+            local tgt = sa.target or ruleTarget(s, sa.team, sa.rule, GetEntityCoords(ped))
+            if tgt and tgt.kind and not s:entity(tgt.kind, tgt.i) then tgt = nil end
             if tgt then b.st, b.target = ({ [ACTION.GOTO] = 'goto_target', [ACTION.DEFEND] = 'defend',
                                              [ACTION.ATTACK] = 'attack', [ACTION.AIM_AT] = 'aim' })[sa.action] or 'nothing', tgt
                 return end
@@ -484,7 +492,7 @@ function Brain.tick(s)
                     choose(s, b, d, ped)
                 end
                 local sa = d.brain and d.brain.secondary
-                if not b.sec and not b.cancelled and sa and Rules.reached(s, sa.start, sa.team, sa.rule) then
+                if not b.sec and not b.cancelled and sa and Rules.reached(s, sa.start, sa.team, sa.rule) and nearTarget(s, sa, ped) then
                     b.sec, b.target = true, nil
                     choose(s, b, d, ped)
                 end

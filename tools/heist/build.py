@@ -496,6 +496,9 @@ class Builder:
                      self.bit(p, "iPedBitsetFive", "ciPED_BSFive_FleeOnCleanup"))
         if not self.bit(p, "iPedBitset", "ciPED_BS_DontFleeDropOffs"):
             out["fleesDrop"] = True                             # (an enemy near a drop-off runs from it)
+        # the rules on which it goes with a player of the team though none of them is about it (iFollowTeamOnRuleBS)
+        if any(p["iFollowTeamOnRuleBS"][t] for t in range(teams)):
+            out["follows"] = [[r for r in range(32) if p["iFollowTeamOnRuleBS"][t] >> r & 1] for t in range(teams)]
         # how it goes with whoever collects it: beside them, how far off, and which seat it takes
         c = self.script.enums
         walks = {}
@@ -602,6 +605,8 @@ class Builder:
             r["min"] = x["fRespawnMinRange"]
         if x["iSpawnNearType"] > 0 and x["iSpawnNearEntityID"] > -1:
             r["near"] = [x["iSpawnNearType"], x["iSpawnNearEntityID"]]
+        if any(x["vSecondSpawnPos"]):
+            r["second"] = x["vSecondSpawnPos"]                  # (as often there as at its first place)
         out["respawn"] = r
 
     def ped_aggro(self, p, teams):
@@ -766,6 +771,13 @@ class Builder:
         if p["iSecondaryTeam"] != -1 and p["iSecondaryObjective"] != -1:
             out["secondary"] = {"team": p["iSecondaryTeam"], "rule": p["iSecondaryObjective"],
                                 "start": p["iSecondaryActionStart"], "action": p["iSecondaryAction"]}
+            # what it is about, when that isn't the rule's own objective, and how near that it has to be first
+            kind = {c["ciRULE_TYPE_PED"]: "peds", c["ciRULE_TYPE_VEHICLE"]: "vehicles",
+                    c["ciRULE_TYPE_OBJECT"]: "objects"}.get(p["iSecondaryTargetOverrideType"])
+            if kind and p["iSecondaryTargetOverrideID"] != -1:
+                out["secondary"]["target"] = {"kind": kind, "i": p["iSecondaryTargetOverrideID"]}
+                if p["iSecondaryActionTriggerDistanceFromTarget"] != -1:
+                    out["secondary"]["within"] = p["iSecondaryActionTriggerDistanceFromTarget"]
         if p["iStopTasksTeam"] != -1 and p["iStopTasksRule"] != -1:
             out["stop"] = [p["iStopTasksTeam"], p["iStopTasksRule"], bit("iPedBitsetFour", "ciPED_BSFour_StopTasks_OnMidpoint")]
         # Their arrival results (MANAGE_PED_ARRIVAL_RESULTS): per team the rule its route ending moves on (-1: the
@@ -1511,6 +1523,12 @@ class Builder:
                 "wanted": [self.wanted(ec, r) for r in range(n)],
                 # their GET_FMMC_CAPTURE_TIME_FROM_SELECTION: how long a capture rule's place has to be held
                 "captureMs": [self.capture_ms(ec["iTakeoverTime"][r]) for r in range(n)],
+                # a place that can be held again and again never ends its rule by being held (iReCapture, 13: no limit)
+                "endless": [ec["iReCapture"][r] == 13 for r in range(n)],
+                # dead on this rule, they come back in a vehicle of the team's (iRespawnInVehicleBitset, mnVehicleModel)
+                "respawnIn": [g["mnVehicleModel"][t] if self.on_mask(ec["iRespawnInVehicleBitset"], r) else 0 for r in range(n)],
+                # not on these teams' maps (iTeam1BlipVisibility and so on)
+                "unseenBy": [[o for o in range(teams) if self.on_mask(ec[f"iTeam{o + 1}BlipVisibility"], r)] for r in range(n)],
                 # Their score per rule: what one finished objective of it gives, and the score that ends it
                 # (iObjectiveScore, iTargetScore; score() says what a negative one is, 0: no target).
                 "points": [self.score(ec["iObjectiveScore"][r]) for r in range(n)],

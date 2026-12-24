@@ -44,6 +44,7 @@ client_scripts {
     'client/objects.lua',
     'client/peds.lua',
     'client/bots.lua',
+    'client/crew.lua',
     'client/flight.lua',
     'client/sea.lua',
     'client/routes.lua',
