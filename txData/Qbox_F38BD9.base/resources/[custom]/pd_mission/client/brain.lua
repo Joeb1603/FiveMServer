@@ -628,7 +628,7 @@ local function ground(ped, t)
     if not going or groundedN >= GROUND_MAX then return end
     if not waitsFor(ped) and not IsEntityWaitingForWorldCollision(ped) then return end
     SetEntityLoadCollisionFlag(ped, true)
-    grounded[ped], groundedN = true, groundedN + 1
+    grounded[ped], groundedN = NetworkGetNetworkIdFromEntity(ped), groundedN + 1
     if meshed then return end
     local p, n, mine = GetEntityCoords(ped), 0, GetPedRelationshipGroupHash(ped)
     for idx in pairs(M.state.net.peds) do
@@ -638,6 +638,17 @@ local function ground(ped, t)
     if n > 5 then
         AddNavmeshRequiredRegion(p.x, p.y, 125.0)
         meshed = true
+    end
+end
+
+--- Those let go or gone give their place back.
+local function sweepGround()
+    for ped, net in pairs(grounded) do
+        local there = DoesEntityExist(ped) and NetworkGetNetworkIdFromEntity(ped) == net
+        if not there or Entity(ped).state.pdMissionReleased then
+            if there then SetEntityLoadCollisionFlag(ped, false) end
+            grounded[ped], groundedN = nil, groundedN - 1
+        end
     end
 end
 
@@ -914,6 +925,7 @@ CreateThread(function()
         local s = M.state
         if s and s.phase == 'running' and M.mission then
             local now = GetGameTimer()
+            sweepGround()
             for idx in pairs(s.net.peds) do
                 local i = tonumber(idx)
                 local ped = M.entity('peds', i)
@@ -956,7 +968,7 @@ CreateThread(function()
                     if t and t.v then wayBarred(ped, d, t) end
                     crashIfBroken(ped)
                 elseif ped then
-                    given[ped], chasing[ped] = nil, nil
+                    given[ped], chasing[ped], escorting[ped], boarding[ped] = nil, nil, nil, nil
                     if grounded[ped] then grounded[ped], groundedN = nil, groundedN - 1 end
                     -- An aircraft another game is moving along off-screen, in sight of this player: this game flies it now.
                     local veh = GetVehiclePedIsIn(ped, false)

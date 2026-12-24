@@ -22,7 +22,8 @@ end
 
 local function living(s, i)
     local e = s.ents.peds[i]
-    return e and DoesEntityExist(e) and GetEntityHealth(e) > 0 and not Entity(e).state.pdDead and e or nil
+    -- (not by its health alone: this server can read a living ped's as 0 all its life, server/rules.lua entityGone)
+    return e and DoesEntityExist(e) and not Rules.gone(s, 'peds', i) and e or nil
 end
 
 local function state(s)

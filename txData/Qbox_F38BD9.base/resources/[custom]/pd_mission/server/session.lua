@@ -322,7 +322,11 @@ function Session:spawn(kind, i)
     end
     if self:stale(attempt) then DeleteEntity(e) return end
     SetEntityRoutingBucket(e, self.bucket)
-    if car and DoesEntityExist(car) then SetPedIntoVehicle(e, car, d.seat or -1) end
+    if car and DoesEntityExist(car) then
+        local seat = again and self.comeSeat and self.comeSeat[i] or d.seat or -1
+        if seat ~= (d.seat or -1) then Entity(e).state:set('pdSeat', seat, true) end      -- (client/peds.lua seat)
+        SetPedIntoVehicle(e, car, seat)
+    end
     SetEntityOrphanMode(e, 2)
     SetEntityDistanceCullingRadius(e, self:piloted(kind, i) and AIR_CULL_RADIUS or CULL_RADIUS)
     if kind == 'objects' then

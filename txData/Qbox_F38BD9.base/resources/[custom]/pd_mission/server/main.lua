@@ -362,7 +362,7 @@ RegisterNetEvent('pd_mission:server:spook', function(idx, why, by)
     if not owns then by = source elseif by and not (s.members[by] or s.bots and s.bots[by]) then by = nil end
     local d = s.mission.peds[i + 1]
     if (why == 'heard' or why == 'touch') and not (d.brain and d.brain.stayOnAggro) and GetVehiclePedIsIn(e, false) == 0 then
-        if not Entity(e).state.pdHunt then Entity(e).state:set('pdHunt', { by = by }, true) end
+        if not Entity(e).state.pdHunt then Entity(e).state:set('pdHunt', { id = GetGameTimer(), by = by }, true) end
         return
     end
     Spook.noticed(s, i, why, by)

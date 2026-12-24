@@ -94,7 +94,7 @@ local function hunt(ped, i, h)
             if GetGameTimer() - h.started > 30000 then return tell(i, 'body', h.by) end
             return
         end
-        local at, from = GetEntityCoords(h.body), GetEntityCoords(ped)
+        local at, from = vector3(h.body[1] + 0.0, h.body[2] + 0.0, h.body[3] + 0.0), GetEntityCoords(ped)
         local way = at - from
         local to = #way > 0.01 and at - way / #way or at
         speak(ped, 'GENERIC_FRIGHTENED_MED')
@@ -167,15 +167,17 @@ local function ownerLooks(ped, i, d, team)
     local a = d.aggro
     if a and Entity(ped).state.pdAggro then return alarmed(ped, d) end
     if not a or not team then return end
-    local hunting = Entity(ped).state.pdHunt
-    if hunting then
-        hunts[ped] = hunts[ped] or { by = hunting.by, body = hunting.body and NetworkGetEntityFromNetworkId(hunting.body) or nil }
-        return hunt(ped, i, hunts[ped])
-    end
     if a.hurt and (IsPedRagdoll(ped) or IsPedGettingUp(ped) or IsPedInWrithe(ped) or IsPedDeadOrDying(ped, true)) then
         return tell(i, 'hurt', crewIdOf(GetPedSourceOfDeath(ped)))
     end
     if IsPedDeadOrDying(ped, true) then return end
+    local hunting = Entity(ped).state.pdHunt
+    if hunting then
+        -- (this hunt's: an earlier one may have ended in another game while that one owned the ped)
+        if not hunts[ped] or hunts[ped].id ~= hunting.id then hunts[ped] = { id = hunting.id, by = hunting.by, body = hunting.body } end
+        return hunt(ped, i, hunts[ped])
+    end
+    hunts[ped] = nil
     if (combat or IsPedFleeing(ped)) and (a.npc or (d.relation and d.relation[team + 1]) ~= R.LIKE) then
         return tell(i, 'combat', crewIdOf(GetPedTaskCombatTarget(ped, 0)))
     end
@@ -191,7 +193,8 @@ local function ownerLooks(ped, i, d, team)
         local body = bodySeen(ped, d)
         if body then
             if v ~= 0 then return tell(i, 'body') end
-            Entity(ped).state:set('pdHunt', { body = NetworkGetNetworkIdFromEntity(body) }, true)
+            local at = GetEntityCoords(body)             -- (where it lies: the body itself may be gone before he gets there)
+            Entity(ped).state:set('pdHunt', { id = GetNetworkTimeAccurate(), body = { at.x, at.y, at.z } }, true)
         end
     end
 end

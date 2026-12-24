@@ -75,7 +75,20 @@ local function nearestPlayer(s, p)
     return best
 end
 
-local function comeBack(s, kind, i, at)
+--- The seat one of a vehicle's crew comes back in: its own if it is free, else the first that is (a body in one still has
+--- it). None while one of the crew is in the vehicle, it lies on its side, a passenger's driver is gone, or it is full.
+local MAX_ROLL = 35.0
+local function seatBack(s, v, d)
+    if math.abs(GetEntityRotation(v, 2).y) > MAX_ROLL then return nil end
+    for _, a in ipairs(s:actors()) do if GetVehiclePedIsIn(a.ped, false) == v then return nil end end
+    local own = d.seat or -1
+    local function free(seat) return GetPedInVehicleSeat(v, seat) == 0 end
+    if own ~= -1 and free(-1) then return nil end
+    if free(own) then return own end
+    for seat = -1, (Entity(v).state.pdSeats or 2) - 2 do if free(seat) then return seat end end
+end
+
+local function comeBack(s, kind, i, at, seat)
     local st = state(s)
     local d = s.mission[kind][i + 1]
     st.ask[kind .. i] = nil
@@ -96,6 +109,8 @@ local function comeBack(s, kind, i, at)
     end
     s.comeAt = s.comeAt or {}
     s.comeAt[kind .. i] = at
+    s.comeSeat = s.comeSeat or {}
+    s.comeSeat[i] = kind == 'peds' and seat or s.comeSeat[i]
     s:log('%s %d comes back at %.0f, %.0f, %.0f (%s left)', kind, i, at.x, at.y, at.z, n < 0 and 'endless' or n)
     CreateThread(function() s:spawn(kind, i) end)
 end
@@ -171,9 +186,10 @@ function Waves.tick(s)
                 local car = kind == 'peds' and (d.vehicle or -1) >= 0 and d.vehicle
                 if car then
                     local v = s:entity('vehicles', car)
-                    if v and not Rules.gone(s, 'vehicles', car) then
+                    local seat = v and not Rules.gone(s, 'vehicles', car) and seatBack(s, v, d)
+                    if seat then
                         local p = GetEntityCoords(v)
-                        comeBack(s, kind, i, vec4(p.x, p.y, p.z, GetEntityHeading(v)))
+                        comeBack(s, kind, i, vec4(p.x, p.y, p.z, GetEntityHeading(v)), seat)
                     end
                 else
                     local key = kind .. i
@@ -189,5 +205,5 @@ end
 
 function Waves.clear(s)
     for _, o in ipairs(s.waves and s.waves.old or {}) do if DoesEntityExist(o.e) then DeleteEntity(o.e) end end
-    s.waves, s.comeAt, s.firstAt = nil, nil, nil
+    s.waves, s.comeAt, s.comeSeat, s.firstAt = nil, nil, nil, nil
 end
