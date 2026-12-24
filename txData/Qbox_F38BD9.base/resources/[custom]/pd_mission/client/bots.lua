@@ -485,7 +485,7 @@ local function leap(ped, to, x)
             x.leapNot = p
             return false
         end
-        x.leapTo, x.leapWay, x.leapAt = best, way, now()
+        x.leapTo, x.leapWay, x.leapAt, x.leapTold = best, way, now(), now()
         TaskGoStraightToCoord(ped, best.x, best.y, p.z, 3.0, LEAP_MS, GetHeadingFromVector_2d(way.x, way.y), 0.5)
         x.issued = 'leap'
     elseif flat(p, x.leapTo) < 2.0 then
@@ -504,6 +504,11 @@ local function leap(ped, to, x)
     elseif now() - x.leapAt > LEAP_MS then
         x.leapTo, x.leapNot = nil, p
         return false
+    elseif now() - x.leapTold > 1500 and GetEntitySpeed(ped) < 0.5 then
+        -- (told while it was still getting off its bike, the run is dropped: found 2026-12-24, it stood at the edge till the
+        -- clock ran out)
+        x.leapTold = now()
+        TaskGoStraightToCoord(ped, x.leapTo.x, x.leapTo.y, p.z, 3.0, LEAP_MS, GetHeadingFromVector_2d(x.leapWay.x, x.leapWay.y), 0.5)
     end
     return true
 end
@@ -1099,6 +1104,63 @@ local function onTrack(p)
     return (has == true or has == 1) and flags & 1 ~= 0
 end
 
+--- The roads of the whole way kept loaded for a long drive against a clock. GTA has only those near the player, and its
+--- distances go by them: found 2026-12-24, from the city to the getaway's canyon it went 9.5 km round by the coast, where
+--- there is a way of 6.1 (nextLeg). True once they are in.
+local WAY_FAR, WAY_WIDE = 1500.0, 700.0
+local ways = {}                     -- vehicle -> { x1, y1, x2, y2, till }
+local loading = false
+
+local function loadWay(veh, p, to)
+    ways[veh] = { math.min(p.x, to.x) - WAY_WIDE, math.min(p.y, to.y) - WAY_WIDE, math.max(p.x, to.x) + WAY_WIDE,
+                  math.max(p.y, to.y) + WAY_WIDE, now() + 3000 }
+    if not loading then
+        loading = true
+        CreateThread(function()
+            while true do
+                local a
+                for v, w in pairs(ways) do                    -- (one area a frame: round all of theirs)
+                    if now() > w[5] then ways[v] = nil
+                    elseif not a then a = { w[1], w[2], w[3], w[4] }
+                    else a = { math.min(a[1], w[1]), math.min(a[2], w[2]), math.max(a[3], w[3]), math.max(a[4], w[4]) } end
+                end
+                if not a then break end
+                Citizen.InvokeNative(0x07FB139B592FA687, a[1], a[2], a[3], a[4])      -- REQUEST_PATH_NODES_IN_AREA_THIS_FRAME
+                Wait(0)
+            end
+            loading = false
+        end)
+    end
+    local w = ways[veh]
+    local loaded = AreNodesLoadedForArea(w[1], w[2], w[3], w[4])
+    return loaded and loaded ~= 0
+end
+
+local function byRoad(a, b)
+    return CalculateTravelDistanceBetweenPoints(a.x, a.y, a.z, b.x, b.y, b.z)
+end
+
+--- The next kilometre of the shortest way (its roads loaded): GTA's long-range driving still goes by the coast with them
+--- in, so it is given the way a leg at a time: the point on a road some way off that is on it. nil: as GTA goes.
+local LEG_NEAR, LEG_ON = 1200.0, 120.0
+
+local function nextLeg(p, to)
+    if flat(p, to) < LEG_NEAR then return nil end
+    local best, sum
+    for r = 700.0, 1000.0, 300.0 do
+        for turn = 0, 15 do
+            local a = math.rad(turn * 22.5)
+            local ok, n = GetClosestVehicleNode(p.x + math.cos(a) * r, p.y + math.sin(a) * r, p.z, 0, 3.0, 0)
+            if ok then
+                local here, on = byRoad(p, n), byRoad(n, to)
+                if here > 400.0 and here < 2500.0 and on < 99999.0 and (not sum or here + on < sum - 20.0) then best, sum = n, here + on end
+            end
+        end
+    end
+    -- (no nearer by road than from here: GTA doesn't know the way after all)
+    if best and byRoad(best, to) < byRoad(p, to) then return best end
+end
+
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -1348,6 +1410,16 @@ function A.drive(ped, it, x)
         x.trackAt = now()
         if onTrack(p) ~= x.track then x.retaskAt = 0 end
     end
+    if phase == 'far' and it.clock and d > WAY_FAR then
+        local loaded = loadWay(veh, p, to)
+        if not loaded then x.leg = nil
+        elseif not x.leg or x.leg.to ~= it.seq or x.leg.at and flat(p, x.leg.at) < LEG_ON or not x.leg.at and now() - x.leg.since > 10000 then
+            x.leg = { to = it.seq, at = nextLeg(p, to), since = now() }
+            x.retaskAt = 0
+        end
+    elseif x.leg then
+        x.leg, x.retaskAt = nil, 0
+    end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
         if phase ~= 'far' then SetDriverRacingModifier(ped, 0.0) SetDriverAggressiveness(ped, 0.0) end
@@ -1361,7 +1433,14 @@ function A.drive(ped, it, x)
             local race = hurry and not x.track
             SetDriverRacingModifier(ped, race and 1.0 or 0.0)
             SetDriverAggressiveness(ped, race and 1.0 or 0.0)
-            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, x.track and SPEED_TRAIL or hurry and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
+            local speed = x.track and SPEED_TRAIL or hurry and SPEED_LONG or SPEED_ROAD
+            local style = it.area and STYLE_TRAFFIC or STYLE_ROAD
+            local leg = x.leg and x.leg.at
+            if leg then                                     -- (the long-range task drove past one, and off to the east)
+                TaskVehicleDriveToCoord(ped, veh, leg.x, leg.y, leg.z, speed, 0, GetEntityModel(veh), style, 20.0, 0.0)
+            else
+                TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, speed, style, 20.0)
+            end
             x.retaskAt = now() + 30000
         elseif phase == 'way' then
             TaskVehicleDriveToCoord(ped, veh, x.wayTo.x, x.wayTo.y, x.wayTo.z, 7.0, 0, GetEntityModel(veh), STYLE_DIRECT, 2.0, 0.0)
