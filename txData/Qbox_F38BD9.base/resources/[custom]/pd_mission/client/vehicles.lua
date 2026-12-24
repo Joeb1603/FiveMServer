@@ -65,8 +65,6 @@ local function atNight()
     return h <= 5 or h >= 21
 end
 
-local anchored = {}
-
 --- A mission vehicle as it is made: once (`first`), and what every game that comes to own it sets for itself.
 function M.dressVehicle(v, d, first)
     local look = d.look or {}
@@ -85,7 +83,6 @@ function M.dressVehicle(v, d, first)
         if look.sirenLight then SetVehicleSiren(v, true) end
         if d.type == 'boat' and CanAnchorBoatHere(v) then
             SetBoatAnchor(v, true)
-            anchored[v] = true
         end
     end
     if look.lights then SetVehicleLights(v, LIGHTS_ON) end
@@ -177,9 +174,10 @@ local function repairCost(v, i)
 end
 
 function M.tendVehicle(v, d, i)
-    if anchored[v] and not IsVehicleSeatFree(v, -1) then
+    -- (by the boat itself, not by what this game remembers: found 2026-12-24, the Signal's boat had been out of range since it
+    -- was made, or was made by another game, and lay at anchor for good with the crew at its wheel)
+    if d.type == 'boat' and not IsVehicleSeatFree(v, -1) and IsBoatAnchoredAndFrozen(v) and not M.stopping(v) then
         SetBoatAnchor(v, false)
-        anchored[v] = nil
     end
     if not IsEntityDead(v) then repairCost(v, i) end
     if not d.look or IsEntityDead(v) then return end
@@ -233,7 +231,7 @@ CreateThread(function()
                 end
             end
         else
-            hums, anchored = {}, {}
+            hums = {}
         end
         if emp then
             local till = GetGameTimer() + 500

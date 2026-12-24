@@ -94,6 +94,9 @@ local still                          -- in a vehicle that is held after its deli
 local lock, frozen, stop             -- locked in; no controls; { veh, key, at, till } the vehicle being stopped
 local dragged = false
 
+--- Is this vehicle being held at a place for its driver (a boat by its anchor)?
+function M.stopping(v) return stop ~= nil and stop.veh == v end
+
 local function letGo()
     if stop and DoesEntityExist(stop.veh) then
         StopBringVehicleToHalt(stop.veh)
