@@ -622,7 +622,10 @@ end)
 P.state = function() return state end
 
 -- Their HANG_UP_AND_PUT_AWAY_PHONE(TRUE) for other resources (pd_mission, after the photo a job wanted).
-exports('putAway', function() P.putAway(true) end)
+exports('putAway', function()
+    P.wantApp, P.jobCamera = nil, nil                 -- (what the job asked for and never came up)
+    P.putAway(true)
+end)
 
 -- Their IS_PHONE_ONSCREEN for other resources (pd_property's impound window, context prompts).
 exports('onScreen', function() return state ~= 'away' end)

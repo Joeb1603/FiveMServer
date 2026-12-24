@@ -41,6 +41,19 @@ local function kill(now)
     mode, since = nil, nil
 end
 
+--- A scene takes the screen: all of it off at once, without the sound and the picture of letting go.
+local function drop()
+    if ours then
+        StopGameplayHint(true)
+        AnimpostfxStop('FocusIn')
+        StopAudioScene('HINT_CAM_SCENE')
+        TaskClearLookAt(PlayerPedId())
+    end
+    if ours or mode then SetCinematicButtonActive(true) end
+    mode, since, ours, startedAt = nil, nil, false, nil
+end
+M.focusOff = drop                        -- (for the scene that begins with a hint of its own: client/cutscene.lua)
+
 local function start(ped, q)
     SetCinematicButtonActive(false)
     if q.e then
@@ -115,7 +128,7 @@ CreateThread(function()
             lastKey, lastStage = nil, nil
             Wait(s and 100 or 500)
         elseif M.inShots or IsCutsceneActive() then
-            mode, ours = nil, false                              -- (the scene's own camera is on)
+            drop()                                               -- (the scene's own camera is on)
             Wait(100)
         else
             local q = target(ped, veh)

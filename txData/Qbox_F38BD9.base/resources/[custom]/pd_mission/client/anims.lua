@@ -398,6 +398,7 @@ function M.animate(ped, d)
             local c = w.scene and SCENE_CLIP[w.scene] or w.clip or w.seq and w.seq[1]
             if c then x.dict, x.clip = c[1], c[2] end
         end
+        if x.broke and x.a then M.animBreaking[ped] = true end
         mem[ped] = x
     end
     if IsPedDeadOrDying(ped, true) then return end
@@ -514,7 +515,7 @@ CreateThread(function()
                 local ped = d.anim and M.entity('peds', i - 1)
                 if ped and DoesEntityExist(ped) then
                     seen[ped] = true
-                    if not NetworkHasControlOfEntity(ped) then mem[ped] = nil end
+                    if not NetworkHasControlOfEntity(ped) then mem[ped], M.animBreaking[ped] = nil, nil end
                     local bag = Entity(ped).state.pdAnim
                     local name = bag and not IsPedDeadOrDying(ped, true) and bag.a or nil
                     local things = name and THINGS[name]

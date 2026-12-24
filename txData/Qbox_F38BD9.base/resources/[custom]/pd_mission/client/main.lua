@@ -70,6 +70,7 @@ end
 -- vehicle (when they drive it) stopped where it is; an aircraft goes on at its speed after.
 local held
 function M.holdPlayer(withVehicle)
+    if M.spectateOff then M.spectateOff() end   -- (a scene begins: who watched the crew is themself again first)
     if held then return end
     local ped = PlayerPedId()
     held = {}

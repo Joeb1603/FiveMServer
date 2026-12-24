@@ -72,6 +72,7 @@ end
 
 --- Bring the picture to somebody (the screen is black): the world loaded round them, then the game's spectator camera.
 local function show(id)
+    if not watching then return false end
     if watching.ped then NetworkSetInSpectatorMode(false, watching.ped) end
     watching.id, watching.ped = id, nil
     local till, asked = GetGameTimer() + FIND_MS, 0
@@ -86,7 +87,7 @@ local function show(id)
             NetworkSetInSpectatorMode(true, ped)
             watching.ped = ped
             Wait(500)
-            return true
+            return watching ~= nil
         end
         if GetGameTimer() - asked > ASK_MS then
             asked = GetGameTimer()
@@ -104,9 +105,11 @@ local function black()
     while not IsScreenFadedOut() do Wait(0) end
 end
 
-local function leave()
-    if not watching then return end
-    if not IsScreenFadedOut() then black() end
+--- A cutscene has begun: the screen is the scene's.
+local function sceneOn() return M.lastCutscene ~= nil and not M.lastCutscene.done end
+
+--- Back to themself: all of it at once.
+local function restore()
     if watching.ped then NetworkSetInSpectatorMode(false, watching.ped) end
     NetworkSetInSpectatorMode(false, PlayerPedId())
     ClearFocus()
@@ -114,8 +117,25 @@ local function leave()
     SetMinimapBlockWaypoint(false)
     if watching.waypoint then SetNewWaypoint(watching.waypoint.x, watching.waypoint.y) end
     watching = nil
+end
+
+local function leave()
+    if not watching then return end
+    local s = M.state
+    if sceneOn() or not s or s.phase ~= 'running' then           -- (a scene or the run's end does its own fades)
+        restore()
+        if not sceneOn() and IsScreenFadedOut() then DoScreenFadeIn(FADE_MS) end
+        return
+    end
+    if not IsScreenFadedOut() then black() end
+    if not watching then return end                              -- (a scene began meanwhile)
+    restore()
     Wait(FADE_MS)
-    DoScreenFadeIn(FADE_MS)
+    if not sceneOn() then DoScreenFadeIn(FADE_MS) end
+end
+
+function M.spectateOff()
+    if watching then restore() end
 end
 
 --- Next (1) or last (-1) of the crew.
@@ -125,7 +145,7 @@ local function other(step)
     local n = 1
     for k, c in ipairs(list) do if c.id == watching.id then n = k end end
     black()
-    if not show(list[(n - 1 + step) % #list + 1].id) then leave() return end
+    if not show(list[(n - 1 + step) % #list + 1].id) or sceneOn() then leave() return end
     DoScreenFadeIn(FADE_MS)
 end
 
@@ -149,12 +169,13 @@ end
 local function watch(id)
     if watching or not allowed() or unsafe() then return end
     black()
+    if sceneOn() then return end
     watching = { id = id }
     if IsWaypointActive() then watching.waypoint = GetBlipInfoIdCoord(GetFirstBlipInfoId(8)) end
     SetWaypointOff()
     SetMinimapBlockWaypoint(true)
     hide(true)
-    if not show(id) then leave() return end
+    if not show(id) or sceneOn() then leave() return end
     DoScreenFadeIn(FADE_MS)
     local asking = false
     while watching do
@@ -162,10 +183,10 @@ local function watch(id)
         DisableAllControlActions(2)
         for _, c in ipairs({ 1, 2, 199, 200, 245, 249 }) do EnableControlAction(0, c, true) end    -- look, pause, chat, talk
         local ped = pedOf(watching.id)
-        if not allowed() or IsEntityDead(PlayerPedId()) or M.lastCutscene and not M.lastCutscene.done then break end
+        if not allowed() or IsEntityDead(PlayerPedId()) or sceneOn() then break end
         if not ped then                                    -- (gone from this game: found again, or they left)
             black()
-            if not show(watching.id) then break end
+            if not watching or not show(watching.id) or sceneOn() then break end
             DoScreenFadeIn(FADE_MS)
         elseif ped ~= watching.ped then                    -- a new ped of theirs (they came back from a death)
             NetworkSetInSpectatorMode(false, watching.ped)

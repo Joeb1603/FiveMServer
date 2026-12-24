@@ -210,6 +210,7 @@ local function linkedBurn(have, d)
     RequestModel(d.burnt)
     local deadline = GetGameTimer() + 3000
     while not HasModelLoaded(d.burnt) and GetGameTimer() < deadline do Wait(0) end
+    if linked[have.key] ~= have or have.state == 'shut' or have.swapped then return end      -- (the run ended or began again meanwhile)
     CreateModelSwap(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 0.0, 3.0, d.model, d.burnt, true)
     SetModelAsNoLongerNeeded(d.burnt)
     have.swapped = true

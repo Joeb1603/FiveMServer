@@ -29,6 +29,7 @@ end
 --- Their hint camera: the player's own camera turned to a place.
 local function hint(h, on)
     local at = vec(h.at)
+    M.focusOff()
     SetCinematicButtonActive(false)
     SetGameplayCoordHint(at.x, at.y, at.z, -1, h.turn, HINT_OUT_MS, 0)
     TaskLookAtCoord(PlayerPedId(), at.x, at.y, at.z, -1, 4, 4)
