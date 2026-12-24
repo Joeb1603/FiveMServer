@@ -7,6 +7,7 @@
 Waves = {}
 
 local ASK_MS, AGAIN_MS = 3000, 1000
+local FIRST_MS = 8000                    -- ours: the longest to look for one's first place
 local BODY_MS, BODY_RANGE = 30000, 60.0
 local NEAR = { [1] = 'peds', [2] = 'vehicles', [3] = 'objects' }         -- (their ciRULE_TYPE; 5: a player)
 local SLACK = 80.0
@@ -50,8 +51,8 @@ function Waves.comesBack(s, kind, i)
 end
 
 --- Where it is looked for: its own place, or what it comes beside.
-local function centre(s, d)
-    local n = d.respawn.near
+local function centre(s, d, r)
+    local n = r.near
     if n then
         if n[1] == 5 then
             local a = s:actors()[1]
@@ -61,7 +62,7 @@ local function centre(s, d)
             if e then return GetEntityCoords(e), true end
         end
     end
-    return Mission.vec(d.respawn.second and math.random() < 0.5 and d.respawn.second or d.pos), false
+    return Mission.vec(r.second and math.random() < 0.5 and r.second or d.pos), false
 end
 
 local function nearestPlayer(s, p)
@@ -99,6 +100,32 @@ local function comeBack(s, kind, i, at)
     CreateThread(function() s:spawn(kind, i) end)
 end
 
+--- Asks the nearest player's game for room for one. r: `respawn`, or `beside`.
+local function ask(s, kind, i, r, first)
+    local st, d, now = state(s), s.mission[kind][i + 1], GetGameTimer()
+    local from, beside = centre(s, d, r)
+    local to = nearestPlayer(s, from)
+    if not to then return end
+    st.token = (st.token or 0) + 1
+    st.ask[kind .. i] = { token = st.token, src = to, at = now, kind = kind, i = i, from = from, first = first,
+                          range = math.max(r.range or 0, (r.min or 0) + 50.0) }
+    TriggerClientEvent('pd_mission:client:waveSpot', to, s.id, st.token,
+        { from = from, heading = d.heading or 0.0, range = (r.range or 0) + 0.0, min = (r.min or 0) + 0.0,
+          beside = beside, car = kind == 'vehicles', air = d.type == 'heli' or beside and d.type == 'plane' })
+end
+
+--- One that comes near something the first time too (`beside`: GET_VEHICLE_FMMC_SPAWN_LOCATION): is its place still being
+--- looked for? None found: its own.
+function Waves.finds(s, kind, i)
+    local st, now, key = state(s), GetGameTimer(), kind .. i
+    s.firstAt, st.since = s.firstAt or {}, st.since or {}
+    st.since[key] = st.since[key] or now
+    if s.firstAt[key] or now - st.since[key] > FIRST_MS then return false end
+    local a = st.ask[key]
+    if not a or now - a.at > ASK_MS then ask(s, kind, i, s.mission[kind][i + 1].beside, true) end
+    return true
+end
+
 --- A player's game found room for one it was asked about.
 function Waves.spot(s, src, token, at)
     for key, a in pairs(state(s).ask) do
@@ -108,6 +135,11 @@ function Waves.spot(s, src, token, at)
             if not (x and y and z and w) or x ~= x or y ~= y or z ~= z or w ~= w then return end
             local p = vec3(x, y, z)
             local flat = #(p.xy - a.from.xy)
+            if a.first then
+                state(s).ask[key] = nil
+                if flat <= a.range + SLACK then s.firstAt[key] = vec4(x, y, z, w) end
+                return
+            end
             if flat > a.range + SLACK or not Rules.gone(s, a.kind, a.i) or not Waves.comesBack(s, a.kind, a.i) then
                 state(s).ask[key] = nil
                 return
@@ -147,16 +179,7 @@ function Waves.tick(s)
                     local key = kind .. i
                     local a = st.ask[key]
                     if not a or now - a.at > ASK_MS then
-                        local from, beside = centre(s, d)
-                        local to = nearestPlayer(s, from)
-                        if to then
-                            st.token = (st.token or 0) + 1
-                            local range = math.max(d.respawn.range or 0, (d.respawn.min or 0) + 50.0)
-                            st.ask[key] = { token = st.token, src = to, at = now, kind = kind, i = i, from = from, range = range }
-                            TriggerClientEvent('pd_mission:client:waveSpot', to, s.id, st.token,
-                                { from = from, heading = d.heading or 0.0, range = (d.respawn.range or 0) + 0.0, min = (d.respawn.min or 0) + 0.0,
-                                  beside = beside, car = kind == 'vehicles', air = d.type == 'heli' or beside and d.type == 'plane' })
-                        end
+                        ask(s, kind, i, d.respawn)
                     end
                 end
             end
@@ -166,5 +189,5 @@ end
 
 function Waves.clear(s)
     for _, o in ipairs(s.waves and s.waves.old or {}) do if DoesEntityExist(o.e) then DeleteEntity(o.e) end end
-    s.waves, s.comeAt = nil, nil
+    s.waves, s.comeAt, s.firstAt = nil, nil, nil
 end

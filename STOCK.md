@@ -39,7 +39,7 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
   - `data/crafting.lua`: `return {}` (its debug bench made lockpicks; in `deprecated/` too).
   - `ox.cfg`: `inventory:randomloot false` and empty `vehicleloot` / `dumpsterloot` (no loot in NPC cars or bins).
   - **Boots, gloveboxes, bins** (2026-11-18):
-    - The boot opens with E. Standing behind a car whose boot can be opened, GTA's help text says "Press E to access the boot." (`modules/inventory/client.lua`, label `PD_INV_BOOT`; ox's own `CanAccessTrunk` decides).
+    - The boot opens with E. Standing behind a car whose boot can be opened, GTA's help text says "Press E to access the boot." (`modules/inventory/client.lua`, label `PD_INV_BOOT`; ox's own `CanAccessTrunk` decides). Not on a heist (the `pdMission` state).
     - No gloveboxes (I and K opened them in the front seats; `server.lua` refuses one too).
     - No searchable bins (the module lists no dumpster models; `server.lua` refuses a `dumpster` inventory).
     - The K key (`inv2`, the secondary inventory) is gone with them: it only opened those and ox_target's stashes. I still opens the player's inventory, or a drop on the ground when standing on one.

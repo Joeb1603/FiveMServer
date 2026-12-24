@@ -339,7 +339,8 @@ function Rules.spawnsAndCleanups(s)
     for kind in pairs(s.ents) do
         for i, d in ipairs(s.mission[kind] or {}) do
             local idx = i - 1
-            if not s.spawned[kind][idx] and Rules.shouldSpawn(s, d) and not (kind == 'peds' and awaitsVehicle(s, d)) then
+            if not s.spawned[kind][idx] and Rules.shouldSpawn(s, d) and not (kind == 'peds' and awaitsVehicle(s, d))
+                and not (d.beside and Waves.finds(s, kind, idx)) then
                 CreateThread(function() s:spawn(kind, idx) end)
             end
             if not s.released[kind][idx] and s.spawned[kind][idx] and Rules.cleanupDue(s, d) and not stillUsed(s, d) then
@@ -732,25 +733,63 @@ function Rules.ruleMocap(s, limit)
     end
 end
 
---- Who is in the mocap, in order: the team's players, nearest to the scene's first entity first, then its bots.
+-- Who takes part in a mocap (their SELECT_CUTSCENE_PLAYERS_FOR_TEAM and PROCESS_MOCAP_CUTSCENE): the rule's team and
+-- those the scene pulls in with it. The bits are their ci_CSBS_*.
+local SKIP_IF_TOO_FAR, PULL_TEAM, CLOSEST, CLOSEST_SECOND = 0, 6, 14, 20
+local MOCAP_RANGE = 101.0            -- further off than this: not seen in it, and brought there first
+local RANGE_OF = { MPH_PRI_FIN_MCS1 = 250.0 }
+local DRIVER_OF = { MPH_PAC_HAC_MCS1 = 'Server_Van2' }      -- (cast by the seats of this one)
+local MAX_CAST = 4
+
+local function mocapTeams(mocap, t)
+    local teams = { [t] = true }
+    for o = 0, 3 do if mocap.bits >> (PULL_TEAM + o) & 1 == 1 then teams[o] = true end end
+    return teams
+end
+
+--- Who is seen in it, in their order; everybody who watches it, those first (their places at its end go by this); and
+--- who of them is too far off. Players come before bots.
 local function mocapOrder(s, mocap, members)
-    local first = mocap.entities[1]
-    local anchor = first and KIND_OF[first.type] and s:entity(KIND_OF[first.type], first.index)
-    local at = anchor and GetEntityCoords(anchor)
-    local players, bots = {}, {}
+    local start = mocap.starts and mocap.starts[1]
+    local at = start and (start[1] ~= 0.0 or start[2] ~= 0.0) and vec3(start[1], start[2], start[3])
+    local range = RANGE_OF[mocap.name:upper()] or mocap.range or MOCAP_RANGE
+    local all, far = {}, {}
     for _, m in ipairs(members) do
-        if m.bot then
-            bots[#bots + 1] = m.src
-        else
-            players[#players + 1] = { src = m.src, d = at and #(GetEntityCoords(m.ped) - at) or 0.0 }
+        local d = at and #(GetEntityCoords(m.ped) - at) or 0.0
+        if d <= range or mocap.bits >> SKIP_IF_TOO_FAR & 1 == 0 then
+            all[#all + 1] = { src = m.src, ped = m.ped, bot = m.bot and 1 or 0, team = s:actorInfo(m.src).team, d = d }
+            if d > range then far[m.src] = true end
         end
     end
-    table.sort(players, function(a, b) return a.d ~= b.d and a.d < b.d or a.src < b.src end)
-    table.sort(bots, function(a, b) return a > b end)
-    local order, list = {}, {}
-    for _, p in ipairs(players) do order[#order + 1], list[#list + 1] = p.src, p.src end
-    for _, id in ipairs(bots) do order[#order + 1] = id end
-    return order, list
+    table.sort(all, function(a, b)
+        if a.bot ~= b.bot then return a.bot < b.bot end
+        if a.d ~= b.d then return a.d < b.d end
+        return a.src < b.src
+    end)
+    local order, taken = {}, {}
+    local function first(fits)
+        for _, m in ipairs(all) do if not taken[m.src] and fits(m) then return m end end
+    end
+    local handle, ride = DRIVER_OF[mocap.name:upper()], nil
+    for _, ent in ipairs(handle and mocap.entities or {}) do
+        if ent.handle:upper() == handle:upper() and KIND_OF[ent.type] then ride = s:entity(KIND_OF[ent.type], ent.index) end
+    end
+    for n = 0, MAX_CAST - 1 do
+        local seated = ride and GetPedInVehicleSeat(ride, n - 1) or 0
+        local bits = n == 0 and CLOSEST or n == 1 and CLOSEST_SECOND
+        local m = seated ~= 0 and first(function(x) return x.ped == seated end)
+            or bits and first(function(x) return x.d <= range and mocap.bits >> (bits + x.team) & 1 == 1 end)
+            or first(function(x) return x.d <= range end)
+            or n == 0 and first(function() return true end)
+        if not m then break end
+        taken[m.src], order[#order + 1] = true, m.src
+    end
+    local places, players = { table.unpack(order) }, {}
+    for _, m in ipairs(all) do
+        if not taken[m.src] then places[#places + 1] = m.src end
+        if m.bot == 0 then players[#players + 1] = m.src end
+    end
+    return order, players, places, far
 end
 
 -- Their special case for MPH_PRI_FIN_MCS2, the jump from the Velum (FM_Mission_Controller_Cutscene*.sch:
@@ -938,14 +977,23 @@ local function sceneRule(s, t, r, cut, index)
     return since > sc.length + (waiting and CUTSCENE_LATE_MS or 0)
 end
 
-local function mocapRule(s, t, r, mocap, members)
+local function mocapRule(s, t, r, mocap)
+    local members
     s.mocapRuns = s.mocapRuns or {}
     local key = ('%d:%d:%d:%d'):format(s.attempt or 1, t, r, mocap.index)
     local run = s.mocapRuns[key]
     local jump = mocap.name:upper() == JUMP
-    if jump then members = jumpMembers(s, mocap) end
+    local teams = mocapTeams(mocap, t)
+    if jump then
+        members = jumpMembers(s, mocap)
+    else
+        members = {}
+        for tt = 0, s.mission.teamCount - 1 do
+            if teams[tt] then for _, m in ipairs(memberPeds(s, tt)) do members[#members + 1] = m end end
+        end
+    end
     if not run then
-        if castWaits(s, key, function(team) return jump and team ~= JUMP_SKIP_TEAM or not jump and team == t end) then return false end
+        if castWaits(s, key, function(team) return jump and team ~= JUMP_SKIP_TEAM or not jump and teams[team] == true end) then return false end
         if jump then
             local _, plane = jumpPlane(s, mocap)
             -- Not before every team's rule that wants a ped aboard has passed, up to JUMP_WAIT_MS (found 2026-11-26,
@@ -958,13 +1006,14 @@ local function mocapRule(s, t, r, mocap, members)
             s.jumpHeldAt = nil
             if plane then FreezeEntityPosition(plane, true) end
         end
-        local order, players = mocapOrder(s, mocap, members)
-        run = { key = key, at = GetGameTimer(), order = order, players = players, ready = {}, seen = {}, mocap = mocap.index }
+        local order, players, places, far = mocapOrder(s, mocap, members)
+        if jump then order, far = places, {} end             -- (all of them, wherever they are)
+        run = { key = key, at = GetGameTimer(), order = order, places = places, players = players, ready = {}, seen = {}, mocap = mocap.index }
         s.mocapRuns[key] = run
         print(('[pd_mission] #%d %s: team %d rule %d: mocap %s for %s'):format(s.id, s.mission.name, t, r, mocap.name,
                                                                             json.encode(order)))
         for _, src in ipairs(players) do
-            TriggerClientEvent('pd_mission:client:mocap', src, s.id, key, mocap.index, order)
+            TriggerClientEvent('pd_mission:client:mocap', src, s.id, key, mocap.index, order, places, far[src] == true)
         end
     end
     local now = GetGameTimer()
@@ -983,7 +1032,7 @@ local function mocapRule(s, t, r, mocap, members)
     if done and not run.warped then
         run.warped = true                -- the bots' end warp, by whichever game owns each
         for src in pairs(s.members) do
-            TriggerClientEvent('pd_mission:client:mocapWarp', src, s.id, mocap.index, run.order)
+            TriggerClientEvent('pd_mission:client:mocapWarp', src, s.id, mocap.index, run.places)
         end
         if jump then
             local since = GetGameTimer()
@@ -1059,6 +1108,20 @@ local function enoughAt(s, t, d, leave, at)
     return (leave and all - there or there) >= need and near
 end
 
+--- The driver of a vehicle the team has to deliver has "collected" it, once until they are out of it again.
+local function collectedBy(s, t, r, i, veh)
+    local driver = GetPedInVehicleSeat(veh, -1)
+    s.driven = s.driven or {}
+    if s.driven[i] and s:actorPed(s.driven[i]) ~= driver then s.driven[i] = nil end
+    if driver == 0 or s.driven[i] then return end
+    for _, a in ipairs(s:actors(t)) do
+        if a.ped == driver then
+            s.driven[i] = a.src
+            Rules.ticker(s, t, r, 'collected', a.src)
+        end
+    end
+end
+
 --- Is objective (kind, i) of team t done at rule r? Also collects peds as players reach them.
 local function complete(s, t, r, kind, i, logic)
     local members = memberPeds(s, t)
@@ -1114,7 +1177,7 @@ local function complete(s, t, r, kind, i, logic)
             -- Their scripted cutscene: the camera shots of the cutscene the rule names (the mission's `cutscenes`,
             -- sceneRule), or a mid-mission mocap (mocapRule).
             local mocap = Rules.ruleMocap(s, o.data.limit and o.data.limit[t + 1])
-            if mocap then return mocapRule(s, t, r, mocap, members) end
+            if mocap then return mocapRule(s, t, r, mocap) end
             local index = (o.data.limit and o.data.limit[t + 1] or 0) + 1
             local cut = s.mission.cutscenes and s.mission.cutscenes[index]
             return sceneRule(s, t, r, cut, index)
@@ -1138,7 +1201,11 @@ local function complete(s, t, r, kind, i, logic)
         if logic == L.GO_TO then
             if kind == 'vehicles' then
                 for _, m in ipairs(members) do
-                    if GetVehiclePedIsIn(m.ped, false) == e then return not waitsForCrew(s, t, r, e, o.data) end
+                    if GetVehiclePedIsIn(m.ped, false) == e then
+                        if waitsForCrew(s, t, r, e, o.data) then return false end
+                        Rules.ticker(s, t, r, 'arrived', m.src)
+                        return true
+                    end
                 end
                 return false
             end
@@ -1216,10 +1283,13 @@ local function complete(s, t, r, kind, i, logic)
             if kind == 'vehicles' then
                 -- Held by anyone of the run sitting in it (a crew rides together: the Fleeca finale gives the
                 -- Kuruma to both teams), delivered at this team's drop-off.
+                collectedBy(s, t, r, i, e)
                 for _, a in ipairs(s:actors()) do
                     if GetVehiclePedIsIn(a.ped, false) == e then
                         Rules.midpoint(s, t, r)
-                        return atDrop(s, t, r, e) and allApart(s, t, r) and Deliver.done(s, t, r, e)
+                        if not (atDrop(s, t, r, e) and allApart(s, t, r) and Deliver.done(s, t, r, e)) then return false end
+                        Rules.ticker(s, t, r, 'delivered', s.driven[i] or a.src)
+                        return true
                     end
                 end
                 return false
@@ -1393,8 +1463,16 @@ function Rules.swipe(s, id, i, team)
     end)
 end
 
-function Rules.tellHacking(s, name)
-    for who in pairs(s.members) do TriggerClientEvent('pd_mission:client:hacking', who, name) end
+--- Their crew message ("Joe collected the Velum"), told to everyone on the run. Nearly every rule of these missions
+--- hides them (ciBS_RULE_HIDE_TICKERS): only the Plane's Velum, Scope Out's car and the Vans' photos have one.
+local HIDE_TICKERS = 1
+function Rules.ticker(s, team, r, what, who)
+    local tm, info = s.mission.teams[team + 1], s:actorInfo(who)
+    if not info or not tm.ruleBits[r + 1] or tm.ruleBits[r + 1] >> HIDE_TICKERS & 1 == 1 then return end
+    local name = who > 0 and GetPlayerName(who) or info.name
+    for src in pairs(s.members) do
+        TriggerClientEvent('pd_mission:client:ticker', src, what, name, tm.thing[r + 1] or '', src == who)
+    end
 end
 
 function Rules.work(s, src, i, what, kind)
@@ -1427,18 +1505,12 @@ function Rules.work(s, src, i, what, kind)
         end
         return
     end
-    if what == 'hacking' then                            -- its screen is up: the crew is told (client/terminal.lua)
-        if info.work and info.work.i == i and not info.work.told then
-            info.work.told = true
-            Rules.tellHacking(s, GetPlayerName(src))
-        end
-        return
-    end
     if what == 'photo' then                              -- of its number plate, with the phone (client/trackify.lua)
-        if kind ~= 'vehicles' or not near or info.dead or info.watch then return end
+        if kind ~= 'vehicles' or not near or info.dead or info.watch or s.worked and s.worked[kind .. i] then return end
         s.worked = s.worked or {}
         s.worked[kind .. i] = true
         s:log('%s %d photographed by %d', kind, i, src)
+        Rules.ticker(s, info.team, pri, 'photographed', src)
         return
     end
     local ms = kind == 'objects' and GAME_MS[o.data.minigame] or w.ms

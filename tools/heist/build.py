@@ -495,7 +495,7 @@ class Builder:
         setup = self.ped_setup(p)
         if setup:
             out["setup"] = setup
-        self.respawns(p, "iPedRespawnLives", out)
+        self.respawns(p, "iPedRespawnLives", out, self.bit(p, "iPedBitsetFive", "ciPED_BSFive_FirstSpawnNotNearEntity"))
         self.cleanup(out, self.bit(p, "iPedBitset", "ciPED_BS_CleanupAtMidpoint"), self.bit(p, "iPedBitset", "ciPED_BS_IgnoreVisCheckCleanup"),
                      self.bit(p, "iPedBitsetFive", "ciPED_BSFive_FleeOnCleanup"))
         if not self.bit(p, "iPedBitset", "ciPED_BS_DontFleeDropOffs"):
@@ -597,9 +597,12 @@ class Builder:
             out["cleanup"] = how
 
     @staticmethod
-    def respawns(x, field, out):
-        """Comes back once dead: how many times (their number is one of a list: 13 is for ever), and where (server/waves.lua)."""
+    def respawns(x, field, out, own_first):
+        """Comes back once dead: how many times (their number is one of a list: 13 is for ever), and where (server/waves.lua).
+        beside: it is near something the first time too."""
         n = x[field]
+        if x["iSpawnNearType"] > 0 and x["iSpawnNearEntityID"] > -1 and out.get("rule", 0) > 0 and not own_first and out.get("vehicle", -1) < 0:
+            out["beside"] = {"near": [x["iSpawnNearType"], x["iSpawnNearEntityID"]], "range": x["fRespawnRange"], "min": x["fRespawnMinRange"]}
         if n <= 0:
             return
         r = {"lives": {11: 15, 12: 20, 13: -1}.get(n, n)}
@@ -781,6 +784,10 @@ class Builder:
         if p["iSecondaryTeam"] != -1 and p["iSecondaryObjective"] != -1:
             out["secondary"] = {"team": p["iSecondaryTeam"], "rule": p["iSecondaryObjective"],
                                 "start": p["iSecondaryActionStart"], "action": p["iSecondaryAction"]}
+            if bit("iPedBitsetSix", "ciPED_BSSix_DeactivateSecondaryTaskWhenOutOfTriggerDistance"):
+                out["secondary"]["lapses"] = True                   # (off again while out of `within`)
+            if bit("iPedBitsetSeven", "ciPED_BSSeven_DeactivateSecondaryTaskWhenPlayerControlsTarget"):
+                raise SystemExit("a second task a player's hold of its target ends: server/brain.lua has none")
             # what it is about, when that isn't the rule's own objective, and how near that it has to be first
             kind = {c["ciRULE_TYPE_PED"]: "peds", c["ciRULE_TYPE_VEHICLE"]: "vehicles",
                     c["ciRULE_TYPE_OBJECT"]: "objects"}.get(p["iSecondaryTargetOverrideType"])
@@ -788,6 +795,8 @@ class Builder:
                 out["secondary"]["target"] = {"kind": kind, "i": p["iSecondaryTargetOverrideID"]}
                 if p["iSecondaryActionTriggerDistanceFromTarget"] != -1:
                     out["secondary"]["within"] = p["iSecondaryActionTriggerDistanceFromTarget"]
+        if bit("iPedBitsetSix", "ciPED_BSSix_AllowTaskingWhileGrouped"):
+            out["grouped"] = True                                   # (keeps to its tasks while it follows somebody)
         if p["iStopTasksTeam"] != -1 and p["iStopTasksRule"] != -1:
             out["stop"] = [p["iStopTasksTeam"], p["iStopTasksRule"], bit("iPedBitsetFour", "ciPED_BSFour_StopTasks_OnMidpoint")]
         # Their arrival results (MANAGE_PED_ARRIVAL_RESULTS): per team the rule its route ending moves on (-1: the
@@ -949,7 +958,7 @@ class Builder:
         self.not_after(out, v, "iVehBitsetThree", "ciFMMC_VEHICLE3_DontSpawnOnCheckpoint_")
         if v["iCustomVehName"] > -1 and self.vehicle_names[v["iCustomVehName"]]:
             out["name"] = self.vehicle_names[v["iCustomVehName"]]
-        self.respawns(v, "iVehicleRespawnLives", out)
+        self.respawns(v, "iVehicleRespawnLives", out, self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_FirstSpawnNotNearEntity"))
         self.cleanup(out, self.bit(v, "iVehBitsetTwo", "ciFMMC_VEHICLE2_CleanupAtMidpoint"), self.bit(v, "iVehBitSet", "ciFMMC_VEHICLE_IgnoreVisCheckCleanup"))
         return out
 
@@ -1431,6 +1440,11 @@ class Builder:
                                 "heading": m["fPlayerEndHeading"][k]})
             row = {"index": i, "name": name, "bits": m["iCutsceneBitset"], "entities": entities, "players": players,
                    "rolling": m["fCutsceneRollingStartSpeed"]}
+            # where its players are brought to if they are further off than its range (101 m if it names none)
+            starts = [m["vPlayerStartPos"][k] + [m["fPlayerStartHeading"][k]] for k in range(e["FMMC_MAX_CUTSCENE_PLAYERS"])]
+            row["starts"] = [p if p[:3] != [0.0, 0.0, 0.0] else starts[0] for p in starts]
+            if m["iCutsceneWarpRange"] > 0:
+                row["range"] = m["iCutsceneWarpRange"]
             if m["iMidpointTimer"]:                          # the rule's midpoint is reached this far into it
                 row["midpointMs"] = m["iMidpointTimer"] * 1000
             if m["fClearRadius"] > 0:

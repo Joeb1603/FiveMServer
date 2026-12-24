@@ -269,6 +269,8 @@ function Session:spawn(kind, i)
     -- One that comes back (server/waves.lua): where a player's game found room.
     local again = self.comeAt and self.comeAt[kind .. i]
     if again then p, h = again.xyz, again.w end
+    local first = not again and self.firstAt and self.firstAt[kind .. i]
+    if first then p, h = first.xyz, first.w end
     -- One of a vehicle's crew: made at its vehicle and put in it (their CREATE_NET_PED_IN_VEHICLE), wherever it is placed: found
     -- 2026-12-23, the Signal's police who rope down are placed where they come out, 25 m up, and fell to their deaths.
     local car = kind == 'peds' and (d.vehicle or -1) >= 0 and self:entity('vehicles', d.vehicle)
@@ -755,7 +757,7 @@ function Session:reset()
     self.brain, self.skipRules, self.opened = nil, nil, nil
     self.burning, self.burnt, self.swiped, self.guarded = nil, nil, nil, nil
     Crowd.restart(self)
-    self.brokenEarly, self.scenes, self.castWait = nil, nil, nil
+    self.brokenEarly, self.scenes, self.castWait, self.driven = nil, nil, nil, nil
     for _, info in pairs(self.members) do info.dead, info.deaths, info.work, info.downAt = nil, nil, nil, nil end
 end
 

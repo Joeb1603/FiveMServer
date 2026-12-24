@@ -109,7 +109,8 @@ function Inventory.OpenTrunk(entity)
 end
 
 -- pd_core: the boot opens with E (was the K key). Standing behind a car whose boot can be opened, GTA's own
--- help text says so; E opens it. Checked a few times a second, drawn every frame while it applies.
+-- help text says so; E opens it. Checked a few times a second, drawn every frame while it applies. Not on a heist
+-- (`pdMission`): its cars are the mission's, and what was left in one would be gone with it.
 if not shared.target then
     AddTextEntry('PD_INV_BOOT', 'Press ~INPUT_CONTEXT~ to access the boot.')
     local CONTEXT = 38
@@ -119,7 +120,7 @@ if not shared.target then
         while true do
             local car
             if not cache.vehicle and not IsPedDeadOrDying(cache.ped, true) and not LocalPlayer.state.invOpen
-                and not LocalPlayer.state.invBusy and not IsPauseMenuActive() then
+                and not LocalPlayer.state.invBusy and not LocalPlayer.state.pdMission and not IsPauseMenuActive() then
                 local near = lib.getClosestVehicle(GetEntityCoords(cache.ped), 6.0, false)
                 if near and Inventory.CanAccessTrunk(near) then car = near end
             end

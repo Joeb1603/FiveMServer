@@ -106,6 +106,7 @@ local function calmWater()
     WaterOverrideSetStrength(0.5)
 end
 
+local OFFICE_CHAIR = joaat('V_CORP_OFFCHAIR')
 local BUSHES = { joaat('PROP_BUSH_LRG_01'), joaat('PROP_BUSH_LRG_02b'), joaat('PROP_BUSH_IVY_01_1L'), joaat('PROP_BUSH_IVY_01_1M') }
 local BUSH = vector3(-2166.4595, 5197.9614, 15.8854)
 
@@ -136,8 +137,17 @@ local START = {
         ClearArea(1729.3, 3320.3, 41.9, 20.0, true, false, false, false)
         ClearAreaLeaveVehicleHealth(1729.3, 3320.3, 41.9, 20.0, false, false, true, false)
         RemoveParticleFxInRange(1729.3, 3320.3, 41.9, 20.0)
+        for _, handle in ipairs({ 'hydra', 'insurgent2' }) do
+            local e = actor(handle)
+            if e and NetworkHasControlOfEntity(e) then SetVehicleDeformationFixed(e) end
+        end
         local jet = actor('hydra')
-        if jet then SetVehicleRadioEnabled(jet, false) end
+        if jet then
+            SetVehicleRadioEnabled(jet, false)
+            for _, gun in ipairs({ 'WEAPON_VEHICLE_ROCKET', 'VEHICLE_WEAPON_PLAYER_LASER', 'VEHICLE_WEAPON_PLAYER_BULLET' }) do
+                DisableVehicleWeapon(true, joaat(gun), jet, PlayerPedId())
+            end
+        end
     end,
     MPH_PRI_BUS_EXT = function() DistantCopCarSirens(false) end,
     MPH_HUM_VAL_EXT = function(x)
@@ -187,6 +197,16 @@ local RUNNING = {
 local FINISH = {
     MPH_TUT_EXT = function() FreezeEntityPosition(PlayerPedId(), false) end,
     MPH_PAC_HAC_MCS1 = function() SetParticleFxCamInsideVehicle(false) end,
+    MPH_PAC_FIN_MCS1 = function(x)
+        for _, e in ipairs(x.entities) do
+            if e.handle:lower() == 'server_van1' and e.entity and DoesEntityExist(e.entity) then
+                for door = 2, 3 do SetVehicleDoorLatched(e.entity, door, true, true, true) end
+            end
+        end
+    end,
+    MPH_HUM_FIN_MCS1 = function(x)
+        if x.chair and DoesEntityExist(x.chair) then SetEntityCoordsNoOffset(x.chair, 3359.271, 3659.1433, 27.4559, false, false, false) end
+    end,
     MPH_NAR_FIN_EXT = function()
         WaterOverrideSetStrength(0.0)
         Citizen.InvokeNative(THAW_GRASS, 1)
@@ -275,6 +295,14 @@ local function without(handles)
 end
 
 local LEFT_OUT = {
+    -- (the room's own chair is the one kicked over: MANUALLY_REGISTER_SPECIFIC_ENTITIES)
+    MPH_HUM_FIN_MCS1 = function(x)
+        local chair = GetClosestObjectOfType(3536.0427, 3659.6311, 27.1219, 10.0, OFFICE_CHAIR, false, false, false)
+        if chair ~= 0 then
+            x.chair = chair
+            RegisterEntityForCutscene(chair, 'Kicked_chair', 0, OFFICE_CHAIR, 0)
+        end
+    end,
     -- (someone who came on foot has no van in it)
     MPH_HUM_DEL_EXT = function(x)
         local first = x.cast[1]
@@ -432,4 +460,4 @@ end
 
 function M.scenes.running(name, x) if RUNNING[key(name)] then RUNNING[key(name)](x, GetCutsceneTime()) end end
 function M.scenes.started(name, x) if START[key(name)] then START[key(name)](x) end end
-function M.scenes.finished(name) if FINISH[key(name)] then FINISH[key(name)]() end end
+function M.scenes.finished(name, x) if FINISH[key(name)] then FINISH[key(name)](x) end end

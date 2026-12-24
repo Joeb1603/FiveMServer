@@ -564,7 +564,6 @@ local function openScreen(d)
         call(d, 'SET_CURSOR_VISIBILITY', false)
     end
     StartAudioScene(SCENE)
-    TriggerServerEvent('pd_mission:server:work', d.i, 'hacking', 'objects')
 end
 
 --- The hack itself, the player's hands going on under it: 'passed', 'failed' or 'left'.
@@ -791,13 +790,6 @@ RegisterNetEvent('pd_mission:client:work', function(kind, i, ok)
         run(d)
         if not d.told then TriggerServerEvent('pd_mission:server:work', i, 'stop', 'objects') end
     end)
-end)
-
---- Somebody of the crew is at it (their ticker, whose words are the game's).
-RegisterNetEvent('pd_mission:client:hacking', function(name)
-    BeginTextCommandThefeedPost('TCK_PPARTHCK')
-    AddTextComponentSubstringPlayerName(name)
-    EndTextCommandThefeedPostTicker(false, true)
 end)
 
 -- ---- a bot at a terminal ------------------------------------------------------------------------------------------

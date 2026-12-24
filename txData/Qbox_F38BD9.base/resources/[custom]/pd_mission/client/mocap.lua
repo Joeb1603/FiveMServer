@@ -271,13 +271,14 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
             for _, e in ipairs(set.hidden) do if DoesEntityExist(e) then SetEntityLocallyInvisible(e) end end
             M.scenes.running(name, set)
             HideHudAndRadarThisFrame()
+            HideHelpTextThisFrame()
             Wait(0)
         end
         last.rang = rang
         last.ran, last.fadingAt = GetGameTimer() - t0, fadingAt
         fade(true)
         if IsCutscenePlaying() then StopCutsceneImmediately() end
-        M.scenes.finished(name)
+        M.scenes.finished(name, set)
         -- Their CLEANUP_MP_CUTSCENE. pd_core's unfix then parks a player on foot 180 m down for two frames
         -- (NETWORK_CONCEAL_PLAYER), which would undo the end warp done meanwhile: a few frames under the black.
         if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
@@ -566,14 +567,31 @@ local function jumpOut(ped, scene, n)
     end
 end
 
-local function playMid(s, key, index, order)
+--- Too far off to be in it: brought to where it starts, under the black (their LBOOL2_ACTIVATE_MOCAP_CUTSCENE_WARP). Out
+--- of a car first: some of these places are indoors.
+local BROUGHT_MS = 6000
+local function bringTo(ped, at)
+    fade(true)
+    if IsPedInAnyVehicle(ped, false) then ClearPedTasksImmediately(ped) end
+    SetEntityCoords(ped, at[1] + 0.0, at[2] + 0.0, at[3] + 0.0, false, false, false, false)
+    SetEntityHeading(ped, at[4] + 0.0)
+    FreezeEntityPosition(ped, true)
+    local since = GetGameTimer()
+    repeat
+        RequestCollisionAtCoord(at[1] + 0.0, at[2] + 0.0, at[3] + 0.0)
+        Wait(0)
+    until HasCollisionLoadedAroundEntity(ped) or GetGameTimer() - since > BROUGHT_MS
+    FreezeEntityPosition(ped, false)
+end
+
+local function playMid(s, key, index, order, places, far)
     local scene = mocapData(index)
     if not scene then return end
     last = { name = scene.name, sid = s.sid, key = key, state = 'loading', order = order }
     M.lastCutscene = { mocap = true, name = scene.name, key = key }
     local mine = GetPlayerServerId(PlayerId())
     local slot
-    for n, id in ipairs(order) do
+    for n, id in ipairs(places) do
         if id == mine then slot = n end
     end
     local me = PlayerPedId()
@@ -585,6 +603,9 @@ local function playMid(s, key, index, order)
         fade(true)
         if IsPedInAnyVehicle(me, false) then ClearPedTasksImmediately(me) end
     end
+    local start = far and scene.starts and scene.starts[slot or 1]
+    if start and (start[1] ~= 0.0 or start[2] ~= 0.0) then bringTo(me, start) end
+    last.far = far
     perform(scene.name, scene.entities, castOf(s, order),
             function() TriggerServerEvent('pd_mission:server:mocapLoaded', key) end,
             function() return goKey == key end,
@@ -611,11 +632,11 @@ local function playMid(s, key, index, order)
     M.lastCutscene.done = true
 end
 
-RegisterNetEvent('pd_mission:client:mocap', function(sid, key, index, order)
+RegisterNetEvent('pd_mission:client:mocap', function(sid, key, index, order, places, far)
     local s = M.state
     if not s or s.sid ~= sid then return end
     CreateThread(function()
-        safely(playMid, function() TriggerServerEvent('pd_mission:server:mocapSeen', key) end, s, key, index, order)
+        safely(playMid, function() TriggerServerEvent('pd_mission:server:mocapSeen', key) end, s, key, index, order, places, far)
     end)
 end)
 

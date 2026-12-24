@@ -1745,7 +1745,6 @@ local function progress(s, b, intent)
                 s.workBy[key] = b.id
                 s:log('bot %d is at %s %d (%s), %.0f s', b.id, intent.kind, intent.i, tostring(intent.game or 'hold'), b.work.ms / 1000)
                 if intent.game == 'CASH_GRAB' then Cash.show(s) end
-                if intent.game == 'HACK_COMPUTER' or intent.game == 'HACK_COMPUTER2' then Rules.tellHacking(s, b.name) end
                 s:broadcast()
             elseif intent.game == 'CASH_GRAB' then
                 -- One pile after another; what is left of a trolley half emptied by somebody else is all it has to do.
@@ -1785,6 +1784,7 @@ local function progress(s, b, intent)
                 local info = Entity(e).state.pdMission
                 if info and info.kind == 'vehicles' then
                     s.worked = s.worked or {}
+                    if not s.worked['vehicles' .. info.i] then Rules.ticker(s, b.team, s.rule[b.team], 'photographed', b.id) end
                     s.worked['vehicles' .. info.i] = true
                     s:broadcast()
                 end

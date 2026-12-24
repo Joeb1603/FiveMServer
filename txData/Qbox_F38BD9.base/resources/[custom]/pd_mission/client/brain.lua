@@ -880,7 +880,18 @@ end
 
 local function brainPed(s, idx, ped, d)
     if d and (ropes(ped, d) or Entity(ped).state.pdDropFlee) then return false end
-    if s.collected[idx] or not d then return false end
+    if not d then return false end
+    if s.collected[idx] then
+        -- (one that keeps to its tasks while it follows somebody: none now, so it follows)
+        local t = d.brain and d.brain.grouped and Entity(ped).state.pdMissionTask
+        if not t or t.st == 'collected' then
+            if t and given[ped] then
+                given[ped] = nil
+                ClearPedTasks(ped)
+            end
+            return false
+        end
+    end
     if Entity(ped).state.pdMissionCarried then return false end
     local v = d.vehicle and d.vehicle >= 0 and M.mission.vehicles[d.vehicle + 1]
     if d.route and v and v.type == 'heli' and (d.seat or -1) == -1 then return false end    -- (client/routes.lua flies it)

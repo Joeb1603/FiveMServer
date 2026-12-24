@@ -159,10 +159,12 @@ local function pointOpen(s, d, n)
 end
 
 --- Its second task waits until it is this near what that is about, if it says so.
-local function nearTarget(s, sa, ped)
+local function nearTarget(s, sa, ped, on)
     if not sa.within then return true end
+    -- (once on it, a quarter further, 5 m at least, before it is out of it)
+    local range = sa.within + (on and math.max(sa.within * 0.25, 5.0) or 0.0)
     local e = s:entity(sa.target.kind, sa.target.i)
-    return e ~= nil and #(GetEntityCoords(e) - GetEntityCoords(ped)) <= sa.within
+    return e ~= nil and #(GetEntityCoords(e) - GetEntityCoords(ped)) <= range
 end
 
 --- Their PROCESS_PED_TASK_NOTHING_BRAIN: what the ped does now.
@@ -482,7 +484,7 @@ function Brain.tick(s)
                 b = { st = 'nothing', n = 0, i = i }
                 s.brain[i] = b
             end
-            if s.collected[i] then
+            if s.collected[i] and not (d.brain and d.brain.grouped) then
                 b.st, b.k, b.target = 'collected', nil, nil          -- (their iPartPedFollows: no tasks while grouped)
             else
                 if not b.active and activates(s, d, ped) then
@@ -494,6 +496,9 @@ function Brain.tick(s)
                 local sa = d.brain and d.brain.secondary
                 if not b.sec and not b.cancelled and sa and Rules.reached(s, sa.start, sa.team, sa.rule) and nearTarget(s, sa, ped) then
                     b.sec, b.target = true, nil
+                    choose(s, b, d, ped)
+                elseif b.sec and sa and sa.lapses and not nearTarget(s, sa, ped, true) then
+                    b.sec, b.target = false, nil
                     choose(s, b, d, ped)
                 end
                 if b.active and not b.stopped and stops(s, d) then
@@ -522,7 +527,12 @@ function Brain.tick(s)
                     choose(s, b, d, ped)
                 end
             end
+            -- (one that keeps its tasks while it follows somebody just follows when it has none)
+            local idle = s.collected[i] and (b.st == 'nothing' or b.st == 'waiting' or b.st == 'hold')
+            local st = b.st
+            if idle then b.st = 'collected' end
             publish(s, i, b, ped)
+            b.st = st
         end
     end
 end

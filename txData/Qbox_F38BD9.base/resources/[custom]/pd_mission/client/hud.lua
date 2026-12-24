@@ -267,3 +267,20 @@ CreateThread(function()
         end
     end
 end)
+
+-- ---- the crew's messages ----------------------------------------------------------------------------------------
+
+local TICKERS = { collected = { 'TCK_PCPVCUST', 'TCK_PCOLVEH' }, delivered = { 'TCK_PDELCUST', 'TCK_PDELVEH' },
+                  arrived = { 'TCK_PARVCUST', 'TCK_PARVVEH' }, photographed = { 'TCK_PPHTCUST', 'TCK_PPHTVEH' } }
+
+--- "Joe collected the Velum" above the map (server/rules.lua Rules.ticker): the mission's own name for the thing, or the
+--- game's for its kind. A photo of somebody else's chimes too.
+RegisterNetEvent('pd_mission:client:ticker', function(what, name, thing, mine)
+    local labels = TICKERS[what]
+    if not labels or not M.state then return end
+    if what == 'photographed' and not mine then PlaySoundFrontend(-1, 'CHECKPOINT_PERFECT', 'HUD_MINI_GAME_SOUNDSET', false) end
+    BeginTextCommandThefeedPost(thing ~= '' and labels[1] or labels[2])
+    AddTextComponentSubstringPlayerName(name)
+    if thing ~= '' then AddTextComponentSubstringPlayerName(thing) end
+    EndTextCommandThefeedPostTicker(false, true)
+end)
