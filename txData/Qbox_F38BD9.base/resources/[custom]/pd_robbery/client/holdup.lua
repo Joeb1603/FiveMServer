@@ -293,6 +293,7 @@ local THROW_FROM = 0.86
 local BAG_GONE = 0.85     -- he lets go of the bag here (their anim)
 local thrown = {}       -- post id -> true once this client has watched for the throw
 local turned = {}       -- post id -> true once the bag flies in a scene of its own (throw)
+local stopped = {}      -- post id -> true once this client has ended the scene
 local reached = {}      -- post id -> the furthest phase this client saw the clerk's scene at
 
 local function bagShare()
@@ -429,7 +430,7 @@ local function startScene(ped, post, state, phase)
     end
     NetworkStartSynchronisedScene(scene)
     if scene2 then NetworkStartSynchronisedScene(scene2) end
-    starting[post.id] = GetGameTimer()
+    starting[post.id], stopped[post.id] = GetGameTimer(), nil
     TriggerServerEvent('pd_robbery:server:props', post.id, NetworkGetNetworkIdFromEntity(bag), NetworkGetNetworkIdFromEntity(till), scene, scene2)
 end
 
@@ -442,10 +443,10 @@ local function stopScene(post, state)
         Rob.holdDrawer(main, till)
     end
     local clerks = runningScene(state)
-    local phase = clerks and GetSynchronizedScenePhase(clerks)
+    local phase = clerks and GetSynchronizedScenePhase(clerks) or reached[post.id]    -- his death can end it first
     if clerks then NetworkStopSynchronisedScene(state.scene) end
     if runningScene(state, 2) then NetworkStopSynchronisedScene(state.scene2) end
-    starting[post.id] = nil
+    starting[post.id], stopped[post.id] = nil, true
     -- The bag stays where it landed when he was done; cut short, it goes over the counter (tossBag).
     local bag = Rob.prop(post, 'bag')
     if bag and NetworkHasControlOfEntity(bag) and IsEntityVisible(bag) then
@@ -454,9 +455,15 @@ local function stopScene(post, state)
     end
 end
 
+--- Has the clerk's scene still to be ended here? Also when it isn't running any more: his death ends it by itself,
+--- and the bag was left where that dropped it (2026-12-24).
+local function sceneToEnd(post, state)
+    return runningScene(state) or starting[post.id] or (reached[post.id] and not stopped[post.id])
+end
+
 --- Ends the till scene here if it is (or may be) running. For the states that cut it short.
 function Rob.endScene(post, state)
-    if runningScene(state) or starting[post.id] then stopScene(post, state) end
+    if sceneToEnd(post, state) then stopScene(post, state) end
 end
 
 -- ---- shops without the till scene (clothes and gun shops) -----------------------------------------------------
@@ -688,10 +695,10 @@ end
 --- He runs for the back room and cowers there (their sequence).
 function behaviours.flee(ped, post, state)
     if not Rob.hasScene(post) then
-        if runningScene(state) or starting[post.id] then stopScene(post, state) end
+        if sceneToEnd(post, state) then stopScene(post, state) end
         return simpleFlee(ped)
     end
-    if runningScene(state) or starting[post.id] then stopScene(post, state) end
+    if sceneToEnd(post, state) then stopScene(post, state) end
     if not loadDict(DICT) then return end
     if taskActive(ped, 'SCRIPT_TASK_PERFORM_SEQUENCE') or IsPedRagdoll(ped) then return end
     if IsEntityPlayingAnim(ped, DICT, 'cower_loop', 3) or IsEntityPlayingAnim(ped, DICT, 'cower_intro', 3) then return end
@@ -713,7 +720,7 @@ end
 
 --- Dead: the scene, if it was running, ends where it was.
 function behaviours.dead(_, post, state)
-    if runningScene(state) or starting[post.id] then stopScene(post, state) end
+    if sceneToEnd(post, state) then stopScene(post, state) end
 end
 
 -- ---- every client -------------------------------------------------------------------------------------------
@@ -774,7 +781,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
     if state.run and state.run ~= lastRun[id] then
         lastRun[id] = state.run
         starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = nil, nil, nil, nil, nil
-        thrown[id], turned[id], reached[id] = nil, nil, nil
+        thrown[id], turned[id], reached[id], stopped[id] = nil, nil, nil, nil
     end
 
     if state.state == 'idle' then
@@ -793,7 +800,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         if gone then Rob.hideStoodIn(post, state) end   -- the map's tills are back as the scene's go, not a look later
         if lastState[id] ~= 'idle' then
             said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
-            thrown[id], turned[id], reached[id] = nil, nil, nil
+            thrown[id], turned[id], reached[id], stopped[id] = nil, nil, nil, nil
             RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end
     end
