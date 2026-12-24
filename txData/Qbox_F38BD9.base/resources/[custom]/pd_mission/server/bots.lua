@@ -1376,6 +1376,10 @@ function execute(s, b, ob)
     if kind == 'locations' then
         local at, radius = placeOf(s, ob, me)
         local data = s.obj.locations[i].data
+        -- (one shown nowhere, no blip, marker or area: only there to keep a team busy till another moves it on. Found
+        -- 2026-12-24: at the bank's cutscene the bots called their cars to drive to it, out at the docks)
+        local shown = data.look
+        if logic == L.CAPTURE and shown.off and shown.bare and shown.noArea then return { act = 'idle' } end
         if logic == L.LEAVE_LOCATION then
             if not Mission.inShape(data, me) then return withCrew(s, b) end
             if data.area then                           -- out over its nearest side
