@@ -1,7 +1,8 @@
 """Why the police hear of a shop robbery, one reason after the other, and what the robber gets for it: the reason, the
 seconds the police are held back, and every wanted level sent to the client. The order is fixed because stores robbed in
 a row raise the stars (pd_robbery is restarted first, which forgets them): two runs are compared line by line.
-rob_alarm.py            every reason but linger (about 75 s)
+rob_alarm.py            every reason but these two (about 90 s)
+rob_alarm.py fight      a gun shop clerk who goes for his gun (about 15 s)
 rob_alarm.py linger     robbing quietly and hanging about for a minute (about 110 s)"""
 import math, sys, time
 from pathlib import Path
@@ -54,6 +55,9 @@ if sys.argv[1:] == ["linger"]:
     while time.time() < end and not (live.lua("return exports.pd_robbery:devPost(9)", target="server") or {}).get("alarm"):
         time.sleep(2)
     show("linger", 9)
+elif sys.argv[1:] == ["fight"]:
+    start(35, "fights"); claim("aim", 0); time.sleep(1.5); show("fight", 35)
+    drive.run(["reopen", "35"])
 else:
     start(9, "unarmed"); claim("aim", 1); time.sleep(1); show("witness", 9)
     live.lua("SetEntityHealth(NetworkGetEntityFromNetworkId(GlobalState['pdRob:9'].net),0) return true"); time.sleep(1.5); show("+ killed", 9)
@@ -62,7 +66,5 @@ else:
     start(9, "unarmed"); claim("shot", 1); time.sleep(6.5); show("clerk ran", 9)
     start(9, "unarmed"); claim("aim", 0); time.sleep(1)
     live.lua("local p=PlayerPedId() local c=GetEntityCoords(p) SetEntityCoords(p,c.x-28.0,c.y,c.z) return true"); time.sleep(3); show("left", 9)
-    start(35, "fights"); claim("aim", 0); time.sleep(1.5); show("fight", 35)
-    drive.run(["reopen", "35"])
 drive.run(["reopen", "9"])
 live.lua("ClearPlayerWantedLevel(PlayerId()) SetPoliceIgnorePlayer(PlayerId(),false) SetEntityProofs(PlayerPedId(),false,false,false,false,false,false,false,false) return true")
