@@ -1,5 +1,5 @@
 -- What a mission's object can take, and the ones that only mark a place (their SET_UP_FMMC_OBJ_RC; tools/heist/build.py,
--- `ghost`, `proof` and `health`). Set by the game that owns it, again by the next owner.
+-- `ghost`, `proof`, `health` and `room`). Set by the game that owns it, again by the next owner.
 
 local function isFrag(o) return Citizen.InvokeNative(0x0C112765300C7E1E, o) end   -- GET_IS_ENTITY_A_FRAG
 
@@ -17,6 +17,10 @@ local function prepare(o, d)
     elseif d.health then
         SetEntityHealth(o, d.health)
     end
+    if d.room then                                         -- kept in this interior, loaded or not (RETAIN_ENTITY_IN_INTERIOR)
+        local inside = GetInteriorAtCoordsWithTypehash(d.room[1], d.room[2], d.room[3], d.room[4])
+        if inside ~= 0 and IsValidInterior(inside) then Citizen.InvokeNative(0x82EBB79E258FA2B7, o, inside) end
+    end
 end
 
 CreateThread(function()
@@ -24,7 +28,7 @@ CreateThread(function()
         local s = M.state
         if s and s.phase == 'running' and M.mission then
             for i, d in ipairs(M.mission.objects or {}) do
-                if d.ghost or d.proof or d.health then
+                if d.ghost or d.proof or d.health or d.room then
                     local o = M.entity('objects', i - 1)
                     if o and NetworkHasControlOfEntity(o) then
                         -- (its health once: a new owner takes it as it is)

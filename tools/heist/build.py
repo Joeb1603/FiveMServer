@@ -1135,6 +1135,8 @@ class Builder:
             out["health"] = 1 if health < 0 else health * 100
         if o["iCustomObjName"] > -1 and self.object_names[o["iCustomObjName"]]:
             out["name"] = self.object_names[o["iCustomObjName"]]
+        if any(o["vInteriorCoords"]):                           # the interior it belongs to
+            out["room"] = [*o["vInteriorCoords"], o["iInteriorTypeHash"]]
         return out
 
     def goto_range(self, rng, bits, base) -> dict:
