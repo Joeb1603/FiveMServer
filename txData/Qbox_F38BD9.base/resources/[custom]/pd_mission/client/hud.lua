@@ -213,6 +213,7 @@ CreateThread(function()
                         why = GetLabelText(why):gsub('~a~', function() n = n + 1 return names[n] or '' end)
                     end
                     if why ~= '' and DoesTextLabelExist(why) then why = GetLabelText(why) end
+                    M.failWhy = why
                     bigMessage('~r~MISSION FAILED', why)
                 end
                 lastPhase = s.phase

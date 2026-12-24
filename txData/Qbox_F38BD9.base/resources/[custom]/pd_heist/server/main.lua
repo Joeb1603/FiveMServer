@@ -429,7 +429,7 @@ AddEventHandler('pd_mission:server:finished', function(result)
                                                                       medals = result.medals,
                                                                       take = pass and shown and { most = shown.maximumTake, actual = shown.actualTake,
                                                                                                   cut = run.cuts[member.src] or 0, mine = shown.myTake } or nil })
-        elseif pass then
+        else
             exports.pd_mission:noWall(member.src)
         end
     end

@@ -2,14 +2,14 @@
 -- (net_celebration_screen.sch) and run as their Celebrations.sc does. pd_heist gives what it shows (client/main.lua).
 -- Theirs also has a page of job points and one of RP: there are neither here.
 --   r: finale, leader, medals = { { name, medal } }, pay (a setup's, for one of the crew), take = { most, actual, cut,
---   mine }, elite = { done, reward, parts = { { what, ok, target, actual } } }
+--   mine }, elite = { done, reward, parts = { { what, ok, target, actual } } }; failed: only that it was, and why
 
 local WALL = 'SUMMARY'
 local DISPLAY_MS, WIPE_MS = 2333, 333
 local FLAG = 10                                   -- ACTIONSCRIPT_GLOBAL_ID: 1 coming in, 3 falling away, 5 gone
 local MEDAL = { platinum = { 'CELEB_PLATINUM', 'HUD_COLOUR_PLATINUM' }, gold = { 'CELEB_GOLD', 'HUD_COLOUR_GOLD' },
                 silver = { 'CELEB_SILVER', 'HUD_COLOUR_SILVER' }, bronze = { 'CELEB_BRONZE', 'HUD_COLOUR_BRONZE' } }
-local EFFECTS = { 'MP_Celeb_Preload_Fade', 'HeistCelebPass', 'HeistCelebPassBW', 'HeistCelebEnd', 'HeistCelebToast' }
+local EFFECTS = { 'MP_Celeb_Preload_Fade', 'HeistCelebPass', 'HeistCelebPassBW', 'HeistCelebEnd', 'HeistCelebToast', 'HeistCelebFail', 'HeistCelebFailBW' }
 
 local on = false
 local movies = {}
@@ -99,25 +99,34 @@ local function cash(r)
     return ms
 end
 
---- All of it. Returns how long it should be up, at the most.
-local function fill(r)
-    call('CLEANUP', raw(WALL))
-    ResetGlobalActionscriptFlag(FLAG)
-    call('CREATE_STAT_WALL', raw(WALL), raw('HUD_COLOUR_HSHARD'), r.finale and 3 or 1)
-    call('ADD_MISSION_RESULT_TO_WALL', raw(WALL), r.finale and 'CELEB_HEIST' or 'FMMC_RSTAR_HP', 'CELEB_PASSED', raw(''), true)
-    local ms = DISPLAY_MS + WIPE_MS
+--- The medals, then the pay or the finale's counter. Returns how long they take.
+local function results(r)
     call('CREATE_STAT_TABLE', raw(WALL), raw('st2'))
     for _, m in ipairs(r.medals or {}) do
         local medal = MEDAL[m.medal]
         call('ADD_STAT_TO_TABLE', raw(WALL), raw('st2'), raw(m.name), medal[1], true, false, false, false, raw(medal[2]))
     end
     call('ADD_STAT_TABLE_TO_WALL', raw(WALL), raw('st2'))
-    local n = #(r.medals or {})
-    local hold = math.max((WIPE_MS + DISPLAY_MS) * n + WIPE_MS, DISPLAY_MS + WIPE_MS)
-    pause(hold)
-    ms = ms + hold
+    local ms = math.max((WIPE_MS + DISPLAY_MS) * #(r.medals or {}) + WIPE_MS, DISPLAY_MS + WIPE_MS)
+    pause(ms)
     if r.take then ms = ms + WIPE_MS + cash(r)
     elseif not r.leader then
+        call('ADD_CASH_WON_TO_WALL', raw(WALL), 'CELEB_PAYMENT', r.pay or 0, 0, 'left')
+        ms = ms + DISPLAY_MS + WIPE_MS
+    end
+    return ms
+end
+
+--- All of it. Returns how long it should be up, at the most.
+local function fill(r)
+    call('CLEANUP', raw(WALL))
+    ResetGlobalActionscriptFlag(FLAG)
+    call('CREATE_STAT_WALL', raw(WALL), raw('HUD_COLOUR_HSHARD'), r.failed and 2 or r.finale and 3 or 1)
+    call('ADD_MISSION_RESULT_TO_WALL', raw(WALL), r.finale and 'CELEB_HEIST' or 'FMMC_RSTAR_HP', r.failed and 'CELEB_FAILED' or 'CELEB_PASSED',
+         raw(r.failed and M.failWhy or ''), true)
+    local ms = DISPLAY_MS + WIPE_MS
+    if not r.failed then ms = ms + results(r)
+    elseif not r.finale and not r.leader then              -- (a setup's pay for the time put in)
         call('ADD_CASH_WON_TO_WALL', raw(WALL), 'CELEB_PAYMENT', r.pay or 0, 0, 'left')
         ms = ms + DISPLAY_MS + WIPE_MS
     end
@@ -167,13 +176,13 @@ local function show(r)
         return RequestScriptAudioBank('HUD_321_GO', false, -1)
     end
     while not loaded() and GetGameTimer() - asked < 8000 do Wait(0) end
-    if not loaded() then return end
+    if not loaded() or not M.state then return end          -- (or they have left the run meanwhile)
     -- the picture stands still (their FREEZE_SCREEN_FOR_CELEBRATION), and a second later the wall comes in over it
     ClearHelp(true)
     TogglePausedRenderphases(false)
-    PlaySoundFrontend(-1, 'Pre_Screen_Stinger', r.finale and 'DLC_HEISTS_FINALE_SCREEN_SOUNDS' or 'DLC_HEISTS_PREP_SCREEN_SOUNDS', false)
-    effect('HeistCelebPass')
-    PlaySoundFrontend(-1, 'Hit_1', 'LONG_PLAYER_SWITCH_SOUNDS', false)
+    PlaySoundFrontend(-1, 'Pre_Screen_Stinger', ('DLC_HEISTS_%s_SCREEN_SOUNDS'):format(r.failed and 'FAILED' or r.finale and 'FINALE' or 'PREP'), false)
+    effect(r.failed and 'HeistCelebFail' or 'HeistCelebPass')
+    if not r.failed then PlaySoundFrontend(-1, 'Hit_1', 'LONG_PLAYER_SWITCH_SOUNDS', false) end
     if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(500) end
     local t = GetGameTimer()
     while GetGameTimer() - t < 1000 do
@@ -190,7 +199,7 @@ local function show(r)
         local flag = GetGlobalActionscriptFlag(FLAG)
         if not came and flag >= 1 then
             came = GetGameTimer()
-            effect('HeistCelebPassBW')
+            effect(r.failed and 'HeistCelebFailBW' or 'HeistCelebPassBW')
             TriggerMusicEvent('HEIST_STATS_SCREEN_START')
         end
         if not fell and flag >= 3 then
@@ -207,7 +216,7 @@ end
 
 --- Show it and, once it is over, leave the screen black and tell the server (the run ends with the last of the crew).
 local function celebrate(r)
-    if on then return false end
+    if on or not M.state then return false end
     on = true
     CreateThread(function()
         local ok, err = pcall(show, r)
@@ -219,7 +228,7 @@ local function celebrate(r)
         if #movies > 0 then pcall(call, 'CLEANUP', raw(WALL)) end
         TogglePausedRenderphases(true)
         effect(nil)
-        if r.finale and M.state and #movies > 0 then
+        if r.finale and not r.failed and M.state and #movies > 0 then
             mix('DLC_HEIST_POST_STATS_SCREEN_FADE_WHITE_SCENE')
             ok, err = pcall(M.toast, { call = call, raw = raw, float = float, effect = effect, mix = mix, draw = draw, flag = FLAG })
             if not ok then print(('^1[pd_mission] toast: %s^7'):format(tostring(err))) end

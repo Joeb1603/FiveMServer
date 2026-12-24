@@ -700,7 +700,7 @@ function Session:finish(phase, reason)
         self.retryUntil = GetGameTimer() + RETRY_MS
         self:broadcast()
         SetTimeout(RETRY_MS, function()
-            if self.phase == 'failed' and (self.attempt or 1) == attempt then self:leave(phase) end
+            if self.phase == 'failed' and (self.attempt or 1) == attempt then self:over(phase) end
         end)
         return
     end
@@ -805,11 +805,12 @@ end
 --- After the end cutscene and the big message: on to the next part, or out.
 function Session:over(phase)
     if phase == 'passed' and self.nextRoot then return self:nextPart() end
-    if phase ~= 'passed' or not self.wall then return self:leave(phase) end
+    if not self.wall then return self:leave(phase) end
     if self.wallSeen then return end
     -- The results screen: whoever started the run pays it now and shows each member theirs (client/celebration.lua), and
     -- the run ends once all have seen it.
-    self.wallSeen = {}
+    self.wallSeen, self.retryUntil = {}, nil
+    self:broadcast()
     self:announce()
     SetTimeout(WALL_MS, function() if self.phase ~= 'closed' then self:leave(phase) end end)
 end
@@ -826,13 +827,14 @@ function Session:wallSeenByAll()
     for member in pairs(self.members) do
         if not self.wallSeen[member] then return end
     end
-    self:leave('passed')
+    self:leave(self.phase)
 end
 
 --- The leader's answer to a fail: go again from the last checkpoint (or the start), or end it.
 function Session:retry(src, again)
     if self.phase ~= 'failed' or src ~= self.leader or not self.retryUntil then return end
-    if not again then return self:leave('failed') end
+    if self.wallSeen then return end                       -- (given up already: its results screen is up)
+    if not again then return self:over('failed') end
     self.retried, self.everRetried = true, true
     self:reset()
     self.deaths = { all = 0, team = {} }

@@ -93,8 +93,8 @@ RegisterNetEvent('pd_heist:client:lester', function(c)
 end)
 
 RegisterNetEvent('pd_heist:client:result', function(r)
-    -- (a passed run's results screen, still on the run; the messages below once they are back)
-    local wall = r.pass and exports.pd_mission:celebrate({ finale = r.finale, leader = r.leader, medals = r.medals, pay = r.amount,
+    -- (the results screen, still on the run; the messages below once they are back)
+    local wall = exports.pd_mission:celebrate({ failed = not r.pass, finale = r.finale, leader = r.leader, medals = r.medals, pay = r.amount,
                                                            take = r.take, elite = r.elite })
     local t = GetGameTimer()
     while wall and (exports.pd_mission:celebrating() or LocalPlayer.state.pdMission) and GetGameTimer() - t < 240000 do Wait(500) end
