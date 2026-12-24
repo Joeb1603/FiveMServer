@@ -127,7 +127,7 @@ Do as he says, or leave, and it's forgotten. Ignore him and he calls the police:
 | 2 Fed up | Gun much more likely. May refuse until you fire a shot near him, like story mode's stubborn clerk |
 | 3 Armed | Walk in masked and he pulls a gun and tells you to get out. Lower yours or leave and he lets you. Draw yours, or aim, and he shoots |
 
-- Each robbery adds one level, up to 3. One wears off every 48 minutes, a day in the game's own clock.
+- Each robbery adds one level, up to 3. One wears off every 48 minutes, a day in the game's own clock (decided, D3, Joe, 2026-12-24).
 - **Everybody meets the same clerk**: the level belongs to the shop, not to the player.
 - **He only knows your face if he saw it.** Rob him with no mask and he recognises you for about 96 minutes: a line, then he goes straight for the alarm or his gun. Story mode does this for two in-game days [theirs]. Rob him masked and he doesn't know it was you, but masks make him nervous.
 - Today's "how many stores you robbed in a row" stays, and still decides your stars. The shop's level decides how the clerk behaves, and takes over the "more likely to be armed" part.
@@ -204,13 +204,13 @@ exports.pd_core:reportCrime({
 |---|---|---|---|
 | D1 | Aim to rob, or press E? | **Decided (Joe, 2026-12-24): aim gets hands up, E robs** | No robbery by accident, and it makes room for other orders. Easy to undo |
 | D2 | Where do his words show? | **Decided (Joe, 2026-12-24): subtitles at the bottom** | GTA's own look, readable on a TV, and never off screen when you stand close. Above the head suits a crowd better; the chat box is too easy to miss |
-| D3 | How long does a shop remember? | **One level wears off every 48 minutes; your face for 96** | An evening of robbing the same shop gets hard, and the next day is a fresh start |
+| D3 | How long does a shop remember? | **Decided (Joe, 2026-12-24): one level wears off every 48 minutes; your face for 96** | An evening of robbing the same shop gets hard, and the next day is a fresh start |
 | D4 | Does a mask hide you? | **Yes: he can't recognise you later, but he's nervous at once** | Makes a mask a real choice, not only a downside |
 | D5 | You ignore the mask warning. Then what? | **1 star after 15 s** | He said he would call. Leaving or taking it off always ends it |
 | D6 | Long guns on the back (holstering)? | **Not part of this** | It isn't in the game now and touches every weapon. Its own item, later; the clerk's check gets a place for it |
 | D7 | Any ped at gunpoint: in this, or later? | **In, but last** | The riskiest part, and everything before it is finished without it |
 
-D1 and D2 are settled. D3 matters most of what is left; the rest can stay as suggested unless Joe minds.
+D1, D2 and D3 are settled. The rest can stay as suggested unless Joe minds.
 
 ## 5. Milestones
 
