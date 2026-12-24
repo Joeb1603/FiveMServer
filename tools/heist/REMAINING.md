@@ -31,7 +31,7 @@ Contents:
 | Fleeca | Kuruma | `V7yEdnL6TEyU3i-U1Rv_pQ` | passed 2026-12-23 (5.9 min) | third vehicle a deck too low (section 4) |
 | Fleeca | The Fleeca Job | `33TxqLipLUintwlU_YDzMg` | passed 2026-12-23 (11.9 min) | |
 | Prison Break | Plane | `7-w96-PU4kSevhtG5YwUHQ` | passed 2026-12-23 (9.6 min) | seated enemies (section 4) |
-| Prison Break | Bus | `oSXhVwaHH0KDOzg0rfIj3Q` | @@BUS@@ | aerial escort (section 4) |
+| Prison Break | Bus | `oSXhVwaHH0KDOzg0rfIj3Q` | stuck on 2026-12-23 (ended by hand after 25 min); passed 2026-11-26 on Auto; not run on the last code | aerial escort (section 4) |
 | Prison Break | Station | `QS6WYcjJFk2YxqYDMN8mjQ` | passed 2026-12-24 (8.7 min) | Casco lost once (section 4) |
 | Prison Break | Wet Work | `opjT3-kJLUOJt16LHNtbUw`, `JJ9OzPbPo02eQbaniO8E3g` | first copy passed 2026-11-26; second failed 2026-12-23 in 2 min | Popov gets away (section 4) |
 | Prison Break | The Prison Break | `A6UBSyF61kiveglc58lm2Q` | passed 2026-11-26 (Normal, on Auto) | not played since |
@@ -55,7 +55,7 @@ Contents:
 | Pacific Standard | Bikes | `Y4zpRQDfvkawfFDR1Uxi2A` | passed 2026-12-23 (2.3 min) | |
 | Pacific Standard | The finale (bank) | `hKSf9RCT8UiaZlykyGrMwg` | @@PAC@@ | goes on into the getaway |
 | Pacific Standard | Getaway, police | `4nyFvNlY70ukS43v0Og9DA` | passed 2026-12-24 (12.5 min with the ending, no deaths) | only ever played by bots |
-| Pacific Standard | Getaway, NOOSE | `ubEd4iDWfUKOvdrDieKLaw` | @@NOOSE@@ | only ever played by bots |
+| Pacific Standard | Getaway, NOOSE | `ubEd4iDWfUKOvdrDieKLaw` | passed 2026-12-24 (16.2 min with the ending, one death); the run before it ran out of time with one hung under its parachute (fixed) | only ever played by bots |
 
 ## 3. If Joe wants to play: try this first
 
@@ -191,9 +191,9 @@ How: `FiveM.exe -cl2 fivem://connect/localhost:30120` once the first copy is in;
 
 ## 9. The bots
 
-They matter to a player: with Bots on, a crew's empty roles are theirs, and a slow one can lose a mission with a clock.
+They matter to a player: with Bots on, a crew's empty roles are theirs, and a slow one can lose a mission with a clock. On the police getaway the last of them got into the dinghy with about a minute left on the clock.
 - **They never attack an aircraft with one of ours,** only get away: the EMP setup needs a person in the Hydra.
-- **Far from every player they don't drive or walk,** they are moved along; so a bots' run says little about places no player was near. In the police getaway's pass **nobody was seen to jump**: two were moved down off-screen, one stood at the cliff's edge for some 25 s and was then put in the boat, and one fell from the trail, went under the map (z -149) and was put back by the water. The jump itself worked in side tests only.
+- **Far from every player they don't drive or walk,** they are moved along; so a bots' run says little about places no player was near. In the police getaway's pass nobody was seen to jump: two were moved down off-screen, one stood at the cliff's edge for some 25 s and was then put in the boat, and one fell from the trail, went under the map (z -149) and was put back by the water. In the NOOSE one a bot did jump and glide down (by the position log, not seen on screen), landed 300 m short and walked.
 - **Driving:** GTA knows only the roads near the player. Against a clock the whole way's roads are loaded and the way is given a kilometre at a time (`client/ways.lua`). At first a bot may stand by a place for 12 s (clock) or 60 s (none) if enemies hold it.
 - **Every drive that wedged so far was fixed for its own place** (yards, hairpins, shelves, ramps). New places will wedge again: find them with the position log and `botrun`'s "longest still".
 - **A bot can't lead,** and shows no drill scenes of its own.
