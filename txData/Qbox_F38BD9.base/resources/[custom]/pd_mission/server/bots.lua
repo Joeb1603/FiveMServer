@@ -391,7 +391,8 @@ end
 --- clear of the rotor (found 2026-12-23: 2 m over a Maverick the blades killed it).
 local ROTOR_CLEAR = 12.0
 local CREW_NEAR, FAR_PLAYER = 150.0, 300.0
-local function byCrew(s, b, fell)
+local WRECK_CLEAR = 8.0              -- (one that died in a car: beside it, not in its wreck)
+local function byCrew(s, b, fell, own)
     local best, bestD
     for _, o in pairs(s.bots or {}) do
         -- (one still on its own rule or before it: further on, it would have to come back through what killed it)
@@ -401,14 +402,18 @@ local function byCrew(s, b, fell)
         end
     end
     local p = best and GetEntityCoords(best) or fell
+    if not best and own then
+        local r = math.rad(own)
+        p = vector3(p.x + math.cos(r) * WRECK_CLEAR, p.y + math.sin(r) * WRECK_CLEAR, p.z)
+    end
     return vec4(p.x, p.y, p.z, best and GetEntityHeading(best) or 0.0)
 end
 
-local function respawnPoint(s, b, near, fell)
+local function respawnPoint(s, b, near, fell, own)
     local h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0))
     if h and h.team ~= b.team and aloft(h) then h = nearestHuman(s, near or vector3(0.0, 0.0, 0.0), b.team) end
     if h and aloft(h) and not hasRoom(h.veh) or h and h.veh == 0 and GetEntityVelocity(h.ped).z < -4.0 then h = nil end      -- (or falling)
-    if fell and (not h or h.team ~= b.team and not aloft(h) and #(GetEntityCoords(h.ped) - fell) > FAR_PLAYER) then return byCrew(s, b, fell) end
+    if fell and (not h or h.team ~= b.team and not aloft(h) and #(GetEntityCoords(h.ped) - fell) > FAR_PLAYER) then return byCrew(s, b, fell, own) end
     if h then
         local p, heading = GetEntityCoords(h.ped), GetEntityHeading(h.ped)
         local r = math.rad(heading)
@@ -428,6 +433,7 @@ function Bots.died(s, b, why)
     local own = at and GetVehiclePedIsIn(b.ped, false) or 0
     local fell = at and at.z > 1.0 and GetEntityVelocity(b.ped).z > -4.0
                  and (own == 0 or GetVehicleType(own) == 'automobile' or GetVehicleType(own) == 'bike') and at or nil
+    local facing = own ~= 0 and GetEntityHeading(own) or nil
     -- What killed it, for the log (as a player's death says: client/main.lua killer()).
     local by, how = 0, 0
     if b.ped and DoesEntityExist(b.ped) then by, how = GetPedSourceOfDeath(b.ped), GetPedCauseOfDeath(b.ped) end
@@ -445,7 +451,7 @@ function Bots.died(s, b, why)
     local attempt = s.attempt or 1
     SetTimeout(RESPAWN_MS, function()
         if s.phase == 'running' and (s.attempt or 1) == attempt and s.bots and s.bots[b.id] == b and b.dead then
-            local where, inVeh = respawnPoint(s, b, at, fell)
+            local where, inVeh = respawnPoint(s, b, at, fell, facing)
             b.bornIn = inVeh
             Bots.spawn(s, b, where)
             if inVeh and b.ped then Bots.seat(b.ped, inVeh) end

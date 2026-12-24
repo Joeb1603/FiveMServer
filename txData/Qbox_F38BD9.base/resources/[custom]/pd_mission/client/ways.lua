@@ -45,12 +45,16 @@ end
 --- The next kilometre of the shortest way (its roads loaded): GTA's long-range driving still goes by the coast with them
 --- in, so it is given the way a leg at a time: the point on a road some way off that is on it. nil: as GTA goes.
 local LEG_NEAR, LEG_ON = 1200.0, 120.0
+local LEG_A_FRAME = 2                -- points tried in a frame (all 32 in one: a frame of 57 ms, measured 2026-12-24)
 
 local function nextLeg(p, to)
     if flat(p, to) < LEG_NEAR then return nil end
     local best, sum
+    local tried = 0
     for r = 700.0, 1000.0, 300.0 do
         for turn = 0, 15 do
+            tried = tried + 1
+            if tried % LEG_A_FRAME == 0 then Wait(0) end
             local a = math.rad(turn * 22.5)
             local ok, n = GetClosestVehicleNode(p.x + math.cos(a) * r, p.y + math.sin(a) * r, p.z, 0, 3.0, 0)
             if ok then
@@ -76,9 +80,23 @@ function M.legs(veh, seq, p, to, x)
         x.leg = nil
         return l ~= nil
     end
-    if l and l.to == seq and (l.at and flat(p, l.at) >= LEG_ON or not l.at and now() - l.since <= 10000) then return false end
-    x.leg = { to = seq, at = nextLeg(p, to), since = now() }
-    return true
+    if l and l.to == seq then
+        if l.found then                                -- (looked for, below: on to it)
+            l.at, l.found, l.since = l.found.at, nil, now()
+            return true
+        end
+        if l.busy or l.at and flat(p, l.at) >= LEG_ON or not l.at and now() - l.since <= 10000 then return false end
+    else
+        l = { to = seq, since = now() }
+        x.leg = l
+    end
+    -- (over some frames, driving on meanwhile)
+    l.busy = true
+    CreateThread(function()
+        local ok, at = pcall(nextLeg, p, to)
+        l.busy, l.found = nil, { at = ok and at or nil }
+    end)
+    return false
 end
 
 local LEAP_DROP, LEAP_FAR = 60.0, 80.0         -- a goal this far down, and this far off on the map
@@ -87,6 +105,7 @@ local LEAP_MS = 15000                          -- a run at one that didn't end i
 local GLIDE, GLIDE_TO = 2.5, 200.0             -- metres forward per metre down under a parachute; as far as that must be clear
 local LEAP_OUT, LEAP_UP = 14.0, 5.0            -- m/s off the edge, a running jump's (theirs is a player's, off a bike or not)
 local LEAP_GAP_MS = 3000                       -- one at a time (four at once, one caught in another's canopy fell)
+local LEAP_AGAIN_MS = 20000                    -- a place where it came to nothing: tried again after so long
 local lastLeap = 0
 
 --- Is the way down from p to `to` clear of the hills?
@@ -107,7 +126,7 @@ function M.leap(ped, to, x)
     local p = GetEntityCoords(ped)
     if x.leapOff then return now() - x.leapOff < 3000 end
     if p.z - to.z < LEAP_DROP or flat(p, to) < LEAP_FAR or not HasPedGotWeapon(ped, PARACHUTE, false) then return false end
-    if x.leapNot and #(x.leapNot - p) < 30.0 then return false end
+    if x.leapNot and #(x.leapNot - p) < 30.0 and now() - x.leapNotAt < LEAP_AGAIN_MS then return false end
     if not x.leapTo then
         local base = math.deg(math.atan(to.y - p.y, to.x - p.x))
         local best, score, way
@@ -137,7 +156,7 @@ function M.leap(ped, to, x)
             end
         end
         if not best then
-            x.leapNot = p
+            x.leapNot, x.leapNotAt = p, now()
             return false
         end
         x.leapTo, x.leapWay, x.leapAt, x.leapTold = best, way, now(), now()
@@ -152,12 +171,12 @@ function M.leap(ped, to, x)
         local way = x.leapWay
         x.glide = p + way * 500.0
         x.leapOff, x.leapTo = now(), nil
-        x.leapNot = p                                  -- (still up here after it: another way down)
+        x.leapNot, x.leapNotAt = p, now()              -- (still up here after it: another way down)
         SetEntityHeading(ped, GetHeadingFromVector_2d(way.x, way.y))
         TaskParachute(ped, true, true)
         SetEntityVelocity(ped, way.x * LEAP_OUT, way.y * LEAP_OUT, LEAP_UP)
     elseif now() - x.leapAt > LEAP_MS then
-        x.leapTo, x.leapNot = nil, p
+        x.leapTo, x.leapNot, x.leapNotAt = nil, p, now()
         return false
     elseif now() - x.leapTold > 1500 and GetEntitySpeed(ped) < 0.5 then
         -- (told while it was still getting off its bike, the run is dropped: found 2026-12-24, it stood at the edge till the

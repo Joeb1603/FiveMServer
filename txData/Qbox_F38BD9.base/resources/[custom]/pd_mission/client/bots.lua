@@ -2272,7 +2272,7 @@ local function reset(x)
     dropProp(x)
     local keep = { setup = x.setup, held = x.held, ghost = x.ghost, collisionVeh = x.collisionVeh, bailed = x.bailed,
                    sawAt = x.sawAt, passBy = x.passBy,
-                   leapOff = x.leapOff, leapNot = x.leapNot, glide = x.glide, glideAt = x.glideAt }     -- (a jump goes on, whatever the new order)
+                   leapOff = x.leapOff, leapNot = x.leapNot, leapNotAt = x.leapNotAt, glide = x.glide, glideAt = x.glideAt }     -- (a jump goes on, whatever the new order)
     for k in pairs(x) do x[k] = nil end
     for k, v in pairs(keep) do x[k] = v end
 end
