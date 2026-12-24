@@ -35,6 +35,7 @@ local STYLE_TRAFFIC = 787004            -- by the roads with traffic only
 local STYLE_DIRECT = 16777276           -- the last stretch: straight at it (DF_ForceStraightLine and the steer-arounds)
 local SPEED_ROAD = 32.0
 local SPEED_LONG = 42.0                -- the long way round to an area, against a clock (Weed: 11 km in 480 s)
+local SPEED_TRAIL = 25.0               -- on a track off the paved roads
 local MASK = { drawable = 37, texture = 0 }
 local DRILL = { dict = 'anim@heists@fleeca_bank@drilling', clips = { 'drill_straight_idle', 'drill_straight_start', 'drill_straight_fail' },
                 model = joaat('hei_prop_heist_drill') }
@@ -1078,6 +1079,14 @@ local LOST_MS, OUT_MS = 10000, 40000       -- no further than ROOTED_RANGE for s
 local rooted = {}                   -- vehicle -> { at, since, last }: driven, and no further than this from `at`
 local roaming = {}                  -- vehicle -> { at, since }, by ROAM_RANGE
 
+--- Is p on a track off the paved roads (GTA's road points say so: 1, off road)?
+local function onTrack(p)
+    local ok, node = GetClosestVehicleNode(p.x, p.y, p.z, 1, 3.0, 0)
+    if not ok or #(node - p) > 30.0 then return false end
+    local has, _, flags = GetVehicleNodeProperties(node.x, node.y, node.z)
+    return (has == true or has == 1) and flags & 1 ~= 0
+end
+
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -1322,6 +1331,11 @@ function A.drive(ped, it, x)
         phase = 'way'
         if not x.wayTo or flat(way, x.wayTo) > 1.0 then x.wayTo, x.retaskAt = way, 0 end
     end
+    -- (on to a track or off it: told anew, how fast)
+    if phase == 'far' and x.phase == 'far' and now() - (x.trackAt or 0) > 1000 then
+        x.trackAt = now()
+        if onTrack(p) ~= x.track then x.retaskAt = 0 end
+    end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
         if phase ~= 'far' then SetDriverRacingModifier(ped, 0.0) SetDriverAggressiveness(ped, 0.0) end
@@ -1329,9 +1343,13 @@ function A.drive(ped, it, x)
             -- (against a clock as a racer drives: measured 2026-12-24, five Bensons side by side on the coast road for 40 s,
             -- 850 m with both of these at 1 and 490 at best without; Weed's clock ran out 2.5 km short)
             local hurry = it.area or it.clock
-            SetDriverRacingModifier(ped, hurry and 1.0 or 0.0)
-            SetDriverAggressiveness(ped, hurry and 1.0 or 0.0)
-            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, hurry and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
+            -- (not on a track: measured the same day, six bikes up the trail to the getaway's cliff; both that raced went off
+            -- its first bend, for good, and one held to 25 m/s was the first of the others up, in 66 s)
+            x.track = onTrack(p)
+            local race = hurry and not x.track
+            SetDriverRacingModifier(ped, race and 1.0 or 0.0)
+            SetDriverAggressiveness(ped, race and 1.0 or 0.0)
+            TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, x.track and SPEED_TRAIL or hurry and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
             x.retaskAt = now() + 30000
         elseif phase == 'way' then
             TaskVehicleDriveToCoord(ped, veh, x.wayTo.x, x.wayTo.y, x.wayTo.z, 7.0, 0, GetEntityModel(veh), STYLE_DIRECT, 2.0, 0.0)
