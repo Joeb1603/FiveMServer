@@ -533,3 +533,16 @@ Rockstar's `FM_Mission_Controller_GangChase.sch`, for the nine kinds of chasers 
   - Draw order 1 is under the HUD, 4 over it. A made-up mouse movement always reads as to the right: test directions with the virtual pad.
   - A `View` list in `build.py` never raises IndexError: loop over `range(n)`, or it never ends.
 
+## Bots at the wheel (2026-12-24)
+
+What the full bot runs of Weed and the Station taught about GTA's driving AI:
+
+- **A road switched off (`SetRoadsInArea(..., false, false)`) is no way at all to it**, whatever the driving style: it steers straight at a goal kilometres off, into walls and water. 30 of the 33 mission files switch roads off (their zones, `client/scenery.lua`), so ours stay on while a bot is in the crew, and go off as Rockstar's do in a crew of players only.
+- **`DF_UseSwitchedOffNodes` is 2097152** (`commands_vehicle.sch`). 512, taken for it until this day, is `DF_DriveIntoOncomingTraffic`. `STYLE_ROAD` has both, `STYLE_TRAFFIC` (long ways to a wide area) keeps to roads with traffic.
+- **Task hashes** (`GetScriptTaskStatus`): `0x93A5526E` is drive-to-coord, `0x21D33957` the long-range one. Asked for the wrong one, a drive always reads as ended.
+- **Where no road point is near it doesn't get out at all.** From the sawmill's timber yard (Weed's Benson) seven test trucks out of seven stuck within ten metres, with every style, `DF_PreferNavmeshRoute` too. `client/wayout.lua` feels the ground out instead: 3 m squares, an even rise, a body of the vehicle's width sent through (map, objects and vehicles), to the nearest road point; then the bot is sent to the furthest point of that way it can go straight to. Stuck on it for 40 s (12 s with nobody looking), with no player aboard, it is put three squares on.
+- **Something parked across a track** (the Ballas' cars): GTA's driving backs off and drives into it again. Stuck twice in one place, it takes a way felt out round it, to a road point nearer its goal by road.
+- **The nearest road on the map can be up a cliff:** the one to make for is chosen by `CalculateTravelDistanceBetweenPoints` (reliable within what is loaded; 100000 is "don't know") and kept until it is reached. Out of a yard it drives at 9 m/s: at 18 it clipped a parked car at every turn.
+- **Off-screen travel begins 250 m from the camera and the player and ends 180 m from them.** With one distance for both, the first hop set Weed's truck down beside its track at 249 m, and it was driven on from the ditch.
+- **A place that wants one kind of vehicle** (`look.vehicle`: the Station's police station, 6 km across, for the cruiser) sends the bots to that vehicle first. They stood ten minutes where they began, being "there" already.
+- **The Station's Casco** is driven straight out of its container and over the ship's side (`M.offShip`, `client/mocap.lua`), with Rockstar's push.
