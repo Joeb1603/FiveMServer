@@ -1,6 +1,6 @@
 # Shop robberies, the next level: the plan
 
-Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Nothing here is built, and nothing gets built until Joe agrees it.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
+Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Nothing here is built yet.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
 
 How sure each thing is:
 
