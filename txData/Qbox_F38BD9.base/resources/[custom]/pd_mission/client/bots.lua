@@ -28,8 +28,10 @@ local CATCH_UP = 150.0                  -- further than this from the player it 
 local CHUTE_OPEN_AT = 150.0              -- a bot still falling this near the ground opens its parachute
 local CHUTE_TASK_ABOVE = 40.0            -- a bot with a parachute this far up, not under one, is put to it
 local PARACHUTE = joaat('GADGET_PARACHUTE')
-local STYLE_ROAD = 787004               -- tested on the Fleeca getaway: through the jam before the tunnel
-local STYLE_TRAFFIC = STYLE_ROAD - 512    -- by the roads with traffic only (without DF_UseSwitchedOffNodes)
+local SWITCHED_OFF = 2097152             -- DF_UseSwitchedOffNodes (their commands_vehicle.sch; 512, taken for it until
+                                         -- 2026-12-24, is DF_DriveIntoOncomingTraffic)
+local STYLE_ROAD = 787004 | SWITCHED_OFF -- 787004: tested on the Fleeca getaway, through the jam before the tunnel
+local STYLE_TRAFFIC = 787004            -- by the roads with traffic only
 local STYLE_DIRECT = 16777276           -- the last stretch: straight at it (DF_ForceStraightLine and the steer-arounds)
 local SPEED_ROAD = 32.0
 local SPEED_LONG = 42.0                -- the long way round to an area, against a clock (Weed: 11 km in 480 s)
@@ -68,6 +70,7 @@ local function unseen(ped)
     end
     return true
 end
+M.botUnseen = unseen                    -- (client/wayout.lua)
 local blips = {}                        -- bot id -> blip
 local dressed = {}                      -- ped -> the look applied
 
@@ -115,6 +118,7 @@ local function playerAboard(veh)
     end
     return false
 end
+M.playerAboard = playerAboard
 
 local function loadDict(dict)
     if HasAnimDictLoaded(dict) then return true end
@@ -940,6 +944,21 @@ end
 local BOAT_SLOWS = 150.0
 
 --- One the rules need, stuck with no player aboard: set on the nearest road. True once done.
+local OUT_KEEP_MS = 90000
+local SPEED_OUT = 9.0                   -- m/s, by a yard and its track (at 18 they clipped the Ballas' parked cars at every turn)
+--- The road with traffic that is soonest driven to from p, and how far that is (found 2026-12-24: the nearest on the map lay up
+--- a cliff from the sawmill's track, and was another one every few metres).
+local function nearestByRoad(p)
+    local best, len
+    for n = 1, 40, 2 do
+        local ok, q = GetNthClosestVehicleNode(p.x, p.y, p.z, n, 0, 3.0, 0)
+        if not ok then break end
+        local l = CalculateTravelDistanceBetweenPoints(p.x, p.y, p.z, q.x, q.y, q.z)
+        if l < 99999.0 and (not len or l < len) then best, len = q, l end
+    end
+    return best, len
+end
+
 local function ontoRoad(veh, x, p)
     if playerAboard(veh) then return false end
     local ok, node, hd = GetClosestVehicleNodeWithHeading(p.x, p.y, p.z, 0, 3.0, 0)
@@ -1114,6 +1133,9 @@ function A.drive(ped, it, x)
             wedged[veh] = wg
         end
         wg.n = wg.n + 1
+        -- (twice in one place: something is parked across its road, and GTA's driving backs off and drives into it again;
+        -- found 2026-12-24, a Ballas car on the sawmill's track, 80 s: round it, client/wayout.lua)
+        if wg.n >= 2 then x.roundUntil = now() + 6000 end
         if wg.n >= 6 and not it.keep then return abandon(ped, veh, x) end
         -- One the rules still need, wedged eight times with no player aboard: set on the nearest road (found
         -- 2026-11-24: the Kuruma came down the car park's ramps to a level GTA's road driving finds no way out of,
@@ -1178,19 +1200,39 @@ function A.drive(ped, it, x)
         local dn = ok and #(node - p) or 0.0
         if dn > 25.0 and now() - rt.since > LOST_MS then x.outUntil = now() + OUT_MS end
         if x.outUntil and (now() > x.outUntil or dn <= 10.0) then x.outUntil = nil end
-        if dn > 0.0 and (x.outUntil or it.area and dn > (x.phase == 'out' and 25.0 or 60.0)) then phase, out = 'out', node end
+        if dn > 0.0 and (x.outUntil or it.area and dn > (x.phase == 'out' and 25.0 or 60.0)) then
+            phase = 'out'
+            local o = x.outTo
+            if not o or now() - o.at > OUT_KEEP_MS or flat(o.p, p) < 12.0 then
+                local q, l = nearestByRoad(p)
+                o = { p = q or node, len = l or dn, at = now() }
+                x.outTo, x.phase = o, nil                       -- (told anew)
+            end
+            out = o
+        end
+    end
+    -- In a yard with no road in it: by the way felt out of it (client/wayout.lua).
+    local round = x.roundUntil and now() < x.roundUntil and (out and out.p or to) or nil
+    local way = d > (round and 45.0 or 90.0) and (phase == 'far' or phase == 'road' or phase == 'out') and M.wayOut(veh, round)
+    if way == false and GetEntitySpeed(veh) < 1.0 and (phase == 'far' or phase == 'road' or phase == 'out') then return end
+    if way then
+        phase = 'way'
+        if not x.wayTo or flat(way, x.wayTo) > 1.0 then x.wayTo, x.retaskAt = way, 0 end
     end
     if phase ~= x.phase or (x.retaskAt and now() > x.retaskAt) then
         x.phase = phase
         if phase == 'far' then
             TaskVehicleDriveToCoordLongrange(ped, veh, to.x, to.y, to.z, it.area and SPEED_LONG or SPEED_ROAD, it.area and STYLE_TRAFFIC or STYLE_ROAD, 20.0)
             x.retaskAt = now() + 30000
+        elseif phase == 'way' then
+            TaskVehicleDriveToCoord(ped, veh, x.wayTo.x, x.wayTo.y, x.wayTo.z, 7.0, 0, GetEntityModel(veh), STYLE_DIRECT, 2.0, 0.0)
+            x.retaskAt = now() + 4000
         elseif phase == 'out' then
-            if #(out - p) < 100.0 then
-                TaskVehicleDriveToCoord(ped, veh, out.x, out.y, out.z, 10.0, 0, GetEntityModel(veh), STYLE_ROAD, 4.0, 0.0)
+            if out.len < 100.0 then
+                TaskVehicleDriveToCoord(ped, veh, out.p.x, out.p.y, out.p.z, SPEED_OUT, 0, GetEntityModel(veh), STYLE_ROAD, 4.0, 0.0)
                 x.retaskAt = now() + 8000
             else
-                TaskVehicleDriveToCoordLongrange(ped, veh, out.x, out.y, out.z, SPEED_ROAD, STYLE_ROAD, 10.0)
+                TaskVehicleDriveToCoordLongrange(ped, veh, out.p.x, out.p.y, out.p.z, SPEED_OUT, STYLE_ROAD, 10.0)
                 x.retaskAt = now() + 30000
             end
         elseif phase == 'road' then
@@ -1705,6 +1747,8 @@ local HOP_SPEED = { car = 24.0, foot = 5.5, air = 60.0, boat = 18.0 }
 local AIR_HOP_HEIGHT = 150.0                -- an aircraft travelling off-screen keeps this far over the ground
 local PLANE_LET_GO_SPEED = 50.0             -- a plane let go in the air from the hops flies on at this (m/s)
 local FAR_RANGE = 250.0                     -- beyond this from the camera and the player: off-screen travel
+local BACK_RANGE = 180.0                   -- ... until this near again
+local farOut = {}                           -- what travels so (a ped or its vehicle)
 local ESCORT_ABOVE = 35.0                   -- a helicopter guarding a vehicle off-screen is put this far over it
 local GHOST_ABOVE = 30.0                    -- an aircraft held this far up has no collision while it is
 local IN_VIEW = 600.0                       -- on screen and nearer than this, it can be seen
@@ -1932,7 +1976,10 @@ function grounded(ped, x, it)
                         -- (an aircraft over it too: found 2026-11-24, the hops' heightmap over LSIA's hangar is its
                         -- roof, and the Velum was held 46 m over the drop-off inside it, no player near, for good)
                         or how == 'air' and p.z - to.z > math.max(stopAt, 3.0))
-    local far = to and math.min(#(cam - p), #(me - p)) > FAR_RANGE and off
+    -- (let go again only a good way nearer: found 2026-12-24, 250 m from the player the first hop put Weed's truck back to
+    -- 249 m, into the ditch by its track, and it was driven on from there)
+    local far = to and math.min(#(cam - p), #(me - p)) > (farOut[e] and BACK_RANGE or FAR_RANGE) and off
+    farOut[e] = far or nil
     -- What is held changes with the bot getting in or out (found 2026-11-26: Auto seated the finale's pilot in the
     -- Velum while the bot was held on foot; the hops then moved a plane nobody had frozen, it fell between them and
     -- hit the ground 60 s after take-off): the old one let go, the new one held.

@@ -1296,7 +1296,8 @@ end
 
 local ALONGSIDE = 25.0
 
-local function execute(s, b, ob)
+local execute
+function execute(s, b, ob)
     local ped, team = b.ped, b.team
     local me = GetEntityCoords(ped)
     local kind, i, logic = ob.kind, ob.i, ob.logic
@@ -1353,6 +1354,20 @@ local function execute(s, b, ob)
         end
         if mate and not driving and logic == L.GO_TO and flat(mateAt, at) > radius and not elsewhere then
             return withCrew(s, b)
+        end
+        -- A place to come to in one kind of vehicle (the Station's police cruiser): that first, or along with a player of
+        -- the team, who gets it (found 2026-12-24: the place is 6 km across, and the police team stood where it began).
+        local model = logic == L.GO_TO and data.look and data.look.vehicle and data.look.vehicle[team + 1] or 0
+        if model ~= 0 and (veh == 0 or GetEntityModel(veh) & 0xFFFFFFFF ~= model & 0xFFFFFFFF) then
+            local best, bestD
+            for n, e in pairs(s.ents.vehicles) do
+                if DoesEntityExist(e) and GetEntityModel(e) & 0xFFFFFFFF == model & 0xFFFFFFFF and not wrecked(s, e) then
+                    local vd = #(GetEntityCoords(e) - me)
+                    if not bestD or vd < bestD then best, bestD = n, vd end
+                end
+            end
+            if mate then return withCrew(s, b) end
+            if best then return execute(s, b, { kind = 'vehicles', i = best, logic = L.GO_TO }) end
         end
         -- A spot to stand on among the enemy (the Plane setup's pilot, at the Velum in the Vagos camp): the same hang
         -- back and fight as hands-on work.
