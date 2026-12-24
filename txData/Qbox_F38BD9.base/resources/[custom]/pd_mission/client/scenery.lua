@@ -412,6 +412,10 @@ end
 
 local GATES = 'cs3_07_mpgates'                       -- (Fort Zancudo's, shut in every mission but the one that drives in)
 local YACHT_LIGHTS = { 'hei_yacht_heist_DistantLights', 'hei_yacht_heist_LODLights' }
+-- The doomsday bunkers' hatches and the ground round them (a later update's; bob74_ipl has them everywhere): theirs are not
+-- there in a job (MAINTAIN_DEFUNCT_BASE_HATCH), and the Humane Labs Raid ends where one is.
+local HATCHES = { 'xm_hatch_closed', 'xm_hatches_terrain', 'xm_hatches_terrain_lod', 'xm_siloentranceclosed_x17', 'xm_bunkerentrance_door' }
+for i = 1, 10 do HATCHES[#HATCHES + 1] = ('xm_hatch_%02d_cutscene'):format(i) end
 local AMBIENCE = { carrier = 'AZL_HEI_AIRCRAFT_CARRIER', yacht = 'AZL_DLC_HEI_MILO_YACHT_ZONES' }
 
 local function hide(b)
@@ -424,6 +428,13 @@ local function hide(b)
         b.hidden[#b.hidden + 1] = { h = h, box = { p.x + x, p.y + x, p.z + lo.z * 2 - 0.5, p.x + y, p.y + y, p.z + hi.z * 2 + 0.5 } }
     end
     local map = b.data.map
+    b.hatches = {}
+    for _, ipl in ipairs(HATCHES) do
+        if IsIplActive(ipl) then
+            b.hatches[#b.hatches + 1] = ipl
+            RemoveIpl(ipl)
+        end
+    end
     if not map.gatesOpen then RequestIpl(GATES) end
     if map.yacht then for _, ipl in ipairs(YACHT_LIGHTS) do RequestIpl(ipl) end end
     for name, list in pairs(AMBIENCE) do if map[name] then SetAmbientZoneListStatePersistent(list, true, true) end end
@@ -436,6 +447,7 @@ local function unhide(b)
         Citizen.InvokeNative(0x1F351CF1C6475734, c[1], c[2], c[3], c[4], c[5], c[6], false, false, true, false)
     end
     local map = b.data.map
+    for _, ipl in ipairs(b.hatches or {}) do RequestIpl(ipl) end
     if not map.gatesOpen then RemoveIpl(GATES) end
     if map.yacht then for _, ipl in ipairs(YACHT_LIGHTS) do RemoveIpl(ipl) end end
     for name, list in pairs(AMBIENCE) do if map[name] then SetAmbientZoneListStatePersistent(list, false, true) end end

@@ -6,6 +6,7 @@
 local FLUTE, SHOT, BEER = 'prop_cs_champ_flute', 'p_cs_shot_glass_2_s', 'prop_cs_beer_bot_01'
 local MUSIC_MS = 2000                              -- their DELAY_FOR_MUSIC_TIME
 local BANNER_S = 2.5                               -- up for (CELEBRATION_SCREEN_WINNER_STAT_DISPLAY_TIME less its wipe)
+local BANNER_LATEST = 5000
 local BANNER_IN = 6                                -- the movie's flag: the banner is at the middle of the screen
 
 -- by their number: at (where its things are made and what is loaded round it), players, inside (it is in an interior),
@@ -131,7 +132,8 @@ function M.toast(w)
             end
         end,
         running = function(x, t)
-            if not shown and fired(x, 'CongratsSplash', 'CongratSplash') then
+            -- (the second of the crew's animation says it in some: for a crew too small for that, by the time)
+            if not shown and (fired(x, 'CongratsSplash', 'CongratSplash') or t > BANNER_LATEST and #x.clones < scene.players) then
                 shown, log.banner = true, t
                 banner(w)
             end
