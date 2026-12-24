@@ -932,6 +932,8 @@ local function backedEnough(veh, x)
     return dropAt(veh, rear.y - TIGHT_AHEAD - GetEntitySpeed(veh) * 0.7)
 end
 
+local BOAT_SLOWS = 150.0
+
 function A.drive(ped, it, x)
     local veh = entityOf(it.veh)
     if not veh then return end
@@ -963,10 +965,14 @@ function A.drive(ped, it, x)
                 x.aground = 0
             end
         end
-        if aground or x.issued ~= 'boat' or x.leg ~= leg or now() - (x.boatAt or 0) > 15000 then
+        -- (all it has on open water, slower toward the end of each leg: at 25 m/s throughout, Signal's bots brought Avi
+        -- round the coast in seven minutes of the nine they have, 2026-12-24)
+        local open = flat(p, leg) > BOAT_SLOWS
+        if aground or x.issued ~= 'boat' or x.leg ~= leg or x.boatOpen ~= open or now() - (x.boatAt or 0) > 15000 then
             -- (111, their BCF_OPENOCEANSETTINGS: no route of the game's own, nor its navmesh's)
-            TaskBoatMission(ped, veh, 0, 0, leg.x, leg.y, leg.z, 4, 25.0, 786469, last and math.max((it.radius or 4.0) * 0.5, 4.0) or 10.0, 111)
-            x.issued, x.boatAt, x.leg = 'boat', now(), leg
+            TaskBoatMission(ped, veh, 0, 0, leg.x, leg.y, leg.z, 4,
+                            open and math.max(GetVehicleEstimatedMaxSpeed(veh), 25.0) or 25.0, 786469, last and math.max((it.radius or 4.0) * 0.5, 4.0) or 10.0, 111)
+            x.issued, x.boatAt, x.leg, x.boatOpen = 'boat', now(), leg, open
         end
         return
     end
