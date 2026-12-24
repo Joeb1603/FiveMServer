@@ -67,6 +67,7 @@ local function setUp(ped, post, lookName)
     SetPedConfigFlag(ped, 17, true)             -- BlockNonTemporaryEvents survives a change of owner
     SetPedRelationshipGroupHash(ped, joaat('CIVMALE'))
     dressed[ped] = lookName
+    if Rob.onSetUp then Rob.onSetUp(ped) end    -- a clerk who was fighting is made hostile again (client/extras.lua)
 end
 
 -- Lines the stores' clerks have that other shops' staff may not, and what they say instead.

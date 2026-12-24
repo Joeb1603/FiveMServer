@@ -2,6 +2,7 @@
 
 Items finished from `ROADMAP.md`, newest first, with the date and the commit. History only: nothing here needs reading at the start of a session.
 
+- **Today's robberies made solid** (Joe, 2026-12-12: cash behind the register, a register glitching, a barber's register gone, an Ammu-Nation clerk who gave up on his gun, the camera at a second till; done 2026-12-24, `tools/robbery/OVERHAUL.md` M0). Causes and fixes in `tools/robbery/CLAUDE.md`. All 59 posts held up with every frame logged, clerks hurt or killed in every kind of shop, all 11 gun shops' clerks made to fight, two players. Found on the way: a dead robber set off the alarm for their partner, and the mask seller never started his scene.
 - **The code review's fixes checked in the game** (2026-12-23; the review of 2026-12-22 left a list of fixes nobody had seen working): two players in one run, one player beside the bots, one player alone, and forced faults (a database table gone, a write refused, an answer held back 34 s, a car that can't be made). All of them work now. What failed and was fixed:
   - **Money lost to a database error:** the clothes shops kept the price; the car mod shop's tracker and Full Coverage and Mors Mutual's claims did too. All give it back. After a failed repair the car mod menu took the player for broke until the next visit.
   - **Joining with the looks unreadable** put the character in the world as Michael; now it waits as it does for the characters, and drops the player with a message after 30 s.

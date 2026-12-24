@@ -141,9 +141,26 @@ Rob.alarm = raiseAlarm
 local function wanted(src, post)
     local rob = post.rob
     if not rob then return end
-    if not rob.wanted[src] then rob.wanted[src] = {} end
+    local part = rob.wanted[src]
+    if not part then
+        rob.wanted[src] = {}
+    elseif part.gone then       -- died over it or got away: part of it again only if they are back at it
+        local ped = GetPlayerPed(src)
+        if ped == 0 or GetEntityHealth(ped) <= 0 or #(GetEntityCoords(ped) - post.def.clerk.xyz) > R.leaveRange then return end
+        rob.wanted[src] = { streak = part.streak }
+    end
     if rob.alarm then sendStars(src, post) end
 end
+
+--- A robber died: they are out of it, before the tick can find them back at the PD and take them for one who left.
+--- (The client's word: their stars are their own client's to set anyway, and the others keep theirs.)
+RegisterNetEvent('pd_robbery:server:died', function()
+    local src = source
+    for _, post in pairs(Clerks.posts) do
+        local part = post.rob and post.rob.wanted[src]
+        if part then part.gone = true end
+    end
+end)
 
 --- How many stores this player robbed in a row before this one (for the clerk's attack roll).
 function Rob.streakBefore(src, post)
@@ -376,6 +393,8 @@ end)
 -- What server/extras.lua shares with this file.
 Rob.util = { limited = limited, robber = robber, armed = armed, cue = cue, wanted = wanted, begin = begin }
 
+local LEFT_MS = 1000
+
 --- The police hear of a quiet robbery when the robbers have left, when they hang about too long after the
 --- register was done, or a few seconds after the clerk got away from them.
 local function alarmChecks(post, now)
@@ -391,7 +410,11 @@ local function alarmChecks(post, now)
             if GetEntityHealth(ped) <= 0 then
                 part.gone = true                            -- died over it: nothing more to answer for
             elseif #(GetEntityCoords(ped) - post.def.clerk.xyz) > R.leaveRange then
-                return raiseAlarm(post, 'left')
+                -- A moment later, not at once: a robber who died is back at the PD before their death is heard of.
+                part.leftAt = part.leftAt or now
+                if now - part.leftAt >= LEFT_MS then return raiseAlarm(post, 'left') end
+            else
+                part.leftAt = nil
             end
         end
     end

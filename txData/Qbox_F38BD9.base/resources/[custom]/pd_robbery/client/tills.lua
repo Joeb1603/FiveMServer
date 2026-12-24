@@ -168,6 +168,9 @@ function Rob.makeStandIn(till)
     SetEntityCoordsNoOffset(entity, o.x, o.y, o.z, false, false, false)
     SetEntityHeading(entity, till.heading + 0.0)
     FreezeEntityPosition(entity, true)
+    -- The map's till goes on the same frame. Left to the watcher it went up to a quarter of a second later, and the
+    -- two stood in each other meanwhile (Joe, 2026-12-12: "robbing one register glitched visually for a moment").
+    Rob.hideTill(till)
     return entity
 end
 
@@ -197,6 +200,24 @@ end
 
 local added = {}    -- post id -> the till object
 
+--- Keeps a till of ours in its shop's interior: an object that isn't in the interior's list isn't drawn from inside
+--- it, and ours are made from 40 m off. Asked again only while it isn't in there, five times at most
+--- (each time takes it out of view for a frame, see Rob.retain).
+local putInside = {}    -- entity -> how often it was put back without it taking
+local function keepInside(entity, post)
+    local c = post.clerk
+    local interior = GetInteriorAtCoords(c.x, c.y, c.z)
+    if interior == 0 or not IsInteriorReady(interior) then return end
+    if GetInteriorFromEntity(entity) == interior then
+        putInside[entity] = nil
+        return
+    end
+    if (putInside[entity] or 0) >= 5 then return end
+    putInside[entity] = (putInside[entity] or 0) + 1
+    Rob.unretain(entity)
+    Rob.retain(entity, post)
+end
+
 CreateThread(function()
     while true do
         local pos = GetEntityCoords(PlayerPedId())
@@ -219,8 +240,10 @@ CreateThread(function()
                     end
                 elseif not near and added[id] then
                     if DoesEntityExist(added[id]) then DeleteObject(added[id]) end
+                    putInside[added[id]] = nil
                     added[id] = nil
                 end
+                if added[id] and DoesEntityExist(added[id]) then keepInside(added[id], post) end
             end
         end
         Wait(1000)
@@ -232,11 +255,13 @@ end)
 local movedCopy = {}    -- post id -> the copy
 local hidden = {}   -- till key -> the till, while hidden here
 
+-- The hide leaves script objects alone: CreateModelHide also hid our copy, 0.3 m along the same counter, so a barber's
+-- counter stood empty (Joe, 2026-12-12: "a cash register disappeared"; seen at all six on 2026-12-24).
 local function mapHide(till, on)
     for _, part in ipairs(till.parts) do
         if part.keepHidden then
             local p = part.pos
-            if on then CreateModelHide(p.x, p.y, p.z, 0.2, part.model, true)
+            if on then CreateModelHideExcludingScriptObjects(p.x, p.y, p.z, 0.2, part.model, true)
             else RemoveModelHide(p.x, p.y, p.z, 0.2, part.model, false) end
             if DoesEntityExist(part.entity) then SetEntityVisible(part.entity, not on, false) end
         end
@@ -250,7 +275,13 @@ CreateThread(function()
             if post.side or post.out then
                 local near = #(pos - post.till.xyz) < 40.0
                 local copy = movedCopy[id]
-                if near and not (copy and DoesEntityExist(copy)) then
+                if copy and not DoesEntityExist(copy) then      -- gone under us: its handle can be another object's next
+                    copies[copy], movedCopy[id], putInside[copy] = nil, nil, nil
+                    copy = nil
+                    local main = Rob.mainTill(post)
+                    if main and main.moved then mapHide(main, false) end    -- hidden again with the next copy
+                end
+                if near and not copy then
                     local main = Rob.mainTill(post)
                     local t = main and main.moved
                     if t then
@@ -278,10 +309,12 @@ CreateThread(function()
                     end
                 elseif not near and copy then
                     if DoesEntityExist(copy) then DeleteObject(copy) end
-                    copies[copy], movedCopy[id] = nil, nil
+                    copies[copy], movedCopy[id], putInside[copy] = nil, nil, nil
                     local main = Rob.mainTill(post)
                     if main and main.moved then mapHide(main, false) end
                 end
+                copy = movedCopy[id]
+                if copy and DoesEntityExist(copy) then keepInside(copy, post) end
             end
         end
         Wait(1000)
@@ -307,6 +340,34 @@ local function hide(till, on)
     hidden[till.key] = on and till or nil
 end
 
+-- A till hidden as its scene till was made stays hidden this long whatever the watcher finds: the scene till isn't on
+-- its spot until the scene starts, and at the stores the watcher took that for "no scene till", showed the map's
+-- again and left the two in each other for its next 250 ms (33 frames at the Strawberry 24/7, 2026-12-24).
+local HELD_MS = 1500
+local heldUntil = {}    -- till key -> when the watcher may show it again
+
+--- Hides the map's till now: a scene till was just made in its place.
+function Rob.hideTill(till)
+    heldUntil[till.key] = GetGameTimer() + HELD_MS
+    if not hidden[till.key] then hide(till, true) end
+end
+
+-- The other players' games only learn of a scene till when it arrives: looked for every frame while a hold-up is on.
+CreateThread(function()
+    while true do
+        local post = Rob.near()
+        local state = post and Rob.state(post)
+        if state and state.state ~= 'idle' and state.state ~= 'wary' then
+            for _, till in ipairs(Rob.tills(post)) do
+                if not hidden[till.key] and Rob.standIn(till) then hide(till, true) end
+            end
+            Wait(0)
+        else
+            Wait(100)
+        end
+    end
+end)
+
 --- Called by the post watcher (client/holdup.lua) a few times a second: hides a map till a scene till stands in
 --- for, and (on the client that controls it) keeps an open drawer open once nothing animates it.
 function Rob.hideStoodIn(post, state)
@@ -314,7 +375,7 @@ function Rob.hideStoodIn(post, state)
     for _, till in ipairs(Rob.tills(post)) do
         local standIn = Rob.standIn(till)
         if standIn and not hidden[till.key] then hide(till, true)
-        elseif not standIn and hidden[till.key] then hide(till, false) end
+        elseif not standIn and hidden[till.key] and GetGameTimer() > (heldUntil[till.key] or 0) then hide(till, false) end
         if standIn and open[till.main and 'main' or till.key] and NetworkHasControlOfEntity(standIn)
             and not IsEntityPlayingAnim(standIn, DICT, TILL_ANIM, 3) then
             Rob.holdDrawer(till, standIn)

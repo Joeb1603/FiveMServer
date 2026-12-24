@@ -17,7 +17,7 @@ The next version (planned, not built) is in `tools/robbery/OVERHAUL.md`. The pla
     - at once and with half the delay: a clerk who was already suspicious, because somebody stood in his store with a weapon out for 4 s before aiming.
     - Stars: 1 for the first two stores in a row, 2 from the third, 3 from the fifth; +1 once an unsilenced shot was fired; 3 at least for killing him; 2 at least in a gun shop. The police then set off after Rockstar's law response delay (18-28 s, `SetLawResponseDelayOverride`). Somebody who died over it gets none.
   - The shop doesn't serve (no buying, no browsing, and no "press E" prompt of pd_guns / pd_clothing) while any of this is going on. It is put back the moment every player is 30 m away for 5 s (the robbers died or left): new clerk, nothing lying about. The till fills up again over 10 minutes (ours; theirs is 2): robbed again sooner, it holds that much less.
-  - Clothes shops: no safe, never armed, half the cash; frightened off she cowers where she is (the till's scene stopped first). Gun shops: half the clerks go for an assault shotgun the moment they are aimed at, 80% of the rest draw once not covered; three times the cash, 3 stars at least.
+  - Clothes shops: no safe, never armed, half the cash; frightened off she cowers where she is (the till's scene stopped first). Gun shops: half the clerks go for an assault shotgun the moment they are aimed at, 80% of the rest draw once not covered; three times the cash, 2 stars at least.
   - Tattoo parlours (ours: GTA Online doesn't let you rob them): the artist is like a 24/7 clerk: the 24/7's hidden-gun chance (1 in 10, plus the streak), their weapon table, a store's cash and stars, no safe. He walks from Rockstar's spot to the till on the counter (round it in El Burro), then plays their scene there, and `pd_tattoo` refuses customers meanwhile.
   - Barbers (ours too): like the tattoo artists (a 24/7's roll, cash and stars, no safe). The barbers' till is right by them; the salon's hairdresser (Bob Mulét) walks to the reception desk. `pd_barber` refuses customers meanwhile and ends a visit in progress.
   - Aiming is the demand in every kind of shop; E is for the bag.
@@ -67,6 +67,16 @@ The next version (planned, not built) is in `tools/robbery/OVERHAUL.md`. The pla
   - The first `till_scan.py` round tripped `GetRoomKeyFromEntity` on some tattoo-parlour objects (a native exception): it isn't read.
 
 - **From the code review of 2026-12-22:** the public state also carries `run` (which robbery this is) and `phase` (how full the bag is), so a client that takes the clerk over goes on where he was and forgets the last robbery. Reports and takings from a heist run or another routing bucket are refused (`robber`). The mask stall is outdoors, where every ped's room key is 0: "in the shop" there is 5 m round it. Tested with two players: two armed at once, dying while emptying a till, the stall.
+
+- **The reports of 2026-12-12, fixed and checked in the game (2026-12-24; `tools/playtest/rob_frames.py`, `rob_fight.py`, `rob_two.py`):**
+  - **A barber's register gone:** `CreateModelHide` on the map's till also hid our moved copy 0.3 m along (all six one-room barbers, from the moment it was made). `CreateModelHideExcludingScriptObjects` leaves it.
+  - **Cash behind the register:** a clerk hurt or killed with money in the bag dropped it on his side, also once it was in the air. It goes over the counter in one arc to where his throw would land (`tossBag`). His death ends the scene by itself, so `sceneToEnd` also counts a scene that isn't running any more.
+  - **The register glitch:** a scene till isn't on its spot until the scene starts, so the 250 ms watcher showed the map's again and the two stood in each other for 33 frames. A till hidden for a scene till stays hidden 1.5 s (`HELD_MS`), and every client looks each frame during a hold-up (0-2 frames now, on both players' games).
+  - **The camera at a second till:** at Pillbox Hill's third till a wall put it 0.5 m from the face. It comes in by one share along its path, and swings round the player where less than 60% of the way is free.
+  - **A clerk's fight:** set up again by whichever client takes him over (`Rob.onSetUp`); sent again every 1.5 s without clearing his tasks. Outside the stores an armed clerk fights where he stands.
+  - **A dead robber** says so (`pd_robbery:server:died`) and "left" waits 1 s, so the respawn isn't taken for a getaway.
+  - **The mask seller never began:** he shuffled 0.2 m at his table for ever. No nearer for 2.5 s now counts as there.
+  - Tests: a claim sent every frame gets the client dropped ("Reliable network event overflow"); the pad's Up opens the phone, which puts the gun away; aim a real shot from the camera's position, not the player's.
 
 ## Known issues
 

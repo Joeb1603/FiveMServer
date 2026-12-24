@@ -30,7 +30,11 @@ local busy = false          -- a request to the server is on its way, or the til
 local shownHelp = {}        -- help texts shown this session
 local devAimUntil = 0       -- dev: pretend to be aiming until then
 local deaths = 0            -- the player's deaths: pd_core respawns them at once, so a dead ped is easily missed
-AddEventHandler('pd_core:client:localPlayerDied', function() deaths = deaths + 1 end)
+AddEventHandler('pd_core:client:localPlayerDied', function()
+    deaths = deaths + 1
+    -- The respawn is at once: the server can miss the death and take a robber back at the PD for one who got away.
+    TriggerServerEvent('pd_robbery:server:died')
+end)
 
 --- On a heist run or in a property's own copy of the world: the shops' robberies are none of theirs.
 local function elsewhere() return LocalPlayer.state.pdMission ~= nil or LocalPlayer.state.pdProperty ~= nil end
@@ -167,6 +171,7 @@ local function standInFor(post, till, key)
             if not entity then Wait(0) end
         until entity or GetGameTimer() > deadline
         if not entity then return nil end
+        Rob.retain(entity, post)
         TriggerServerEvent('pd_robbery:server:tillProp', post.id, key, NetworkGetNetworkIdFromEntity(entity))
         return entity
     end
@@ -176,6 +181,10 @@ local function standInFor(post, till, key)
     end
     return NetworkHasControlOfEntity(entity) and entity or nil
 end
+
+-- The camera of a till emptied by hand: the share of its 3 m it needs free, and the turns round the player tried (degrees).
+local CAM_ROOM = 0.6
+local CAM_TURNS = { 0, 30, -30, 60, -60, 90, -90, 120, -120 }
 
 --- Empties a till by hand. `till`: one of Rob.tills(post); nil or the clerk's: the post's own till (only once
 --- he can't), else any other till of the shop during a hold-up (ours).
@@ -246,26 +255,43 @@ local function grabTill(post, till)
             end)
         end
 
-        -- Their camera points are 3 m in front of the player: at the mask stall (emptied from the front) that is
-        -- inside the stall, and the shot went dark (2026-11-29). A point with something between it and the
-        -- player comes in to 0.3 m short of it.
-        local function clear(x, y, z)
-            local from = GetOffsetFromEntityInWorldCoords(ped, 0.0, 0.0, 0.6)
-            local to = GetOffsetFromEntityInWorldCoords(ped, x, y, z)
-            local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ped, 7)
-            local _, hit, stop = GetShapeTestResult(ray)
-            if hit ~= 1 then return x, y, z end
-            local k = math.max(0.25, (#(stop - from) - 0.3) / #(to - from))
-            return x * k, y * k, 0.6 + (z - 0.6) * k
+        -- Their camera drifts between two points 3 m in front of the player: at the mask stall (emptied from the
+        -- front) that is inside the stall, and the shot went dark (2026-11-29). With something in between it comes in
+        -- to 0.3 m short of it: by the same share all the way along its path, measured at five points of it. Each end
+        -- used to come in by itself, so where only one was blocked the camera rushed in or out over the six seconds,
+        -- and nothing looked at the way between (Joe, 2026-12-12: "the camera goes weird robbing the second till").
+        -- Where that leaves less than CAM_ROOM of the way (a wall right in front of the till: 0.5 m from the player's
+        -- face at Pillbox Hill's third till, 2026-12-24), the path is swung round the player to the nearest side
+        -- that has the room, or the one with the most.
+        local FROM, TO = vec3(-0.1878, 3.0635, 0.68), vec3(-1.0346, 2.9183, 0.68)
+        local near = 0.0
+        local eye = GetOffsetFromEntityInWorldCoords(ped, 0.0, 0.0, 0.6)
+        local from, to = FROM, TO
+        for _, turn in ipairs(CAM_TURNS) do
+            local c, s = math.cos(math.rad(turn)), math.sin(math.rad(turn))
+            local a = vec3(FROM.x * c - FROM.y * s, FROM.x * s + FROM.y * c, FROM.z)
+            local b = vec3(TO.x * c - TO.y * s, TO.x * s + TO.y * c, TO.z)
+            local share = 1.0
+            for i = 0, 4 do
+                local o = a + (b - a) * (i / 4)
+                local spotAt = GetOffsetFromEntityInWorldCoords(ped, o.x, o.y, o.z)
+                local ray = StartExpensiveSynchronousShapeTestLosProbe(eye.x, eye.y, eye.z, spotAt.x, spotAt.y, spotAt.z, 1 | 16, ped, 7)
+                local _, hit, stop = GetShapeTestResult(ray)
+                if hit == 1 then share = math.min(share, (#(stop - eye) - 0.3) / #(spotAt - eye)) end
+            end
+            if share > near then near, from, to = share, a, b end
+            if near >= CAM_ROOM then break end
         end
+        near = math.max(0.25, near)
+        local function clear(o) return o.x * near, o.y * near, 0.6 + (o.z - 0.6) * near end
         local camFrom = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
-        local fx, fy, fz = clear(-0.1878, 3.0635, 0.68)
+        local fx, fy, fz = clear(from)
         AttachCamToEntity(camFrom, ped, fx, fy, fz, true)
         PointCamAtEntity(camFrom, ped, -0.0129, 0.0927, 0.3008, true)
         SetCamFov(camFrom, 35.0)
         ShakeCam(camFrom, 'HAND_SHAKE', 0.1)
         local camTo = CreateCam('DEFAULT_SCRIPTED_CAMERA', false)
-        local tx, ty, tz = clear(-1.0346, 2.9183, 0.68)
+        local tx, ty, tz = clear(to)
         AttachCamToEntity(camTo, ped, tx, ty, tz, true)
         PointCamAtEntity(camTo, ped, -0.0574, 0.1074, 0.3008, true)
         SetCamFov(camTo, 35.0)
