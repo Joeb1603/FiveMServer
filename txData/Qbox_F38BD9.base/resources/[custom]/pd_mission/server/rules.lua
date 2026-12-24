@@ -967,6 +967,11 @@ local function mocapRule(s, t, r, mocap, members)
             if s.members[src] and not run.seen[src] then done = false end
         end
     end
+    -- (their iMidpointTimer: the rule's midpoint, so far into the scene)
+    if mocap.midpointMs and not run.mid and (done or run.go and now - run.goAt >= mocap.midpointMs) then
+        run.mid = true
+        Rules.midpoint(s, t, r)
+    end
     if done and not run.warped then
         run.warped = true                -- the bots' end warp, by whichever game owns each
         for src in pairs(s.members) do
@@ -989,7 +994,7 @@ function Rules.mocapLoaded(s, src, key)
     run.ready[src] = true
     local function go()
         if run.go then return end
-        run.go = true
+        run.go, run.goAt = true, GetGameTimer()
         for _, p in ipairs(run.players) do
             if s.members[p] then TriggerClientEvent('pd_mission:client:mocapGo', p, s.id, key) end
         end
@@ -1866,6 +1871,11 @@ function Rules.tick(s)
         end
     end
     if s.hack and s.hack.state == 'find' then hackFindPlayer(s) end
+    -- (their SHOULD_FORCE_FAIL_HACK_MINIGAME: Scope Out's Lester has waited long enough)
+    if s.hack and s.hack.state == 'on' then
+        local tm, r = s.mission.teams[s.hack.team + 1], s.rule[s.hack.team]
+        if r and r < tm.rules and tm.hackFails[r + 1] then Rules.hackEnd(s, s.hack.player, false) end
+    end
     if Bounds.tick(s) then return end
     if Spook.tick(s) then return end
     Chase.tick(s)

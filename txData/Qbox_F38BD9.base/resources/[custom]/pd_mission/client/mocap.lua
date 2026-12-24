@@ -153,9 +153,15 @@ end
 --- server said go; stillOn(): is the run still on (cut short if it closes meanwhile: a dev end, the last member
 --- leaving). x, for the bank's cashier (M.crowdScene): `section` alone of the cutscene, a ped of the mission whose look
 --- its actor `handle` takes and who is out of sight meanwhile, `event` of that actor's animation -> hit(), begun().
-local function perform(name, entities, cast, ready, go, stillOn, x)
+--- What a scene needs by its name is client/scenes.lua's. clear: the area cleared for it; property: the leader's apartment.
+local function perform(name, entities, cast, ready, go, stillOn, x, clear, property)
     fade(true)
-    if x and x.section then RequestCutsceneWithPlaybackList(name, x.section, 8) else RequestCutscene(name, 8) end
+    local set = M.scenes.prepare(name, entities, cast, clear)
+    cast = set.cast
+    local at, inside = M.scenes.origin(name, property)
+    local parts = at and M.scenes.parts(name) or 0
+    local section = x and x.section or M.scenes.sections(name)
+    if section then RequestCutsceneWithPlaybackList(name, section, 8) else RequestCutscene(name, 8) end
     local t = GetGameTimer()
     -- The crew slots keep the looks of the peds registered to them: their SET_PLAYER_COMPONENTS_FOR_CUTSCENE
     -- (CES_DONT_STREAM_AND_APPLY_VARIATIONS on each MP_n while it streams). Found 2026-11-21: without it the
@@ -173,9 +179,8 @@ local function perform(name, entities, cast, ready, go, stillOn, x)
     local clones = {}
     if HasCutsceneLoaded() and stillOn() then
         -- (made before anything is handed over: a stand-in's model takes a moment)
-        for slot = 1, MAX_PLAYERS do
-            local m = cast[slot]
-            if m and (m.ped == 0 or not DoesEntityExist(m.ped)) then m.stand = standIn(m) end
+        for _, m in ipairs(cast) do
+            if (m.ped == 0 or not DoesEntityExist(m.ped)) then m.stand = standIn(m) end
         end
         M.freeHeldVehicle()
         -- Their RUN_MOCAP_CUTSCENE: NETWORK_SET_IN_MP_CUTSCENE(TRUE, TRUE) (the player invincible and hidden; the
@@ -192,19 +197,19 @@ local function perform(name, entities, cast, ready, go, stillOn, x)
         -- script never reached the others.
         SetLocalPlayerVisibleInCutscene(false, true)
         if not NetworkIsInMpCutscene() then NetworkSetInMpCutscene(true, true) end
-        for _, e in ipairs(entities or {}) do
-            local kind = e.type == 1 and 'vehicles' or e.type == 0 and 'peds' or e.type == 2 and 'objects'
-            local entity = kind and M.entity(kind, e.index)
-            if entity then
-                if IsEntityAttached(entity) then DetachEntity(entity, false, false) end
-                RegisterEntityForCutscene(entity, e.handle, ANIMATE, 0, 0)
-            end
-        end
+        M.scenes.clear(clear)
+        M.scenes.register(name, set)
+        local inSlot = {}
+        for n, slot in pairs(M.scenes.slots(name, set)) do inSlot[slot] = cast[n] end
         for slot = 1, MAX_PLAYERS do
-            local m = cast[slot]
+            local m = inSlot[slot]
             if m and m.ped ~= 0 and DoesEntityExist(m.ped) then
                 local clone = ClonePed(m.ped, false, false, true)
                 clones[#clones + 1] = clone
+                if not M.scenes.masked(name) then              -- (the scenes theirs takes masks and helmets off for)
+                    SetPedComponentVariation(clone, 1, 0, 0, 0)
+                    if IsPedWearingHelmet(clone) then ClearPedProp(clone, 0) end
+                end
                 RegisterEntityForCutscene(clone, 'MP_' .. slot, ANIMATE, 0, PED_OPTIONS)
             elseif m and m.stand then
                 FreezeEntityPosition(m.stand, false)
@@ -220,10 +225,12 @@ local function perform(name, entities, cast, ready, go, stillOn, x)
         while not go() and GetGameTimer() - t < GO_WAIT_MS and stillOn() do Wait(0) end
         last.waitedMs = GetGameTimer() - t
         StartCutscene(0)
+        if at then M.scenes.move(at, parts) end
         t = GetGameTimer()
         while not IsCutscenePlaying() and GetGameTimer() - t < 5000 do Wait(0) end
         last.state, last.duration = IsCutscenePlaying() and 'playing' or 'did not start', GetCutsceneTotalDuration()
         last.startedNet = GetNetworkTimeAccurate()          -- the session's shared clock: compare across members
+        M.scenes.started(name, set)
         if x then x.begun() end
         local rang = false
         fade(false)
@@ -250,6 +257,7 @@ local function perform(name, entities, cast, ready, go, stillOn, x)
                     x.hit()
                 end
             end
+            for _, e in ipairs(set.hidden) do if DoesEntityExist(e) then SetEntityLocallyInvisible(e) end end
             HideHudAndRadarThisFrame()
             Wait(0)
         end
@@ -257,6 +265,7 @@ local function perform(name, entities, cast, ready, go, stillOn, x)
         last.ran, last.fadingAt = GetGameTimer() - t0, fadingAt
         fade(true)
         if IsCutscenePlaying() then StopCutsceneImmediately() end
+        M.scenes.finished(name)
         -- Their CLEANUP_MP_CUTSCENE. pd_core's unfix then parks a player on foot 180 m down for two frames
         -- (NETWORK_CONCEAL_PLAYER), which would undo the end warp done meanwhile: a few frames under the black.
         if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
@@ -266,6 +275,10 @@ local function perform(name, entities, cast, ready, go, stillOn, x)
         ready()                                                 -- (so the others aren't held waiting for this one)
     end
     RemoveCutscene()
+    if inside then
+        ClearFocus()
+        UnpinInterior(inside)
+    end
     for _, clone in ipairs(clones) do
         if DoesEntityExist(clone) then DeleteEntity(clone) end
     end
@@ -323,9 +336,18 @@ local function playEnd(s, scene)
     end
     local function on() return M.state ~= nil and M.state.sid == s.sid end
     M.holdPlayer(true)                                     -- (no driving on behind the black screen while it loads)
+    -- Their START_PRE_MOCAP_SPLASH: the flash and the sound of a mission passed, and the picture a moment longer.
+    local splash, ms = M.scenes.splash(scene.name)
+    if splash then
+        AnimpostfxPlay('HeistLocate', 0, false)
+        PlaySoundFrontend(-1, 'Mission_Pass_Notify', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', false)
+        Wait(ms)
+    end
+    fade(true)
+    AnimpostfxStopAll()
     perform(scene.name, scene.entities, members(s),
             function() TriggerServerEvent('pd_mission:server:endLoaded') end,
-            function() return goSid == s.sid end, on)
+            function() return goSid == s.sid end, on, nil, scene.clear, s.property)
     M.releasePlayer()
     local me = PlayerPedId()
     if not on() then                                       -- (the run closed meanwhile: the wall has put the player back)
@@ -552,7 +574,7 @@ local function playMid(s, key, index, order)
     perform(scene.name, scene.entities, castOf(s, order),
             function() TriggerServerEvent('pd_mission:server:mocapLoaded', key) end,
             function() return goKey == key end,
-            on)
+            on, nil, scene.clear, s.property)
     me = PlayerPedId()
     M.releasePlayer()
     if not on() then                                       -- (ended, failed or started again: whoever did that moves the player)
@@ -588,6 +610,11 @@ RegisterNetEvent('pd_mission:client:mocapWarp', function(sid, index, order)
     local s = M.state
     local scene = mocapData(index)
     if not s or s.sid ~= sid or not scene then return end
+    -- the mission's people it puts in a vehicle (CUTSCENE_WARP_PLACED_PEDS_TO_VEHICLES: Avi, in the front of the boat)
+    for _, w in ipairs(scene.peds or {}) do
+        local ped = M.entity('peds', w.ped)
+        if ped and NetworkHasControlOfEntity(ped) then endWarp(ped, w, 0) end
+    end
     for n, id in ipairs(order) do
         if id < 0 and scene.name:upper() == JUMP then
             local ped = botPed(s, id)

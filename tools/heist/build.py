@@ -1327,24 +1327,41 @@ class Builder:
         return out
 
     def end_mocap(self, g):
-        """Their end cutscene: the mocap of the mission whose name ends in _EXT (their exit scenes), with the
-        mission's own entities it takes under their cutscene handles (sEndMocapSceneData: type 0 ped, 1 vehicle,
-        2 object). None for a mission that ends without one."""
-        name = None
-        for i in range(self.script.enums["MAX_MOCAP_CUTSCENES"]):
-            n = g["sMocapCutsceneData"][i]["tlName"] or ""
-            if n.upper().endswith("_EXT"):
-                name = n
-                break
+        """Their end cutscene: the one the mission names by number (iEndCutscene; the numbers and the names are their
+        GET_MOCAP names), else the mocap of a last rule whose name ends in _EXT (their exit scenes). With the mission's own
+        entities it takes under their cutscene handles (type 0 ped, 1 vehicle, 2 object) and the area cleared for it.
+        None for a mission that ends without one."""
+        name, scene = None, g["sEndMocapSceneData"]
+        if g["iEndCutscene"] > 0:
+            name = self.end_scenes()[g["iEndCutscene"]]
+        else:
+            for i in range(self.script.enums["MAX_MOCAP_CUTSCENES"]):
+                n = g["sMocapCutsceneData"][i]["tlName"] or ""
+                if n.upper().endswith("_EXT"):
+                    name, scene = n, g["sMocapCutsceneData"][i]
+                    break
         if not name:
             return None
         entities = []
-        scene = g["sEndMocapSceneData"]
         for i in range(self.script.enums["FMMC_MAX_CUTSCENE_ENTITIES"]):
             c = scene["sCutsceneEntities"][i]
             if c["tlCutsceneHandle"] and c["iType"] in (0, 1, 2) and c["iIndex"] >= 0:
                 entities.append({"handle": c["tlCutsceneHandle"], "type": c["iType"], "index": c["iIndex"]})
-        return {"name": name, "entities": entities}
+        out = {"name": name, "entities": entities}
+        if scene["fClearRadius"] > 0:
+            out["clear"] = {"pos": scene["vClearCoords"], "radius": scene["fClearRadius"]}
+            if any(scene["vReplacementArea"]):
+                out["clear"]["to"] = scene["vReplacementArea"]          # (the mission's own vehicles in it are moved there)
+        return out
+
+    def end_scenes(self) -> dict:
+        """Their iEndCutscene numbers as mocap names (ciMISSION_CUTSCENE_HUM_ARM_EXT is MPH_HUM_ARM_EXT, and so on)."""
+        prefix, out = "ciMISSION_CUTSCENE_", {}
+        for value, name in self.names(prefix).items():
+            k = name[len(prefix):]
+            if k[:4] in ("TUT_", "PRI_", "HUM_", "NAR_", "PAC_"):
+                out[value] = "MPH_" + k
+        return out
 
     def sky(self, g):
         """Their PROCESS_MISSION_TIME_OF_DAY_EVERY_FRAME: the clock held at a time of its own or at one of four named
@@ -1402,8 +1419,19 @@ class Builder:
                 w = m["sPlayerEndWarp"][k]
                 players.append({"veh": w["iVehID"], "seat": w["iVehSeat"], "pos": m["vPlayerEndPos"][k],
                                 "heading": m["fPlayerEndHeading"][k]})
-            out.append({"index": i, "name": name, "bits": m["iCutsceneBitset"], "entities": entities, "players": players,
-                        "rolling": m["fCutsceneRollingStartSpeed"]})
+            row = {"index": i, "name": name, "bits": m["iCutsceneBitset"], "entities": entities, "players": players,
+                   "rolling": m["fCutsceneRollingStartSpeed"]}
+            if m["iMidpointTimer"]:                          # the rule's midpoint is reached this far into it
+                row["midpointMs"] = m["iMidpointTimer"] * 1000
+            if m["fClearRadius"] > 0:
+                row["clear"] = {"pos": m["vClearCoords"], "radius": m["fClearRadius"]}
+            # the mission's people it puts in a vehicle (one whose vehicle is given but no ped, the Station's, is nobody)
+            peds = [m["sPedEndWarp"][k] for k in range(e["FMMC_MAX_CUTSCENE_PLAYERS"])]
+            peds = [{"ped": p["iPedID"], "veh": p["sTarget"]["iVehID"], "seat": p["sTarget"]["iVehSeat"]} for p in peds
+                    if p["iPedID"] > 0 and p["sTarget"]["iVehID"] >= 0]
+            if peds:
+                row["peds"] = peds
+            out.append(row)
         return out
 
     def speakers(self, g) -> list:
@@ -1578,6 +1606,7 @@ class Builder:
                 "text": per_rule("tl63Objective"), "text1": per_rule("tl63Objective1"), "text2": per_rule("tl63Objective2"),
                 "dropOff": per_rule("vDropOff"), "dropOff2": per_rule("vDropOff2"), "dropOffRadius": per_rule("fDropOffRadius"),
                 "linkedDoors": self.linked_doors(ec, n),
+                "hackFails": [ec["iProgressMinigame"][r] == 2 for r in range(n)],      # a phone hack still on fails here
                 "dropOffType": per_rule("iDropOffType"), "dropOffVehicle": per_rule("iDropOff_Vehicle"),
                 "timeLimit": per_rule("iObjectiveTimeLimitRule"), "wantedReq": per_rule("iWantedLevelReq"),
                 "maxWanted": per_rule("iMaxWanted"), "ruleBits": per_rule("iRuleBitset"), "ruleBits2": per_rule("iRuleBitSetTwo"),

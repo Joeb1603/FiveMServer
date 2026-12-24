@@ -43,10 +43,12 @@ function Deliver.done(s, t, r, veh)
     if not how or how == 0 or not veh or veh == 0 or team.dropOffType[r + 1] == Mission.DROP.VEHICLE then return true end
     local st, now = state(s), GetGameTimer()
     local net = NetworkGetNetworkIdFromEntity(veh)
-    local d = st.at[net]
-    if not d or d.t ~= t or d.r ~= r then
-        d = { t = t, r = r, dist = how[1], phase = 'stop', since = now }
-        st.at[net] = d
+    -- (kept per team: two teams that deliver the one car, as the Kuruma at the Fleeca bank, are both asked every tick)
+    local key = ('%d:%d'):format(net, t)
+    local d = st.at[key]
+    if not d or d.r ~= r then
+        d = { net = net, t = t, r = r, dist = how[1], phase = 'stop', since = now }
+        st.at[key] = d
         s:broadcast()
     end
     d.asked = now
@@ -63,7 +65,7 @@ function Deliver.done(s, t, r, veh)
         end
         if aboard(s, veh) and now - d.outAt < OUT_MS then return false end
     end
-    st.at[net] = nil
+    st.at[key] = nil
     if how[3] ~= 0 then st.hold[net] = { till = how[3] > 0 and now + how[3] or nil } end
     s:broadcast()
     return true
@@ -86,8 +88,8 @@ function Deliver.tick(s)
     local st = s.deliver
     if not st then return end
     local now, changed = GetGameTimer(), false
-    for net, d in pairs(st.at) do
-        if now - (d.asked or d.since) > KEEP_MS then st.at[net], changed = nil, true end
+    for key, d in pairs(st.at) do
+        if now - (d.asked or d.since) > KEEP_MS then st.at[key], changed = nil, true end
     end
     for net, h in pairs(st.hold) do
         if h.till and now > h.till or not DoesEntityExist(NetworkGetEntityFromNetworkId(net)) then st.hold[net], changed = nil, true end
@@ -95,12 +97,15 @@ function Deliver.tick(s)
     if changed then s:broadcast() end
 end
 
---- For the clients: network id -> what is done to that vehicle now.
+--- For the clients: network id -> what is done to that vehicle now (everybody out, once any team's delivery says so).
 function Deliver.snapshot(s)
     local st = s.deliver
     if not st or not next(st.at) and not next(st.hold) then return nil end
     local out = {}
     for net in pairs(st.hold) do out[tostring(net)] = { phase = 'hold' } end
-    for net, d in pairs(st.at) do out[tostring(net)] = { phase = d.phase, dist = d.dist } end
+    for _, d in pairs(st.at) do
+        local had = out[tostring(d.net)]
+        if not had or had.phase ~= 'out' then out[tostring(d.net)] = { phase = d.phase, dist = d.dist } end
+    end
     return out
 end

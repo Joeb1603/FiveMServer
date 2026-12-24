@@ -51,6 +51,7 @@ client_scripts {
     'client/brain.lua',
     'client/talk.lua',
     'client/anims.lua',
+    'client/scenes.lua',
     'client/mocap.lua',
     'client/cutscene.lua',
     'client/respawn.lua',
@@ -89,6 +90,7 @@ client_scripts {
 files {
     'data/fmmc.json',
     'data/circuit.json',
+    'data/apartments.json',
     'data/missions/*.json',
 }
 

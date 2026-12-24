@@ -551,7 +551,7 @@ function Session:snapshot(src)
     return { sid = self.id, root = self.root, team = info and info.team or 0, phase = self.phase, reason = self.reason,
              rule = Rules.teamRule(self, info and info.team or 0), objectives = Rules.objectivesFor(self, info and info.team or 0),
              drop = Rules.dropFor(self, info and info.team or 0, src), net = net, extras = extras, working = working, collected = collected, held = Rules.heldFor(self, info and info.team or 0), carried = carried, rules = rules,
-             home = Rules.home(self),
+             home = Rules.home(self), property = self.home and self.home.property or nil,
              dialogueNear = near, midpoints = midpoints, lifted = lifted, opened = opened, burnt = self.burnt, cash = Cash.snapshot(self), crew = crew, names = names, hack = hack, hackLast = self.hackLast, checkpoint = self.checkpoint or 0,
              lives = Lives.left(self, src), difficulty = self.difficulty,
              points = points, counters = Rules.counters(self, info and info.team or 0),
