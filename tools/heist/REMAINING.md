@@ -45,7 +45,7 @@ Contents:
 | Series A | Coke | `20Lu41Px20OJMPdZ6wXG3g` | @@COKE@@ | |
 | Series A | Trash Truck | `-zZdcIxFfU6zmPJyUqu6zw`, `NuWMXoqFB0OxtRXY9AEOfQ`, `6UzZkstFeEeCkvs2lrF_6A` | not run by bots | |
 | Series A | Bikers | `3tYmphlR1ka7IB37wNw45A`, `PPnsIR0v2U2COyRbED87gw`, `kNqG_EaEpUm-F411W5AyIQ` | not run by bots | delivery not checked |
-| Series A | Weed | `z49DSS9db0i_vh6A2e-Q-g` | @@WEED@@ | |
+| Series A | Weed | `z49DSS9db0i_vh6A2e-Q-g` | bots alone fail on the clock, twice on 2026-12-24 (10.0 and 10.5 min): two of the three trucks arrive, the last bot goes the long way round by the west coast (over -2700,2280) and is still 2.4 km off. A driving fault of the bots; not tried with a player | |
 | Series A | Steal Meth | `Fo168mMjCUCeN_IKmL4VnA` | not run by bots | |
 | Series A | Series A Funding | `7r5AKL5aB0qe9HiDy3nW8w` | not run in full | |
 | Pacific Standard | Vans | `zCxFg29teE2ReKGnr0L4Bg` | not run by bots | |
