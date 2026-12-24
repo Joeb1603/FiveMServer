@@ -65,7 +65,7 @@ So milestone 0 is fixing these.
 **How it works**
 - One table of moments, each with a few lines of our own (none of Rockstar's words) and the name of a spoken line. One function shows them, so the text can move from subtitles to above his head, or later to the AI voice, without touching anything else.
 - The server already sends a "cue" for each moment of a hold-up [code]. New moments become new cues, so everybody in the shop gets the same line at the same time. The server picks which line.
-- **Where it shows (Joe's choice, D2):** subtitles, `BeginTextCommandPrint` / `EndTextCommandPrint` [exists], already used by the heists [code]. Or above his head: `SetDrawOrigin` with `BeginTextCommandDisplayText` [exists].
+- **Where it shows (decided, D2, Joe, 2026-12-24):** subtitles, `BeginTextCommandPrint` / `EndTextCommandPrint` [exists], already used by the heists [code].
 
 **Spoken lines the clerks' voices have:** greeting, scared, "no cops", hurrying, brave, threatened, cops arrived (checked in the game in November, `PLAN.md`). Named in Rockstar's scripts but not checked on our clerks [theirs]: `SHOP_RECOGNISE` (knows your face), `SHOP_STUBBORN` (refuses), `SHOP_NO_ENTRY`, `SHOP_CLOSED`, `SHOP_GAVE_YOU_EVERYTHING`. `pd_guns` already uses `SHOP_NO_WEAPON` and `SHOP_SHOOTING`. **I found no spoken line about masks or helmets**, so those warnings are text, perhaps over a general line. `DoesContextExistForThisPed` [exists] says whether a voice has a line.
 
@@ -203,14 +203,14 @@ exports.pd_core:reportCrime({
 | | Question | My suggestion | Why |
 |---|---|---|---|
 | D1 | Aim to rob, or press E? | **Decided (Joe, 2026-12-24): aim gets hands up, E robs** | No robbery by accident, and it makes room for other orders. Easy to undo |
-| D2 | Where do his words show? | **Subtitles at the bottom** | GTA's own look, readable on a TV, and never off screen when you stand close. Above the head suits a crowd better; the chat box is too easy to miss |
+| D2 | Where do his words show? | **Decided (Joe, 2026-12-24): subtitles at the bottom** | GTA's own look, readable on a TV, and never off screen when you stand close. Above the head suits a crowd better; the chat box is too easy to miss |
 | D3 | How long does a shop remember? | **One level wears off every 48 minutes; your face for 96** | An evening of robbing the same shop gets hard, and the next day is a fresh start |
 | D4 | Does a mask hide you? | **Yes: he can't recognise you later, but he's nervous at once** | Makes a mask a real choice, not only a downside |
 | D5 | You ignore the mask warning. Then what? | **1 star after 15 s** | He said he would call. Leaving or taking it off always ends it |
 | D6 | Long guns on the back (holstering)? | **Not part of this** | It isn't in the game now and touches every weapon. Its own item, later; the clerk's check gets a place for it |
 | D7 | Any ped at gunpoint: in this, or later? | **In, but last** | The riskiest part, and everything before it is finished without it |
 
-D1 is settled. D2 and D3 matter most of what is left; the rest can stay as suggested unless Joe minds.
+D1 and D2 are settled. D3 matters most of what is left; the rest can stay as suggested unless Joe minds.
 
 ## 5. Milestones
 
@@ -271,7 +271,7 @@ None of this is known yet. Each is checked at the start of the milestone that ne
 | What | For |
 |---|---|
 | Which clerk voices have the unchecked lines (recognise, stubborn, no entry, closed, gave you everything) | M2 |
-| Subtitles against text above the head, photographed on a TV-sized window | M2 |
+| Whether the subtitles read well on a TV-sized window | M2 |
 | Which of our masks and helmets count as closed; whether `IsPedWearingHelmet` sees ones bought in our shops | M3 |
 | An animation that looks like pressing a button under the counter | M4 |
 | Which keys are free while aiming, on keyboard and pad | M5 |
