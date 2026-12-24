@@ -398,6 +398,9 @@ local function tossBag(post, bag, phase)
             if k >= 1.0 then
                 SetEntityRotation(bag, rot.x, rot.y, rot.z + turn, 2, true)
                 SetEntityCollision(bag, true, true)
+                FreezeEntityPosition(bag, false)        -- the last centimetres to the floor by itself
+                SetEntityDynamic(bag, true)
+                SetEntityVelocity(bag, 0.0, 0.0, -0.5)
                 return
             end
             Wait(0)
