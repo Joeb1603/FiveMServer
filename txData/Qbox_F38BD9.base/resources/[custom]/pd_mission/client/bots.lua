@@ -25,6 +25,7 @@ local RIFLE, SMG = joaat('WEAPON_CARBINERIFLE'), joaat('WEAPON_SMG')
 local LAW_TYPES = { [6] = true, [27] = true, [29] = true }
 local THREAT_RANGE = 60.0
 local CATCH_UP = 150.0                  -- further than this from the player it goes with, out of sight: brought along
+local HUNG_MS = 4000                     -- in the air under a parachute, or falling, and not moving
 local CHUTE_OPEN_AT = 150.0              -- a bot still falling this near the ground opens its parachute
 local CHUTE_TASK_ABOVE = 40.0            -- a bot with a parachute this far up, not under one, is put to it
 local PARACHUTE = joaat('GADGET_PARACHUTE')
@@ -2465,6 +2466,23 @@ local function body(ped, bag)
     -- Under a parachute (out of the Velum in the Prison Break finale's jump, client/mocap.lua): steered to where its
     -- intent goes, as a player would (falling, it opens the chute itself); nothing else till it is down.
     local chute = GetPedParachuteState(ped)
+    -- (hung in the air: far from this game's player no ground is loaded round it, and it stops there; found 2026-12-24, one
+    -- off the getaway's cliff stayed 90 m up for two minutes, the crew waiting in the dinghy. Held, and moved along as any
+    -- other far off: grounded)
+    if inVeh == 0 and chute <= 2 and (chute >= 0 or HasPedGotWeapon(ped, PARACHUTE, false)) and IsEntityPositionFrozen(ped) ~= 1
+       and not HasCollisionLoadedAroundEntity(ped) and NetworkHasControlOfEntity(ped) then
+        local p = GetEntityCoords(ped)
+        if not x.hungAt or #(p - x.hungP) > 1.0 then x.hungAt, x.hungP = now(), p end
+        if now() - x.hungAt > HUNG_MS then
+            ClearPedTasksImmediately(ped)
+            FreezeEntityPosition(ped, true)
+            markHeld(ped, true)
+            x.held, x.hungAt, x.leapOff, x.glide, x.chuteTo, x.issued = ped, nil, nil, nil, nil, nil
+            chute = -1
+        end
+    else
+        x.hungAt = nil
+    end
     -- (in the air with a parachute and not under one yet: its parachute task again first; found 2026-11-26, the jump's
     -- own TASK_PARACHUTE, client/mocap.lua, was overtaken by the acts the bots were given the same moment, 'move' and
     -- 'enter', before the parachute had taken: all three jumpers fell 590 m straight down without one)
