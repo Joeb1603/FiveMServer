@@ -180,6 +180,9 @@ local function setup(ped, bag)
     SetPedConfigFlag(ped, 184, true)               -- PreventAutoShuffleToDriversSeat: the wheel is the brain's call
     SetPedConfigFlag(ped, 32, false)               -- WillFlyThroughWindscreen
     SetPedConfigFlag(ped, 281, true)               -- NoWrithe
+    -- KNOCKOFFVEHICLE_NEVER (a player stays on over a kerb that throws GTA's driver: found 2026-12-24, on the getaway's
+    -- ride a bot came off its bike four times, and the clock ran out on the climb)
+    SetPedCanBeKnockedOffVehicle(ped, 1)
     SetDriverAbility(ped, 1.0)                     -- (the best there is: a crew member drives like a player)
     SetPedPathCanUseClimbovers(ped, true)
     SetPedPathCanUseLadders(ped, true)
@@ -1057,6 +1060,7 @@ local function ontoRoad(veh, x, p)
 end
 
 local ROOTED_MS, ROOTED_RANGE = 60000, 15.0
+local CLOCK_UNSEEN_MS, CLOCK_ROOTED_MS = 12000, 25000
 local ROAM_MS, ROAM_RANGE = 120000, 70.0   -- likewise, going to and fro in a wider place
 local LOST_MS, OUT_MS = 10000, 40000       -- no further than ROOTED_RANGE for so long: to the nearest road, for so long
 local rooted = {}                   -- vehicle -> { at, since, last }: driven, and no further than this from `at`
@@ -1163,7 +1167,9 @@ function A.drive(ped, it, x)
         roaming[veh] = rm
     end
     rt.last = now()
-    if it.keep and (now() - rt.since > ROOTED_MS or now() - rm.since > ROAM_MS) and NetworkHasControlOfEntity(veh) then
+    -- (against a clock there is no minute to lose: found 2026-12-24, a bike slid off the trail up to the getaway's cliff)
+    local stuckMs = it.clock and (M.botUnseen(veh) and CLOCK_UNSEEN_MS or CLOCK_ROOTED_MS) or ROOTED_MS
+    if (it.keep or it.clock) and (now() - rt.since > stuckMs or it.keep and now() - rm.since > ROAM_MS) and NetworkHasControlOfEntity(veh) then
         rooted[veh], roaming[veh] = nil, nil
         if ontoRoad(veh, x, p) then return end
     end
