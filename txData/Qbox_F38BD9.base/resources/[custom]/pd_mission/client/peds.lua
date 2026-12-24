@@ -487,8 +487,8 @@ local function follow(ped, leader, d)
             end
             SetGroupFormationSpacing(group, (w.spacing or (w.beside and 2.5 or 6.0)) + 0.0, -1.0, -1.0)
             if w.seat then SetPedGroupMemberPassengerIndex(ped, w.seat) end
-            -- (once for each leader: found 2026-12-24, in one run of the Signal the game never took Avi Schwartzman into
-            -- his collector's group, and this, done again each pass, cleared his walk to the car every half second)
+            -- (once for each leader: 2026-12-24: done again each pass while the game wouldn't take it into the group, it
+            -- cleared its walk to its leader every half second)
             if joinedTo[ped] ~= leader then
                 joinedTo[ped] = leader
                 joined(ped, d, w)
@@ -555,6 +555,43 @@ local putFrozen = {}                -- ped -> true while held where it was put, 
 local FAR_CAM = 200.0               -- this far from the camera, out of sight, no path is loaded for a ped to walk
 local STILL_PUT_MS = 8000
 
+--- The dry ground nearest a boat, or nil (out at sea).
+local function shoreBy(boat)
+    local p = GetEntityCoords(boat)
+    for d = 5.0, 25.0, 2.5 do
+        for k = 0, 11 do
+            local a = k * math.pi / 6.0
+            local x, y = p.x + math.cos(a) * d, p.y + math.sin(a) * d
+            local found, z = GetGroundZFor_3dCoord(x, y, p.z + 5.0, false)
+            if found and math.abs(z - p.z) < 4.0 then
+                local wet, level = GetWaterHeight(x, y, z + 1.0)
+                if not wet or level < z then return vec3(x, y, z) end
+            end
+        end
+    end
+end
+
+--- Got out of a boat, it stands in it, and the sides are too high for it to walk out over (found 2026-12-24: Avi
+--- Schwartzman walked at the side of the police boat run ashore by Paleto Bay for the rest of the Signal's clock, twice,
+--- the crew waiting for him in their car): put on the shore beside it, once its leader has gone from it.
+local BOAT_MS = 4000
+local inBoat = {}                   -- ped -> since when
+local function outOfBoat(ped, leader)
+    if IsPedInAnyVehicle(ped, true) or not IsPedOnVehicle(ped) then inBoat[ped] = nil return end
+    inBoat[ped] = inBoat[ped] or GetGameTimer()
+    if GetGameTimer() - inBoat[ped] < BOAT_MS then return end
+    for _, v in ipairs(GetGamePool('CVehicle')) do
+        if GetVehicleClass(v) == 14 and IsPedOnSpecificVehicle(ped, v) then
+            local at = not IsPedInVehicle(leader, v, true) and not IsPedOnSpecificVehicle(leader, v) and shoreBy(v)
+            if at then
+                SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
+                inBoat[ped], catching[ped] = nil, nil
+            end
+            return
+        end
+    end
+end
+
 local function keepUp(ped, leader)
     -- (put at its leader's side out of sight: held there until the ground around it has loaded, or it is near)
     if (putFrozen[ped] or Entity(ped).state.pdPutFrozen) and (HasCollisionLoadedAroundEntity(ped) or #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)) < FAR_CAM) then
@@ -563,7 +600,9 @@ local function keepUp(ped, leader)
         Entity(ped).state:set('pdPutFrozen', nil, true)
     end
     if GetEntitySpeed(ped) >= 0.5 then stillSince[ped] = nil end
-    if not leader or leader == PlayerPedId() or (catching[ped] or 0) > GetGameTimer() then return end
+    if not leader or leader == PlayerPedId() then return end
+    outOfBoat(ped, leader)
+    if (catching[ped] or 0) > GetGameTimer() then return end
     local lv, pv = GetVehiclePedIsIn(leader, false), GetVehiclePedIsIn(ped, false)
     if pv ~= 0 and pv == lv then boarding[ped] = nil end
     -- (not out of a vehicle a player rides in: found 2026-11-25, the Prison Break finale's Rashkovsky, put aboard
