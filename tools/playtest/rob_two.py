@@ -56,7 +56,7 @@ elif t in("grab","landed"):
     print("  at",v)
     LOG="BL={} CreateThread(function() local t0,last=GetGameTimer() while GetGameTimer()-t0<5000 do local e=BAGOF() if e~=0 then local c=GetEntityCoords(e) if not last or #(c-last)>0.15 then last=c BL[#BL+1]=('%d %.2f %.2f %.2f mine=%s frozen=%s'):format(GetGameTimer()-t0,c.x,c.y,c.z,NetworkHasControlOfEntity(e) and 1 or 0,IsEntityPositionFrozen(e) and 1 or 0) end end Wait(0) end local e=BAGOF() BL[#BL+1]=e==0 and 'no bag' or ('end z=%.2f frozen=%s'):format(GetEntityCoords(e).z,IsEntityPositionFrozen(e) and 1 or 0) end) return true"
     if t=="grab":
-        on(X,LOG); on(Y,LOG); on(Y,"CreateThread(function() local t0=GetGameTimer() while GetEntityHealth(CLERK())>0 and GetGameTimer()-t0<4000 do Wait(0) end Wait(200) GOT=0 TAKE(BAGOF) Wait(100) GOT=NetworkHasControlOfEntity(BAGOF()) and 1 or 0 end) return true")
+        on(X,LOG); on(Y,LOG); on(Y,"CreateThread(function() local t0=GetGameTimer() while GetEntityHealth(CLERK())>0 and GetGameTimer()-t0<4000 do Wait(0) end local b=BAGOF() local c0=GetEntityCoords(b) local z=c0.z while GetGameTimer()-t0<8000 do local c=GetEntityCoords(b) z=math.min(z,c.z) if c.z>z+0.12 then break end Wait(0) end GOT=0 TAKE(BAGOF) Wait(150) GOT=NetworkHasControlOfEntity(BAGOF()) and 1 or 0 end) return true")
         on(X,"SetEntityHealth(CLERK(),0) return true"); time.sleep(6); print("  other took it:",on(Y,"return GOT"))
     else:
         on(Y,"TAKE(CLERK) return true"); time.sleep(1); print("  clerk with",owner(post))
