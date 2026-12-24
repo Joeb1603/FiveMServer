@@ -1334,6 +1334,9 @@ end
 --- hung back from the second and third places for two minutes under fire, and died there).
 local COMING_NEAR = 60.0
 local function noWaiting(s, team, i, at)
+    -- (nor against a clock: the ring round the place may be anywhere; found the same day, 90 m from the canyon it was up a
+    -- cliff, and three bikes rode to and fro on the river road below it)
+    if s.world and s.world.clock[team] then return true end
     for n, d in ipairs(s.mission.peds) do
         local rel = d.respawn and d.relation and d.relation[team + 1]
         if rel == REL.HATE and #(Mission.vec(d.pos) - at) < COMING_NEAR and Waves.comesBack(s, 'peds', n - 1) then return true end
