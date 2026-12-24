@@ -2071,6 +2071,9 @@ function grounded(ped, x, it)
     -- (or level with it on the map but far off its height: on a higher roof over the place, server/bots.lua travel)
     local off = to and (#(vector2(p.x, p.y) - vector2(to.x, to.y)) > stopAt
                         or how == 'foot' and p.z - to.z > math.max(stopAt, 3.0)        -- (over it: a higher roof)
+                        -- (or under it: found 2026-12-24, the hops up a hillside whose ground isn't loaded gain no height, and
+                        -- three bots stood 28 m under the getaway's cliff top, 7 m from it on the map, for good)
+                        or how == 'foot' and not v and it and it.act == 'move' and to.z - p.z > math.max(stopAt, 3.0)
                         -- (an aircraft over it too: found 2026-11-24, the hops' heightmap over LSIA's hangar is its
                         -- roof, and the Velum was held 46 m over the drop-off inside it, no player near, for good)
                         or how == 'air' and p.z - to.z > math.max(stopAt, 3.0))
