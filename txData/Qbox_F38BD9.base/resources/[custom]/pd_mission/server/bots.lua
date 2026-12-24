@@ -394,7 +394,8 @@ local CREW_NEAR, FAR_PLAYER = 150.0, 300.0
 local function byCrew(s, b, fell)
     local best, bestD
     for _, o in pairs(s.bots or {}) do
-        if o ~= b and not o.dead and alive(o.ped) and GetVehiclePedIsIn(o.ped, false) == 0 and GetEntityVelocity(o.ped).z > -4.0 then
+        -- (one still on its own rule or before it: further on, it would have to come back through what killed it)
+        if o ~= b and (s.rule[o.team] or 0) <= (s.rule[b.team] or 0) and not o.dead and alive(o.ped) and GetVehiclePedIsIn(o.ped, false) == 0 and GetEntityVelocity(o.ped).z > -4.0 then
             local d = #(GetEntityCoords(o.ped) - fell)
             if d < CREW_NEAR and (not bestD or d < bestD) then best, bestD = o.ped, d end
         end
@@ -1321,6 +1322,24 @@ local function protect(s, b, e, pos, kind)
     return { act = 'hold', at = plain(me), combat = true }
 end
 
+--- Is hanging back from place i no use? Enemies near it that come back once killed never leave it clear, and once another
+--- team has been through, the crew is waiting further on (found 2026-12-24, the Pacific Standard's getaway: the last bot
+--- hung back from the second and third places for two minutes under fire, and died there).
+local COMING_NEAR = 60.0
+local function noWaiting(s, team, i, at)
+    for n, d in ipairs(s.mission.peds) do
+        local rel = d.respawn and d.relation and d.relation[team + 1]
+        if rel == REL.HATE and #(Mission.vec(d.pos) - at) < COMING_NEAR and Waves.comesBack(s, 'peds', n - 1) then return true end
+    end
+    local chain = s.obj.locations[i].data.chain
+    for t = 0, s.mission.teamCount - 1 do
+        for _, c in ipairs(t ~= team and chain[t + 1] or {}) do
+            if c[1] == s.rule[team] and (s.rule[t] or -1) > c[1] and #s:actors(t) > 0 then return true end
+        end
+    end
+    return false
+end
+
 local ALONGSIDE = 25.0
 
 local execute
@@ -1406,7 +1425,7 @@ function execute(s, b, ob)
         -- back and fight as hands-on work.
         if logic == L.GO_TO and radius < HOT_RANGE and flat(me, at) > radius then
             local n = hostilesNear(s, team, at, HOT_RANGE)
-            local off = n >= 2 and standOff(s, b, at)
+            local off = n >= 2 and not noWaiting(s, team, i, at) and standOff(s, b, at)
             if off then return off end
         end
         local go = travel(s, b, at, math.max(radius * 0.6, 1.5))
