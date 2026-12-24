@@ -39,7 +39,7 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
   - `data/crafting.lua`: `return {}` (its debug bench made lockpicks; in `deprecated/` too).
   - `ox.cfg`: `inventory:randomloot false` and empty `vehicleloot` / `dumpsterloot` (no loot in NPC cars or bins).
   - **Boots, gloveboxes, bins** (2026-11-18):
-    - The boot opens with E. Standing behind a car whose boot can be opened, GTA's help text says "Press E to access the boot." (`modules/inventory/client.lua`, label `PD_INV_BOOT`; ox's own `CanAccessTrunk` decides).
+    - The boot opens with E. Standing behind a car whose boot can be opened, GTA's help text says "Press E to access the boot." (`modules/inventory/client.lua`, label `PD_INV_BOOT`; ox's own `CanAccessTrunk` decides). Not on a heist (the `pdMission` state).
     - No gloveboxes (I and K opened them in the front seats; `server.lua` refuses one too).
     - No searchable bins (the module lists no dumpster models; `server.lua` refuses a `dumpster` inventory).
     - The K key (`inv2`, the secondary inventory) is gone with them: it only opened those and ox_target's stashes. I still opens the player's inventory, or a drop on the ground when standing on one.
@@ -55,6 +55,7 @@ Every edit is marked with a `pd_core:` comment, and the original is in `backups/
   - `server/server.lua` (2026-11-18): no `/reloadskin` or `/clearstuckprops`. Typed in a shop, the barber's chair or an apartment activity they put the saved look back over a preview or deleted what the player held (the phone, a bottle, the bong).
   - `Config.Stores`, `Config.ClothingRooms` and `Config.Outfits` are empty (2026-11-18): no plastic surgeon (it had a blip), no hidden tattoo stores, no Mission Row police locker room or job outfits. The config as it was is in `deprecated/resources/[standalone]/illenium-appearance/shared/config.lua`. The admin `/pedmenu` and all exports are unchanged.
 - **`Renewed-Weathersync/config/weather.lua`** (2026-12-05, Joe: "get rid of the snow"): `decemberSnow = false` (it made December all-day `XMAS`, snow on the ground) and the two December sequences, snowing and snowstorm, at probability 0. The static `SNOW` / `SNOWLIGHT` / `BLIZZARD` / `XMAS` chances were already 0. An admin can still set snow by hand (its `/weather` menu).
+- **`Renewed-Weathersync/client/time.lua`, `client/weather.lua`** (2026-12-23): both leave the clock and the weather alone while the player state `pdSky` is set: a heist mission has its own (`pd_mission/client/sky.lua`).
 - **Removed stock resources.** Their history is in git; local copies in `deprecated/resources/` (gitignored), under their old bracket folders. Each batch's tables were dropped after a dump in `backups/db/`.
   - **2026-11-16:**
     - **Cars:** `qbx_vehicleshop` (PDM) and `qbx_vehiclesales` (Larry's): cars are bought on the websites (`pd_property`), as in Online. The vehicle shop's blocklist of Benny's custom models went with it: the websites only sell what their code lists.

@@ -1,29 +1,20 @@
--- What the local player does for the rules that aren't "be somewhere": put a mask on (their GET_MASKS), break an
+-- What the local player does for the rules that aren't "be somewhere": put a mask on (client/mask.lua), break an
 -- object (their KILL on objects: the cameras), work at an object (their MINIGAME: the built ones are M.games, in
 -- their own files; a hold stands in for the rest). The server decides what counts; this only reports.
 
 local L = Mission.LOGIC
 local INPUT_CONTEXT = 51
-local MASK_SLOT = 1
-local MASK = { drawable = 37, texture = 0 }      -- the Scruffy Balaclava (a heist mask, the same numbers for both sexes)
--- The holds that stand in for their minigames and the phone photo: what, how near, how long, the words.
+-- The holds that stand in for their minigames: what, how near, how long, the words. (A photo is the phone's camera:
+-- client/trackify.lua.)
 local WORKS = {
     { kind = 'objects', logic = 'MINIGAME', range = 2.0, ms = 10000, help = 'Hold ~INPUT_CONTEXT~ to work on it.', bar = 'WORKING', onFoot = true },
-    { kind = 'vehicles', logic = 'PHOTO', range = 20.0, ms = 2000, help = 'Hold ~INPUT_CONTEXT~ to photograph the vehicle.', bar = 'PHOTO' },
 }
 
 -- What a hold is called, by the minigame it stands in for (the mission data's `minigame`).
 local GAME_WORDS = {
     DRILLING = { 'Hold ~INPUT_CONTEXT~ to drill.', 'DRILL' },
-    BLOW_DOOR = { 'Hold ~INPUT_CONTEXT~ to plant the thermal charge.', 'CHARGE' },
-    CASH_GRAB = { 'Hold ~INPUT_CONTEXT~ to grab the cash.', 'CASH' },
-    HACK_COMPUTER = { 'Hold ~INPUT_CONTEXT~ to hack the computer.', 'HACK' },
-    HACK_COMPUTER2 = { 'Hold ~INPUT_CONTEXT~ to hack the computer.', 'HACK' },
-    HUMANE_LABS_SYNC = { 'Hold ~INPUT_CONTEXT~ to use the keycard.', 'KEYCARD' },
 }
 
-local before                        -- the mask worn before ours, to put back when the run ends: { drawable, texture }
-local reportedMask                  -- what the server was last told
 local broken = {}                   -- object index -> reported broken
 local work                          -- { i, started } while the hold is on
 
@@ -31,12 +22,6 @@ local function help(text)
     BeginTextCommandDisplayHelp('STRING')
     AddTextComponentSubstringPlayerName(text)
     EndTextCommandDisplayHelp(0, false, false, -1)
-end
-
-local function objective(logic, kind)
-    for _, ob in ipairs(M.state.objectives or {}) do
-        if ob.logic == logic and ob.kind == kind and not ob.done then return ob end
-    end
 end
 
 --- The nearest thing the rule wants done of this kind: the one being worked at while it lasts, and not one another
@@ -58,32 +43,12 @@ local function nearestObjective(logic, kind, ped)
     return best, bestE
 end
 
-local function masks(ped)
-    local wearing = GetPedDrawableVariation(ped, MASK_SLOT) > 0
-    if wearing ~= reportedMask then
-        reportedMask = wearing
-        TriggerServerEvent('pd_mission:server:mask', wearing)
-    end
-    if wearing or not objective(L.GET_MASKS, 'playerRules') then return end
-    help('Press ~INPUT_CONTEXT~ to put on your mask.')
-    if IsControlJustPressed(0, INPUT_CONTEXT) then
-        before = before or { GetPedDrawableVariation(ped, MASK_SLOT), GetPedTextureVariation(ped, MASK_SLOT) }
-        SetPedComponentVariation(ped, MASK_SLOT, MASK.drawable, MASK.texture, 0)
-    end
-end
-
-local function unmask()
-    if before and DoesEntityExist(PlayerPedId()) then
-        SetPedComponentVariation(PlayerPedId(), MASK_SLOT, before[1], before[2], 0)
-    end
-    before, reportedMask = nil, nil
-end
-
 local FRAGILE_HEALTH = 30           -- one or two pistol rounds (a script-made camera starts at 1000 and never breaks apart)
 
 --- Is this object something a team has to destroy at some rule (their KILL on an object: the cameras)?
 local function toDestroy(i)
     local d = M.mission and M.mission.objects[i + 1]
+    if d and d.proof then return false end               -- (one that only holds a team up, out of harm: something else ends it)
     for _, chain in ipairs(d and d.chain or {}) do
         for _, entry in ipairs(chain) do
             if entry[2] == L.KILL then return true end
@@ -104,7 +69,8 @@ local function watchObjects()
                 Entity(e).state:set('pdMissionFragile', true, true)
             end
             -- A carried object (state bag pdMissionCarried) is out of sight until it is put down: its owner hides it.
-            if e and NetworkHasControlOfEntity(e) then
+            -- (a `ghost` is never seen, or never in the way: client/objects.lua)
+            if e and NetworkHasControlOfEntity(e) and not M.mission.objects[i + 1].ghost then
                 local carried = Entity(e).state.pdMissionCarried and true or false
                 local visible = IsEntityVisible(e) and true or false
                 if visible == carried then
@@ -130,6 +96,11 @@ RegisterNetEvent('pd_mission:client:work', function(kind, i, ok)
 end)
 
 local function working(ped)
+    if M.inShots or IsCutsceneActive() then                  -- (nothing is offered, or goes on, during a scene)
+        if work then TriggerServerEvent('pd_mission:server:work', work.i, 'stop', work.kind) end
+        work, M.extraBars = nil, nil
+        return
+    end
     local w, ob, e
     for _, cand in ipairs(WORKS) do
         ob, e = nearestObjective(L[cand.logic], cand.kind, ped)
@@ -176,7 +147,7 @@ CreateThread(function()
         local s = M.state
         if s and s.phase == 'running' then
             local ped = PlayerPedId()
-            masks(ped)
+            M.maskTick(s, ped)
             working(ped)
             if GetGameTimer() - lastWatch > 400 then
                 lastWatch = GetGameTimer()
@@ -186,13 +157,8 @@ CreateThread(function()
         else
             if next(broken) or work then broken, work, M.extraBars = {}, nil, nil end
             -- (the mask stays on through a fail: a retry can start past the rule that asks for it)
-            if before and not s then unmask() end
-            reportedMask = nil
+            if s then M.maskPause() elseif M.maskOn() then M.unmask() end
             Wait(300)
         end
     end
-end)
-
-AddEventHandler('onResourceStop', function(res)
-    if res == GetCurrentResourceName() then unmask() end
 end)

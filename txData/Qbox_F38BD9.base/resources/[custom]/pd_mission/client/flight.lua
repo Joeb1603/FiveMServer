@@ -164,7 +164,7 @@ local function scriptTaxi(ped, veh, to, x)
     if (x.bumps or 0) >= TAXI_BUMPS and (IsEntityOnScreen(veh) ~= 1 or (M.state and M.state.watch)) then
         x.bumps = 0
         SetEntityCoords(veh, to.x, to.y, to.z + 1.0, false, false, false, false)
-        SetVehicleOnGroundProperly(veh)
+        M.toGround(veh)
         SetVehicleForwardSpeed(veh, 0.0)
         return
     end

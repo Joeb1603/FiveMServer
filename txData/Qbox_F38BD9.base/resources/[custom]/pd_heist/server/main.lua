@@ -9,6 +9,8 @@
 -- Not applied: Rockstar's delays before each offer. Cuts are their defaults (the leader can't change them yet).
 
 local order = Heist.data.strands           -- in Lester's order
+-- the setups whose car the crew pays to put right (their iHeistVehRepairCost: the armoured Kuruma's and the Casco's)
+local REPAIRED = { ['Fleeca Job - Kuruma'] = true, ['Prison Break - Station'] = true }
 local progress = {}                        -- citizenid -> { heist, paid, offered, done = { root = true }, setups = { root... }, leader = { finale root = n }, crew = { root = n } }
 local runs = {}                            -- pd_mission session id -> { leader = citizenid, root, crew = { [src] = citizenid } }
 
@@ -277,6 +279,18 @@ end)
 local DIFFICULTY = { easy = true, normal = true, hard = true }
 
 
+--- Has this player done the mission before, as leader or as crew? (`done` is only the heist now on: a heist led to its
+--- end took its setups too.)
+local function hasDone(p, root)
+    if (p.leader[root] or 0) > 0 or (p.crew[root] or 0) > 0 or p.done[root] or p.played and p.played[root] then return true end
+    for _, strand in ipairs(order) do
+        for _, setup in ipairs(strand.setups) do
+            if setup.root == root then return (p.leader[strand.root] or 0) > 0 and (setup.variant or -1) < 0 end
+        end
+    end
+    return false
+end
+
 lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local inst, cid = atOwnBoard(src)
     if not inst then return false, cid end
@@ -320,9 +334,16 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     end
     -- (home: everyone comes back into this apartment when they leave the run, tools/heist/PLAN.md M3 H2)
     local home = { owner = inst.owner, slot = inst.slot, property = inst.property }
+    -- (who has done this one before: the trip skip is only for them)
+    local before = {}
+    for _, member in ipairs(crew) do
+        local ok, theirs = pcall(load, crewCids[member])
+        before[member] = ok and hasDone(theirs, root) or nil
+    end
     local called, sid, why = pcall(function() return exports.pd_mission:start(root, crew, { difficulty = difficulty, bots = bots ~= 'none' and 'fill' or nil,
+                                                                 played = p.leader[strand.root] or 0, before = before,
                                                                  botAuto = bots == 'auto', botSeed = botSeed(cid),
-                                                                 home = home }) end)
+                                                                 home = home, wall = isFinale and 'finale' or 'prep' }) end)
     if not called or not sid then
         -- Nobody goes: back into the apartment, all of them, and the fee back.
         if not called then print(('^1[pd_heist] launch: %s^7'):format(tostring(sid))) end
@@ -338,6 +359,18 @@ lib.callback.register('pd_heist:launch', function(src, root, difficulty, bots)
     local botCount = bots ~= 'none' and exports.pd_mission:botCount(sid) or 0
     runs[sid] = { leader = cid, leaderSrc = src, root = root, crew = crewCids, finale = isFinale,
                   cuts = isFinale and cuts(crew, src, botCount) or nil }
+    -- What each of them stands to get, for a retry's title card (the leader of a setup gets nothing: no line).
+    local takes = {}
+    for _, member in ipairs(crew) do
+        local ok, theirs = pcall(load, crewCids[member])
+        if isFinale then
+            local times = ok and (member == src and theirs.leader[root] or member ~= src and theirs.crew[root]) or 0
+            takes[member] = Payout.finale({ root = root, difficulty = difficulty, pass = true, cut = runs[sid].cuts[member] or 0, replay = times > 0 })
+        elseif member ~= src then
+            takes[member] = Payout.setup({ root = root, difficulty = difficulty, pass = true })
+        end
+    end
+    exports.pd_mission:setTakes(sid, takes)
     return true
 end)
 
@@ -376,8 +409,10 @@ AddEventHandler('pd_mission:server:finished', function(result)
                 leaderP.heist = n % #order + 1                 -- the next heist; after the last, the first again
                 leaderP.paid, leaderP.done, leaderP.setups, leaderP.setupsOf = false, {}, nil, nil
             end
-        elseif leaderP.heist == n then
-            leaderP.done[run.root] = true
+        else
+            leaderP.played = leaderP.played or {}
+            leaderP.played[run.root] = (leaderP.played[run.root] or 0) + 1
+            if leaderP.heist == n then leaderP.done[run.root] = true end
         end
         keep(run.leader, leaderP)
     end
@@ -387,19 +422,27 @@ AddEventHandler('pd_mission:server:finished', function(result)
         local p = cid and (now == cid or not now) and read(cid)        -- (now nil: just dropped; it is still theirs)
         if p then
             local isLeader = cid == run.leader
-            local amount
+            local amount, shown
             if run.finale then
-                amount = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
-                                         replay = (before[cid] or 0) > 0, elapsedMs = result.elapsedMs })
+                amount, shown = Payout.finale({ root = run.root, difficulty = result.difficulty, pass = pass, cut = run.cuts[member.src] or 0,
+                                         replay = (before[cid] or 0) > 0, tripSkip = result.tripSkip[member.src], dropped = result.dropped, elapsedMs = result.elapsedMs })
             else
                 amount = Payout.setup({ root = run.root, difficulty = result.difficulty, pass = pass, leader = isLeader,
-                                        elapsedMs = result.elapsedMs })
+                                        tripSkip = result.tripSkip[member.src], elapsedMs = result.elapsedMs,
+                                        repair = REPAIRED[Heist.missions[run.root].name] and result.repair or 0 })
             end
+            local elite = run.finale and pass and result.elite or nil
+            if elite and elite.done then amount = amount + elite.reward end
             if amount > 0 then p.cash = p.cash + amount end         -- (the heist-only balance)
             if pass and not isLeader then p.crew[run.root] = (p.crew[run.root] or 0) + 1 end
             if amount > 0 or (pass and not isLeader) then keep(cid, p) end
             TriggerClientEvent('pd_heist:client:result', member.src, { name = Heist.missions[run.root].name, pass = pass, amount = amount,
-                                                                      finale = run.finale, cash = p.cash })
+                                                                      finale = run.finale, cash = p.cash, elite = elite, leader = isLeader,
+                                                                      medals = result.medals,
+                                                                      take = pass and shown and { most = shown.maximumTake, actual = shown.actualTake,
+                                                                                                  cut = run.cuts[member.src] or 0, mine = shown.myTake } or nil })
+        else
+            exports.pd_mission:noWall(member.src)
         end
     end
     if pass then
@@ -407,7 +450,12 @@ AddEventHandler('pd_mission:server:finished', function(result)
             -- Lester's word on the heist just done (their completion call), back in the apartment. The next heist's
             -- offer comes when it is first picked at the console.
             local src = run.leaderSrc
-            SetTimeout(10000, function()
+            CreateThread(function()
+                for _ = 1, 240 do                                  -- (the results screen first)
+                    if not GetPlayerName(src) or not exports.pd_mission:inMission(src) then break end
+                    Wait(1000)
+                end
+                Wait(10000)
                 if GetPlayerName(src) and finished and finished.callDone then
                     TriggerClientEvent('pd_heist:client:lester', src, { call = finished.callDone, done = true })
                 end

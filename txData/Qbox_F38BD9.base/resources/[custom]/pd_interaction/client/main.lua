@@ -513,22 +513,57 @@ openRunInventory = function(index)
     }
     Menu.open('inventory', label('PIM_TINVE', 'Inventory'), rows, {
         select = function(i) openRunKit(i == 1 and 'armour' or 'food', 1) end,
-        back = function() openMain(1) end,
+        back = function() openMain(2) end,
     }, index)
 end
 
 -- Quit Job (ours in this menu: Online's is in the pause menu, which a script can't add to here): select, then
 -- select again to confirm; pd_mission takes the player off the run and back to the apartment it was launched from.
-local function openRunMain(index, confirming)
+local openRunMain
+
+--- Their "SPECTATE CREW" page (PROCESS_HEIST_SPECTATE_SUB_MENU): who to watch, greyed out where it isn't safe.
+local function openSpectate()
+    local s = exports.pd_mission:spectateCrew()
+    if not s then return openRunMain(1) end
+    local rows = {}
+    for i, c in ipairs(s.crew) do
+        rows[i] = { text = c.name, enabled = s.why == nil, desc = label(s.why or 'PIM_HHEISP', 'Select to Spectate this player.') }
+    end
+    if #rows == 0 then rows[1] = { text = label('PIM_R2PNAP', 'No Available Players'), enabled = false } end
+    Menu.open('spectate', label('PIM_TITLE16', 'SPECTATE CREW'), rows, {
+        select = function(i)
+            local again = exports.pd_mission:spectateCrew()
+            if not s.crew[i] or not again then return openRunMain(1) end
+            if again.why then return openSpectate() end
+            Menu.close()
+            exports.pd_mission:spectate(s.crew[i].id)
+        end,
+        back = function() openRunMain(3) end,
+    })
+end
+
+function openRunMain(index, confirming)
+    -- Quick GPS (their PIM_TQGPS): a waypoint to what the job is about now
+    local gps = GetResourceState('pd_mission') == 'started' and exports.pd_mission:quickGps() or nil
     local rows = {
+        { text = label('PIM_TQGPS', 'Quick GPS'), right = gps or label('PIM_QGPS0', 'None'), enabled = gps ~= nil,
+          desc = label('PIM_HQGPS', 'Set a waypoint to your selected destination.') },
         { text = label('PIM_TINVE', 'Inventory') },
         { text = confirming and 'Quit Job: select again to confirm' or 'Quit Job',
           desc = 'Leave the heist. You go back to the apartment, as you were before it started.' },
     }
+    -- (on a rule that allows it: a team done with its own part)
+    local spectate = GetResourceState('pd_mission') == 'started' and exports.pd_mission:spectateCrew() ~= nil
+    if spectate then table.insert(rows, 3, { text = label('PIM_HEISP', 'Spectate Crew') }) end
     Menu.open('main', GetPlayerName(PlayerId()), rows, {
         select = function(i)
-            if i == 1 then openRunInventory(1) return end
-            if not confirming then openRunMain(2, true) return end
+            if spectate and i == 3 then return openSpectate() end
+            if i == 1 then
+                exports.pd_mission:setQuickGps()
+                return
+            end
+            if i == 2 then openRunInventory(1) return end
+            if not confirming then openRunMain(#rows, true) return end
             Menu.close()
             TriggerServerEvent('pd_mission:server:leave')
         end,

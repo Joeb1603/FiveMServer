@@ -20,6 +20,11 @@ end
 function PD.shutdownLoadingScreen()
     ShutdownLoadingScreen()
     ShutdownLoadingScreenNui()
+    -- the game's own "Loading game (2%)" spinner can be left in the corner for good (2026-12-23), and BUSYSPINNER_OFF
+    -- only takes away one a script put up
+    BeginTextCommandBusyspinnerOn('STRING')
+    EndTextCommandBusyspinnerOn(4)
+    BusyspinnerOff()
 end
 
 --- Teleport the local ped to a vec4 and wait for collision. Does not touch fades.

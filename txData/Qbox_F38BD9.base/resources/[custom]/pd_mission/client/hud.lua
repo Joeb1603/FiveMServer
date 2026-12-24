@@ -45,6 +45,7 @@ local function ruleText(c)
     if c.bounds then return M.boundsText(), true end
     if c.lose == 'me' then return M.label('MC_LOSE_COPS', 'Lose the Cops.'), true end
     if c.lose == 'team' then return M.label('MC_HLOSE_COP', 'Help lose the Cops.'), true end
+    if c.chased then return M.label(c.team.chase[c.r + 1].label, 'Lose the gang.'), true end
     local n = c.r + 1
     local main, one, two = c.team.text[n] or '', c.team.text1[n] or '', c.team.text2[n] or ''
     local first, left = nil, 0
@@ -56,7 +57,7 @@ local function ruleText(c)
     end
     if first then
         local names = DEFAULTS[first.kind .. first.logic]
-        if main == '' and first.logic == L.GET_MASKS then      -- everybody has the mask client/tasks.lua puts on: never "buy one"
+        if main == '' and first.logic == L.GET_MASKS then      -- everybody has the mask client/mask.lua puts on: never "buy one"
             local on = GetPedDrawableVariation(c.ped, 1) > 0
             main = M.label(on and 'MC_WAIT_MASK' or 'MC_GET_MASK', '')
         end
@@ -115,7 +116,7 @@ local function refreshText(c)
     else
         shown = {}
     end
-    if M.hideText then t = '' end                        -- a minigame's full screen (theirs clears the objective text)
+    if M.hideText or M.inRetry then t = '' end                        -- a minigame's full screen (theirs clears the objective text)
     local missing = t ~= '' and t ~= ' ' and not IsMessageBeingDisplayed() and IsScreenFadedIn() and now - (M.textAt or 0) > 1000
     if t ~= M.hudText or missing or (t ~= '' and now - (M.textAt or 0) > 50000) then
         M.hudText, M.textAt = t, now
@@ -123,7 +124,7 @@ local function refreshText(c)
     end
 end
 
-local function bigMessage(title, subtitle)
+local function bigMessage(title, subtitle, quiet)
     local phase, attempt = M.state and M.state.phase, M.state and M.state.attempt
     -- (up until its time, or until the run goes on: a retry taken meanwhile)
     local function on() return not M.state or M.state.phase == phase and M.state.attempt == attempt end
@@ -136,7 +137,7 @@ local function bigMessage(title, subtitle)
         ScaleformMovieMethodAddParamPlayerNameString(title)
         ScaleformMovieMethodAddParamPlayerNameString(subtitle)
         EndScaleformMovieMethod()
-        PlaySoundFrontend(-1, title:find('PASSED') and 'Mission_Pass_Notify' or 'ScreenFlash', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', true)
+        if not quiet then PlaySoundFrontend(-1, title:find('PASSED') and 'Mission_Pass_Notify' or 'ScreenFlash', 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', true) end
         local t = GetGameTimer()
         while GetGameTimer() - t < 6000 and on() do
             DrawScaleformMovieFullscreen(sf, 255, 255, 255, 255, 0)
@@ -150,7 +151,7 @@ local CHOICE_AFTER_MS = 2000         -- the fail's choice takes no key before th
 local QUIT_AGAIN_MS = 6000
 
 CreateThread(function()
-    local lastPhase
+    local lastPhase, noneSince
     while true do
         local s = M.state
         if s then
@@ -190,9 +191,10 @@ CreateThread(function()
                 M.retrySent, M.failedAt, M.quitAsked = nil, nil, nil
             end
             -- (a passed run's end cutscene plays first: client/mocap.lua)
-            local held = s.phase == 'passed' and M.mission and M.mission.endMocap and M.endSceneDone ~= s.sid
+            local held = s.phase == 'passed' and M.mission and M.mission.endMocap and M.endSceneDone ~= M.runKey(s)
             if s.phase ~= lastPhase and not held then
-                if s.phase == 'passed' then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '')
+                -- (with a results screen, that says it: client/celebration.lua)
+                if s.phase == 'passed' and not s.more and not s.wall then bigMessage('~y~MISSION PASSED', M.mission and M.mission.name or '', M.passHeard == M.runKey(s))
                 elseif s.phase == 'failed' then
                     -- a reason that is one of their labels (LDEADVEH...) is shown as the game's text for it
                     local why = s.reason or ''
@@ -200,7 +202,18 @@ CreateThread(function()
                         if s.failedBy.id == M.serverId() then why = 'GNWTDLYOU'
                         else why = GetLabelText(why):gsub('~a~', function() return s.failedBy.name end) end
                     end
+                    -- (who alerted a guard, and whom: their WAGGRO* labels)
+                    if why == 'WAGGROPED' or why == 'WAGGROCUST' or why == 'WBODYCUST' or why == 'LDEADPCUST' or why == 'LDESCUST' then
+                        local by = s.failedBy or {}
+                        local you = by.id == M.serverId()
+                        local names = { by.ped }
+                        if why == 'WAGGROPED' and by.id then why, names = you and 'WAGGROYOU' or 'WAGGROPART', { by.name }
+                        elseif why == 'WAGGROCUST' and by.id then why, names = you and 'WAGYUCUST' or 'WAGRPRTC', you and { by.ped } or { by.name, by.ped } end
+                        local n = 0
+                        why = GetLabelText(why):gsub('~a~', function() n = n + 1 return names[n] or '' end)
+                    end
                     if why ~= '' and DoesTextLabelExist(why) then why = GetLabelText(why) end
+                    M.failWhy = why
                     bigMessage('~r~MISSION FAILED', why)
                 end
                 lastPhase = s.phase
@@ -208,24 +221,49 @@ CreateThread(function()
             -- Lives left, as Online's bar (their label MBOX_LIVES0), while the run is on and lives are counted.
             if s.phase == 'running' and not M.hideBars then               -- (a minigame's own screen hides them)
                 local bars = {}
-                -- theirs titles it with the team's name (label MBOX_LIVES0 is just "~a~"); Online's heists read TEAM LIVES
-                if s.lives and s.lives >= 0 then
-                    bars[1] = { label = M.mission and M.mission.livesMode == 'player' and GetLabelText('MBOX_YOUR') or 'TEAM LIVES',
-                                value = tostring(s.lives) }
+                -- the time left, lowest (their DRAW_GENERIC_TIMER at HUDORDER_BOTTOM, label MC_TIMEOL): the rule's own and
+                -- the one over several rules, red for the last half minute; not on a rule that hides them
+                local team = M.mission and M.mission.teams[s.team + 1]
+                local hidden = team and s.rule < team.rules and team.noHud[s.rule + 1]
+                if team then
+                    for _, which in ipairs({ 'limit', 'clock' }) do
+                        local ms = (not hidden or which == 'clock' and team.clockShown[s.rule + 1]) and M.timeLeft(which)
+                        if ms then
+                            bars[#bars + 1] = { label = GetLabelText('MC_TIMEOL'), value = ('%02d:%02d'):format(ms // 60000, ms // 1000 % 60),
+                                                red = ms < 30000 }
+                        end
+                    end
+                end
+                -- (none once the team is past its last rule; the last one gone, red, and flashing for the first half minute)
+                if s.lives and s.lives >= 0 and team and s.rule < team.rules then
+                    if s.lives > 0 then noneSince = nil else noneSince = noneSince or GetGameTimer() end
+                    local since = noneSince and GetGameTimer() - noneSince
+                    bars[#bars + 1] = { label = GetLabelText(M.mission.livesMode == 'player' and 'MC_LIVES' or 'MC_TLIVES'),
+                                value = tostring(s.lives), red = since and (since > 30000 or since // 500 % 2 == 0) }
+                end
+                for _, c in ipairs(not hidden and s.counters or {}) do
+                    bars[#bars + 1] = c.of > 8 and { label = c.title, value = ('%d/%d'):format(c.n, c.of) } or { label = c.title, dots = { c.n, c.of } }
                 end
                 bars[#bars + 1] = M.boundsBar()
+                for _, bar in ipairs(M.healthBars()) do bars[#bars + 1] = bar end
+                bars[#bars + 1] = M.skipBar()
+                bars[#bars + 1] = M.takeBar()
+                bars[#bars + 1] = M.crowdBar()
+                local swipe = M.swipeLeft()
+                if swipe then bars[#bars + 1] = { label = GetLabelText('LOCK_TIME'), meter = swipe } end
                 for _, bar in ipairs(M.extraBars or {}) do bars[#bars + 1] = bar end
                 for _, ob in ipairs(s.objectives or {}) do          -- a place being captured: how far along
                     if ob.logic == L.CAPTURE and ob.progress and not ob.done then
                         bars[#bars + 1] = { label = 'CAPTURING', value = ('%d%%'):format(ob.progress * 5) }
                     end
                 end
-                Bars.draw(bars)
+                if not IsCutsceneActive() and not M.inShots and not M.inRetry then Bars.draw(bars) end       -- (theirs: none during a cutscene)
             end
             M.drawMarkers()
             Wait(0)
         else
             if lastPhase then
+                M.scenes.clean()
                 M.clearBlips()
                 ClearPrints()
                 M.hudText, lastPhase = nil, nil
@@ -233,4 +271,43 @@ CreateThread(function()
             Wait(250)
         end
     end
+end)
+
+-- ---- the crew's messages ----------------------------------------------------------------------------------------
+
+local TICKERS = { collected = { 'TCK_PCPVCUST', 'TCK_PCOLVEH' }, delivered = { 'TCK_PDELCUST', 'TCK_PDELVEH' },
+                  arrived = { 'TCK_PARVCUST', 'TCK_PARVVEH' }, photographed = { 'TCK_PPHTCUST', 'TCK_PPHTVEH' } }
+
+--- "Joe collected the Velum" above the map (server/rules.lua Rules.ticker): the mission's own name for the thing, or the
+--- game's for its kind. A photo of somebody else's chimes too.
+RegisterNetEvent('pd_mission:client:ticker', function(what, name, thing, mine)
+    local labels = TICKERS[what]
+    if not labels or not M.state then return end
+    if what == 'photographed' and not mine then PlaySoundFrontend(-1, 'CHECKPOINT_PERFECT', 'HUD_MINI_GAME_SOUNDSET', false) end
+    BeginTextCommandThefeedPost(thing ~= '' and labels[1] or labels[2])
+    AddTextComponentSubstringPlayerName(name)
+    if thing ~= '' then AddTextComponentSubstringPlayerName(thing) end
+    EndTextCommandThefeedPostTicker(false, true)
+end)
+
+-- ---- what the player hears ---------------------------------------------------------------------------------------
+
+local HIT = { [0] = 'CHECKPOINT_PERFECT', [1] = 'CHECKPOINT_NORMAL' }                    -- GOTO_HIT_SOUND_*: 2 none
+local BOMB_DISARM = 3
+
+--- At a place of the rule: a chime, another for a ring in the air.
+RegisterNetEvent('pd_mission:client:arrived', function(sound, ring)
+    if not M.state then return end
+    if ring then
+        PlaySoundFrontend(-1, 'Player_Collect', 'DLC_PILOT_MP_HUD_SOUNDS', false)
+        StartAudioScene('DLC_PILOT_MP_COLLECT_FLAG_SCENE')
+    elseif HIT[sound] then
+        PlaySoundFrontend(-1, HIT[sound], 'HUD_MINI_GAME_SOUNDSET', false)
+    elseif sound == BOMB_DISARM then
+        PlaySoundFrontend(-1, 'Bomb_Disarmed', 'GTAO_Speed_Convoy_Soundset', false)
+    end
+end)
+
+RegisterNetEvent('pd_mission:client:pickedUp', function()
+    if M.state then PlaySoundFrontend(-1, 'Friend_Pick_Up', 'HUD_FRONTEND_MP_COLLECTABLE_SOUNDS', false) end
 end)

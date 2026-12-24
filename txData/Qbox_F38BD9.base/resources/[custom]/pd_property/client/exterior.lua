@@ -348,7 +348,8 @@ CreateThread(function()
             end
         end
         if #near > 0 and Prop.me.stage == 'outside' and (Prop.me.buzzerCooldown or 0) < now
-            and not IsPlayerDead(PlayerId()) and LocalPlayer.state.isLoggedIn then
+            and not IsPlayerDead(PlayerId()) and LocalPlayer.state.isLoggedIn and not LocalPlayer.state.pdMission then  -- (no doors of the
+            -- real world on a heist run: the job's own marker may stand at one of them)
             onBuzzerNow = false
             for _, building in ipairs(near) do loopEntrances(building) end
             if not onBuzzerNow then Prop.me.buzzerHeld = nil end

@@ -24,6 +24,12 @@ local function startPointOf(s, team)
         local v = Mission.vec(tm0.start)
         return vec4(v.x, v.y, v.z, (tm0.heading or 0.0) + 0.0)
     end
+    -- (a mission's second part starts where the scene before it leaves everyone: the team's own place, as theirs)
+    if s.firstRoot and not Mission.isZero(s.mission.teams[team + 1].start) then
+        local tm = s.mission.teams[team + 1]
+        local v = Mission.vec(tm.start)
+        return vec4(v.x, v.y, v.z, (tm.heading or 0.0) + 0.0)
+    end
     for _, ob in ipairs(Rules.objectivesFor(s, team)) do
         local d = s.mission[ob.kind][ob.i + 1]
         local p = d and d.pos
@@ -34,8 +40,8 @@ local function startPointOf(s, team)
         -- one-second rules to kill props on the Vinewood hills, and the player was started there, 2 km from the Velum)
         local prop = ob.kind == 'objects' and ob.logic == Mission.LOGIC.KILL
         if p and not Mission.isZero(p) and not wide and not prop then
-            local v = Mission.vec(p)
-            return vec4(v.x + 3.0, v.y + 3.0, v.z, (d.heading or 0.0) + 0.0)
+            local v, h = s:placeOf(ob.kind, ob.i)
+            return vec4(v.x + 3.0, v.y + 3.0, v.z, h)
         end
     end
     local tm = s.mission.teams[team + 1]
@@ -62,9 +68,6 @@ local function start(root, sources, opts)
     end
     local s, why = Session.start(root, sources, opts)
     if not s then return nil, why end
-    -- opts.home: the apartment the crew launched from ({ owner = citizenid, slot, property }, pd_heist), where
-    -- each member goes back to when they leave the run (Session:removeMember, pd_property's returnFromRun).
-    s.home = opts and type(opts.home) == 'table' and opts.home or nil
     local onTeam = {}
     if s.phase == 'closed' then return nil, 'everyone left' end
     s:holdRules()
@@ -111,6 +114,11 @@ exports('botCount', function(sid)
     for _ in pairs(s and s.bots or {}) do n = n + 1 end
     return n
 end)
+--- What each player stands to get for this run (pd_heist): { [source] = amount }, on a retry's title card.
+exports('setTakes', function(sid, takes)
+    if Sessions[sid] then Sessions[sid].takes = takes end
+end)
+
 exports('inMission', function(src) return Sessions.bySource[src] ~= nil end)
 
 --- What the client says killed it, as words for the log (it only describes: nothing is decided on it).
@@ -140,12 +148,21 @@ RegisterNetEvent('pd_mission:server:arrived', function(attempt)
 end)
 
 --- A member has seen a rule's scripted cutscene to its end.
-RegisterNetEvent('pd_mission:server:cutsceneSeen', function(rule)
+RegisterNetEvent('pd_mission:server:cutsceneSeen', function(key)
     local s = sessionOf(source)
-    if not s or type(rule) ~= 'number' then return end
-    s.cutSeen = s.cutSeen or {}
-    s.cutSeen[source] = s.cutSeen[source] or {}
-    s.cutSeen[source][rule] = true
+    if s then Rules.sceneSeen(s, source, key) end
+end)
+
+--- The first shot is on a member's screen (their midpoint broadcast: the vault opens on it).
+RegisterNetEvent('pd_mission:server:cutsceneRolling', function(key)
+    local s = sessionOf(source)
+    if s then Rules.sceneRolling(s, source, key) end
+end)
+
+--- The hacker has opened the vault with the phone: the others' scene goes on.
+RegisterNetEvent('pd_mission:server:cutsceneUnlocked', function(key)
+    local s = sessionOf(source)
+    if s then Rules.sceneUnlocked(s, source, key) end
 end)
 
 RegisterNetEvent('pd_mission:server:mask', function(wearing)
@@ -165,9 +182,31 @@ RegisterNetEvent('pd_mission:server:look', function(look)
     end
 end)
 
+RegisterNetEvent('pd_mission:server:chaseSpot', function(sid, token, at, forwards)
+    local s = sessionOf(source)
+    if s and s.id == sid and s.phase == 'running' then Chase.spot(s, source, token, at, forwards) end
+end)
+
+RegisterNetEvent('pd_mission:server:waveSpot', function(sid, token, at)
+    local s = sessionOf(source)
+    if s and s.id == sid and s.phase == 'running' then Waves.spot(s, source, token, at) end
+end)
+
 RegisterNetEvent('pd_mission:server:broken', function(i)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.broken(s, source, i) end
+end)
+
+-- A box was broken open: the first game to see it makes what falls out, once.
+RegisterNetEvent('pd_mission:server:crate', function(i)
+    local s = sessionOf(source)
+    local d = s and s.phase == 'running' and math.type(i) == 'integer' and s.mission.objects[i + 1]
+    if not d or not d.crate then return end
+    s.crates = s.crates or {}
+    if s.crates[i] then return end
+    s.crates[i] = source
+    s:log('box %d broken open', i)
+    TriggerClientEvent('pd_mission:client:crate', source, i, s.id, s.attempt or 1)
 end)
 
 RegisterNetEvent('pd_mission:server:lockShot', function(i, bot)
@@ -218,6 +257,32 @@ RegisterNetEvent('pd_mission:server:work', function(i, what, kind)
     if s and s.phase == 'running' then Rules.work(s, source, i, what, kind) end
 end)
 
+RegisterNetEvent('pd_mission:server:cashHit', function(inBag)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Cash.hit(s, source, inBag == true) end
+end)
+
+--- The hostages (server/crowd.lua): what a player does to them, a blow, a clip of one through, the alarm scene.
+RegisterNetEvent('pd_mission:server:crowdThreat', function(threats, damage, hostile)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.report(s, source, threats, damage, hostile) end
+end)
+RegisterNetEvent('pd_mission:server:crowdBeat', function(i, joint, react)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.beat(s, source, i, joint, react) end
+end)
+RegisterNetEvent('pd_mission:server:crowdStep', function(i, n, what)
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.step(s, source, i, n, what) end
+end)
+RegisterNetEvent('pd_mission:server:crowdSeen', function(begun)
+    local s = sessionOf(source)
+    if s then Crowd.seen(s, source, begun == true) end
+end)
+RegisterNetEvent('pd_mission:server:crowdRing', function()
+    local s = sessionOf(source)
+    if s and s.phase == 'running' then Crowd.ring(s) end
+end)
 RegisterNetEvent('pd_mission:server:endLoaded', function()
     local s = sessionOf(source)
     if s then s:endLoaded(source) end
@@ -226,6 +291,17 @@ end)
 RegisterNetEvent('pd_mission:server:endSeen', function()
     local s = sessionOf(source)
     if s then s:sawEnd(source) end
+end)
+
+RegisterNetEvent('pd_mission:server:wallSeen', function()
+    local s = sessionOf(source)
+    if s then s:sawWall(source) end
+end)
+
+--- For pd_heist: this member gets no results screen (their progress couldn't be read).
+exports('noWall', function(src)
+    local s = sessionOf(src)
+    if s then s:sawWall(src) end
 end)
 
 RegisterNetEvent('pd_mission:server:mocapLoaded', function(key)
@@ -241,6 +317,26 @@ end)
 RegisterNetEvent('pd_mission:server:dialogueNear', function(i)
     local s = sessionOf(source)
     if s and s.phase == 'running' then Rules.dialogueNear(s, source, i) end
+end)
+
+--- A navigator's arrow (client/trackify.lua): to the players of the other teams; the one who drives them shows it.
+RegisterNetEvent('pd_mission:server:arrow', function(dir)
+    local s, src = sessionOf(source), source
+    local info = s and s.phase == 'running' and s.members[src]
+    if not info or type(dir) ~= 'number' or dir < 1 or dir > 4 then return end
+    for who, m in pairs(s.members) do
+        if m.team ~= info.team and not m.watch then TriggerClientEvent('pd_mission:client:arrow', who, src, dir) end
+    end
+end)
+
+--- Where one of the crew is, for somebody about to watch them (client/spectate.lua).
+RegisterNetEvent('pd_mission:server:spectateAt', function(id)
+    local s = sessionOf(source)
+    if not s or s.phase ~= 'running' or type(id) ~= 'number' then return end
+    local ped = s.bots and s.bots[id] and s.bots[id].ped or s.members[id] and GetPlayerPed(id) or 0
+    if ped == 0 or not DoesEntityExist(ped) then return end
+    local at = GetEntityCoords(ped)
+    TriggerClientEvent('pd_mission:client:spectateAt', source, id, at.x, at.y, at.z)
 end)
 
 RegisterNetEvent('pd_mission:server:hack', function(what, arg)
@@ -260,6 +356,28 @@ RegisterNetEvent('pd_mission:server:aggro', function(idx)
     local me = GetPlayerPed(source)
     if me == 0 or #(GetEntityCoords(me) - GetEntityCoords(e)) > 150.0 then return end
     s:raiseAlarm(GetEntityCoords(e), GetPlayerName(source) or tostring(source))
+end)
+
+-- A mission ped that watches for the crew noticed something (client/spook.lua: the game that owns it, or the player it
+-- noticed). A noise or a touch sends it to look first, as theirs.
+RegisterNetEvent('pd_mission:server:spook', function(idx, why, by)
+    local s = sessionOf(source)
+    local i = tonumber(idx)
+    if not (s and s.phase == 'running') or not i or type(why) ~= 'string' or #why > 16 then return end
+    local e = s.ents.peds[i]
+    if not e or not DoesEntityExist(e) or Entity(e).state.pdAggro then return end
+    local me = GetPlayerPed(source)
+    local owns = NetworkGetEntityOwner(e) == source
+    if me == 0 or (not owns and #(GetEntityCoords(me) - GetEntityCoords(e)) > 350.0) then return end
+    -- (who gave it away: only the owner may name another)
+    by = tonumber(by)
+    if not owns then by = source elseif by and not (s.members[by] or s.bots and s.bots[by]) then by = nil end
+    local d = s.mission.peds[i + 1]
+    if (why == 'heard' or why == 'touch') and not (d.brain and d.brain.stayOnAggro) and GetVehiclePedIsIn(e, false) == 0 then
+        if not Entity(e).state.pdHunt then Entity(e).state:set('pdHunt', { id = GetGameTimer(), by = by }, true) end
+        return
+    end
+    Spook.noticed(s, i, why, by)
 end)
 
 RegisterNetEvent('pd_mission:server:retry', function(again)
@@ -296,6 +414,15 @@ exports('devState', function(src)
 end)
 
 --- The lives each team of a mission starts with at a difficulty (-1: unlimited), and whose deaths count.
+exports('devCrowd', function(src, fear)
+    local s = sessionOf(src)
+    if s and fear then Crowd.devFear(s, fear) end
+    return s and Crowd.dev(s) or nil
+end)
+exports('devChase', function(src)
+    local s = sessionOf(src)
+    return s and Chase.dev(s) or nil
+end)
 exports('devLives', function(root, difficulty)
     local m = Mission.load(root)
     if not m then return nil end
@@ -312,6 +439,7 @@ end)
 exports('devSkip', function(src, team)
     local s = sessionOf(src)
     if not s then return false end
+    s.hackedBy = s.hackedBy or src                -- (a skipped phone hack was this player's)
     Rules.skip(s, tonumber(team) or s.members[src].team)
     return true
 end)

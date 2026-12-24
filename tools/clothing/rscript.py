@@ -857,6 +857,8 @@ class Script:
             if op in ("+", "-") and va is not None and vb is not None:
                 sign = 1 if op == "+" else -1
                 return Vec(va["x"] + sign * vb["x"], va["y"] + sign * vb["y"], va["z"] + sign * vb["z"])
+            if op == "*" and isinstance(a, Struct) and isinstance(b, Struct) and va is not None and vb is not None:
+                return Vec(*(va[k] * vb[k] for k in "xyz"))      # (component by component)
             if op in ("*", "/") and va is not None and isinstance(b, (int, float)):
                 return Vec(*(va[k] * b if op == "*" else va[k] / b for k in "xyz"))
             if op == "*" and vb is not None and isinstance(a, (int, float)):

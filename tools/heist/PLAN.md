@@ -181,4 +181,4 @@ They are the real files, not previews. The Fleeca finale (`_T5Vz_ZV2kiIdfzRP3fJY
 - `endcon`: 339 keys, the per-team rule data
 
 ## Next
-M3, the console and the wall (see "Status"): H1 the wall, H2 back to the apartment, H3 the console, H4 the test menu and docs, each tested live before the next. Then M2's leftovers (Auto, the boards and the pay), then Humane Labs, Series A and the Pacific Standard.
+Nothing until Joe asks (2026-12-24). All five heists are built, the Pacific Standard's getaway included; what is open and a good order for it are in `REMAINING.md`.

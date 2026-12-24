@@ -106,6 +106,7 @@ end)
 
 AddStateBagChangeHandler('syncWeather', ('player:%s'):format(cache.serverId), function(_, _, value)
     if not value then
+        if playerState.pdSky then return end -- pd_core: a heist mission sets the weather itself (pd_mission/client/sky.lua)
         SetTimeout(0, function()
             resetWeatherParticles()
             while not playerState.syncWeather do

@@ -9,14 +9,47 @@ M.serverId = serverId
 
 RegisterNetEvent('pd_mission:client:state', function(state)
     if type(state) ~= 'table' then return end
-    if not M.state or M.state.sid ~= state.sid then M.mission = Mission.load(state.root) end
+    if not M.state or M.state.sid ~= state.sid or M.state.root ~= state.root then M.mission = Mission.load(state.root) end
     M.state = state
     M.changed = true
 end)
 
+--- FiveM's own wrappers drop the last argument of some natives, and the game then reads 0 for it. Found 2026-12-24: without
+--- its warp time (-1, never) a ped sent somewhere on foot was put there after two seconds, 660 m off; and what a ped says is
+--- heard by nobody else without its last one.
+local SAY = 0x8E04FEDD28D42462                                    -- PLAY_PED_AMBIENT_SPEECH_NATIVE
+function M.say(ped, line, params) Citizen.InvokeNative(SAY, ped, line, params, true) end
+
+--- A phone to its ear (their mode 1, to call, which the wrapper leaves out).
+function M.phones(ped) Citizen.InvokeNative(0xBD2A8EC3AF4DE7DB, ped, true, 1) end
+
+--- A looping effect on an entity that everyone sees, in its own colours (the wrapper leaves out the colour: black).
+function M.fxOn(name, entity, x, y, z, rx, ry, rz)
+    return Citizen.InvokeNative(0x6F60E89A7B64EE1D, name, entity, x, y, z, rx, ry, rz, 1.0, false, false, false, 1.0, 1.0, 1.0, false,
+                                Citizen.ResultAsInteger())
+end
+
+--- A vehicle put on the ground it is over, or up to 5 m under (their default, which the wrapper leaves out).
+function M.toGround(veh) return Citizen.InvokeNative(0x49733E92263139D1, veh, 5.0) end
+
+--- A run's attempt (a retry and a mission's second part are new ones), as a key.
+function M.runKey(s) return ('%s:%s'):format(s.sid, s.attempt or 1) end
+
 -- Who puts the player somewhere now: a number that goes up with every start, retry and end. A respawn or a cutscene
 -- still under way compares it after each wait and leaves the player alone once it has changed.
 M.place = 0
+
+local EVOLVE_MS = 250
+local evolved = {}
+--- Changes a networked looping effect: every frame here, four times a second for everyone else. Each change that is sent
+--- is a network event of its own, and one a frame fills the game's pool of 510 in seconds: it crashes.
+function M.evolve(fx, name, value)
+    SetParticleFxLoopedEvolution(fx, name, value + 0.0, true)
+    local now = GetGameTimer()
+    if now < (evolved[name] or 0) then return end
+    evolved[name] = now + EVOLVE_MS
+    SetParticleFxLoopedEvolution(fx, name, value + 0.0, false)
+end
 
 --- The screen to black, whatever fade is running (one asked for during a fade in can be lost), 3 s at most.
 function M.black()
@@ -37,6 +70,7 @@ end
 -- vehicle (when they drive it) stopped where it is; an aircraft goes on at its speed after.
 local held
 function M.holdPlayer(withVehicle)
+    if M.spectateOff then M.spectateOff() end   -- (a scene begins: who watched the crew is themself again first)
     if held then return end
     local ped = PlayerPedId()
     held = {}
@@ -78,8 +112,9 @@ AddEventHandler('onResourceStop', function(res) if res == GetCurrentResourceName
 
 --- The start: under a black screen, to the team's start, ground loaded, then the picture back. The server's rules wait
 --- for it (Session:holding).
-RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt)
+RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt, retried, scene)
     M.place = M.place + 1
+    local place = M.place
     CreateThread(function()
         M.black()
         local ped = PlayerPedId()
@@ -91,18 +126,23 @@ RegisterNetEvent('pd_mission:client:begin', function(_, at, attempt)
             if GetResourceState('pd_core') == 'started' then exports.pd_core:respawnDone() end
             TriggerServerEvent('pd_mission:server:respawned')
         end
-        if (attempt or 1) > 1 and not (LocalPlayer.state.pdMission and LocalPlayer.state.pdMission.watch) then
+        if retried and not (LocalPlayer.state.pdMission and LocalPlayer.state.pdMission.watch) then
             SetEntityHealth(ped, GetEntityMaxHealth(ped))      -- a retry starts everyone alike, whoever had died
             SetPedArmour(ped, 100)
+            ClearPedBloodDamage(ped)
         end
         ClearPlayerWantedLevel(PlayerId())
         if IsPedInAnyVehicle(ped, false) then ClearPedTasksImmediately(ped) end
         RequestCollisionAtCoord(at.x, at.y, at.z)
         SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
         SetEntityHeading(ped, at.w + 0.0)
+        SetGameplayCamRelativeHeading(0.0)
+        SetGameplayCamRelativePitch(0.0, 1.0)
         local t = GetGameTimer()
         while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() - t < 5000 do Wait(0) end
         Wait(300)
+        if scene and M.place == place then M.retryScene(scene, FADE_MS) end
+        if M.place ~= place then return end
         TriggerServerEvent('pd_mission:server:arrived', attempt or 1)
         DoScreenFadeIn(FADE_MS)
     end)
@@ -118,69 +158,6 @@ RegisterNetEvent('pd_mission:client:ended', function(sid, why)
         SetPlayerWantedLevelNow(PlayerId(), false)
     end
     M.lastEnd = { sid = sid, why = why }
-end)
-
--- Their scripted cutscenes: the mission's camera shots, one after the other, each moving from its start to its end
--- over its time. The switch to the first shot and back to the player happens under a black screen, and the
--- map around a far-off shot is loaded before it is shown. One with no shots is a short fade.
--- on(): is the run still on. Cut short when it isn't: the picture goes back to the player at once.
-local function playShots(shots, on)
-    local ped = PlayerPedId()
-    FreezeEntityPosition(ped, true)
-    local cams = {}
-    local function hold(ms)
-        local t = GetGameTimer()
-        while GetGameTimer() - t < ms and on() do Wait(0) end
-    end
-    for n, shot in ipairs(shots) do
-        if not on() then break end
-        local from, to = Mission.vec(shot.from), Mission.vec(shot.to)
-        local rotFrom, rotTo = Mission.vec(shot.rotFrom), Mission.vec(shot.rotTo)
-        local a = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', from.x, from.y, from.z, rotFrom.x, rotFrom.y, rotFrom.z, (shot.fov or 50.0) + 0.0, false, 2)
-        local b = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', to.x, to.y, to.z, rotTo.x, rotTo.y, rotTo.z,
-                                      ((shot.fovTo or 0) > 0 and shot.fovTo or shot.fov or 50.0) + 0.0, false, 2)
-        cams[#cams + 1], cams[#cams + 2] = a, b
-        SetFocusPosAndVel(from.x, from.y, from.z, 0.0, 0.0, 0.0)
-        if n == 1 then
-            local t = GetGameTimer()
-            NewLoadSceneStart(from.x, from.y, from.z, 0.0, 0.0, 0.0, 60.0, 0)
-            while not IsNewLoadSceneLoaded() and GetGameTimer() - t < 4000 and on() do Wait(0) end
-            NewLoadSceneStop()
-        end
-        SetCamActive(a, true)
-        RenderScriptCams(true, false, 0, true, false)
-        if n == 1 then DoScreenFadeIn(FADE_MS) end
-        local ms = math.max(shot.ms or 0, 500)
-        SetCamActiveWithInterp(b, a, ms, 0, 0)
-        local last = n == #shots
-        hold(last and math.max(ms - FADE_MS, 0) or ms)
-        if last and on() then M.black() end
-    end
-    RenderScriptCams(false, false, 0, true, false)
-    for _, cam in ipairs(cams) do DestroyCam(cam, false) end
-    ClearFocus()
-    FreezeEntityPosition(ped, false)
-end
-
-RegisterNetEvent('pd_mission:client:cutscene', function(rule, index)
-    CreateThread(function()
-        local cut = M.mission and M.mission.cutscenes and M.mission.cutscenes[index]
-        M.lastCutscene = { rule = rule, index = index, name = cut and cut.name, shots = cut and #cut.shots or 0 }
-        local mine = M.place
-        local function on() return M.place == mine and M.state ~= nil and M.state.phase == 'running' end
-        M.holdPlayer(true)
-        M.hideText, M.hideBars = true, true
-        M.black()
-        local ok, err = pcall(function()
-            if cut and #cut.shots > 0 then playShots(cut.shots, on) elseif on() then Wait(1500) end
-        end)
-        if not ok then print(('^1[pd_mission] cutscene: %s^7'):format(tostring(err))) end
-        M.releasePlayer()
-        M.hideText, M.hideBars = nil, nil
-        M.lastCutscene.done = true
-        TriggerServerEvent('pd_mission:server:cutsceneSeen', rule)
-        if M.place == mine then DoScreenFadeIn(FADE_MS) end      -- (else whoever moves the player now has the screen)
-    end)
 end)
 
 --- What killed the local player, for the server's log: a player (their server id), a mission ped (its index), or

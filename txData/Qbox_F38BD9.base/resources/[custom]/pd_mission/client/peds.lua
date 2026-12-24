@@ -168,6 +168,18 @@ local function setUpHere(e)
     return false
 end
 
+--- A ped with a place in a vehicle is set up once it sits there, as theirs is made in it (what it flies, whether it has a
+--- place on foot to keep). Not for ever: its vehicle may be gone, or the ped out of it again.
+local SEAT_WAIT = 5000
+local seatSince = {}
+local function seatPending(ped, d)
+    if (d.vehicle or -1) < 0 or IsPedInAnyVehicle(ped, false) or Entity(ped).state.pdMissionArmed or IsPedDeadOrDying(ped, true) then
+        return false
+    end
+    seatSince[ped] = seatSince[ped] or GetGameTimer()
+    return GetGameTimer() - seatSince[ped] < SEAT_WAIT
+end
+
 local function setupPed(ped, d)
     guardPed(ped, d)
     -- Their water death: at once in deep water, unless the mission says not or it is in a boat (found 2026-12-23: Avi
@@ -177,9 +189,9 @@ local function setupPed(ped, d)
         SetPedDiesInWater(ped, dies)
         SetPedDiesInstantlyInWater(ped, dies)
     end
-    if not d or setUpHere(ped) then return end
+    if not d or seatPending(ped, d) or setUpHere(ped) then return end
     local diff = DIFFICULTY[M.state and M.state.difficulty or 'normal'] or 1.0
-    local health = math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))
+    local health = d.setup and d.setup.oneHit and 101 or math.max(101, math.floor(100 + diff * ((d.health or 200) - 100) + 0.5))
     SetEntityMaxHealth(ped, health)
     if not Entity(ped).state.pdMissionSetup then
         SetEntityHealth(ped, health)
@@ -191,17 +203,26 @@ local function setupPed(ped, d)
     SetPedAccuracy(ped, math.max(0, math.min(100, accuracy)))
     SetPedCombatAbility(ped, a[2])
     if M.state and M.state.difficulty == 'easy' and not IsPedInAnyPlane(ped) then SetPedShootRate(ped, 60) end
+    M.setUpPed(ped, d)
 end
 
 --- Their SET_UP_FMMC_VEH_RC, the parts that make a mission vehicle hold up: its entity health (iHealth percent of
 --- 1000), strong axles, an engine that doesn't wear down, tyres that don't burst where the mission says, and no
 --- explosion from heavy explosive damage at 4000 health or more.
+local BARRACKS, CAB_SEATS = joaat('barracks3'), 2
 local function setupVehicle(v, d)
     if not d or setUpHere(v) then return end
     -- (how many it seats: the server's bots go by it, server/bots.lua)
-    if not Entity(v).state.pdSeats then Entity(v).state:set('pdSeats', GetVehicleMaxNumberOfPassengers(v) + 1, true) end
+    if not Entity(v).state.pdSeats then
+        local seats = GetVehicleMaxNumberOfPassengers(v) + 1
+        -- (nobody gets on the back of a Barracks with a load there: found 2026-12-24, in Convoy three bots tried for 20 s
+        -- while the driver waited for them and the attack helicopter came)
+        if d.look and d.look.cargo and d.look.cargo.solid and GetEntityModel(v) == BARRACKS then seats = CAB_SEATS end
+        Entity(v).state:set('pdSeats', seats, true)
+    end
     local health = d.health or 1000
     SetEntityMaxHealth(v, health)
+    M.dressVehicle(v, d, not Entity(v).state.pdMissionSetup)
     if not Entity(v).state.pdMissionSetup then
         SetEntityHealth(v, health)
         Entity(v).state:set('pdMissionSetup', true, true)
@@ -223,6 +244,14 @@ end
 --- its pilot put back into it on the sea bed over and over, eating its snacks against drowning).
 local DROWN_MS = 5000
 local under = {}
+--- One blown up is lost too, though its engine may still read whole (found 2026-12-23: a police helicopter blown up in the
+--- air, and its crew came back into the wreck for ever). Not by its health alone: the armoured Kuruma drives on at 0.
+local function wrecked(v)
+    if GetEntityHealth(v) <= 0 and not IsVehicleDriveable(v, false) and not Entity(v).state.pdWrecked then
+        Entity(v).state:set('pdWrecked', true, true)
+    end
+end
+
 local function drowned(v)
     if GetVehicleClass(v) == 14 or Entity(v).state.pdDrowned then return end
     if GetEntitySubmergedLevel(v) < 0.95 then under[v] = nil return end
@@ -241,7 +270,7 @@ local function settle(v, d)
     if not st then
         local p = GetEntityCoords(v)
         local at = d and d.pos and Mission.vec(d.pos)
-        if not at or #(at - p) > 5.0 then at = p end              -- (a retry's restart place: where it is)
+        if not at or #(at - p) > 5.0 then at = p - vec3(0.0, 0.0, d and d.lift or 0.0) end              -- (a retry's restart place: where it is)
         st = { at = at, h = GetEntityHeading(v), frozen = heldBag == true or nil }
         settling[v] = st
     end
@@ -253,7 +282,7 @@ local function settle(v, d)
             if not aboard and ok and math.abs(gz - st.at.z) < 2.0 then
                 SetEntityCoords(v, st.at.x, st.at.y, st.at.z + 0.5, false, false, false, false)
                 SetEntityHeading(v, st.h)
-                SetVehicleOnGroundProperly(v)
+                M.toGround(v)
             end
             FreezeEntityPosition(v, false)
         end
@@ -262,7 +291,7 @@ local function settle(v, d)
         return
     end
     RequestCollisionAtCoord(st.at.x, st.at.y, st.at.z)
-    if #(GetEntityCoords(v) - st.at) > 0.5 then
+    if #(GetEntityCoords(v) - st.at - vec3(0.0, 0.0, d and d.lift or 0.0)) > 0.5 then
         SetEntityCoords(v, st.at.x, st.at.y, st.at.z, false, false, false, false)
         SetEntityHeading(v, st.h)
     end
@@ -273,19 +302,23 @@ local function settle(v, d)
     end
 end
 
+--- The gun a ped has from the mission: its own, or the one it was handed on a rule (client/setup.lua gunOnRule).
+function M.gunOf(ped, d)
+    local handed = d and d.setup and d.setup.gunOnRule
+    if handed and Entity(ped).state.pdGunGiven then return handed.weapon end
+    return d and d.weapon or 0
+end
+
 --- A ped that fights: its gun in its hands (the mission's `gun`; given here if the server's didn't reach it), its
 --- accuracy, and after every player in range. A ped the brain has on its way somewhere (client/brain.lua) keeps
 --- going, armed, and shoots from where it is (theirs: a spooked ped's goto shoots at threats on the way).
 local function fight(ped, d, going)
-    local weapon = d and d.weapon or 0
+    local weapon = M.gunOf(ped, d)
     if weapon ~= 0 then
         if not HasPedGotWeapon(ped, weapon, false) then GiveWeaponToPed(ped, weapon, 250, false, true) end
         SetCurrentPedWeapon(ped, weapon, true)
     end
-    SetPedCombatAttributes(ped, 46, true)              -- fight to the end
-    SetPedCombatAttributes(ped, 5, true)               -- fights armed peds when unarmed too
-    SetPedFleeAttributes(ped, 0, false)
-    SetPedDropsWeaponsWhenDead(ped, false)
+    M.toCombat(ped, d)
     if not going then TaskCombatHatedTargetsAroundPed(ped, COMBAT_RANGE, 0) end
 end
 
@@ -294,7 +327,7 @@ end
 --- (whom it goes for is its group's to say).
 local function relationsOf(info, ped)
     local out, worst = {}, R.LIKE
-    local aggro = Entity(ped).state.pdAggro
+    local aggro = Entity(ped).state.pdAggro or Entity(ped).state.pdTalked      -- (or it ran out of patience: client/talk.lua)
     for t = 1, M.mission and M.mission.teamCount or 1 do
         local rel = info.relation and info.relation[t] or R.DISLIKE
         if rel == R.DISLIKE and aggro then rel = R.HATE end
@@ -326,29 +359,53 @@ local UNARMED = joaat('WEAPON_UNARMED')
 --- A ped the alarm turned against the crew with no gun of its own (the Fleeca tellers and customers, whom crowd
 --- control holds): theirs don't take on armed robbers with their fists, they cower where they are. (Found the
 --- hard way: fighting to the end, three of them punched the driller to death at the deposit box.)
-local function cowers(info, d)
+local function cowers(ped, info, d)
     for t = 1, M.mission and M.mission.teamCount or 1 do
         if (info.relation and info.relation[t] or R.DISLIKE) ~= R.DISLIKE then return false end
     end
-    local weapon = d and d.weapon or 0
+    local weapon = M.gunOf(ped, d)
     return (weapon == 0 or weapon == UNARMED)
 end
+
+local fledDrop = {}
 
 local function behave(ped, info, collector)
     local rels, rel = relationsOf(info, ped)
     local group = groupOf(rels)
     local d = M.mission and M.mission.peds[(info.i or 0) + 1]
-    local scared = rel == R.HATE and cowers(info, d)
+    local scared = rel == R.HATE and cowers(ped, info, d)
     local going = M.brainGoing and M.brainGoing(ped) or false
-    local key = ('%s:%s:%s:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going))
-    if applied[ped] == key then return end
+    local aware = rel ~= R.HATE or M.aware(ped)
+    -- Near a drop-off it runs, once it would fight or while it goes somewhere (their CHECK_FOR_DROP_OFF_FLEE).
+    local drop = not collector and rel ~= R.LIKE and (going or M.aware(ped)) and Entity(ped).state.pdDropFlee or nil
+    going = going or M.flyingRoute(ped, d)
+    local key = ('%s:%s:%s:%s:%d:%s:%s'):format(tostring(group), tostring(collector), tostring(scared), tostring(going), M.gunOf(ped, d), tostring(aware),
+                                               tostring(drop ~= nil))
+    if applied[ped] == key or d and d.brain and d.brain.rope and M.roping(ped) then return end
     applied[ped] = key
     SetPedRelationshipGroupHash(ped, group)
+    if drop then
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        SetPedCombatAttributes(ped, 5, false)          -- CA_ALWAYS_FIGHT
+        SetPedCombatAttributes(ped, 17, true)          -- CA_ALWAYS_FLEE
+        SetPedFleeAttributes(ped, 1024, true)          -- FA_DISABLE_COWER
+        SetPedFleeAttributes(ped, 32768, false)        -- FA_COWER_INSTEAD_OF_FLEE
+        TaskSmartFleeCoord(ped, drop[1] + 0.0, drop[2] + 0.0, drop[3] + 0.0, 5000.0, -1, false, false)
+        fledDrop[ped] = true
+        return
+    elseif fledDrop[ped] then
+        fledDrop[ped] = nil
+        SetPedCombatAttributes(ped, 17, false)
+        SetPedCombatAttributes(ped, 5, true)
+    end
     if scared then
         SetPedFleeAttributes(ped, 0, false)            -- stays in the bank, where crowd control wants them
         SetBlockingOfNonTemporaryEvents(ped, true)
         TaskCower(ped, -1)
         SetPedKeepTask(ped, true)
+    elseif rel == R.HATE and not aware then
+        -- (it keeps its post until it notices someone, as theirs: GTA's own senses, client/setup.lua)
+        if not going then SetBlockingOfNonTemporaryEvents(ped, false) end
     elseif rel == R.HATE then
         fight(ped, d, going)
     elseif rel == R.LIKE then
@@ -358,8 +415,58 @@ local function behave(ped, info, collector)
     end
 end
 
+--- The rest of their PROCESS_PED_GROUPING as one joins: its post is dropped, armed (or told to) it goes about ready to
+--- fight, and it doesn't leave a car by itself or fall over at a knock.
+local TELEPORT_TO_CAR = 268         -- PCF_TeleportToLeaderVehicle
+local followers = {}                -- ped -> its file, while it follows this game's player
+local function joined(ped, d, w)
+    local armed = GetBestPedWeapon(ped, false) ~= joaat('WEAPON_UNARMED')
+    RemovePedDefensiveArea(ped, true)
+    if not armed then SetBlockingOfNonTemporaryEvents(ped, true) end
+    if armed or w.ready then SetPedUsingActionMode(ped, true, -1, 'DEFAULT_ACTION') end
+    if not IsPedInAnyVehicle(ped, false) then ClearPedTasks(ped) end
+    SetPedCombatAttributes(ped, 3, false)                      -- CA_LEAVE_VEHICLES
+    SetPedConfigFlag(ped, TELEPORT_TO_CAR, true)
+    if not (d and d.setup and d.setup.noRagdoll) then SetRagdollBlockingFlags(ped, 1 | 16) end      -- RBF_BULLET_IMPACT, RBF_PLAYER_IMPACT
+end
+
+-- Theirs every frame for a ped with the player (PROCESS_PED_BODY_EVERY_FRAME): it takes cover when they stop, is ready to
+-- fight when they are, runs for their car while it has a seat, and one that walks beside them only walks.
+CreateThread(function()
+    local alert = false
+    while true do
+        if next(followers) then
+            local me = PlayerPedId()
+            local aware = IsPlayerBattleAware(PlayerId())
+            aware = aware == true or aware == 1
+            local car = GetVehiclePedIsIn(me, false)
+            for ped, d in pairs(followers) do
+                if not DoesEntityExist(ped) or not IsPedInGroup(ped) then
+                    followers[ped] = nil
+                elseif NetworkHasControlOfEntity(ped) then
+                    local w, walks = d.walks or {}, d.brain and d.brain.walk
+                    SetPedResetFlag(ped, 358, true)            -- PRF_IfLeaderStopsSeekCover
+                    if aware ~= alert and not w.ready then SetPedUsingActionMode(ped, aware, -1, 'DEFAULT_ACTION') end
+                    if car ~= 0 then
+                        if (not walks or IsPedInCombat(me, 0)) and AreAnyVehicleSeatsFree(car) then SetPedMinMoveBlendRatio(ped, 2.0) end
+                    elseif w.beside and walks then
+                        SetPedMaxMoveBlendRatio(ped, 1.0)
+                    end
+                end
+            end
+            alert = aware
+            Wait(0)
+        else
+            alert = false
+            Wait(500)
+        end
+    end
+end)
+
+local joinedTo = {}                 -- ped -> the leader it was made ready to follow
+
 --- leader: the ped it follows (the local player, or a bot this client owns: client/bots.lua), or nil.
-local function follow(ped, leader)
+local function follow(ped, leader, d)
     local group = GetPedGroupIndex(leader or PlayerPedId())
     if leader and leader ~= PlayerPedId() and not DoesGroupExist(group) then
         group = CreateGroup(0)                         -- a bot leads a group of its own
@@ -369,11 +476,29 @@ local function follow(ped, leader)
         if not IsPedGroupMember(ped, group) then
             SetPedAsGroupMember(ped, group)
             SetPedNeverLeavesGroup(ped, true)
+            if leader == PlayerPedId() then followers[ped] = d or {} end
             SetGroupSeparationRange(group, 999.0)
             SetPedCanTeleportToGroupLeader(ped, group, true)
+            -- (how near it keeps, their GROUP_FOLLOW: beside its leader, with the seat next to them, or behind)
+            local w = d and d.walks or {}
+            if w.beside then
+                SetGroupFormation(group, 3)                    -- FORMATION_LINE_ABREAST
+                SetPedGroupMemberPassengerIndex(ped, 0)
+            end
+            SetGroupFormationSpacing(group, (w.spacing or (w.beside and 2.5 or 6.0)) + 0.0, -1.0, -1.0)
+            if w.seat then SetPedGroupMemberPassengerIndex(ped, w.seat) end
+            -- (once for each leader: 2026-12-24: done again each pass while the game wouldn't take it into the group, it
+            -- cleared its walk to its leader every half second)
+            if joinedTo[ped] ~= leader then
+                joinedTo[ped] = leader
+                joined(ped, d, w)
+            end
         end
-    elseif IsPedInGroup(ped) then                      -- (the player's, or the group of a bot that delivered it)
-        RemovePedFromGroup(ped)
+    else
+        joinedTo[ped] = nil
+        if IsPedInGroup(ped) then                      -- (the player's, or the group of a bot that delivered it)
+            RemovePedFromGroup(ped)
+        end
     end
 end
 
@@ -386,13 +511,21 @@ end
 --- killed and never cleaned up, followed the fight to the prison gate and shot the finale's Rashkovsky dead there,
 --- the watcher's camera 650 m off at Sandy Shores. Back as their file has it (guardPed) once a player is near.
 local WARD_FAR = 250.0
+--- So is a friend a run with bots has still to collect, wherever the players are (2026-12-23: Avi Schwartzman, waiting
+--- on his island, stood in the line of fire of a cop shooting at the bot beside him, three times). A run without bots
+--- is as theirs: he can be hit.
 local warded = {}
 local SOFT_MS = 6000
 local softUntil, softened = {}, {}                      -- ped -> until when no fall hurts it; whether that is set
 local function ward(ped, leader, d)
     local p = GetEntityCoords(ped)
-    local far = leader ~= nil and leader ~= PlayerPedId() and #(GetFinalRenderedCamCoord() - p) > WARD_FAR
-    if far then
+    local bots = leader ~= nil and leader ~= PlayerPedId()
+    if not leader and next(M.state and M.state.bots or {}) then
+        bots = d ~= nil and #(d.relation or {}) > 0
+        for _, rel in ipairs(d and d.relation or {}) do bots = bots and rel == R.LIKE end
+    end
+    local far = bots and (not leader or #(GetFinalRenderedCamCoord() - p) > WARD_FAR)
+    if far and leader then
         for _, player in ipairs(GetActivePlayers()) do
             local pp = GetPlayerPed(player)
             if pp ~= 0 and #(GetEntityCoords(pp) - p) < WARD_FAR then far = false break end
@@ -408,9 +541,11 @@ local function ward(ped, leader, d)
         SetEntityInvincible(ped, soft)
         softened[ped] = soft
     end
-    if far == warded[ped] then return end              -- (nil: this game has just come to own it)
-    SetEntityOnlyDamagedByPlayer(ped, far or (d ~= nil and d.playerDamageOnly == true))
-    warded[ped] = far
+    -- (the mission's own such protection is off while the ped is in a vehicle, as theirs)
+    local only = far or d ~= nil and d.playerDamageOnly == true and not IsPedInAnyVehicle(ped, false)
+    if only == warded[ped] then return end             -- (nil: this game has just come to own it)
+    SetEntityOnlyDamagedByPlayer(ped, only)
+    warded[ped] = only
 end
 
 local catching = {}
@@ -420,6 +555,43 @@ local putFrozen = {}                -- ped -> true while held where it was put, 
 local FAR_CAM = 200.0               -- this far from the camera, out of sight, no path is loaded for a ped to walk
 local STILL_PUT_MS = 8000
 
+--- The dry ground nearest a boat, or nil (out at sea).
+local function shoreBy(boat)
+    local p = GetEntityCoords(boat)
+    for d = 5.0, 25.0, 2.5 do
+        for k = 0, 11 do
+            local a = k * math.pi / 6.0
+            local x, y = p.x + math.cos(a) * d, p.y + math.sin(a) * d
+            local found, z = GetGroundZFor_3dCoord(x, y, p.z + 5.0, false)
+            if found and math.abs(z - p.z) < 4.0 then
+                local wet, level = GetWaterHeight(x, y, z + 1.0)
+                if not wet or level < z then return vec3(x, y, z) end
+            end
+        end
+    end
+end
+
+--- Got out of a boat, it stands in it, and the sides are too high for it to walk out over (found 2026-12-24: Avi
+--- Schwartzman walked at the side of the police boat run ashore by Paleto Bay for the rest of the Signal's clock, twice,
+--- the crew waiting for him in their car): put on the shore beside it, once its leader has gone from it.
+local BOAT_MS = 4000
+local inBoat = {}                   -- ped -> since when
+local function outOfBoat(ped, leader)
+    if IsPedInAnyVehicle(ped, true) or not IsPedOnVehicle(ped) then inBoat[ped] = nil return end
+    inBoat[ped] = inBoat[ped] or GetGameTimer()
+    if GetGameTimer() - inBoat[ped] < BOAT_MS then return end
+    for _, v in ipairs(GetGamePool('CVehicle')) do
+        if GetVehicleClass(v) == 14 and IsPedOnSpecificVehicle(ped, v) then
+            local at = not IsPedInVehicle(leader, v, true) and not IsPedOnSpecificVehicle(leader, v) and shoreBy(v)
+            if at then
+                SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
+                inBoat[ped], catching[ped] = nil, nil
+            end
+            return
+        end
+    end
+end
+
 local function keepUp(ped, leader)
     -- (put at its leader's side out of sight: held there until the ground around it has loaded, or it is near)
     if (putFrozen[ped] or Entity(ped).state.pdPutFrozen) and (HasCollisionLoadedAroundEntity(ped) or #(GetFinalRenderedCamCoord() - GetEntityCoords(ped)) < FAR_CAM) then
@@ -428,7 +600,9 @@ local function keepUp(ped, leader)
         Entity(ped).state:set('pdPutFrozen', nil, true)
     end
     if GetEntitySpeed(ped) >= 0.5 then stillSince[ped] = nil end
-    if not leader or leader == PlayerPedId() or (catching[ped] or 0) > GetGameTimer() then return end
+    if not leader or leader == PlayerPedId() then return end
+    outOfBoat(ped, leader)
+    if (catching[ped] or 0) > GetGameTimer() then return end
     local lv, pv = GetVehiclePedIsIn(leader, false), GetVehiclePedIsIn(ped, false)
     if pv ~= 0 and pv == lv then boarding[ped] = nil end
     -- (not out of a vehicle a player rides in: found 2026-11-25, the Prison Break finale's Rashkovsky, put aboard
@@ -474,7 +648,9 @@ local function keepUp(ped, leader)
             end
         end
         catching[ped] = GetGameTimer() + 8000
-    elseif lv == 0 and pv == 0 and #(GetEntityCoords(ped) - GetEntityCoords(leader)) > 4.0 and GetEntitySpeed(ped) < 0.5 then
+    elseif pv == 0 and #(GetEntityCoords(ped) - GetEntityCoords(leader)) > 4.0 and GetEntitySpeed(ped) < 0.5 then
+        -- (or its leader sits in a vehicle further off than it is sent to board from, above: found 2026-12-24, the
+        -- Signal's crew sat in their car for the rest of the clock, waiting for Avi Schwartzman 135 m behind them)
         -- Out of sight and far from the camera, where no path is loaded for it to walk, it is put at its leader's side
         -- after STILL_PUT_MS still, as the bots themselves travel off-screen (client/bots.lua). Found 2026-11-26: the
         -- finale's Rashkovsky stood at the prison's inner gate, his walk to his collector running with no way to walk
@@ -484,7 +660,14 @@ local function keepUp(ped, leader)
         local cam = GetFinalRenderedCamCoord()
         local far = #(cam - GetEntityCoords(ped)) > FAR_CAM and #(cam - GetEntityCoords(leader)) > FAR_CAM
             and IsEntityOnScreen(ped) ~= 1
-        if far and GetGameTimer() - stillSince[ped] > STILL_PUT_MS then
+        local put = far and GetGameTimer() - stillSince[ped] > STILL_PUT_MS
+        if put and lv ~= 0 then
+            -- (into its seat: put down beside the car, it fell through ground not loaded yet)
+            for seat = 0, GetVehicleMaxNumberOfPassengers(lv) - 1 do
+                if IsVehicleSeatFree(lv, seat) then SetPedIntoVehicle(ped, lv, seat) break end
+            end
+            stillSince[ped] = nil
+        elseif put then
             local at = GetOffsetFromEntityInWorldCoords(leader, 1.0, -1.5, 0.0)
             SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
             if not HasCollisionLoadedAroundEntity(ped) then
@@ -494,7 +677,7 @@ local function keepUp(ped, leader)
             end
             stillSince[ped] = nil
         else
-            TaskGoToEntity(ped, leader, -1, 1.5, 2.0, 1073741824.0, 0)
+            TaskGoToEntity(ped, lv ~= 0 and lv or leader, -1, lv ~= 0 and 4.0 or 1.5, 2.0, 1073741824.0, 0)
         end
         catching[ped] = GetGameTimer() + 3000
     end
@@ -510,9 +693,14 @@ local function seat(ped, i)
     if Entity(ped).state.pdSeated or IsPedDeadOrDying(ped, true) then seated[ped] = true return end
     local v = M.entity('vehicles', d.vehicle)
     if not v then return end
-    seated[ped] = true
-    Entity(ped).state:set('pdSeated', true, true)
-    if not IsPedInVehicle(ped, v, false) then SetPedIntoVehicle(ped, v, d.seat or -1) end
+    -- (put in until it is seen in it)
+    local own = Entity(ped).state.pdSeat or d.seat or -1           -- (another than its own as it came back: server/waves.lua)
+    if IsPedInVehicle(ped, v, false) or not IsVehicleSeatFree(v, own) then
+        seated[ped] = true
+        Entity(ped).state:set('pdSeated', true, true)
+    else
+        SetPedIntoVehicle(ped, v, own)
+    end
 end
 
 --- A stand-in until mission pilots fly: a helicopter the mission places in the air stays there, rotors turning
@@ -529,11 +717,13 @@ local function hover(v, i)
     if Entity(v).state.pdMissionHover then return end
     -- (only once the ground there has loaded: found 2026-11-24, the Bus setup's escort, made on its pad while the
     -- player was 1.7 km off, found no ground under it, was held for good and never took off after the bus)
-    if not HasCollisionLoadedAroundEntity(v) then return end
+    -- (one that comes back is made in the air: server/waves.lua)
+    local up = Entity(v).state.pdAirborne == true
+    if not up and not HasCollisionLoadedAroundEntity(v) then return end
     -- (from a metre up: from its own height a pad or a dock right under it isn't found)
     local found, ground = GetGroundZFor_3dCoord(d.pos[1] + 0.0, d.pos[2] + 0.0, d.pos[3] + 1.0, false)
-    if IsVehicleOnAllWheels(v) then return end
-    if found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
+    if not up and IsVehicleOnAllWheels(v) then return end
+    if not up and found and d.pos[3] - ground < 5.0 then return end       -- placed on the ground: nothing to hold up
     FreezeEntityPosition(v, true)
     SetVehicleEngineOn(v, true, true, false)
     SetHeliBladesFullSpeed(v)
@@ -579,6 +769,12 @@ CreateThread(function()
     end
 end)
 
+--- One that notices for itself (client/spook.lua).
+local function watches(i)
+    local a = M.mission and M.mission.peds[i + 1].aggro
+    return a ~= nil and M.aggroOn(a, M.state.team)
+end
+
 local shotAt = 0
 local provokeSent = {}
 CreateThread(function()
@@ -607,7 +803,7 @@ CreateThread(function()
                     local info = ped and Entity(ped).state.pdMission
                     -- (each ped the alarm hasn't reached yet: it goes up around that one, once a second at most)
                     if info and info.relation and info.relation[s.team + 1] == R.DISLIKE and not IsPedDeadOrDying(ped, true)
-                        and not Entity(ped).state.pdAggro and GetGameTimer() - (provokeSent[idx] or 0) > 1000
+                        and not Entity(ped).state.pdAggro and not M.crowdHolds(tonumber(idx)) and not watches(tonumber(idx)) and GetGameTimer() - (provokeSent[idx] or 0) > 1000
                         and provoked(ped, myPed, shooting, M.mission and M.mission.peds[tonumber(idx) + 1]) then
                         provokeSent[idx] = GetGameTimer()
                         TriggerServerEvent('pd_mission:server:aggro', tonumber(idx))
@@ -622,6 +818,7 @@ CreateThread(function()
                     local info = Entity(ped).state.pdMission or {}
                     local collector = s.collected[idx]
                     -- Its leader: the local player, or a bot (negative id) whose ped this client owns.
+                    local crowd = M.crowdHolds(i)              -- (a hostage: client/crowd.lua)
                     local leader = collector == me and PlayerPedId() or nil
                     if type(collector) == 'number' and collector < 0 and M.botPed then
                         local bot = M.botPed(collector)
@@ -635,14 +832,22 @@ CreateThread(function()
                         if GetEntityHealth(ped) <= 0 and not Entity(ped).state.pdDead then
                             Entity(ped).state:set('pdDead', true, true)
                         end
-                        setupPed(ped, M.mission and M.mission.peds[i + 1])
-                        behave(ped, info, collector)
-                        follow(ped, leader)
-                        keepUp(ped, leader)
-                        ward(ped, leader, M.mission and M.mission.peds[i + 1])
-                        seat(ped, i)
+                        if s.holding then                      -- (nobody acts before the run does: theirs aren't told anything until then)
+                            seat(ped, i)
+                            if not crowd then setupPed(ped, M.mission and M.mission.peds[i + 1]) end
+                            SetBlockingOfNonTemporaryEvents(ped, true)
+                        elseif not crowd then
+                            seat(ped, i)
+                            setupPed(ped, M.mission and M.mission.peds[i + 1])
+                            M.tendPed(ped, M.mission and M.mission.peds[i + 1])
+                            if not M.animBreaking[ped] then behave(ped, info, collector) end
+                            M.animate(ped, M.mission and M.mission.peds[i + 1])
+                            follow(ped, leader, M.mission and M.mission.peds[i + 1])
+                            keepUp(ped, leader)
+                            ward(ped, leader, M.mission and M.mission.peds[i + 1])
+                        end
                     else
-                        applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped] = nil, nil, nil, nil, nil
+                        applied[ped], mine[ped], guarded[ped], warded[ped], softened[ped], joinedTo[ped] = nil, nil, nil, nil, nil, nil
                     end
                 end
             end
@@ -652,8 +857,10 @@ CreateThread(function()
                     local d = M.mission and M.mission.vehicles[tonumber(idx) + 1]
                     settle(v, d)
                     setupVehicle(v, d)
+                    if d then M.tendVehicle(v, d, tonumber(idx)) end
                     hover(v, tonumber(idx))
                     drowned(v)
+                    wrecked(v)
                     -- (a plane a bot parked, flown by a player now: theirs to move; client/flight.lua M.park)
                     local driver = GetPedInVehicleSeat(v, -1)
                     if driver ~= 0 and IsPedAPlayer(driver) then M.freeForPlayer(v) end
@@ -670,7 +877,46 @@ CreateThread(function()
             end
             applied, seated, settling, under, stillSince, putFrozen, warded = {}, {}, {}, {}, {}, {}, {}
             mine, guarded, softUntil, softened = {}, {}, {}, {}
+            seatSince = {}
+            M.clearSetup()
             Wait(1000)
         end
     end
+end)
+
+-- ---- let go (server/session.lua release) -------------------------------------------------------------------------
+
+--- Their CLEANUP_PED_EARLY on what is no longer the mission's: it runs off if it was running or is told to, fights on
+--- otherwise, and takes notice of the world again.
+AddStateBagChangeHandler('pdMissionReleased', '', function(bag, _, how)
+    if not how then return end
+    local ped = GetEntityFromStateBagName(bag)
+    if ped == 0 or not IsEntityAPed(ped) or not NetworkHasControlOfEntity(ped) or IsPedDeadOrDying(ped, true) then return end
+    local veh = GetVehiclePedIsIn(ped, false)
+    local model = veh ~= 0 and GetEntityModel(veh)
+    local flies = model and (IsThisModelAHeli(model) or IsThisModelAPlane(model))
+    if how == 'flee' or IsPedFleeing(ped) then
+        SetPedCombatAttributes(ped, 5, false)                   -- CA_ALWAYS_FIGHT
+        SetPedCombatAttributes(ped, 58, false)                  -- CA_DISABLE_FLEE_FROM_COMBAT
+        SetPedCombatAttributes(ped, 17, true)                   -- CA_ALWAYS_FLEE
+        SetPedCombatAttributes(ped, 6, true)                    -- CA_FLEE_WHILST_IN_VEHICLE
+        SetPedFleeAttributes(ped, 512, false)                   -- FA_NEVER_FLEE
+        SetPedFleeAttributes(ped, 32768, false)                 -- FA_COWER_INSTEAD_OF_FLEE
+        SetPedFleeAttributes(ped, 1024, true)                   -- FA_DISABLE_COWER
+        if flies then
+            ClearPedTasks(ped)
+            SetBlockingOfNonTemporaryEvents(ped, true)
+            local f, p = GetEntityForwardVector(ped), GetEntityCoords(ped)
+            TaskSmartFleeCoord(ped, p.x - f.x * 98.0, p.y - f.y * 98.0, p.z - 19.6, 10000.0, 999999, false, false)
+        end
+    else
+        local info = Entity(ped).state.pdMission
+        local d = info and M.mission and M.mission.peds[(info.i or 0) + 1]
+        if not (d and d.brain and d.brain.flee) then
+            SetPedCombatAttributes(ped, 58, true)
+            SetPedFleeAttributes(ped, 512, true)
+            SetPedFleeAttributes(ped, 1024, true)
+        end
+    end
+    if not flies then SetBlockingOfNonTemporaryEvents(ped, false) end
 end)

@@ -53,6 +53,19 @@ local function lockedIn(c)
     return M.state.lifted ~= nil and M.state.lifted[tostring(mine)] ~= nil      -- (hung under a Cargobob)
 end
 
+--- Is the player driving something into the drop-off that has to stop there (server/deliver.lua)? An aircraft is stopped
+--- once it is down.
+local function delivering(c)
+    local how, drop = c.team.dropStop and c.team.dropStop[c.r + 1], c.s.drop
+    if not how or how == 0 or not drop or drop.type == Mission.DROP.VEHICLE or not (c.carry or c.with) or c.waits or c.blocked then return nil end
+    local d = { type = drop.type, radius = drop.radius, pos = drop.pos and Mission.vec(drop.pos), pos2 = drop.pos2 and Mission.vec(drop.pos2), garages = {} }
+    for n, g in ipairs(drop.garages or {}) do d.garages[n] = Mission.vec(g) end
+    if not Mission.inDrop(d, c.deliver == 'vehicles' and GetEntityCoords(c.veh) or c.at) then return nil end
+    local model = GetEntityModel(c.veh)
+    if (IsThisModelAHeli(model) or IsThisModelAPlane(model)) and IsEntityInAir(c.veh) then return nil end
+    return { how[1], 1 }, ('%s:%s:%d:%d:drop'):format(c.s.sid, c.s.attempt, c.t, c.r)
+end
+
 --- The place the player has just driven into that stops them, as [metres, ms held], or nil. A vehicle still up in the air
 --- (a helicopter coming in) isn't stopped: it has to land.
 local function stopHere(c)
@@ -64,6 +77,7 @@ local function stopHere(c)
             return d.stop, ('%s:%d:%d'):format(c.s.sid, c.r, ob.i)
         end
     end
+    return delivering(c)
 end
 
 --- Is there a place of the rule to be in, and the player outside it? With the controls off for the whole rule they
@@ -76,8 +90,12 @@ local function outsidePlace(c)
     return false
 end
 
+local still                          -- in a vehicle that is held after its delivery (client/deliver.lua)
 local lock, frozen, stop             -- locked in; no controls; { veh, key, at, till } the vehicle being stopped
 local dragged = false
+
+--- Is this vehicle being held at a place for its driver (a boat by its anchor)?
+function M.stopping(v) return stop ~= nil and stop.veh == v end
 
 local function letGo()
     if stop and DoesEntityExist(stop.veh) then
@@ -100,6 +118,7 @@ CreateThread(function()
             local key = ('%s:%s:%s:%s'):format(c.s.sid, c.s.attempt, c.t, c.r)
             if key ~= rule then rule, ruleAt = key, now end
             lock = lockedIn(c)
+            still = M.heldStill()
             local ms = c.team.noControl[c.r + 1]
             frozen = ms == -1 and not outsidePlace(c) or ms > 0 and now - ruleAt < ms
             local how, where = stopHere(c)
@@ -124,7 +143,7 @@ CreateThread(function()
                 end
             end
         else
-            rule, lock, frozen = nil, false, false
+            rule, lock, frozen, still = nil, false, false, false
             if stop then letGo() end
         end
         if lock ~= dragged then
@@ -137,10 +156,11 @@ end)
 
 CreateThread(function()
     while true do
-        if lock or frozen or stop then
+        if lock or frozen or stop or still then
             if lock then DisableControlAction(0, EXIT, true) end
-            if stop then
-                for _, k in ipairs(DRIVING) do DisableControlAction(0, k, true) end
+            if stop or still then
+                -- (one held after its delivery can still be got out of, as theirs)
+                for _, k in ipairs(DRIVING) do if stop or k ~= EXIT then DisableControlAction(0, k, true) end end
             end
             if frozen then
                 for k = 0, 360 do

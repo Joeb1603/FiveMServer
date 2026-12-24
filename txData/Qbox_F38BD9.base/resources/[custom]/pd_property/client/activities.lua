@@ -440,7 +440,8 @@ local function bongEffects(entry, act, fx, p)
     local lighter = entity(columnProp(entry, act, 2) or '')
     if not fx.flame and p > flameOn and lighter ~= 0 then
         UseParticleFxAsset('scr_safehouse')
-        fx.flame = StartNetworkedParticleFxLoopedOnEntity('scr_sh_lighter_flame', lighter, 0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 1.0, false, false, false)
+        fx.flame = Citizen.InvokeNative(0x6F60E89A7B64EE1D, 'scr_sh_lighter_flame', lighter, 0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 1.0, false, false, false,
+                                        1.0, 1.0, 1.0, false, Citizen.ResultAsInteger())     -- (by hash: the wrapper drops the colour)
         fx.flameStarted = true
     elseif fx.flame and p > flameOff then
         StopParticleFxLooped(fx.flame, false)

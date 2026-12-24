@@ -106,7 +106,8 @@ function M.context()
     c.collecting = c.deliver ~= nil and not c.carry
     c.lose = losing(c)
     c.bounds = M.bounds                               -- on the wrong side of the mission area (client/bounds.lua)
-    c.blocked = c.bounds ~= nil or c.lose ~= nil and not (c.collecting and bit(c.bits3, OVERRIDE_COLLECTION_TEXT))
+    c.chased = s.chase ~= nil and s.chase.lose == true          -- nothing goes on until the gang after them is gone
+    c.blocked = c.bounds ~= nil or c.chased or c.lose ~= nil and not (c.collecting and bit(c.bits3, OVERRIDE_COLLECTION_TEXT))
     return c
 end
 
@@ -118,6 +119,8 @@ local function placeOf(kind, i, d)
     local w = M.where and M.where[kind .. i]
     return nil, w and Mission.vec(w) or Mission.vec(d.pos), w ~= nil
 end
+
+M.placeOf = placeOf
 
 --- Is it blipped on this rule whatever its own objective is (their iBlipOverrideStartRule / EndRule)?
 local function inRules(c, b)
@@ -316,14 +319,19 @@ local function dropPlaces(c)
     return drop.pos and { Mission.vec(drop.pos) } or {}
 end
 
+-- Garages whose door faces the wrong way for a route straight to it: the route goes by a point first, and ends a bit
+-- further off (their two buildings, MP_PROPERTY_BUILDING_2 and _4).
+local GARAGE_VIA = { [2] = { at = vec3(-251.3913, -1006.3646, 28.0086), near = 35 }, [4] = { at = vec3(-914.8209, -486.2174, 35.5672), near = 45 } }
+
 local function deliveryBlip(c, want)
     local drop = c.s.drop
     if not c.deliver or c.blocked or not drop or c.waits then return end
     local mine = c.carry or c.with
     if not mine and c.held < c.wants then return end
     local gps = c.team.dropGps[c.r + 1]
-    local function route(pos)
-        if not mine or gps < 0 or gps > 0 and #(c.at - pos) <= gps then return nil end
+    local function route(pos, near)
+        local stop = gps == 0 and near or gps
+        if not mine or gps < 0 or stop > 0 and #(c.at - pos) <= stop then return nil end
         if bit(c.bits, HIDE_GPS_ON_SECONDARY) and c.held >= c.wants and c.veh ~= 0 and GetPedInVehicleSeat(c.veh, -1) ~= c.ped then return nil end
         return 1
     end
@@ -338,7 +346,9 @@ local function deliveryBlip(c, want)
         return
     end
     for n, pos in ipairs(dropPlaces(c)) do
-        want['drop' .. n] = { pos = pos, colour = YELLOW, priority = PRIORITY_OVER_CENTRE, height = true, route = route(pos), alpha = mine and 255 or 150 }
+        local via = drop.garages and GARAGE_VIA[drop.garages[n][4] or 0] or nil
+        want['drop' .. n] = { pos = pos, colour = YELLOW, priority = PRIORITY_OVER_CENTRE, height = true, route = route(pos, via and via.near), via = via and via.at,
+                              alpha = mine and 255 or 150 }
     end
 end
 
@@ -354,6 +364,9 @@ local function dummyBlips(c, want)
     end
 end
 
+local HUD_ROUTE = 156               -- HUD_COLOUR_OBJECTIVE_ROUTE
+local multiRoute                    -- the route by way of a point that is on the map
+
 --- Only one route at a time: the delivery's first, then a location's, then the rest; the nearest of several, kept until
 --- another is clearly nearer.
 local function oneRoute(c, want)
@@ -364,7 +377,51 @@ local function oneRoute(c, want)
             if not best or w.route < bestRank or w.route == bestRank and dist < bestD then best, bestRank, bestD = key, w.route, dist end
         end
     end
-    for key, w in pairs(want) do w.routed = key == best end
+    for key, w in pairs(want) do
+        w.multi = key == best and w.via ~= nil
+        w.routed = key == best and not w.multi
+    end
+    local via = best and want[best].multi and want[best] or nil
+    local at = via and ('%s %.1f %.1f'):format(best, via.pos.x, via.pos.y) or nil
+    if at ~= multiRoute then
+        if multiRoute then
+            ClearGpsMultiRoute()
+            SetGpsMultiRouteRender(false)
+        end
+        multiRoute = at
+        if via then
+            StartGpsMultiRoute(HUD_ROUTE, true, false)
+            AddPointToGpsMultiRoute(via.via.x, via.via.y, via.via.z)
+            AddPointToGpsMultiRoute(via.pos.x, via.pos.y, via.pos.z)
+            SetGpsMultiRouteRender(true)
+        end
+    end
+end
+
+--- Where Quick GPS leads (their HINT_CAM_AND_QUICK_GPS_PROCESSING): the drop-off once it is on the map, else the
+--- nearest thing of the rule that is. The focus camera (client/focus.lua) turns to the same; neither on a rule that
+--- turns both off.
+local function quickGps(c, want)
+    if c.team.noFocus[c.r + 1] then return nil end
+    local best, bestD, bestKey
+    local function try(key)
+        local w = want[key]
+        local d = w and #(w.pos - c.at)
+        if d and (not best or d < bestD) then best, bestD, bestKey = w, d, key end
+    end
+    if c.deliver and not c.blocked then
+        for key in pairs(want) do if key:find('^drop') then try(key) end end
+    end
+    if best then return { pos = best.pos, drop = true, e = best.e, key = bestKey } end
+    for key, w in pairs(want) do
+        if not w.second and not w.radius then
+            for _, ob in ipairs(c.s.objectives or {}) do
+                local own = ob.kind .. ob.i
+                if not ob.done and (key == own or key:sub(1, #own + 1) == own .. '_') then try(key) end
+            end
+        end
+    end
+    return best and { pos = best.pos, e = best.e, key = bestKey } or nil
 end
 
 -- ---- drawing them ------------------------------------------------------------------------------------------------
@@ -388,7 +445,7 @@ local function dress(b, w, have)
     end
     if changed('flash') then SetBlipFlashes(b, w.flash == true) end
     if changed('short') then SetBlipAsShortRange(b, w.short == true) end
-    if changed('cone') then SetBlipShowCone(b, w.cone == true) end
+    if changed('cone') then Citizen.InvokeNative(0x13127EC3665E8EE1, b, w.cone == true, 11) end
     if (sprite or changed('name')) and w.name then
         BeginTextCommandSetBlipName('STRING')
         AddTextComponentSubstringPlayerName(w.name)
@@ -449,7 +506,11 @@ function M.refreshBlips(c)
         local back, short = M.boundsAt()
         if back then want.bounds = { pos = back, colour = YELLOW, priority = PRIORITY_HIGHEST, short = short } end
         oneRoute(c, want)
+        M.quickGps = quickGps(c, want)
+        if M.quickGps then M.quickGps.stage = ('%s.%s.%s'):format(c.s.attempt, c.r, c.mid and true or false) end
     else
+        M.quickGps = nil
+        oneRoute(nil, want)
         for i in pairs(ai) do dropAi(i) end
     end
     local ignore = c ~= nil and bit(c.bits3, IGNORE_GPS_BLOCKING)
@@ -571,7 +632,8 @@ function M.clearBlips()
     for key in pairs(blips) do removeBlip(key) end
     for i in pairs(ai) do dropAi(i) end
     markers, fought, enemies, names = {}, {}, {}, {}
-    M.blipCount, M.where = 0, nil
+    M.blipCount, M.where, M.quickGps = 0, nil, nil
+    oneRoute(nil, {})
     if gpsIgnored then
         gpsIgnored = false
         SetIgnoreNoGpsFlag(false)
@@ -596,4 +658,20 @@ exports('devHud', function()
     if c then out.now = { rule = c.r, carry = c.carry, with = c.with, held = c.held, wants = c.wants, waits = c.waits, lose = c.lose, blocked = c.blocked, bounds = c.bounds,
                                  bar = M.boundsBar() } end
     return out
+end)
+
+--- The Interaction Menu's Quick GPS on a run: what its row says (the drop-off, the rule's own name for its target, or
+--- "Mission Objective"), or nil with nothing to go to.
+exports('quickGps', function()
+    local q = M.quickGps
+    if not q or not M.mission or not M.state or not M.state.rule then return nil end
+    local team = M.mission.teams[M.state.team + 1]
+    local name = team and team.blipName and team.blipName[M.state.rule + 1] or ''
+    return q.drop and M.label('PIM_QGPSDO', 'Drop Off') or name:find('%S') and name or M.label('PIM_QGPS1', 'Mission Objective')
+end)
+
+exports('setQuickGps', function()
+    local q = M.quickGps
+    if q then SetNewWaypoint(q.pos.x, q.pos.y) end
+    return q ~= nil
 end)

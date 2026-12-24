@@ -24,6 +24,18 @@
     "type": "Heist",
     "url": "https://prod.cloud.rockstargames.com/ugc/gta5mission/8300/82ihljX03UO9tTUoLbukSQ/0_0_en.json"
   },
+  "E38ZVD7V00KCPJi-Rhds2Q": {
+    "contentType": "application/json",
+    "created": "2016-06-23T10:05:03.0000000Z",
+    "from": [
+      "4nyFvNlY70ukS43v0Og9DA"
+    ],
+    "name": "The Pacific Standard Job",
+    "platform": "ps3",
+    "size": 146385,
+    "type": "HeistPrep",
+    "url": "https://prod.cloud.rockstargames.com/ugc/gta5mission/3672/E38ZVD7V00KCPJi-Rhds2Q/0_0_en.json"
+  },
   "EfrzmUFNeUGGde9LTk1dDA": {
     "contentType": "application/json",
     "created": "2015-03-16T10:40:07.0000000Z",
@@ -86,6 +98,18 @@
     "size": 61427,
     "type": "HeistPrep",
     "url": "https://prod.cloud.rockstargames.com/ugc/gta5mission/4428/IfUWqLSgyEapZzki83NBLw/0_0_en.json"
+  },
+  "JHxCljoF8Eefe2Lk9dY6gA": {
+    "contentType": "application/json",
+    "created": "2016-06-23T10:11:52.0000000Z",
+    "from": [
+      "ubEd4iDWfUKOvdrDieKLaw"
+    ],
+    "name": "The Pacific Standard Job",
+    "platform": "ps3",
+    "size": 149594,
+    "type": "HeistPrep",
+    "url": "https://prod.cloud.rockstargames.com/ugc/gta5mission/0855/JHxCljoF8Eefe2Lk9dY6gA/0_0_en.json"
   },
   "K4R-JYalJEaxP4m_5hf2wg": {
     "contentType": "application/json",

@@ -93,11 +93,35 @@ RegisterNetEvent('pd_heist:client:lester', function(c)
 end)
 
 RegisterNetEvent('pd_heist:client:result', function(r)
+    -- (the results screen, still on the run; the messages below once they are back)
+    local wall = exports.pd_mission:celebrate({ failed = not r.pass, finale = r.finale, leader = r.leader, medals = r.medals, pay = r.amount,
+                                                           take = r.take, elite = r.elite })
+    local t = GetGameTimer()
+    while wall and (exports.pd_mission:celebrating() or LocalPlayer.state.pdMission) and GetGameTimer() - t < 240000 do Wait(500) end
     if r.amount > 0 then
         feed('Lester', r.name, ('%s. Your cut: $%d of heist money (you have $%d).'):format(r.pass and 'Job done' or 'It went wrong',
                                                                                     r.amount, r.cash or 0))
     elseif r.pass then
         feed('Lester', r.name, 'Job done. The leader pays for the setups: your cut comes with the finale.')
+    end
+    -- the Elite Challenge, part by part, in the game's own words for each
+    if r.elite and not wall then
+        local function clock(ms) return ('%d:%02d'):format(ms // 60000, ms // 1000 % 60) end
+        local LINES = { time = { 'CELEB_EL_COMPT', clock }, extraction = { 'CELEB_EL_EXTTM', clock }, kills = { 'CELEB_EL_KLLEN', tostring },
+                        vehDamage = { 'CELEB_EL_VEHDM', function(n) return n .. '%' end, none = 'CELEB_EL_NVEHDM' },
+                        pedDamage = { 'CELEB_EL_RCHDM', function(n) return n .. '%' end, none = 'CELEB_EL_NRCHDM' },
+                        noose = { 'CELEB_EL_NOOSE' }, noDeaths = { 'CELEB_EL_NODIE' }, restart = { 'CELEB_EL_NOQR' }, tripSkip = { 'CELEB_EL_NOTRIP' } }
+        local out = {}
+        for _, part in ipairs(r.elite.parts) do
+            local l = LINES[part.what]
+            if l then
+                local label = part.target == 0 and l.none or l[1]
+                local text = GetLabelText(label):gsub('~a~', function() return l[2] and part.target and l[2](part.target) or '' end)
+                out[#out + 1] = (part.ok and '~g~' or '~r~') .. text .. '~s~'
+            end
+        end
+        feed('Lester', GetLabelText(r.elite.done and 'CELEB_EL_CH_P' or 'CELEB_EL_CH_F'),
+             table.concat(out, '~n~') .. (r.elite.done and ('~n~+$%d'):format(r.elite.reward) or ''))
     end
 end)
 
