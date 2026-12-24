@@ -1,5 +1,6 @@
-"""Two game copies at a post. rob_two.py takeover|dead|left|till POST: a fighting clerk changes hands; a robber dies, or
-really leaves, with the other still at it (stars); a till opened by hand as both games show it."""
+"""Two game copies at a post. rob_two.py takeover|dead|left|till|grab|landed POST: a fighting clerk changes hands; a robber dies, or
+really leaves, with the other still at it (stars); a till opened by hand as both games show it;
+the other game takes the thrown bag in mid-air (grab); the clerk changes hands twice and is killed once done (landed)."""
 import sys,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
@@ -41,4 +42,26 @@ elif t=="till":
     on(B,W); on(A,W); on(A,"local q=PlayerPedId() GiveWeaponToPed(q,`WEAPON_PISTOL`,60,false,true) SetCurrentPedWeapon(q,`WEAPON_PISTOL`,true) exports.pd_robbery:devClaim('armed') exports.pd_robbery:devAim(20000) return true"); time.sleep(16)
     n=on(A,"local d=exports.pd_robbery:devTills() local i for k=1,8 do local x=d.tills[k] if x and not x.main then i=k end end if i then local t=d.tills[i] local h=math.rad(t.heading) SetEntityCoords(PlayerPedId(),t.origin.x+0.5*math.sin(h),t.origin.y-0.5*math.cos(h),t.origin.z) Wait(500) exports.pd_robbery:devTill(i) end return i or 0"); time.sleep(8)
     for w,nm in((A,"A"),(B,"B")): print("  ",nm,"doubled frames",on(w,"return D2..' of '..F2"),"(till by hand:",n,")")
+elif t in("grab","landed"):
+    setup(post,"unarmed"); o=owner(post); X,Y=(A,B) if o[A] else (B,A)
+    BAG=f"BAGOF=function() local g=GlobalState['pdRob:{post}'] local m=joaat('p_poly_bag_01_s') local c=GetEntityCoords(PlayerPedId()) local e=GetClosestObjectOfType(c.x,c.y,c.z,6.0,m,false,false,false) return e end CLERK=function() return NetworkGetEntityFromNetworkId(GlobalState['pdRob:{post}'].net) end TAKE=function(f) CreateThread(function() local t0=GetGameTimer() while GetGameTimer()-t0<2000 do local e=f() if e~=0 and not NetworkHasControlOfEntity(e) then NetworkRequestControlOfEntity(e) else break end Wait(0) end end) end return true"
+    for w in(A,B): on(w,BAG)
+    on(X,"local q=PlayerPedId() GiveWeaponToPed(q,`WEAPON_PISTOL`,60,false,true) SetCurrentPedWeapon(q,`WEAPON_PISTOL`,true) exports.pd_robbery:devClaim('armed') exports.pd_robbery:devAim(40000) CreateThread(function() for i=1,150 do exports.pd_robbery:devClaim('shout') Wait(200) end end) return true")
+    st=lambda w: on(w,"local s=exports.pd_robbery:devState() return {s.state,s.scenePhase or -1}")
+    end=time.time()+35
+    while time.time()<end:
+        v=lst(st(X))
+        if v[1]>=0.6: break
+        time.sleep(.2)
+    print("  at",v)
+    LOG="BL={} CreateThread(function() local t0,last=GetGameTimer() while GetGameTimer()-t0<5000 do local e=BAGOF() if e~=0 then local c=GetEntityCoords(e) if not last or #(c-last)>0.15 then last=c BL[#BL+1]=('%d %.2f %.2f %.2f mine=%s frozen=%s'):format(GetGameTimer()-t0,c.x,c.y,c.z,NetworkHasControlOfEntity(e) and 1 or 0,IsEntityPositionFrozen(e) and 1 or 0) end end Wait(0) end local e=BAGOF() BL[#BL+1]=e==0 and 'no bag' or ('end z=%.2f frozen=%s'):format(GetEntityCoords(e).z,IsEntityPositionFrozen(e) and 1 or 0) end) return true"
+    if t=="grab":
+        on(X,LOG); on(Y,LOG); on(Y,"CreateThread(function() local t0=GetGameTimer() while GetEntityHealth(CLERK())>0 and GetGameTimer()-t0<4000 do Wait(0) end Wait(200) GOT=0 TAKE(BAGOF) Wait(100) GOT=NetworkHasControlOfEntity(BAGOF()) and 1 or 0 end) return true")
+        on(X,"SetEntityHealth(CLERK(),0) return true"); time.sleep(6); print("  other took it:",on(Y,"return GOT"))
+    else:
+        on(Y,"TAKE(CLERK) return true"); time.sleep(1); print("  clerk with",owner(post))
+        while time.time()<end+15 and lst(st(Y))[0]!="handsup": time.sleep(.3)
+        on(X,"TAKE(CLERK) TAKE(BAGOF) return true"); time.sleep(1); print("  back with",owner(post),st(X)); on(X,LOG); on(X,"SetEntityHealth(CLERK(),0) return true"); time.sleep(6)
+    for l in lst(on(X,"return BL")): print("   ",l)
+    print("  clerk",on(X,"local c=GetEntityCoords(CLERK()) return ('%.2f %.2f'):format(c.x,c.y)"),"player",on(X,"local c=GetEntityCoords(PlayerPedId()) return ('%.2f %.2f'):format(c.x,c.y)"))
 drive.run(["reopen",str(post)])
