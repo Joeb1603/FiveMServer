@@ -17,7 +17,7 @@ The next version (planned, not built) is in `tools/robbery/OVERHAUL.md`. The pla
     - at once and with half the delay: a clerk who was already suspicious, because somebody stood in his store with a weapon out for 4 s before aiming.
     - Stars: 1 for the first two stores in a row, 2 from the third, 3 from the fifth; +1 once an unsilenced shot was fired; 3 at least for killing him; 2 at least in a gun shop. The police then set off after Rockstar's law response delay (18-28 s, `SetLawResponseDelayOverride`). Somebody who died over it gets none.
   - The shop doesn't serve (no buying, no browsing, and no "press E" prompt of pd_guns / pd_clothing) while any of this is going on. It is put back the moment every player is 30 m away for 5 s (the robbers died or left): new clerk, nothing lying about. The till fills up again over 10 minutes (ours; theirs is 2): robbed again sooner, it holds that much less.
-  - Clothes shops: no safe, never armed, half the cash; frightened off she cowers where she is (the till's scene stopped first). Gun shops: half the clerks go for an assault shotgun the moment they are aimed at, 80% of the rest draw once not covered; three times the cash, 3 stars at least.
+  - Clothes shops: no safe, never armed, half the cash; frightened off she cowers where she is (the till's scene stopped first). Gun shops: half the clerks go for an assault shotgun the moment they are aimed at, 80% of the rest draw once not covered; three times the cash, 2 stars at least.
   - Tattoo parlours (ours: GTA Online doesn't let you rob them): the artist is like a 24/7 clerk: the 24/7's hidden-gun chance (1 in 10, plus the streak), their weapon table, a store's cash and stars, no safe. He walks from Rockstar's spot to the till on the counter (round it in El Burro), then plays their scene there, and `pd_tattoo` refuses customers meanwhile.
   - Barbers (ours too): like the tattoo artists (a 24/7's roll, cash and stars, no safe). The barbers' till is right by them; the salon's hairdresser (Bob Mulét) walks to the reception desk. `pd_barber` refuses customers meanwhile and ends a visit in progress.
   - Aiming is the demand in every kind of shop; E is for the bag.
@@ -67,6 +67,14 @@ The next version (planned, not built) is in `tools/robbery/OVERHAUL.md`. The pla
   - The first `till_scan.py` round tripped `GetRoomKeyFromEntity` on some tattoo-parlour objects (a native exception): it isn't read.
 
 - **From the code review of 2026-12-22:** the public state also carries `run` (which robbery this is) and `phase` (how full the bag is), so a client that takes the clerk over goes on where he was and forgets the last robbery. Reports and takings from a heist run or another routing bucket are refused (`robber`). The mask stall is outdoors, where every ped's room key is 0: "in the shop" there is 5 m round it. Tested with two players: two armed at once, dying while emptying a till, the stall.
+
+- **The open reports of 2026-12-12, fixed from the code (2026-12-24; NOT yet tried in the game; plan: `OVERHAUL.md` M0):**
+  - A clerk's fight (`client/extras.lua`): how he fights (group, accuracy, stance) is set again by whichever client takes him over (`Rob.onSetUp`), not only with the gun. Finding nobody to fight, he is sent again every 1.5 s without his tasks being cleared (it was four times a second, clearing them), every second time at the robber himself. Outside the stores an armed clerk who is scared fights where he stands: his "back room" there is his own spot, turned about.
+  - A scene till hides the map's till on the frame it is made (`Rob.hideTill`), on the client that makes it. Other clients still wait for their 250 ms look.
+  - Tills of ours (the barbers' moved ones, the Ponsonbys') are put back in the shop's interior when they aren't in it (`keepInside`). The likeliest cause of the barber's vanished register, not proven.
+  - The till camera comes in by one share along its whole path, measured at five points, where each end used to by itself.
+  - `pd_robbery:server:died`: a robber who dies says so, and "left" waits 1 s, so the respawn at the PD isn't taken for a getaway.
+  - Still to do: the cash that lands behind the register (make it happen first).
 
 ## Known issues
 
