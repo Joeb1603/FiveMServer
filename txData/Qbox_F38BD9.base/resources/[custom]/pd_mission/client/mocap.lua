@@ -13,7 +13,7 @@
 -- tools/heist/PLAN.md "Mocap probe"), it plays, and the picture goes black again.
 
 local FADE_MS = 500
-local LOAD_MS = 15000
+local LOAD_MS = 30000
 local ANIMATE, DONT_ANIMATE = 0, 3              -- their CU_ANIMATE_EXISTING_SCRIPT_ENTITY / CU_DONT_ANIMATE_ENTITY
 local PED_OPTIONS = 67                          -- ignore the model name, keep blood (their heist cutscenes' flags)
 local MAX_PLAYERS = 4
@@ -154,12 +154,23 @@ end
 --- leaving). x, for the bank's cashier (M.crowdScene): `section` alone of the cutscene, a ped of the mission whose look
 --- its actor `handle` takes and who is out of sight meanwhile, `event` of that actor's animation -> hit(), begun().
 --- What a scene needs by its name is client/scenes.lua's. clear: the area cleared for it; property: the leader's apartment.
+local performing = false
 local function perform(name, entities, cast, ready, go, stillOn, x, clear, property)
     fade(true)
+    -- One at a time: a scene cut short as the run ended lets go of it first, else the game has that one loaded still, or
+    -- that one's clean-up takes this one away.
+    local since = GetGameTimer()
+    while performing and GetGameTimer() - since < 5000 do Wait(0) end
+    performing = true
+    if IsCutsceneActive() or HasCutsceneLoaded() then
+        StopCutsceneImmediately()
+        RemoveCutscene()
+        while (IsCutsceneActive() or HasCutsceneLoaded()) and GetGameTimer() - since < 8000 do Wait(0) end
+    end
     local set = M.scenes.prepare(name, entities, cast, clear)
     cast = set.cast
     local at, inside = M.scenes.origin(name, property)
-    local parts = at and M.scenes.parts(name) or 0
+    local parts = inside and M.scenes.parts(name) or 1
     local section = x and x.section or M.scenes.sections(name)
     if section then RequestCutsceneWithPlaybackList(name, section, 8) else RequestCutscene(name, 8) end
     local t = GetGameTimer()
@@ -258,6 +269,7 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
                 end
             end
             for _, e in ipairs(set.hidden) do if DoesEntityExist(e) then SetEntityLocallyInvisible(e) end end
+            M.scenes.running(name, set)
             HideHudAndRadarThisFrame()
             Wait(0)
         end
@@ -282,6 +294,7 @@ local function perform(name, entities, cast, ready, go, stillOn, x, clear, prope
     for _, clone in ipairs(clones) do
         if DoesEntityExist(clone) then DeleteEntity(clone) end
     end
+    performing = false
 end
 
 -- ---- the end cutscene ------------------------------------------------------------------------------------------
@@ -296,6 +309,7 @@ local function safely(fn, told, ...)
     if IsCutscenePlaying() then StopCutsceneImmediately() end
     if NetworkIsInMpCutscene() then NetworkSetInMpCutscene(false, false) end
     RemoveCutscene()
+    performing = false
     SetEntityVisible(PlayerPedId(), true, false)
     if M.lastCutscene then M.lastCutscene.done = true end
     told()

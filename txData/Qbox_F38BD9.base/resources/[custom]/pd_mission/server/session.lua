@@ -641,7 +641,7 @@ end
 
 local RETRY_MS = 30000              -- how long the leader has to choose a retry after a fail
 local END_MS = 8000                 -- the big message's time before everyone goes back to the shared world
-local END_MOCAP_MS = 90000          -- the longest a passed run waits for its members to watch the end cutscene
+local END_MOCAP_MS = 240000        -- (over once everybody has seen it; Scope Out's lasts 101 s)
 
 --- For whoever started the run (pd_heist pays and keeps progress): once, when it is really over.
 function Session:announce()
@@ -768,7 +768,7 @@ function Session:nextPart()
     self.firstRoot = self.firstRoot or self.root
     self.root, self.mission = root, Mission.load(root)
     self.checkpoint, self.retried, self.passedOrFailed, self.eliteResult = 0, nil, nil, nil
-    self.endGo, self.endReady, self.endSeen = nil, nil, nil
+    self.endGo, self.endReady, self.endSeen, self.talkedAt = nil, nil, nil, nil
     self:reset()
     Cash.nextPart(self)
     Rules.notePlaces(self)

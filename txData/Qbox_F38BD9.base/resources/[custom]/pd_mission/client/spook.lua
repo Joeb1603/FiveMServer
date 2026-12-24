@@ -254,6 +254,7 @@ local function playerShows(ped, d, team, me, ms)
         if dist <= 50.0 and mine ~= 0 and (IsHornActive(mine) or IsVehicleInBurnout(mine)) then return 'heard' end
     end
     if a.weapon and v == 0 and mine == 0 and armed(me) and sees(ped, me) then return 'weapon' end
+    if a.act and a.act[team + 1] and M.brokeOut and M.brokeOut() and sees(ped, me) then return 'gave itself away' end
 end
 
 --- Has the ped seen its enemy (for client/peds.lua: a guard keeps its post until then)? One in an armed vehicle always.

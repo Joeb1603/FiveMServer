@@ -438,6 +438,43 @@ end
 
 local GOING = { ['goto'] = true, goto_target = true, defend = true }
 
+-- Fighting its way to a point (their PED_ASSOCIATED_GOTO_TASK_TYPE_COMBAT_GOTO, TASK_PED_DEFENSIVE_AREA_GOTO; about a
+-- hundred peds): on foot it isn't sent there, it is in combat with the point as the place it holds, and gets there from
+-- cover to cover. Marked on the ped (pdStorm), so that whichever game owns it at the end lets it go.
+local COMBAT_GOTO, STORM_RANGE, STORM_LEAST, HATED_RANGE = 2, 2.0, 0.75, 299.0
+local CM_DEFENSIVE, CM_WILLADVANCE = 1, 2
+local STYLE_DEFENSIVE = 1                                       -- ciPED_DEFENSIVE
+local CA_STRAFE, CA_FRUSTRATED_ADVANCE, CA_CHARGE = 4, 28, 50   -- CA_CAN_USE_DYNAMIC_STRAFE_DECISIONS, ...
+
+--- True while the ped fights its way to its point.
+local function storms(ped, d, t)
+    local pt = t and t.v and t.st == 'goto' and t.k == 'route' and not t.wait and not t.leave and d.route.points[t.n + 1]
+    if not pt or not hasBit(pt.bits, COMBAT_GOTO) or GetVehiclePedIsIn(ped, false) ~= 0 or IsPedInGroup(ped) then
+        if Entity(ped).state.pdStorm then
+            Entity(ped).state:set('pdStorm', nil, true)
+            if (d.brain and d.brain.style) ~= STYLE_DEFENSIVE then
+                RemovePedDefensiveArea(ped, false)
+                SetPedCombatMovement(ped, CM_WILLADVANCE)
+                SetPedCombatAttributes(ped, CA_FRUSTRATED_ADVANCE, true)
+                SetPedCombatAttributes(ped, CA_CHARGE, true)
+            end
+        end
+        return false
+    end
+    local to = Mission.vec(pt.pos)
+    if not IsPedDefensiveAreaActive(ped, false) or #(GetPedDefensiveAreaPosition(ped, false) - to) > 0.5
+        or GetPedCombatMovement(ped) ~= CM_DEFENSIVE then
+        local own = (pt.radius or 0) ~= 0 and pt.radius or (d.route.arrival or 0) ~= 0 and d.route.arrival or STORM_RANGE
+        SetBlockingOfNonTemporaryEvents(ped, false)
+        SetPedSphereDefensiveArea(ped, to.x, to.y, to.z, math.max(own, STORM_LEAST) + 0.0, true, false)
+        SetPedCombatMovement(ped, CM_DEFENSIVE)
+        SetPedCombatAttributes(ped, CA_STRAFE, true)
+    end
+    if not Entity(ped).state.pdStorm then Entity(ped).state:set('pdStorm', true, true) end
+    if not IsPedInCombat(ped, 0) then TaskCombatHatedTargetsAroundPed(ped, HATED_RANGE, 0) end
+    return true
+end
+
 -- Their ciTASK_GOTO_ENTITY for a driver with an escort range (iPedEscortRange: the Convoy's outriders): it drives up to its
 -- target, then keeps behind it at the target's own speed, and drives up again once it has dropped 20 m further back.
 local ESCORT_DROPPED = 20.0
@@ -866,6 +903,8 @@ CreateThread(function()
                     local g = given[ped]
                     if t and t.v and t.spooked and escorting[ped] and M.brainGoing(ped) == false then
                         escorting[ped] = nil                    -- (client/peds.lua has it fight)
+                    elseif storms(ped, d, t) then
+                        given[ped] = nil
                     elseif t and t.v and flying ~= true and not isBarred(ped, t) and not escort(ped, d, t) and not boards(ped, d, t) and not follows(ped, d, t) then
                         local stalled = g and g.v == t.v and GOING[t.st] and not t.wait and now - g.at > STALL_MS
                                         and #(GetEntityCoords(ped) - g.from) < 1.0 and not IsPedInCombat(ped, 0)

@@ -15,6 +15,7 @@ local LOAD_MS, FOLLOW_MS = 8000, 4000
 
 M.offBus = {}                                   -- a bot's ped -> it is in the scene: not told what to do
 local last = { state = 'none' }
+local broke                                     -- the rule on which this player gave up the act
 
 local function hold(ped, weapon, ammo)
     if not HasPedGotWeapon(ped, weapon, false) then GiveWeaponToPed(ped, weapon, ammo, false, true) end
@@ -182,6 +183,7 @@ local function exit(key)
         DisableControlAction(0, 29, true)
         Wait(0)
     end
+    if ruleKey() == key and not IsEntityDead(ped) then broke = key end
     last.state = 'done'
     ResetPedWeaponMovementClipset(ped)
     ResetPedMovementClipset(ped, 0.25)
@@ -189,6 +191,9 @@ local function exit(key)
     RemoveClipSet(WALK)
     RemoveAnimDict(DICT)
 end
+
+--- Has this player given up the act on this rule (guards who see them know: client/spook.lua)?
+function M.brokeOut() return broke ~= nil and broke == ruleKey() end
 
 CreateThread(function()
     local doneKey, allowed

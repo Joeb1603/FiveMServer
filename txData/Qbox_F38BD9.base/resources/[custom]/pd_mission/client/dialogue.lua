@@ -326,6 +326,7 @@ local function pass()
                         played[i] = true
                     elseif trigger(i, d) then
                         played[i] = true
+                        if mission.tripSkip then TriggerServerEvent('pd_mission:server:lineSaid', i) end
                     end
                 end
             end

@@ -142,6 +142,7 @@ function M.setUpPed(ped, d)
         if x.vehicleRockets then SetCurrentPedVehicleWeapon(ped, SPACE_ROCKET) end
         if x.vehicleGun then SetCurrentPedVehicleWeapon(ped, model == SAVAGE and PLAYER_SAVAGE or PLAYER_BUZZARD) end
     end
+    if x.noDoors then flag(ped, 312, true) end          -- PCF_IgnoredByAutoOpenDoors
     local hated = false
     for _, rel in ipairs(d.relation or {}) do hated = hated or rel == Mission.RELATION.HATE end
     SetEntityIsTargetPriority(ped, hated, 0.0)
@@ -214,7 +215,7 @@ local charged = {}                  -- ped -> its network id, once it was sent c
 --- What a fight begins with (their TASK_PED_GENERAL_COMBAT, before the task itself).
 function M.toCombat(ped, d)
     local x = d and d.setup or {}
-    if x.free then RemovePedDefensiveArea(ped, false) end
+    if x.free and not Entity(ped).state.pdStorm then RemovePedDefensiveArea(ped, false) end
     if x.farSight or x.farSightInCombat then
         SetPedSeeingRange(ped, 150.0)
         SetPedCombatRange(ped, FAR)
@@ -266,6 +267,34 @@ local function gunOnRule(ped, d, g)
     Entity(ped).state:set('pdGunGiven', true, true)
 end
 
+-- Its head follows the nearest player (their TASK_PERFORM_LOOK_AT_CLOSEST_PLAYER), unless the alarm has reached it:
+-- one it can see, or anyone near it.
+local LOOK_TASK, LOOK_FLAGS, LOOK_HIGH, LOOK_RANGE = joaat('SCRIPT_TASK_LOOK_AT_ENTITY'), 2048 | 32 | 16, 3, 30.0
+local function watchPlayers(ped, x)
+    if Entity(ped).state.pdAggro or Entity(ped).state.pdAware or GetScriptTaskStatus(ped, LOOK_TASK) ~= 7 then return end
+    local here, best, near = GetEntityCoords(ped), nil, LOOK_RANGE
+    for _, p in ipairs(GetActivePlayers()) do
+        local o = GetPlayerPed(p)
+        local d = o ~= 0 and not IsPedDeadOrDying(o, true) and #(GetEntityCoords(o) - here)
+        if d and d < near then best, near = o, d end
+    end
+    if best and (x.watchesAll or M.pedSees(ped, best)) and HasEntityClearLosToEntity(ped, best, 17) then
+        TaskLookAtEntity(ped, best, 10000, LOOK_FLAGS, LOOK_HIGH)
+    end
+end
+
+-- One that keeps its head down from its own side's bullets too (their ReactToFriendlyGunfire, PRF_CanBePinnedByFriendlyBullets).
+local ducking = {}
+CreateThread(function()
+    while true do
+        for ped in pairs(ducking) do
+            if not DoesEntityExist(ped) or IsPedDeadOrDying(ped, true) then ducking[ped] = nil
+            elseif not IsPedInCombat(ped, 0) then SetPedResetFlag(ped, 423, true) end
+        end
+        Wait(next(ducking) and 0 or 500)
+    end
+end)
+
 --- Twice a second, for a ped this game owns: the gun it is handed on a rule, and its place moving with it as it goes from
 --- point to point (their ciPED_BSSix_DefensiveAreaMovesWithGotos).
 local areaAt = {}
@@ -273,6 +302,8 @@ function M.tendPed(ped, d)
     local x = d and d.setup
     if not x then return end
     if x.gunOnRule then gunOnRule(ped, d, x.gunOnRule) end
+    if x.watches or x.watchesAll then watchPlayers(ped, x) end
+    if x.ducks then ducking[ped] = true end
     if x.areaMoves and d.route and not IsPedInGroup(ped) then
         local t = Entity(ped).state.pdMissionTask
         local n = t and (t.n or 0) or 0

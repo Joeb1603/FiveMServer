@@ -58,6 +58,7 @@ end
 --- that somebody hasn't done the mission before.
 local function ready(s, g)
     if not g.data or (s.checkpoint or 0) > 0 or s:holding() then return nil end
+    if not s.talkedAt or GetGameTimer() - s.talkedAt < START_MS then return nil end
     local players, veh, new = {}, nil, false
     for src, info in pairs(s.members) do
         if g.teams[info.team] and not info.watch then
@@ -203,6 +204,16 @@ function Skip.snapshot(s, src, team)
     -- (somebody hasn't done it before: said only to those who have)
     if st.new and s.before and s.before ~= true and s.before[src] then return { new = true } end
 end
+
+--- A line was said (client/dialogue.lua): the skip is offered 5 s after the first, or after the one the mission names
+--- (their bPlayedFirstDialogue, TSS_INIT).
+RegisterNetEvent('pd_mission:server:lineSaid', function(i)
+    local src = source
+    local s = Sessions[Sessions.bySource[src] or 0]
+    local d = s and s.phase == 'running' and s.members[src] and s.mission.tripSkip
+    if not d or s.talkedAt or (d.after and d.after ~= i) then return end
+    s.talkedAt = GetGameTimer()
+end)
 
 RegisterNetEvent('pd_mission:server:skipVote', function()
     local src = source

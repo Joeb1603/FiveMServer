@@ -199,7 +199,9 @@ class Builder:
                for t in range(teams)]
         if not any(out):
             return False
-        return {"all": self.bit(g, "iOptionsMenuBitSetTwo", "ciTRIP_SKIP_ALL"), "teams": out}
+        # (offered from 5 s after the first line was said, or after the line named here: iTripSkipHelpDialogue)
+        return {"all": self.bit(g, "iOptionsMenuBitSetTwo", "ciTRIP_SKIP_ALL"), "teams": out,
+                "after": g["iTripSkipHelpDialogue"] if g["iTripSkipHelpDialogue"] >= 0 else False}
 
     def arrivals(self, g, e, teams) -> list:
         """Per team, the peds whose route ending fails it (iCriticalGoToPedDoubleBS: the Wet Work prosecutors getting
@@ -631,8 +633,11 @@ class Builder:
                                  ("body", "iPedBitsetThree", "ciPED_BSThree_AggroOnSeeingDeadBody")):
             if bit(field, name):
                 out[key] = True
-        for key, field, name in (("noTouch", "iPedBitsetTwo", "ciPED_BSTwo_AggroIgnoreTouchingT"), ("noRunover", "iPedBitsetThree", "ciPED_BSThree_AggroIgnorePotentialRunoverT")):
-            v = [bit(field, f"{name}{t}") for t in range(teams)]
+        for key, field, name in (("noTouch", "iPedBitsetTwo", "ciPED_BSTwo_AggroIgnoreTouchingT"), ("noRunover", "iPedBitsetThree", "ciPED_BSThree_AggroIgnorePotentialRunoverT"),
+                                 ("act", None, None)):
+            # (act: whoever has given up acting the guard or the prisoner, client/busexit.lua)
+            v = [bit("iPedBitsetFour", f"ciPED_BSFour_AggroIf_T{t}_DroppedOutofSecondaryAnim") if key == "act" else bit(field, f"{name}{t}")
+                 for t in range(teams)]
             if any(v):
                 out[key] = v
         if p["iCustomPedName"] > -1 and self.ped_names[p["iCustomPedName"]]:
@@ -642,6 +647,9 @@ class Builder:
 
     # setup key -> the bit of theirs behind it (their SET_UP_FMMC_PED_RC and TASK_PED_GENERAL_COMBAT)
     SETUP_BITS = {
+        "watches": ("iPedBitsetFour", "ciPED_BSFour_HeadtrackClosestPlayer"),
+        "watchesAll": ("iPedBitsetFive", "ciPED_BSFive_HeadtrackClosestPlayerNoPerception"),
+        "ducks": ("iPedBitsetFour", "ciPED_BSFour_ReactToFriendlyGunfire"), "noDoors": ("iPedBitsetFive", "ciPED_BSFive_DoNotTriggerBarrier"),
         "farSight": ("iPedBitset", "ciPED_BS_ExtendedLOS"), "farSightInCombat": ("iPedBitsetFive", "ciPED_BSFive_ExtendLOSOnCombat"),
         "free": ("iPedBitset", "ciPED_BS_FreeMovementInCombat"), "vehicleGun": ("iPedBitset", "ciPED_BS_RocketPedsAndVehicles"),
         "deadSeen": ("iPedBitsetThree", "ciPED_BSThree_AggroOnSeeingDeadBody"), "lowRate": ("iPedBitsetThree", "ciPED_BSThree_LoweredShootRate"),

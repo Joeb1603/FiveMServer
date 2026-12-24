@@ -155,7 +155,38 @@ local START = {
     end,
 }
 
+--- Every frame of it: t, its time in ms; x, what START was given (a place of its own to remember things in).
+local RUNNING = {
+    -- (the second half is at Lester's door, the other side of the map: the player is put there for it to load, under black)
+    MPH_TUT_EXT = function(x, t)
+        SetVehicleDensityMultiplierThisFrame(0.0)
+        SetRandomVehicleDensityMultiplierThisFrame(0.0)
+        SetParkedVehicleDensityMultiplierThisFrame(0.0)
+        SetPedDensityMultiplierThisFrame(0.0)
+        local ped = PlayerPedId()
+        if not x.moved then
+            if t > 6000 then
+                x.moved = true
+                ClearPedTasksImmediately(ped)
+                SetEntityCoords(ped, 718.0, -979.1, 23.0, false, false, false, false)
+                SetEntityHeading(ped, 355.1782)
+                FreezeEntityPosition(ped, true)
+            end
+        elseif not x.back then
+            if t > 7500 and not IsScreenFadedOut() and not IsScreenFadingOut() then DoScreenFadeOut(500) end
+            if t > 16250 then
+                DoScreenFadeIn(500)
+                x.back = true
+            end
+        end
+        if t > 17000 and GetPlayerWantedLevel(PlayerId()) > 0 then ClearPlayerWantedLevel(PlayerId()) end
+    end,
+    MPH_PAC_HAC_MCS1 = function(_, t) SetParticleFxCamInsideVehicle(t > 5579 and t < 10699 or t > 13670) end,
+}
+
 local FINISH = {
+    MPH_TUT_EXT = function() FreezeEntityPosition(PlayerPedId(), false) end,
+    MPH_PAC_HAC_MCS1 = function() SetParticleFxCamInsideVehicle(false) end,
     MPH_NAR_FIN_EXT = function()
         WaterOverrideSetStrength(0.0)
         Citizen.InvokeNative(THAW_GRASS, 1)
@@ -301,7 +332,8 @@ function M.scenes.origin(name, property)
     return best
 end
 
---- Moves a scene that has just been started to its place, every part of it.
+--- Moves a scene that has just been started to its place: every part of it to an apartment, else only the first (the
+--- Fleeca Job's second is at Lester's door, where it was made).
 function M.scenes.move(at, parts)
     for part = 0, math.max(parts, 1) - 1 do SetCutsceneOrigin(at.x, at.y, at.z, at.w, part) end
 end
@@ -336,10 +368,20 @@ function M.scenes.prepare(name, entities, cast, clear)
             StopEntityFire(entity)
         end
         if entity and kind == 'vehicles' and IsEntityDead(entity) then entity = nil end
-        x.entities[#x.entities + 1] = { handle = e.handle, kind = kind, entity = entity }
+        -- (out of this game's range, not gone: theirs have every game keep the mission's things, ours plays the scene's own)
+        local net = kind and M.state and M.state.net[kind][tostring(e.index)]
+        local far = net ~= nil and not NetworkDoesNetworkIdExist(net)
+        x.entities[#x.entities + 1] = { handle = e.handle, kind = kind, entity = entity, far = far }
     end
     if BEFORE[name] then BEFORE[name](x) end
     return x
+end
+
+--- In Rockstar's MP cutscene state the game hides every networked thing that isn't said to be in the scene (their
+--- SET_NETWORK_ID_VISIBLE_IN_CUTSCENE for each they register: without it The Prison Break's crew flew home in mid-air).
+--- By the entity: the one by its network id does nothing in FiveM (tried 2026-12-24).
+local function inScene(entity, on)
+    if NetworkGetEntityIsNetworked(entity) then SetEntityVisibleInCutscene(entity, on, on) end
 end
 
 --- Hands the mission's things to the loaded scene.
@@ -349,11 +391,13 @@ function M.scenes.register(name, x)
         local low = e.handle:lower()
         if e.entity and OWN[name] and OWN[name][low] then
             x.hidden[#x.hidden + 1] = e.entity
+            inScene(e.entity, false)
         elseif e.entity then
             if IsEntityAttached(e.entity) then DetachEntity(e.entity, false, false) end
             if MEND[name] and MEND[name][low] and NetworkHasControlOfEntity(e.entity) then SetVehicleFixed(e.entity) end
+            inScene(e.entity, true)
             RegisterEntityForCutscene(e.entity, e.handle, 0, 0, CONTROLS_KEPT)
-        elseif not (SPARE[name] and SPARE[name][low]) and not (OWN[name] and OWN[name][low]) then
+        elseif not e.far and not (SPARE[name] and SPARE[name][low]) and not (OWN[name] and OWN[name][low]) then
             RegisterEntityForCutscene(0, e.handle, DONT_ANIMATE, 0, IGNORE_MODEL)
         end
     end
@@ -386,5 +430,6 @@ function M.scenes.clear(c)
     end
 end
 
+function M.scenes.running(name, x) if RUNNING[key(name)] then RUNNING[key(name)](x, GetCutsceneTime()) end end
 function M.scenes.started(name, x) if START[key(name)] then START[key(name)](x) end end
 function M.scenes.finished(name) if FINISH[key(name)] then FINISH[key(name)]() end end
