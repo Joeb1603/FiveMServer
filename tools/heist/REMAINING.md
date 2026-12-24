@@ -40,7 +40,7 @@ Contents:
 | Humane Labs | Insurgents | `6k6LOpnf2E-GG38OhjS-TA` | not run by bots | |
 | Humane Labs | EMP | `nSWwSwAf3EaHZWsk449lBg`, `qRsMyKTHCEaL0qJQJR7JKQ` | bots alone can't: rule 9 needs the jets shot down | a person must fly the Hydra |
 | Humane Labs | Valkyrie | `ciWN4gwmakid4lW-nSllcA` | not run by bots | |
-| Humane Labs | Deliver EMP | `v-8OOQYzxE-Zvqj5xO03DQ` | @@DEMP@@ | |
+| Humane Labs | Deliver EMP | `v-8OOQYzxE-Zvqj5xO03DQ` | bots alone fail at rule 4 of 0-8 (2026-12-24, 5.9 min): the guards raise the alarm (section 4). Not tried with a player | |
 | Humane Labs | The Humane Labs Raid | `a_hWnpMUz0-7Yd_Rc5pJ4w` | @@HUM@@ | |
 | Series A | Coke | `20Lu41Px20OJMPdZ6wXG3g` | bots alone don't finish (2026-12-24, stopped after 7 min on the yacht with 3 of its 9 packages taken): section 4. Not tried with a player | |
 | Series A | Trash Truck | `-zZdcIxFfU6zmPJyUqu6zw`, `NuWMXoqFB0OxtRXY9AEOfQ`, `6UzZkstFeEeCkvs2lrF_6A` | not run by bots | |
@@ -72,6 +72,7 @@ Record it (`tools/fivem/record.py`) and go through the video afterwards, as he a
 
 - **Prison Break - Bus:** bots alone stop for good at "Take out the aerial escort" (team 0 rule 3), sitting in their vehicles near 1920, 2603 and 1840, 2683 with the helicopter 80-240 m off (2026-12-23). A player shoots it down. Start: why the bots don't get out or fire at an aircraft from their seats (`server/bots.lua`, the kill rule).
 - **Prison Break - Wet Work:** bots alone fail within 2 minutes: Popov gets where he is going (`LPEDARV`) while his team's bots are held near the mansion, out of the watching player's sight, who is with the other team at City Hall (5 runs of 5). A run with the player on Popov's side passed in November (`wetwork_mansion.ps1`).
+- **Humane Raid - Deliver EMP:** after the scene at the gate the way to the bay has to be cleared quietly ("Clear a path to the bay"). Bots don't: all four get into the Insurgent and drive it past the guards, who notice from 25 s on, and 14 s later the run fails as it should (`WAGGROCUST`, by 3527, 3673). Wanted: bots that go ahead on foot with silenced guns there, the driver last.
 - **Series A - Coke:** on the yacht (rule 2) the bot with the first three packages fell overboard by -2051, -1047 and swam against the hull under a package it can't reach from the water (-2070, -1023, 3); its mate stood on 'hold' at a package's place on another deck (-2052, -1025) without taking it; the helicopter's two never got out, sent to land at a package inside the yacht (-2084, -1013, 6), and circled. Wanted: a way back aboard by the stern, and the helicopter put down on its pad before its crew look for packages.
 - **Pacific Standard - Convoy:** bots circled on the narrow shelf near -115, 4290 turning the truck round until the enemy helicopter destroyed it (2026-12-24, before the bots' new way of driving). With the new driving, the same day: the truck went off the shelf into the river (found under water at -104, 4220, 27) about 85 s after they took it.
 - **Prison Break - Station:** once, on 2026-12-23, the Casco was destroyed 16 s after leaving its container. The cause was never found; it didn't happen in nine later runs. The log now says what state a lost vehicle was in.
