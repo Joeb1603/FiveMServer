@@ -53,7 +53,7 @@ Contents:
 | Pacific Standard | Hack | `OiSO3Z0YdkCaEqVHhhkj4Q` | not run by bots | |
 | Pacific Standard | Convoy | `Cy2OZSwCt0-mSXY00o4SNw` | @@CONV@@ | turning the truck (section 4) |
 | Pacific Standard | Bikes | `Y4zpRQDfvkawfFDR1Uxi2A` | passed 2026-12-23 (2.3 min) | |
-| Pacific Standard | The finale (bank) | `hKSf9RCT8UiaZlykyGrMwg` | @@PAC@@ | goes on into the getaway |
+| Pacific Standard | The finale (bank) | `hKSf9RCT8UiaZlykyGrMwg` | passed 2026-12-24, the bank and the getaway in one go (18.9 min, one death), the first time the two were ever joined. Four faults on the way fixed the same day: nobody was sent into the bank, the first scene left the crew outside its locked doors, the bots' cars came into the bank with them, and the run froze as the getaway began | goes on into the getaway |
 | Pacific Standard | Getaway, police | `4nyFvNlY70ukS43v0Og9DA` | passed 2026-12-24 (12.5 min with the ending, no deaths) | only ever played by bots |
 | Pacific Standard | Getaway, NOOSE | `ubEd4iDWfUKOvdrDieKLaw` | passed 2026-12-24 (16.2 min with the ending, one death); the run before it ran out of time with one hung under its parachute (fixed) | only ever played by bots |
 
@@ -136,7 +136,7 @@ His words, from the last time he played ("stoped playtesting the heist there bec
 Each of these is in the code and passed lint and a review, but nobody has watched it. Ordered by what a player would notice first. To see one: start its mission with `pd_mission:start`, go to the rule with `devSkip` (section 10).
 
 ### The Pacific Standard finale as one job
-- The whole of it in one go: the bank, the scene, the getaway. Joining the parts; crowd control's two going to teams of their own; the longer exit scene after a lost crowd.
+- With a player: past the first scene (a real player was taken into the bank, 2026-12-24; from there on only bots have played it, whole); crowd control's two going to teams of their own; the longer exit scene after a lost crowd.
 - The two boxes of armour by the bikes breaking open; the Elite Challenge over both parts; a retry in the second part (starts at its rule 5); pay and progress counted once.
 
 ### Dying, retry and the end
