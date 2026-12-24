@@ -142,12 +142,9 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 **Clothes, tattoo, barber:**
 - Mask categorisation isn't very good.
 - Tattoo parlour: zooming in on the head goes above the head.
-- Barber: moving the camera is glitchy; a cash register disappeared.
+- Barber: moving the camera is glitchy.
 
-**Robbery:**
-- Cash sometimes falls behind the register.
-- Robbing one register glitched visually for a moment.
-- An Ammu-Nation clerk went to get a gun out a couple of times, then stopped, when robbed.
+**Robbery:** all three reports done 2026-12-24, see `ROADMAP-done.md`.
 
 **Guns:**
 - No way to equip armour (is there one in Online's gun shop flow, or the Interaction Menu?).
@@ -182,7 +179,6 @@ Joe played and sent this list. Batch 1 (quick removals and placement) is fixed a
 - Leaving Benny's briefly goes into first person before the leaving animation plays.
 
 **Other:**
-- The camera goes weird robbing the second till at one location (which shop not said; likely one of the new second tills from 2026-12-11).
 - "Press E to access boot" shows on random cars.
 
 **Death:** the black screen should last longer, then fade in slowly from black at the respawn.
@@ -262,7 +258,7 @@ Joe: copy GTA Online exactly; nothing gets left out without his OK. From the doc
 
 ## 4c. Shop robberies, the next level (Joe, 2026-12-21): ideas, once the robberies as they are now are known to be rock solid
 
-**The plan (agreed by Joe, 2026-12-24): `tools/robbery/OVERHAUL.md`.** Milestone 0, today's robbery bugs: written on branch `fix/robbery-solid` (2026-12-24), not tried in the game yet; the cash behind the register is still to do.
+**The plan (agreed by Joe, 2026-12-24): `tools/robbery/OVERHAUL.md`.** Milestone 0, today's robbery bugs: done and checked in the game (2026-12-24). Next: milestone 1.
 
 Not started. The order: the robbery reports in section 3 fixed and checked, then this, then the police rework (section 2) (Joe, 2026-12-21: "these should be done before police rework"). So the alarm and the "police will be called" warning work on today's wanted level, and the police rework later moves them onto its dispatch. Joe will settle the details (my suggestions of 2026-12-21: memory that fades, prompts, subtitles, talking the clerk down) when the work starts. Joe's ideas, grouped (his words, lightly tidied):
 

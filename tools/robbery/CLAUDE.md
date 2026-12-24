@@ -68,13 +68,15 @@ The next version (planned, not built) is in `tools/robbery/OVERHAUL.md`. The pla
 
 - **From the code review of 2026-12-22:** the public state also carries `run` (which robbery this is) and `phase` (how full the bag is), so a client that takes the clerk over goes on where he was and forgets the last robbery. Reports and takings from a heist run or another routing bucket are refused (`robber`). The mask stall is outdoors, where every ped's room key is 0: "in the shop" there is 5 m round it. Tested with two players: two armed at once, dying while emptying a till, the stall.
 
-- **The open reports of 2026-12-12, fixed from the code (2026-12-24; NOT yet tried in the game; plan: `OVERHAUL.md` M0):**
-  - A clerk's fight (`client/extras.lua`): how he fights (group, accuracy, stance) is set again by whichever client takes him over (`Rob.onSetUp`), not only with the gun. Finding nobody to fight, he is sent again every 1.5 s without his tasks being cleared (it was four times a second, clearing them), every second time at the robber himself. Outside the stores an armed clerk who is scared fights where he stands: his "back room" there is his own spot, turned about.
-  - A scene till hides the map's till on the frame it is made (`Rob.hideTill`), on the client that makes it. Other clients still wait for their 250 ms look.
-  - Tills of ours (the barbers' moved ones, the Ponsonbys') are put back in the shop's interior when they aren't in it (`keepInside`). The likeliest cause of the barber's vanished register, not proven.
-  - The till camera comes in by one share along its whole path, measured at five points, where each end used to by itself.
-  - `pd_robbery:server:died`: a robber who dies says so, and "left" waits 1 s, so the respawn at the PD isn't taken for a getaway.
-  - Still to do: the cash that lands behind the register (make it happen first).
+- **The reports of 2026-12-12, fixed and checked in the game (2026-12-24; `tools/playtest/rob_frames.py`, `rob_fight.py`, `rob_two.py`):**
+  - **A barber's register gone:** `CreateModelHide` on the map's till also hid our moved copy 0.3 m along (all six one-room barbers, from the moment it was made). `CreateModelHideExcludingScriptObjects` leaves it.
+  - **Cash behind the register:** a clerk hurt or killed with money in the bag dropped it on his side, also once it was in the air. It goes over the counter in one arc to where his throw would land (`tossBag`). His death ends the scene by itself, so `sceneToEnd` also counts a scene that isn't running any more.
+  - **The register glitch:** a scene till isn't on its spot until the scene starts, so the 250 ms watcher showed the map's again and the two stood in each other for 33 frames. A till hidden for a scene till stays hidden 1.5 s (`HELD_MS`), and every client looks each frame during a hold-up (0-2 frames now, on both players' games).
+  - **The camera at a second till:** at Pillbox Hill's third till a wall put it 0.5 m from the face. It comes in by one share along its path, and swings round the player where less than 60% of the way is free.
+  - **A clerk's fight:** set up again by whichever client takes him over (`Rob.onSetUp`); sent again every 1.5 s without clearing his tasks. Outside the stores an armed clerk fights where he stands.
+  - **A dead robber** says so (`pd_robbery:server:died`) and "left" waits 1 s, so the respawn isn't taken for a getaway.
+  - **The mask seller never began:** he shuffled 0.2 m at his table for ever. No nearer for 2.5 s now counts as there.
+  - Tests: a claim sent every frame gets the client dropped ("Reliable network event overflow"); the pad's Up opens the phone, which puts the gun away; aim a real shot from the camera's position, not the player's.
 
 ## Known issues
 
