@@ -27,7 +27,7 @@ mask(0) hat() gun(false) at(40.0) FreezeEntityPosition(p,true) Wait(%d) FreezeEn
 CreateThread(function() local l=GlobalState['pdRob:'..N].line local n,s,read,spoke=l and l.n or 0,GetPlayerWantedLevel(PlayerId()),nil,nil while on do
 local g=GlobalState['pdRob:'..N].line if g and g.n>n then n=g.n note(g.what) spoke={GetGameTimer(),#LOG} end
 local c=GlobalState['pdRob:'..N].net c=c and NetworkDoesNetworkIdExist(c) and NetworkGetEntityFromNetworkId(c) or 0
-if spoke and GetGameTimer()-spoke[1]>450 then if c~=0 and IsAnySpeechPlaying(c) then LOG[spoke[2]]=LOG[spoke[2]]..'*' spoke=nil elseif GetGameTimer()-spoke[1]>1500 then spoke=nil end end
+if spoke and GetGameTimer()-spoke[1]>250 then if c~=0 and IsAnySpeechPlaying(c) then LOG[spoke[2]]=LOG[spoke[2]]..'*' spoke=nil elseif GetGameTimer()-spoke[1]>1500 then spoke=nil end end
 local d=exports.pd_robbery:devLine() d=d and d.on and d.text or nil if d~=read then read=d if d then note('"'..d..'"') end end
 local w=GetPlayerWantedLevel(PlayerId()) if w~=s then s=w note('stars '..w) end Wait(50) end end)
 t0=GetGameTimer() """
@@ -67,7 +67,7 @@ def run(n, name):
     read = got.count('"') // 2
     last = [int(e.rsplit(" ", 1)[1]) for e in got.split(" | ") if " stars " in e]
     greeted = [e for e in got.split(" | ") if '"' in e][: max(0, read - len(said))]
-    if kind(n) in NO_MASKS: lines, stars = [l for l in lines if l in ("scared",)], 0 if "gun" not in name else stars
+    if kind(n) in NO_MASKS and not name.startswith("gun"): lines, stars = [], 0
     silent = [e for e in said if not e.endswith("*")]
     said = [e.rstrip("*") for e in said]
     ok = not silent and said == lines and (last[-1] if last else 0) == stars and read >= len(said)

@@ -74,9 +74,16 @@ end
 -- its own, as the game won't say one it has only just said (they were all the same scream, 2026-12-25).
 local FALLBACK = {
     SHOP_SCARED = 'GENERIC_FRIGHTENED_HIGH', APOLOGY_NO_TROUBLE = 'GENERIC_SHOCKED_MED', SHOP_HURRYING = 'GENERIC_FRIGHTENED_MED',
-    SHOP_REACT_TO_SHOUT = 'GENERIC_SHOCKED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_SHOCKED_HIGH',
+    SHOP_REACT_TO_SHOUT = 'GENERIC_SHOCKED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_INSULT_HIGH',
     SHOP_NO_ENTRY = 'GENERIC_SHOCKED_MED', SHOP_STUBBORN = 'GENERIC_INSULT_MED',
     SHOP_BRAVE = 'GENERIC_INSULT_HIGH', SHOP_NO_COPS = 'GENERIC_SHOCKED_MED', SHOP_GREET = 'GENERIC_HI',
+}
+
+-- And where that one won't take either: a line can die after a frame, and the game then refuses to say some of them
+-- again (the "shocked" ones; measured 2026-12-25).
+local SECOND = {
+    SHOP_NO_ENTRY = 'GENERIC_INSULT_MED', SHOP_THREATENED = 'GENERIC_INSULT_MED', SHOP_STUBBORN = 'GENERIC_WHATEVER',
+    APOLOGY_NO_TROUBLE = 'GENERIC_FRIGHTENED_MED', SHOP_REACT_TO_SHOUT = 'GENERIC_FRIGHTENED_MED', SHOP_HURRYING = 'GENERIC_FRIGHTENED_HIGH',
 }
 
 -- The voices Rockstar's shop scripts give their staff, by model. A model can have several, and the game may pick one
@@ -94,14 +101,14 @@ local function giveVoice(ped, post)
     if voice then SetAmbientVoiceName(ped, voice) else SetPedVoiceFull(ped) end
 end
 
-local function speak(ped, post, context)
+local function speak(ped, post, context, second)
     local look = post.looks[Rob.state(post).look or 'day'] or post.looks.day
     if look then
         PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, false)
         return
     end
     -- No voice of Rockstar's choosing: the ped's own, with a plainer line where it lacks this one.
-    if not DoesContextExistForThisPed(ped, context, false) then context = FALLBACK[context] or context end
+    if not DoesContextExistForThisPed(ped, context, false) then context = second and SECOND[context] or FALLBACK[context] or context end
     PlayPedAmbientSpeechNative(ped, context, SPEECH)
 end
 
@@ -116,8 +123,8 @@ function Rob.say(ped, post, context)
     saying = saying + 1
     local mine = saying
     CreateThread(function()
-        for _ = 1, SAY_TRIES do
-            speak(ped, post, context)
+        for try = 1, SAY_TRIES do
+            speak(ped, post, context, try > 2)
             Wait(SAY_CHECK_MS)
             if mine ~= saying or not DoesEntityExist(ped) or IsEntityDead(ped) or IsAnySpeechPlaying(ped) then
                 return
