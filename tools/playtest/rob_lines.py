@@ -61,6 +61,7 @@ def run(post, other, far):
     end = time.time() + 45
     for w in who: live.lua("LN={} return true", target=w)
     while time.time() < end and (live.lua(f"return GlobalState['pdRob:{post}'].state") == "emptying"): time.sleep(0.4)
+    time.sleep(1.0)
     got = [live.lua("return table.concat(LN,'|')", target=w) or "" for w in who]
     said = live.lua(f"local l=GlobalState['pdRob:{post}'].line return l and l.what")
     ok = said == "done" and "T " in got[0] and (not other or ("T " in got[1]) != far)
