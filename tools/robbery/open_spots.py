@@ -35,7 +35,7 @@ for f = 14, 40, 2 do for r = -30, 30, 3 do
   end
 end end
 table.sort(list, function(a, b) return a.d < b.d end)
-return { n = #list, list = { list[1], list[8], list[25], list[60] } }
+return { n = #list, list = { list[1], list[8], list[25], list[60], list[90], list[115], list[#list] } }
 """
 WALK = """
 local N = %d

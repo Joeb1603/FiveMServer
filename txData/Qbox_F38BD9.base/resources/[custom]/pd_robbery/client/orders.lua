@@ -5,7 +5,7 @@ local WALK = 1.0
 local DICT = 'mp_am_hold_up'
 local ARREST = 'random@arrests'         -- Rockstar's arrest scenes: down on the knees, stay, get up (re_arrests.sc)
 local DOWN, KNEEL, GET_UP = 'idle_2_hands_up', 'kneeling_arrest_idle', 'kneeling_arrest_get_up'
-local DOWN_FROM = 0.0
+local DOWN_FROM = 0.33        -- before that the clip raises the hands, which are up already
 local HANDS_DICT, HANDS = 'missminuteman_1ig_2', 'handsup_base'      -- hands up while walking, on the upper body
 local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY = 1, 16, 32
 local NEAR, WALK_MAX_MS = 0.6, 15000
@@ -72,7 +72,7 @@ local function obey(ped, post, state)
         TaskPlayAnim(ped, ARREST, GET_UP, 4.0, -4.0, -1, 0, 0.0, false, false, false)
         return true
     end
-    if playing(ped, GET_UP) and GetEntityAnimCurrentTime(ped, ARREST, GET_UP) < 0.9 then return true end
+    if playing(ped, GET_UP) and GetEntityAnimCurrentTime(ped, ARREST, GET_UP) < 0.75 then return true end
     return state.out ~= nil and walkOut(ped, post, state)
 end
 

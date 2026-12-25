@@ -108,6 +108,8 @@ Ours: where their scene would stand the clerk in a wall, or a robber out of reac
 | 57 | `HAIRDO_SHOP_06_HW` | -0.6 | 0.0 |
 | 58 | `HAIRDO_SHOP_07_PB` | -0.3 | 0.0 |
 
+No way out into the open: 24, 59.
+
 ## What the clerk fights with
 
 Their roll, one row per value (0-11):
@@ -133,6 +135,7 @@ Their roll, one row per value (0-11):
 |---|---|---|
 | aimAngle | 45 | theirs |
 | aimRange | 5 | theirs |
+| aimRobs | 0 | ours |
 | alarmAimMs | 2000 | ours |
 | alarmPressMs | 1500 | ours |
 | bagRange | 3 | ours |
@@ -147,6 +150,7 @@ Their roll, one row per value (0-11):
 | copDelayMin | 18 | theirs |
 | copDelayQuick | 0.5 | ours |
 | despawnRange | 120 | ours |
+| downMs | 8000 | ours |
 | fillFrom | 0.5 | theirs |
 | fillFull | 0.8 | theirs |
 | fleeAlarmMs | 5000 | ours |
@@ -155,10 +159,12 @@ Their roll, one row per value (0-11):
 | gunsCash | 3 | ours |
 | gunsFight | 50 | ours |
 | gunsWanted | 2 | ours |
+| holdCrimeMs | 4000 | ours |
 | leaveRange | 15 | ours |
 | lingerMs | 60000 | ours |
 | micGain | 4 | theirs |
 | micQuiet | 0.3 | theirs |
+| outMs | 3000 | ours |
 | rateAimed | 0.25 | theirs |
 | rateBase | 0.6 | theirs |
 | rateMax | 1.75 | theirs |
