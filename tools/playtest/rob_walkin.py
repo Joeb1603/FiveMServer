@@ -1,5 +1,5 @@
 """How the clerks react to a mask, a closed helmet or a gun as you walk in (pd_robbery/server/warnings.lua).
-rob_walkin.py [--as 2] [--only NAME,NAME] POST [POST...]     about 20 s a case; with --as 2 player 2 does it (two shops at once: two runs)
+rob_walkin.py [--as 2] [--only "NAME;NAME"] POST [POST...]     about 20 s a case; with --as 2 player 2 does it (two shops at once: two runs)
 Each case is one script in the player's game, which logs every new line of the clerk's and every change of the stars with
 the second it came (`*`: his voice was heard too). `!!` marks what isn't as expected. The mask is put on the ped only; nothing is saved."""
 import math, sys, time
@@ -24,7 +24,8 @@ local function gun(on) GiveWeaponToPed(p,`WEAPON_PISTOL`,60,false,false) SetCurr
 local function note(s) LOG[#LOG+1]=('%%.1f %%s'):format((GetGameTimer()-t0)/1000,s) end
 SetEntityProofs(p,true,true,true,true,true,true,true,true) SetPoliceIgnorePlayer(PlayerId(),true) ClearPlayerWantedLevel(PlayerId())
 mask(0) hat() gun(false) at(40.0) FreezeEntityPosition(p,true) Wait(%d) FreezeEntityPosition(p,false)
-CreateThread(function() local l=GlobalState['pdRob:'..N].line local n,s,read,spoke=l and l.n or 0,GetPlayerWantedLevel(PlayerId()),nil,nil while on do
+CreateThread(function() local l=GlobalState['pdRob:'..N].line local n,s,read,spoke,hand=l and l.n or 0,GetPlayerWantedLevel(PlayerId()),nil,nil,nil while on do
+local q=GlobalState['pdRob:'..N].reach if q~=hand then hand=q note(q and 'reach' or 'reach off') end
 local g=GlobalState['pdRob:'..N].line if g and g.n>n then n=g.n note(g.what) spoke={GetGameTimer(),#LOG} end
 local c=GlobalState['pdRob:'..N].net c=c and NetworkDoesNetworkIdExist(c) and NetworkGetEntityFromNetworkId(c) or 0
 if spoke and GetGameTimer()-spoke[1]>250 then if c~=0 and IsAnySpeechPlaying(c) then LOG[spoke[2]]=LOG[spoke[2]]..'*' spoke=nil elseif GetGameTimer()-spoke[1]>1500 then spoke=nil end end
@@ -33,20 +34,25 @@ local w=GetPlayerWantedLevel(PlayerId()) if w~=s then s=w note('stars '..w) end 
 t0=GetGameTimer() """
 END = " on=false mask(0) hat() gun(false) SetPlayerWantedLevel(PlayerId(),0,false) SetPlayerWantedLevelNow(PlayerId(),false) return table.concat(LOG,' | ')"
 
-# name -> what the player does, the lines expected in order, the stars at the end, and a wait after which a star is too early
+AIM = "exports.pd_robbery:devClaim('aim',0) "
+# name -> what the player does, the lines expected in order, the stars at the end, how often he reaches for the alarm
 CASES = {
-    "ignored": ("mask(4) at(2.6) Wait(17500)", ["mask", "last", "called"], 1),
-    "obeys late": ("mask(4) at(2.6) Wait(14000) mask(0) Wait(4000)", ["mask", "last", "thanks"], 0),
-    "leaves": ("mask(4) at(2.6) Wait(6000) at(40.0) Wait(11000)", ["mask"], 0),
-    "comes back": ("mask(4) at(2.6) Wait(10000) at(40.0) Wait(6000) at(2.6) Wait(7000)", ["mask", "last", "mask", "last", "called"], 1),
-    "gun put away": ("at(2.6) Wait(1500) gun(true) Wait(5000) gun(false) Wait(3000)", ["scared", "thanks"], 0),
-    "gun ignored": ("at(2.6) Wait(500) gun(true) Wait(17500)", ["scared", "last", "called"], 1),
-    "gun away mask on": ("mask(4) at(2.6) Wait(3000) gun(true) Wait(3500) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "last", "thanks"], 0),
-    "in a menu": ("mask(4) at(2.6) Wait(2500) LocalPlayer.state:set('invBusy',true,true) Wait(15000) LocalPlayer.state:set('invBusy',false,true) Wait(1500) mask(0) Wait(1000)", ["mask", "thanks"], 0),
-    "put on inside": ("at(2.6) Wait(3000) mask(4) Wait(3000) mask(0) Wait(1500)", ["mask", "thanks"], 0),
-    "helmet visor up": ("hat(18) at(2.6) Wait(4000) hat(67) Wait(2500)", ["helmet", "thanks"], 0),
-    "open things": ("mask(11) at(2.6) Wait(2500) mask(109) Wait(2000) mask(0) hat(17) Wait(2000) hat(67) Wait(2000)", [], 0),
-    "called then robbed": ("mask(4) at(2.6) Wait(16500) gun(true) Wait(300) exports.pd_robbery:devClaim('aim',0) Wait(1500)", ["mask", "last", "called", "scared", "begin"], 1),
+    "ignored": ("mask(4) at(2.6) Wait(13500)", ["mask", "last", "called"], 1, 1),
+    "obeys late": ("mask(4) at(2.6) Wait(9000) mask(0) Wait(4000)", ["mask", "last", "thanks"], 0, 0),
+    "obeys at the last moment": ("mask(4) at(2.6) Wait(10800) mask(0) Wait(3000)", ["mask", "last", "called", "thanks"], 0, 1),
+    "leaves": ("mask(4) at(2.6) Wait(4000) at(40.0) Wait(9000)", ["mask"], 0, 0),
+    "comes back": ("mask(4) at(2.6) Wait(6500) at(40.0) Wait(6500) at(2.6) Wait(7000)", ["mask", "last", "mask", "called"], 1, 1),
+    "gun put away": ("at(2.6) Wait(1500) gun(true) Wait(3500) gun(false) Wait(3000)", ["scared", "thanks"], 0, 0),
+    "gun ignored": ("at(2.6) Wait(500) gun(true) Wait(8500)", ["scared", "called"], 1, 1),
+    "aimed at as he calls": ("at(2.6) Wait(500) gun(true) Wait(6300) " + AIM + "Wait(2500)", ["scared", "called", "begin"], 0, 1),
+    "masked, then a gun": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(4500)", ["mask", "scared"], 1, 1),
+    "the same, aimed in time": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1300) " + AIM + "Wait(2500)", ["mask", "scared", "begin"], 0, 1),
+    "gun away mask on": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1000) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "thanks"], 0, 1),
+    "in a menu": ("mask(4) at(2.6) Wait(2500) LocalPlayer.state:set('invBusy',true,true) Wait(10000) LocalPlayer.state:set('invBusy',false,true) Wait(1500) mask(0) Wait(1000)", ["mask", "thanks"], 0, 0),
+    "put on inside": ("at(2.6) Wait(3000) mask(4) Wait(3000) mask(0) Wait(1500)", ["mask", "thanks"], 0, 0),
+    "helmet visor up": ("hat(18) at(2.6) Wait(4000) hat(67) Wait(2500)", ["helmet", "thanks"], 0, 0),
+    "open things": ("mask(11) at(2.6) Wait(2500) mask(109) Wait(2000) mask(0) hat(17) Wait(2000) hat(67) Wait(2000)", [], 0, 0),
+    "called then robbed": ("mask(4) at(2.6) Wait(13000) gun(true) Wait(300) " + AIM + "Wait(1500)", ["mask", "last", "called", "scared", "begin"], 1, 1),
 }
 NO_MASKS = ("clothes",)     # where a covered face is nobody's business
 
@@ -59,18 +65,18 @@ def kind(n): return KIND[n]
 
 
 def run(n, name):
-    act, lines, stars = CASES[name]
+    act, lines, stars, reaches = CASES[name]
     rcon(f"pd_robbery_roll {n} clear"); rcon(f"pd_robbery_roll {n} unarmed gives"); rcon(f"pd_robbery_reopen {n}")
     x, y, z, h = P[n]["clerk"]
     got = live.lua(HELP % (n, x, y, z, h, 2500) + act + END, target=ME)
-    said = [e.split(" ", 1)[1] for e in got.split(" | ") if e and '"' not in e and "stars" not in e]
+    said = [e.split(" ", 1)[1] for e in got.split(" | ") if e and '"' not in e and "stars" not in e and "reach" not in e]
     read = got.count('"') // 2
     last = [int(e.rsplit(" ", 1)[1]) for e in got.split(" | ") if " stars " in e]
     greeted = [e for e in got.split(" | ") if '"' in e][: max(0, read - len(said))]
-    if kind(n) in NO_MASKS and not name.startswith("gun"): lines, stars = [], 0
+    if kind(n) in NO_MASKS and "gun" not in name and "robbed" not in name and "aimed" not in name: lines, stars, reaches = [], 0, 0
     silent = [e for e in said if not e.endswith("*")]
     said = [e.rstrip("*") for e in said]
-    ok = not silent and said == lines and (last[-1] if last else 0) == stars and read >= len(said)
+    ok = not silent and said == lines and (last[-1] if last else 0) == stars and read >= len(said) and len([e for e in got.split(" | ") if e.endswith(" reach")]) == reaches
     print(f"{'  ' if ok else '!!'} {n:>2} {name:<20} {got}", flush=True)
     return ok
 
@@ -78,6 +84,6 @@ def run(n, name):
 if __name__ == "__main__":
     bad = 0
     for n in map(int, args):
-        for name in ([o for o in ONLY.split(",")] if ONLY else CASES):
+        for name in ([o for o in ONLY.split(";")] if ONLY else CASES):
             bad += not run(n, name)
     print("ALL GOOD" if not bad else f"{bad} WRONG")
