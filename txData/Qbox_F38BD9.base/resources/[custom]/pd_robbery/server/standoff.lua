@@ -62,7 +62,9 @@ function Rob.tickStandoff(post, now)
         local gun, masked, known, _, ped = Rob.sees(post, src, w, now)
         w.gun, w.masked, w.known = gun, masked, known
         if masked or known then
-            if src == s.src then minds, s.masked = w, masked else other = other or src end
+            if src == s.src then minds, s.masked = w, masked
+            -- The next one, if it is the gun for them as well: a mask alone is only on level 3.
+            elseif not masked or Rob.level(post.id) >= 3 then other = other or src end
         end
         if gun then
             Rob.standoffArmed(post, src)

@@ -23,7 +23,8 @@ end
 
 --- Does the staff here know this character's face?
 function Rob.knows(id, citizenid)
-    local at = not off and faces[id] and faces[id][citizenid]
+    if off then return false end
+    local at = faces[id] and faces[id][citizenid]
     return at ~= nil and now() - at < R.faceMinutes * 60
 end
 

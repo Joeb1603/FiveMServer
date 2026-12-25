@@ -53,6 +53,8 @@ PAIRS = {
         lambda a, b, s: poses(a)[0].startswith("attack gun")),
     "changes hands": (3, "", "at(2.0) Wait(4500) at(150.0) Wait(6000)", "Wait(1500) mask(4) at(2.6,1.4) Wait(9500) note('mine '..tostring(NetworkHasControlOfEntity(NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net)))) pose()",
         lambda a, b, s: poses(b) == ["standoff gun aims"]),
+    "known leaves, the other only masked": (1, "armed", "at(2.6) Wait(3500) pose() at(40.0) Wait(4000)", "mask(4) at(2.6,1.4) Wait(7000) pose()",
+        lambda a, b, s: poses(a) == ["standoff gun aims"] and not poses(b)[0].startswith("standoff")),
     "only the robber is known": (1, "unarmed", "at(2.6) Wait(6000)", "at(2.6,1.4) Wait(6000)", lambda a, b, s: stars(a) == 1 and stars(b) == 0),
 }
 SERVER = """local a,m=exports.pd_robbery:devPost(%d) or {},exports.pd_robbery:devMemory(%d) local n=0 for _ in pairs(m.faces) do n=n+1 end
