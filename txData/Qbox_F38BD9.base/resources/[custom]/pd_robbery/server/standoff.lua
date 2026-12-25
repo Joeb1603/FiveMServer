@@ -62,7 +62,7 @@ function Rob.tickStandoff(post, now)
         local gun, masked, known, _, ped = Rob.sees(post, src, w, now)
         w.gun, w.masked, w.known = gun, masked, known
         if masked or known then
-            if src == s.src then minds = w else other = other or src end
+            if src == s.src then minds, s.masked = w, masked else other = other or src end
         end
         if gun then
             Rob.standoffArmed(post, src)
@@ -74,7 +74,8 @@ function Rob.tickStandoff(post, now)
     if minds then s.lostAt = nil end
     if not minds then
         local w = post.warned and post.warned[s.src]
-        if w and not w.bared and U.robber(s.src, post, R.leaveRange) then
+        local obeyed = s.masked and w and w.bared      -- the mask came off (a face they know is only gone by leaving)
+        if not obeyed and U.robber(s.src, post, R.leaveRange) then
             s.lostAt = s.lostAt or now
             if now - s.lostAt < HIDDEN_MS then return end
         end
@@ -86,7 +87,7 @@ function Rob.tickStandoff(post, now)
         end
         post.standoff, post.arms = nil, nil
         post.waryUntil = now + 1500
-        U.cue(post, w and w.bared and 'thanks' or 'gone')
+        U.cue(post, obeyed and 'thanks' or 'gone')
         if w then w.goneAt = now end
         Clerks.setState(post, 'wary')
     elseif not s.called and now - s.at >= R.standoffCallMs then      -- still there: the police, with the other hand

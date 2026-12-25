@@ -11,6 +11,7 @@
 local R = Rob.rules
 local U = Rob.util
 local FRESH_MS = 2500       -- a report ("masked", "armed") counts for this long: they come every 1 to 1.5 s
+local FACE_MS = 700         -- on level 3, how long a gun waits for the word about its holder's face
 local QUIET_MS = 5000       -- out of his sight for less than this (behind a shelf), he doesn't start all over
 local KINDS = { 'mask', 'helmet' }      -- what the client's number stands for
 
@@ -119,6 +120,10 @@ local function tickPlayer(post, src, w, now, dt)
             Clerks.publish(post)
         end
         if now - (w.goneAt or w.at) >= R.warnAgainMs then post.warned[src] = nil end
+        return
+    end
+    if gun and not masked and not known and not w.bared and now - w.at < FACE_MS and Rob.level(post.id) >= 3 then
+        w.gun = false           -- not looked at yet: the next tick
         return
     end
     if (masked or known) and not Player(src).state.invBusy and Rob.wantsStandoff(post, w) then

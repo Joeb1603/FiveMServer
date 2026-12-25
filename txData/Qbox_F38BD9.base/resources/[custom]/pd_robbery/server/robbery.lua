@@ -318,7 +318,8 @@ function claims.armed(post, src, ped)
     Rob.onArmed(post, src)      -- his countdown for it (server/warnings.lua)
     if post.state == 'idle' then
         post.robber, post.waryUntil, post.waryAt = src, GetGameTimer() + WARY_MS, GetGameTimer()
-        cue(post, Rob.maskedToo(post, src) and 'getout' or 'scared')
+        -- On level 3 it may be their own gun next: what they say waits for a look at the face (server/warnings.lua).
+        if Rob.level(post.id) < 3 then cue(post, Rob.maskedToo(post, src) and 'getout' or 'scared') end
         Clerks.setState(post, 'wary')
     elseif post.state == 'wary' then
         post.waryUntil = GetGameTimer() + WARY_MS
@@ -358,6 +359,7 @@ function claims.shot(post, src, ped, what)
         if near and post.rob.stubborn then      -- that was what they were waiting for
             post.rob.stubborn = false
             Rob.demand(post, src)
+            near = false        -- it has done its work: not "nearly there" as well
         else
             cue(post, 'begging')
             Clerks.publish(post)
