@@ -177,7 +177,12 @@ CreateThread(function()
             near, clerk = post, nil
         end
         if near then
-            if not clerk or not DoesEntityExist(clerk) then clerk = findClerk(near) end
+            if not clerk or not DoesEntityExist(clerk) then
+                clerk = findClerk(near)
+                -- The game picks a ped's voice when he first speaks; until then he seems to have no line at all
+                -- (DoesContextExistForThisPed), so his first one was dropped or a plainer one said (2026-12-25).
+                if clerk then SetPedVoiceFull(clerk) end
+            end
             local state = Rob.state(near)
             local owner = false
             if clerk then
