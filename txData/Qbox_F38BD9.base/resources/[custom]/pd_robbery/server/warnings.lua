@@ -65,6 +65,14 @@ function Rob.calledDelay(post)
     return math.max(0, math.ceil(called.delay - gone / 1000))
 end
 
+--- Is there somebody else he still minds? (No "what can I get you" to one while the other has a gun out.)
+local function othersLeft(post, src)
+    for other, w in pairs(post.warned) do
+        if other ~= src and (w.gun or w.masked) then return true end
+    end
+    return false
+end
+
 local function tickPlayer(post, src, w, now, dt)
     local player, ped = U.robber(src, post, R.leaveRange)
     local gun = player ~= nil and w.gunAt ~= nil and now - w.gunAt <= FRESH_MS and U.armed(ped)
@@ -76,7 +84,7 @@ local function tickPlayer(post, src, w, now, dt)
             w.goneAt = now
             -- He sees it go (rather than the player): fine again.
             local obeyed = player and not (wasGun and U.armed(ped)) and (not wasMasked or w.bared)
-            if obeyed and not w.called then say(post, 'thanks') end
+            if obeyed and not w.called and not othersLeft(post, src) then say(post, 'thanks') end
             Clerks.publish(post)
         end
         if now - (w.goneAt or w.at) >= R.warnAgainMs then post.warned[src] = nil end
