@@ -43,6 +43,7 @@ CASES = {
 
 
 def play(who, act):
+    if act == "Wait(100)": return ""        # nothing to do: these cases run with player 1 alone
     return W.live.lua(W.HELP % (N, x, y, z, h, 2500) + act + W.END, target=who)
 
 
