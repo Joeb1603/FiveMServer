@@ -16,11 +16,13 @@ shared_scripts {
     '@pd_core/shared/regions.lua',
     'shared/data.lua',
     'shared/lines.lua',
+    'shared/faces.lua',
 }
 
 server_scripts {
     'server/clerks.lua',
     'server/robbery.lua',
+    'server/warnings.lua',
     'server/extras.lua',
     'server/exports.lua',
 }
@@ -32,6 +34,7 @@ client_scripts {
     'client/holdup.lua',
     'client/chairs.lua',
     'client/player.lua',
+    'client/walkin.lua',
     'client/extras.lua',
     'client/blips.lua',
 }

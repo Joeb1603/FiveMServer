@@ -38,6 +38,7 @@ end)
 
 --- On a heist run or in a property's own copy of the world: the shops' robberies are none of theirs.
 local function elsewhere() return LocalPlayer.state.pdMission ~= nil or LocalPlayer.state.pdProperty ~= nil end
+Rob.elsewhere = elsewhere
 
 --- Extra things to do every frame near a clerk (client/extras.lua): function(ctx) with ctx = { post, state,
 --- ped, pos, clerk, alive, weapon, aiming, now }. One that returns true has shown its own prompt.
@@ -60,6 +61,8 @@ local function weaponInHand(ped)
     if not IsPedArmed(ped, 7) then return nil end
     return weapon
 end
+
+function Rob.gunInHand(ped) return weaponInHand(ped) ~= nil end
 
 --- Their "player is in front of the ped": he has to see the gun for it to be a demand.
 local function inFrontOf(ped, clerk)

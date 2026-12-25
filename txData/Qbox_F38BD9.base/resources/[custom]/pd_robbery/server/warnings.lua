@@ -1,0 +1,139 @@
+-- How somebody walks in (tools/robbery/OVERHAUL.md, 2.2): with a mask or a closed helmet on, or a gun in their hand,
+-- the clerk tells them to take it off, put it away or leave. Do it and it is forgotten; stay as you are for
+-- R.warnMs and he calls the police. Each player has their own countdown. It runs only while he can see them (their
+-- client tells, client/walkin.lua) and waits while they are in a shop's menu. It is his business only while nothing
+-- worse is going on (post idle or wary): a hold-up ends it.
+--
+-- What a player wears is their client's word: a liar only spares themselves the warning. The gun the server sees.
+
+local R = Rob.rules
+local U = Rob.util
+local FRESH_MS = 2500       -- a report ("masked", "armed") counts for this long: they come every 1 to 1.5 s
+local QUIET_MS = 5000       -- out of his sight for less than this (behind a shelf), he doesn't start all over
+local KINDS = { 'mask', 'helmet' }      -- what the client's number stands for
+
+--- Something of this player's he minds, seen now: 'gun', or the client's word for what covers the face.
+local function noted(post, src)
+    post.warned = post.warned or {}
+    local w = post.warned[src]
+    if not w then
+        w = { left = R.warnMs, at = GetGameTimer() }
+        post.warned[src] = w
+    end
+    return w
+end
+
+--- A weapon is out (server/robbery.lua, claims.armed).
+function Rob.onArmed(post, src)
+    if post.state == 'idle' or post.state == 'wary' then noted(post, src).gunAt = GetGameTimer() end
+end
+
+--- The face is covered (1: a mask, 2: a closed helmet) or no longer is (0).
+function Rob.claims.masked(post, src, _, what)
+    if not Rob.mindsMasks(post.def) or (post.state ~= 'idle' and post.state ~= 'wary') then return end
+    if what == 0 then
+        local w = post.warned and post.warned[src]
+        if w then w.maskAt, w.bared = nil, true end
+    elseif KINDS[what] then
+        local w = noted(post, src)
+        w.maskAt, w.mask, w.bared = GetGameTimer(), KINDS[what], nil
+    end
+end
+
+local function say(post, moment)
+    U.cue(post, moment)
+    Clerks.publish(post)
+end
+
+local function call(post, src, w, now)
+    local delay = math.random(math.floor(R.copDelayMin), math.floor(R.copDelayMax))
+    w.called = true
+    post.called = { at = now, delay = delay }
+    say(post, 'called')
+    exports.pd_core:reportCrime({
+        kind = w.gun and 'armed' or 'masked', by = 'clerk', coords = post.def.clerk.xyz,
+        stars = { [src] = R.warnStars }, delay = delay, seen = { [src] = { masked = w.masked } },
+    })
+end
+
+--- Seconds until the police he has called set off (0: they have); nil when he hasn't called any lately.
+function Rob.calledDelay(post)
+    local called = post.called
+    if not called then return nil end
+    local gone = GetGameTimer() - called.at
+    if gone > R.warnAgainMs then return nil end
+    return math.max(0, math.ceil(called.delay - gone / 1000))
+end
+
+local function tickPlayer(post, src, w, now, dt)
+    local player, ped = U.robber(src, post, R.leaveRange)
+    local gun = player ~= nil and w.gunAt ~= nil and now - w.gunAt <= FRESH_MS and U.armed(ped)
+    local masked = player ~= nil and w.maskAt ~= nil and now - w.maskAt <= FRESH_MS
+    local was, wasGun, wasMasked = w.gun or w.masked, w.gun, w.masked
+    w.gun, w.masked = gun, masked
+    if not gun and not masked then
+        if was then
+            w.goneAt = now
+            -- He sees it go (rather than the player): fine again.
+            local obeyed = player and not (wasGun and U.armed(ped)) and (not wasMasked or w.bared)
+            if obeyed and not w.called then say(post, 'thanks') end
+            Clerks.publish(post)
+        end
+        if now - (w.goneAt or w.at) >= R.warnAgainMs then post.warned[src] = nil end
+        return
+    end
+
+    if not was then     -- (again) in front of him like that
+        w.left = math.max(w.left, R.warnMinMs)
+        if not w.goneAt or now - w.goneAt >= QUIET_MS then
+            w.last = nil
+            if not w.called then say(post, gun and 'scared' or w.mask) end
+        end
+    elseif gun and not wasGun then
+        if not w.called then say(post, 'scared') end
+    elseif wasGun and not gun and not w.called then
+        say(post, w.mask)       -- the gun is away, the mask is still on
+    end
+    post.warning = src          -- he keeps his eyes on them
+
+    if w.called or Player(src).state.invBusy then return end
+    w.left = w.left - dt
+    if w.left <= 0 then
+        call(post, src, w, now)
+    elseif w.left <= R.warnLastMs and not w.last then
+        w.last = true
+        say(post, 'last')
+    end
+end
+
+--- Every tick of the hold-up's clock (server/robbery.lua) while a post is idle or wary.
+function Rob.tickWarnings(post, now, dt)
+    if not post.warned then return end
+    local watched = post.warning
+    post.warning = nil
+    for src, w in pairs(post.warned) do tickPlayer(post, src, w, now, dt) end
+    if post.warning ~= watched then Clerks.publish(post) end
+    if not next(post.warned) then post.warned = nil end
+end
+
+--- This player died, or left the server: nothing more to say to them.
+function Rob.forgetWarning(src)
+    for _, post in pairs(Clerks.posts) do
+        if post.warned then post.warned[src] = nil end
+        if post.warning == src then
+            post.warning = nil
+            Clerks.publish(post)
+        end
+    end
+end
+AddEventHandler('playerDropped', function() Rob.forgetWarning(source) end)
+
+--- Dev (server-side callers only): the countdowns at a post.
+exports('devWarned', function(id)
+    local post = Clerks.posts[tonumber(id) or 0]
+    local out = {}
+    for src, w in pairs(post and post.warned or {}) do
+        out[tostring(src)] = { left = w.left, gun = w.gun, masked = w.masked, mask = w.mask, called = w.called or false }
+    end
+    return out
+end)

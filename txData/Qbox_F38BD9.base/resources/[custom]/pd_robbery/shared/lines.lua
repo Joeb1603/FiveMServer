@@ -23,10 +23,30 @@ local LINES = {
         'Take care.', 'See you next time.', 'Thanks for coming in.',
     },
     -- to everybody in the shop
+    mask = {        -- walked in with the face covered (server/warnings.lua)
+        voice = 'SHOP_NO_ENTRY',
+        'Take the mask off, or I\'m calling the police.', 'No masks in here. Take it off or leave.', 'Let me see your face, or get out of my shop.',
+    },
+    helmet = {
+        voice = 'SHOP_NO_ENTRY',
+        'Helmet off, or I\'m calling the police.', 'No helmets in here. Take it off or leave.', 'Lift that visor or get out of my shop.',
+    },
     scared = {      -- a weapon is out
         voice = 'SHOP_SCARED', voices = { guns = 'SHOP_NO_WEAPON' },
-        'Whoa, whoa. Put that away, please.', 'Is that real? Please, I don\'t want any trouble.', 'Easy now. Nobody needs to get hurt.',
-        guns = { 'Hey! Nobody waves a gun around in here but me.', 'Put that away. I won\'t ask you again.', 'Holster it, friend. House rules.' },
+        'Whoa, whoa. Put that away or leave, please.', 'Is that real? Put it away, I don\'t want trouble.', 'Easy now. Put it away and nobody gets hurt.',
+        guns = { 'Hey! Nobody waves a gun around in here but me. Put it away.', 'Put that away or get out.', 'Holster it or leave, friend. House rules.' },
+    },
+    last = {        -- half the time he gives them is gone
+        voice = 'SHOP_STUBBORN',
+        'Last chance. I\'m reaching for the phone.', 'I mean it. I\'ll call the police.', 'I\'m not joking. Do it now, or I\'m calling.',
+    },
+    called = {      -- and all of it
+        voice = 'SHOP_THREATENED',
+        'That\'s it. I\'m calling the police.', 'Fine. The police can deal with you.', 'I warned you. They\'re on their way.',
+    },
+    thanks = {      -- the mask is off, the gun away
+        voice = 'GENERIC_THANKS',
+        'Thank you. Now, what can I get you?', 'That\'s better. Have a look around.', 'Thanks. No hard feelings.',
     },
     begin = {       -- aimed at: he starts on the till
         voice = 'APOLOGY_NO_TROUBLE',

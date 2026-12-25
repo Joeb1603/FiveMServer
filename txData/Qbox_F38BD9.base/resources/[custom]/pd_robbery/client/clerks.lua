@@ -159,14 +159,17 @@ function Rob.inMainRoom(post, ped)
 end
 
 local OWN_MANNER = { guns = true, tattoo = true, barber = true }
-local lastTurn = 0
+local lastTurn, lastFaced = 0, nil
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
-function Rob.behaviours.idle(ped, post)
+function Rob.behaviours.idle(ped, post, state)
     -- The gun shop clerk, the tattoo artist and the barber have their own manner (pd_guns/client/clerk.lua,
     -- pd_tattoo/client/artist.lua, pd_barber/client/keeper.lua).
     if OWN_MANNER[post.kind] then return end
-    local player = cache.ped
+    -- Whoever he is telling to unmask, else the player whose game runs him.
+    local warned = state and state.warning and GetPlayerFromServerId(state.warning) or -1
+    local player = warned ~= -1 and GetPlayerPed(warned) or cache.ped
+    if player ~= lastFaced then lastFaced, lastTurn = player, 0 end
     if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()
     if now - lastTurn >= 5000 and GetScriptTaskStatus(ped, joaat('SCRIPT_TASK_TURN_PED_TO_FACE_ENTITY')) ~= 1 then
@@ -212,7 +215,10 @@ CreateThread(function()
                 local inside = Rob.inMainRoom(near, player)
                 if inside and not greeted[near.id] and state.state == 'idle' and not dead and not OWN_MANNER[near.kind] then
                     greeted[near.id] = true
-                    Rob.tell(near, clerk, GetPlayerWantedLevel(cache.playerId) > 0 and 'noCops' or 'greet')
+                    -- Masked, or with a gun out: he has something else to say (server/warnings.lua).
+                    if not Rob.unwelcome(near) then
+                        Rob.tell(near, clerk, GetPlayerWantedLevel(cache.playerId) > 0 and 'noCops' or 'greet')
+                    end
                 elseif not inside and greeted[near.id] and #(pos - near.clerk.xyz) > 25.0 then
                     greeted[near.id] = nil
                 end

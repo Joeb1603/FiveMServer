@@ -152,9 +152,12 @@ CreateThread(function()
             local near = #(GetEntityCoords(ped) - GetEntityCoords(player)) < GREET_RANGE
             if not greeted and near and not browsing and IsPedFacingPed(ped, player, GREET_FACING + 0.0) then
                 greeted = true
-                local cops = GetPlayerWantedLevel(PlayerId()) > 0
-                say(cops and 'SHOP_NO_COPS' or 'SHOP_GREET')
-                if artist.shared then exports.pd_robbery:clerkText(ped, cops and 'noCops' or 'greet') end
+                -- a mask, or a gun out: pd_robbery's warning instead of a greeting
+                if not (artist.shared and exports.pd_robbery:unwelcome()) then
+                    local cops = GetPlayerWantedLevel(PlayerId()) > 0
+                    say(cops and 'SHOP_NO_COPS' or 'SHOP_GREET')
+                    if artist.shared then exports.pd_robbery:clerkText(ped, cops and 'noCops' or 'greet') end
+                end
             end
             -- He keeps his eyes on the customer and turns to face them (theirs: within 130 degrees).
             if browsing == artist.shop and mine() then

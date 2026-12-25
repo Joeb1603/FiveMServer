@@ -234,10 +234,12 @@ CreateThread(function()
                 if mine() then TaskLookAtEntity(ped, player, -1, 2048, 3) end
                 if not greeted then
                     greeted, saidGoodbye = true, false
-                    if GetPlayerWantedLevel(PlayerId()) > 0 then
+                    -- a mask, or a gun out: pd_robbery's warning instead of a greeting
+                    local unwelcome = clerk.shared and exports.pd_robbery:unwelcome()
+                    if not unwelcome and GetPlayerWantedLevel(PlayerId()) > 0 then
                         say('SHOP_NO_COPS')
                         text('noCops')
-                    else
+                    elseif not unwelcome then
                         say('SHOP_GREET')
                         text('greet')
                         react('_greeting')
