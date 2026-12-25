@@ -86,7 +86,7 @@ local function tickPlayer(post, src, w, now, dt)
     if not was then     -- (again) in front of him like that
         w.left = math.max(w.left, R.warnMinMs)
         if not w.goneAt or now - w.goneAt >= QUIET_MS then
-            w.last = nil
+            w.last, w.lastAt = nil, math.min(R.warnLastMs, w.left / 2)    -- the warning first, also with little time left
             if not w.called then say(post, gun and 'scared' or w.mask) end
         end
     elseif gun and not wasGun then
@@ -100,7 +100,7 @@ local function tickPlayer(post, src, w, now, dt)
     w.left = w.left - dt
     if w.left <= 0 then
         call(post, src, w, now)
-    elseif w.left <= R.warnLastMs and not w.last then
+    elseif w.left <= w.lastAt and not w.last then
         w.last = true
         say(post, 'last')
     end

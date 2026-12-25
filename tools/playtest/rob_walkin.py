@@ -39,17 +39,21 @@ CASES = {
     "comes back": ("mask(4) at(2.6) Wait(10000) at(40.0) Wait(6000) at(2.6) Wait(7000)", ["mask", "last", "mask", "last", "called"], 1),
     "gun put away": ("at(2.6) Wait(1500) gun(true) Wait(5000) gun(false) Wait(3000)", ["scared", "thanks"], 0),
     "gun ignored": ("at(2.6) Wait(500) gun(true) Wait(17500)", ["scared", "last", "called"], 1),
-    "gun away, mask on": ("mask(4) at(2.6) Wait(3000) gun(true) Wait(3500) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "thanks"], 0),
+    "gun away mask on": ("mask(4) at(2.6) Wait(3000) gun(true) Wait(3500) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "thanks"], 0),
     "in a menu": ("mask(4) at(2.6) Wait(2500) LocalPlayer.state:set('invBusy',true,true) Wait(15000) LocalPlayer.state:set('invBusy',false,true) Wait(1500) mask(0) Wait(1000)", ["mask", "thanks"], 0),
     "put on inside": ("at(2.6) Wait(3000) mask(4) Wait(3000) mask(0) Wait(1500)", ["mask", "thanks"], 0),
-    "helmet, visor up": ("hat(18) at(2.6) Wait(4000) hat(67) Wait(2500)", ["helmet", "thanks"], 0),
+    "helmet visor up": ("hat(18) at(2.6) Wait(4000) hat(67) Wait(2500)", ["helmet", "thanks"], 0),
     "open things": ("mask(11) at(2.6) Wait(2500) mask(109) Wait(2000) mask(0) hat(17) Wait(2000) hat(67) Wait(2000)", [], 0),
-    "called, then robbed": ("mask(4) at(2.6) Wait(16500) gun(true) Wait(300) exports.pd_robbery:devClaim('aim',0) Wait(1500)", ["mask", "last", "called", "scared", "begin"], 1),
+    "called then robbed": ("mask(4) at(2.6) Wait(16500) gun(true) Wait(300) exports.pd_robbery:devClaim('aim',0) Wait(1500)", ["mask", "last", "called", "scared", "begin"], 1),
 }
 NO_MASKS = ("clothes",)     # where a covered face is nobody's business
 
 
-def kind(n): return P[n].get("kind") or ""
+ROWS = [l.split("\t") for l in (ROOT / "txData/Qbox_F38BD9.base/resources/[custom]/pd_robbery/data/stores.tsv").read_text(encoding="utf-8").splitlines()]
+KIND = {int(f[1]): f[2] for f in ROWS if f[0] == "post"}
+
+
+def kind(n): return KIND[n]
 
 
 def run(n, name):
