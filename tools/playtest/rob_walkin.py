@@ -1,7 +1,7 @@
 """How the clerks react to a mask, a closed helmet or a gun as you walk in (pd_robbery/server/warnings.lua).
 rob_walkin.py [--as 2] [--only NAME,NAME] POST [POST...]     about 20 s a case; with --as 2 player 2 does it (two shops at once: two runs)
 Each case is one script in the player's game, which logs every new line of the clerk's and every change of the stars with
-the second it came. `!!` marks what isn't as expected. The mask is put on the ped only; nothing is saved."""
+the second it came (`*`: his voice was heard too). `!!` marks what isn't as expected. The mask is put on the ped only; nothing is saved."""
 import math, sys, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,8 +24,10 @@ local function gun(on) GiveWeaponToPed(p,`WEAPON_PISTOL`,60,false,false) SetCurr
 local function note(s) LOG[#LOG+1]=('%%.1f %%s'):format((GetGameTimer()-t0)/1000,s) end
 SetEntityProofs(p,true,true,true,true,true,true,true,true) SetPoliceIgnorePlayer(PlayerId(),true) ClearPlayerWantedLevel(PlayerId())
 mask(0) hat() gun(false) at(40.0) FreezeEntityPosition(p,true) Wait(%d) FreezeEntityPosition(p,false)
-CreateThread(function() local l=GlobalState['pdRob:'..N].line local n,s,read=l and l.n or 0,GetPlayerWantedLevel(PlayerId()),nil while on do
-local g=GlobalState['pdRob:'..N].line if g and g.n>n then n=g.n note(g.what) end
+CreateThread(function() local l=GlobalState['pdRob:'..N].line local n,s,read,spoke=l and l.n or 0,GetPlayerWantedLevel(PlayerId()),nil,nil while on do
+local g=GlobalState['pdRob:'..N].line if g and g.n>n then n=g.n note(g.what) spoke={GetGameTimer(),#LOG} end
+local c=GlobalState['pdRob:'..N].net c=c and NetworkDoesNetworkIdExist(c) and NetworkGetEntityFromNetworkId(c) or 0
+if spoke and GetGameTimer()-spoke[1]>450 then if c~=0 and IsAnySpeechPlaying(c) then LOG[spoke[2]]=LOG[spoke[2]]..'*' spoke=nil elseif GetGameTimer()-spoke[1]>1500 then spoke=nil end end
 local d=exports.pd_robbery:devLine() d=d and d.on and d.text or nil if d~=read then read=d if d then note('"'..d..'"') end end
 local w=GetPlayerWantedLevel(PlayerId()) if w~=s then s=w note('stars '..w) end Wait(50) end end)
 t0=GetGameTimer() """
@@ -66,7 +68,9 @@ def run(n, name):
     last = [int(e.rsplit(" ", 1)[1]) for e in got.split(" | ") if " stars " in e]
     greeted = [e for e in got.split(" | ") if '"' in e][: max(0, read - len(said))]
     if kind(n) in NO_MASKS: lines, stars = [l for l in lines if l in ("scared",)], 0 if "gun" not in name else stars
-    ok = said == lines and (last[-1] if last else 0) == stars and read >= len(said)
+    silent = [e for e in said if not e.endswith("*")]
+    said = [e.rstrip("*") for e in said]
+    ok = not silent and said == lines and (last[-1] if last else 0) == stars and read >= len(said)
     print(f"{'  ' if ok else '!!'} {n:>2} {name:<20} {got}", flush=True)
     return ok
 
