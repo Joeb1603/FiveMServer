@@ -75,8 +75,9 @@ def run(n, name):
     return ok
 
 
-bad = 0
-for n in map(int, args):
-    for name in ([o for o in ONLY.split(",")] if ONLY else CASES):
-        bad += not run(n, name)
-print("ALL GOOD" if not bad else f"{bad} WRONG")
+if __name__ == "__main__":
+    bad = 0
+    for n in map(int, args):
+        for name in ([o for o in ONLY.split(",")] if ONLY else CASES):
+            bad += not run(n, name)
+    print("ALL GOOD" if not bad else f"{bad} WRONG")

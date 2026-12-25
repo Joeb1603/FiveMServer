@@ -1,0 +1,58 @@
+"""The awkward cases of walking in masked or armed (rob_walkin.py has the ordinary ones). Needs players 1 and 2, both at the
+same shop. rob_walkin_wrong.py [POST] [NAME,NAME]      about 20 s a case. Post 9 by default."""
+import json, sys
+from concurrent.futures import ThreadPoolExecutor
+argv, sys.argv = sys.argv, sys.argv[:1]
+import rob_walkin as W
+from rcon import rcon
+
+N = int(argv[1]) if len(argv) > 1 else 9
+ONLY = argv[2].split(",") if len(argv) > 2 else None
+x, y, z, h = W.P[N]["clerk"]
+SERVER = f"local a=exports.pd_robbery:devPost({N}) local n,c=0,nil for i,k in pairs(exports.pd_core:devCrimes()) do if tonumber(i)>n then n=tonumber(i) c=k end end return json.encode({{alarm=a.alarm,delay=a.copDelay,state=a.state,warned=exports.pd_robbery:devWarned({N}),crime=c}})"
+DIE = "SetEntityProofs(p,false,false,false,false,false,false,false,false) SetEntityHealth(p,0) Wait(3000) p=PlayerPedId() SetEntityProofs(p,true,true,true,true,true,true,true,true) at(2.6) "
+FACE = "local c=NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net) local d=GetEntityCoords(p)-GetEntityCoords(c) local a=math.abs((GetHeadingFromVector_2d(d.x,d.y)-GetEntityHeading(c)+180)%360-180) note('facing '..math.floor(a)) "
+AIM = "exports.pd_robbery:devClaim('aim',0) "
+
+lines = lambda t: [e.split(" ", 1)[1].rstrip("*") for e in t.split(" | ") if e and '"' not in e and "stars" not in e and "facing" not in e]
+stars = lambda t: max([int(e.rsplit(" ", 1)[1]) for e in t.split(" | ") if " stars " in e] or [0])
+reads = lambda t: [e.split('"')[1] for e in t.split(" | ") if '"' in e]
+
+# name -> player 1's script, player 2's, the check (a, b: their logs; s: the server's side afterwards)
+CASES = {
+    "one masked, one not": ("mask(4) at(2.6) Wait(2500) " + FACE + "Wait(14500)", "at(2.6,1.4) Wait(17000)",
+        lambda a, b, s: stars(a) == 1 and stars(b) == 0 and reads(b)[-3:] == reads(a)[-3:] and s["crime"]["kind"] == "masked" and int(a.split("facing ")[1].split(" ")[0]) < 40),
+    "both masked, one obeys": ("mask(4) at(2.6) Wait(17000)", "mask(4) at(2.6,1.4) Wait(5000) mask(0) Wait(12000)",
+        lambda a, b, s: stars(a) == 1 and stars(b) == 0),
+    "dies while warned": ("mask(4) at(2.6) Wait(9000) " + DIE + "Wait(4500)", "Wait(100)",
+        lambda a, b, s: stars(a) == 0 and "called" not in lines(a)),
+    "in and out of the door": ("mask(4) for i=1,4 do at(2.6) Wait(2500) at(40.0) Wait(1500) end Wait(1500)", "Wait(100)",
+        lambda a, b, s: stars(a) == 0 and lines(a).count("mask") == 1),
+    "both draw, one a little later": ("at(2.6) gun(true) Wait(5000) gun(false) Wait(13500)", "at(2.6,1.4) Wait(3500) gun(true) Wait(15500)",
+        lambda a, b, s: stars(a) == 0 and stars(b) == 1 and s["crime"]["kind"] == "armed"),
+    "robbed while he counts": ("mask(4) at(2.6) Wait(4000) gun(true) Wait(300) " + AIM + "Wait(12500)", "Wait(100)",
+        lambda a, b, s: "called" not in lines(a) and "begin" in lines(a) and not s.get("alarm")),
+    "called, then robbed": ("mask(4) at(2.6) Wait(17500) gun(true) Wait(300) " + AIM + "Wait(1500)", "Wait(100)",
+        lambda a, b, s: s["alarm"] == "called" and 0 <= s["delay"] <= 26 and stars(a) == 1),
+    "on a heist run": ("LocalPlayer.state:set('pdMission','x',true) mask(4) at(2.6) Wait(4000) LocalPlayer.state:set('pdMission',nil,true)", "Wait(100)",
+        lambda a, b, s: lines(a) == []),
+    "masked outside": ("mask(4) at(14.0) Wait(4000)", "Wait(100)", lambda a, b, s: lines(a) == []),
+}
+
+
+def play(who, act):
+    return W.live.lua(W.HELP % (N, x, y, z, h, 2500) + act + W.END, target=who)
+
+
+bad = 0
+for name, (one, two, check) in CASES.items():
+    if ONLY and name not in ONLY: continue
+    rcon(f"pd_robbery_roll {N} clear"); rcon(f"pd_robbery_roll {N} unarmed gives"); rcon(f"pd_robbery_reopen {N}")
+    with ThreadPoolExecutor(2) as pool:
+        a, b = pool.map(play, ("first", "2"), (one, two))
+    s = json.loads(W.live.lua(SERVER, target="server"))
+    try: ok = check(a, b, s)
+    except (KeyError, IndexError, TypeError) as e: ok = False; print("   ", repr(e))
+    bad += not ok
+    print(f"{'  ' if ok else '!!'} {name}\n      1: {a}\n      2: {b}\n      {json.dumps(s)[:300]}", flush=True)
+print("ALL GOOD" if not bad else f"{bad} WRONG")
