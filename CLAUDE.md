@@ -119,7 +119,7 @@ When a feature's doc changes (new files, a new pipeline step, something found th
 
 ### Resetting player data (to test the new-player creator)
 1. Dump the DB to `backups/db/` first.
-2. Clear the player tables: `TRUNCATE` `players`, `playerskins`, `users`, `player_*`, `pd_clothing_owned`, `pd_guns_owned`, `pd_guns_ammo`, `pd_tattoo_owned`, `pd_clothing_outfits` and `ox_inventory` (use `SET FOREIGN_KEY_CHECKS=0` around it). `pd_property_owned` and `pd_property_vehicles` cascade on `players`.
+2. Clear the player tables: `TRUNCATE` `players`, `playerskins`, `users`, `player_*`, `pd_clothing_owned`, `pd_guns_owned`, `pd_guns_ammo`, `pd_tattoo_owned`, `pd_clothing_outfits`, `pd_robbery_shops`, `pd_robbery_faces` and `ox_inventory` (use `SET FOREIGN_KEY_CHECKS=0` around it). `pd_property_owned` and `pd_property_vehicles` cascade on `players`.
 
 ## Rockstar's scripts
 
