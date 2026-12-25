@@ -17,6 +17,12 @@ function Clerks.postAt(coords, range)
     return best
 end
 
+--- The id of the post nearest a point (the test menu).
+exports('postNear', function(coords, range)
+    local post = Clerks.postAt(coords, range or 30.0)
+    return post and post.id or nil
+end)
+
 --- Is the counter nearest this point serving?
 exports('canServeAt', function(coords, range)
     local post = Clerks.postAt(coords, range or SHOP_RANGE)

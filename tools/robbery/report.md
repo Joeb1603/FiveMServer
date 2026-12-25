@@ -151,6 +151,10 @@ Their roll, one row per value (0-11):
 | copDelayQuick | 0.5 | ours |
 | despawnRange | 120 | ours |
 | downMs | 8000 | ours |
+| edgyAttack | 2 | ours |
+| edgyWarn | 0.7 | ours |
+| faceMinutes | 96 | ours |
+| fedUpAttack | 5 | ours |
 | fillFrom | 0.5 | theirs |
 | fillFull | 0.8 | theirs |
 | fleeAlarmMs | 5000 | ours |
@@ -160,7 +164,9 @@ Their roll, one row per value (0-11):
 | gunsFight | 50 | ours |
 | gunsWanted | 2 | ours |
 | holdCrimeMs | 4000 | ours |
+| knownMs | 1500 | ours |
 | leaveRange | 15 | ours |
+| levelMinutes | 48 | ours |
 | lingerMs | 60000 | ours |
 | micGain | 4 | theirs |
 | micQuiet | 0.3 | theirs |
@@ -179,7 +185,9 @@ Their roll, one row per value (0-11):
 | shoutDecayMs | 50 | theirs |
 | simpleEmptyMs | 10000 | ours |
 | spawnRange | 80 | ours |
-| successionAttackMax | 4 | theirs |
+| standoffCallMs | 10000 | ours |
+| standoffLowerMs | 4000 | ours |
+| stubbornChance | 50 | ours |
 | successionMs | 720000 | theirs |
 | suspiciousMs | 4000 | ours |
 | theirCooldownMs | 120000 | theirs |

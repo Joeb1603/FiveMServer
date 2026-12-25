@@ -1,4 +1,4 @@
-version	fdca80da46
+version	5abb4593e1
 rule	aimAngle	45
 rule	aimRange	5
 rule	aimRobs	0
@@ -17,6 +17,10 @@ rule	copDelayMin	18
 rule	copDelayQuick	0.5
 rule	despawnRange	120
 rule	downMs	8000
+rule	edgyAttack	2
+rule	edgyWarn	0.7
+rule	faceMinutes	96
+rule	fedUpAttack	5
 rule	fillFrom	0.5
 rule	fillFull	0.8
 rule	fleeAlarmMs	5000
@@ -26,7 +30,9 @@ rule	gunsCash	3
 rule	gunsFight	50
 rule	gunsWanted	2
 rule	holdCrimeMs	4000
+rule	knownMs	1500
 rule	leaveRange	15
+rule	levelMinutes	48
 rule	lingerMs	60000
 rule	micGain	4
 rule	micQuiet	0.3
@@ -45,7 +51,9 @@ rule	shoutDecay	0.02
 rule	shoutDecayMs	50
 rule	simpleEmptyMs	10000
 rule	spawnRange	80
-rule	successionAttackMax	4
+rule	standoffCallMs	10000
+rule	standoffLowerMs	4000
+rule	stubbornChance	50
 rule	successionMs	720000
 rule	suspiciousMs	4000
 rule	theirCooldownMs	120000

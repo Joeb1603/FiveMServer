@@ -357,6 +357,7 @@ end
 --- What a robber who aims at the clerk can tell them (server/orders.lua). E and the second key are also the gun's
 --- torch and taking cover: off while the prompt is up.
 AddTextEntry('PDROB_ROB', 'Press ~INPUT_CONTEXT~ to rob the shop.')
+AddTextEntry('PDROB_STUBBORN', 'They won\'t do it. A shot near them may change their mind.')
 AddTextEntry('PDROB_OUT_DOWN', 'Press ~INPUT_CONTEXT~ to send them out into the open.~n~Press ~INPUT_CONTEXT_SECONDARY~ to put them on their knees.')
 AddTextEntry('PDROB_DOWN', 'Press ~INPUT_CONTEXT_SECONDARY~ to put them on their knees.')
 AddTextEntry('PDROB_OUT_UP', 'Press ~INPUT_CONTEXT~ to send them out into the open.~n~Press ~INPUT_CONTEXT_SECONDARY~ to let them stand up.')
@@ -373,6 +374,7 @@ local function orders(post, state, clerk)
     if busy or (state.state ~= 'held' and state.state ~= 'handsup') then return end
     onlyPrompt()
     if state.state == 'held' then
+        if state.stubborn then return help('PDROB_STUBBORN') end
         help('PDROB_ROB')
         if IsControlJustPressed(0, E) then claim(post, 'rob', witnesses(post, clerk)) end
         return
@@ -387,7 +389,7 @@ end
 local function prompts(post, state, ped, pos)
     if busy then return true end
     -- Ours: every other till of the shop, by hand, any time during the hold-up (client/tills.lua finds them).
-    if state.state ~= 'idle' and state.state ~= 'wary' and state.state ~= 'held' then
+    if state.state ~= 'idle' and state.state ~= 'wary' and state.state ~= 'held' and state.state ~= 'standoff' then
         local taken = state.tills or {}
         local count = 0
         for _ in pairs(taken) do count = count + 1 end
@@ -480,7 +482,7 @@ CreateThread(function()
                 last.aim = now
                 claim(post, 'aim')
             end
-            if now < devRobUntil and state.state == 'held' and now - last.rob >= 350 then
+            if now < devRobUntil and state.state == 'held' and not state.stubborn and now - last.rob >= 350 then
                 last.rob = now
                 claim(post, 'rob')
             end

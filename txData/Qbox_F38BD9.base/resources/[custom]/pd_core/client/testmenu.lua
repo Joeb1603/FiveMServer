@@ -206,6 +206,8 @@ openTools = function()
         { label = 'Reset robbery cooldowns', icon = 'rotate', description = 'Restarts pd_robbery: every clerk comes back' },
         { label = 'Clear all Tested ticks', icon = 'eraser' },
         { label = 'Vehicle damage', icon = 'car-burst', description = 'Dent, break, smash, burst, shoot or repair the car you are in (client/testdamage.lua)' },
+        { label = 'This shop has been robbed', icon = 'store', values = { 'not lately', 'once', 'twice', 'three times' }, description = 'Sets how the shop you stand in feels about robbers' },
+        { label = 'Shops: 48 minutes pass', icon = 'forward', description = 'Every shop calms down one level' },
     }
     local hours = { 8, 12, 18, 23, 3 }
     lib.registerMenu({
@@ -227,6 +229,8 @@ openTools = function()
             notify('All ticks cleared', 'success')
         elseif selected == 5 then
             return PD.openDamageTool(openTools)
+        elseif selected == 6 then tool('shopLevel', (scrollIndex or 1) - 1)
+        elseif selected == 7 then tool('shopTime')
         end
         openTools()
     end)

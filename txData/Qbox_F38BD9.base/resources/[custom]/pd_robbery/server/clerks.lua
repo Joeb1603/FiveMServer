@@ -5,6 +5,7 @@
 -- A post's public state is GlobalState['pdRob:<id>'] (see `publish`). States:
 --   idle      the clerk is at his counter (or will be as soon as somebody comes near)
 --   wary      somebody in the store has a weapon out
+--   standoff  they have a gun on somebody and want them out; no robbery yet (server/standoff.lua)
 --   held      somebody aims at them: hands up, nothing demanded yet (server/orders.lua)
 --   emptying  he is filling the bag from the till
 --   handsup   the register is done, his hands are up
@@ -39,6 +40,8 @@ local function publish(post)
         reach = post.reach and post.reach.n,      -- his hand is going to the alarm (server/alarm.lua)
         out = post.out,             -- sent out into the open (post.open in the shop's data)
         down = post.down,           -- on their knees
+        stubborn = post.rob and post.rob.stubborn or nil,       -- won't, until a shot lands near them (server/orders.lua)
+        level = Rob.level and Rob.level(post.id) or 0,          -- how often this shop was robbed lately (server/memory.lua)
         line = post.line,           -- the last thing he said: { n = its number, what = the moment, i = which text }
         arms = post.arms,           -- what he fights with: { weapon, accuracy }
         scene = post.scene,         -- network id of the till scene, so any client can follow it

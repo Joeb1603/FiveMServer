@@ -37,28 +37,30 @@ exports('unwelcome', function()
     return post ~= nil and unwelcome(post)
 end)
 
+local CALM = { idle = true, wary = true, standoff = true }
+
 CreateThread(function()
-    local telling, toldAt = false, 0        -- he has been told of a covered face; when
+    local seeing, telling, toldAt = false, false, 0     -- they have seen the player; were told of a covered face; when
     while true do
         local post, clerk = Rob.near()
         local ped = cache.ped
         local state = post and Rob.state(post).state
-        if not post or not clerk or not Rob.mindsMasks(post) or (state ~= 'idle' and state ~= 'wary') or IsEntityDead(clerk)
-            or IsEntityDead(ped) or Rob.elsewhere() or not Rob.inMainRoom(post, ped) then
-            telling = false
+        if not post or not clerk or IsEntityDead(clerk) or IsEntityDead(ped) or Rob.elsewhere() or not Rob.inMainRoom(post, ped) then
+            seeing, telling = false, false
             Wait(500)
         else
             local now = GetGameTimer()
             local what = Rob.covered(ped)
+            -- Seen from the front to begin with; then it is enough that nothing stands between them.
+            seeing = seeing and HasEntityClearLosToEntity(clerk, ped, 17) or HasEntityClearLosToEntityInFront(clerk, ped)
             if what then
-                -- Seen from the front to begin with; then it is enough that nothing stands between them.
-                local sees = telling and HasEntityClearLosToEntity(clerk, ped, 17) or HasEntityClearLosToEntityInFront(clerk, ped)
-                if sees and now - toldAt >= TELL_MS then
+                if CALM[state] and Rob.mindsMasks(post) and seeing and now - toldAt >= TELL_MS then
                     telling, toldAt = true, now
                     TriggerServerEvent('pd_robbery:server:claim', post.id, 'masked', what)
                 end
-            elseif telling and now - toldAt >= CLEAR_MS then
-                telling = false
+            elseif telling and now - toldAt >= CLEAR_MS or seeing and now - toldAt >= TELL_MS then
+                -- A bare face: the server knows whether it means anything to them (server/memory.lua).
+                telling, toldAt = false, now
                 TriggerServerEvent('pd_robbery:server:claim', post.id, 'masked', 0)
             end
             Wait(250)

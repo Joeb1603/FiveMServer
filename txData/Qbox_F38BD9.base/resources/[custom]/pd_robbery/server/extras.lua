@@ -10,22 +10,30 @@ local forced = {}   -- post id -> rolls fixed by the dev console command (armed 
 
 -- ---- the roll -------------------------------------------------------------------------------------------------
 
---- Decided once per robbery, and kept on the server: is he armed.
+--- Their attack roll: out of 10, the store's own chance. Theirs grows with the stores the robber did just before; ours
+--- with how often this one was robbed lately (`level`, server/memory.lua), and on level 3 they always have one.
+function Rob.rollArmed(post, level)
+    local fix = forced[post.id] or {}
+    if fix.armed ~= nil then return fix.armed end
+    if post.def.kind == 'clothes' then return false end                     -- a clothes shop assistant never has a gun
+    if level >= 3 then return true end
+    if post.def.kind == 'guns' then return math.random(100) <= R.gunsArmed end  -- the one who sells them nearly always does
+    return math.random(0, 9) < post.def.attack + (level == 2 and R.fedUpAttack or level == 1 and R.edgyAttack or 0)
+end
+
+--- Decided once per robbery, and kept on the server: are they armed.
 local function roll(post)
     local rob = post.rob
     if rob.rolled then return end
     rob.rolled = true
-    local fix = forced[post.id] or {}
+    rob.armed = Rob.rollArmed(post, rob.level or 0)
+end
 
-    -- Their attack roll: out of 10, the store's own chance plus one for every store robbed just before (up to 4).
-    local chance = post.def.attack + math.min(R.successionAttackMax, rob.by and Rob.streakBefore(rob.by, post) or 0)
-    rob.armed = math.random(0, 9) < chance
-    if post.def.kind == 'clothes' then
-        rob.armed = false                               -- a clothes shop assistant never has a gun
-    elseif post.def.kind == 'guns' then
-        rob.armed = math.random(100) <= R.gunsArmed     -- the man who sells them nearly always does
-    end
-    if fix.armed ~= nil then rob.armed = fix.armed end
+--- Fed up (level 2 and up): do they refuse until a shot lands near them? Rolled at the first E.
+function Rob.rollStubborn(post)
+    local fix = forced[post.id] or {}
+    if fix.stubborn ~= nil then return fix.stubborn end
+    return (post.rob.level or 0) >= 2 and math.random(100) <= R.stubbornChance
 end
 
 --- What he fights with: one of their twelve rolls, with its accuracy range.
@@ -50,6 +58,14 @@ local function attack(post)
     U.cue(post, 'brave')
     Clerks.setState(post, 'attack')
     Rob.alarm(post, 'fight')        -- a gunfight in a shop doesn't go unnoticed
+end
+
+Rob.arm = arm
+
+--- The gun is up already (server/standoff.lua): now they use it.
+function Rob.fight(post)
+    post.rob.rolled, post.rob.armed = true, true
+    attack(post)
 end
 
 --- A gun pointed at a gun shop clerk: about half the time he goes for his own at once.
@@ -118,6 +134,7 @@ end
 
 -- Console, dev only (inert unless the dev bridge is on): fix a post's next rolls, to see every branch.
 --   pd_robbery_roll <post> armed | unarmed | fights | gives | clear
+--   (stubborn / willing: refuses at E until a shot, or doesn't)
 --   (fights / gives: a gun shop clerk goes for his gun the moment he is aimed at, or doesn't)
 RegisterCommand('pd_robbery_roll', function(source, args)
     if source ~= 0 or GetConvar('pd_devbridge', 'false') ~= 'true' then return end
@@ -131,6 +148,8 @@ RegisterCommand('pd_robbery_roll', function(source, args)
         elseif what == 'unarmed' then fix.armed = false
         elseif what == 'fights' then fix.fights = true
         elseif what == 'gives' then fix.fights = false
+        elseif what == 'stubborn' then fix.stubborn = true
+        elseif what == 'willing' then fix.stubborn = false
         end
     end
     forced[post.id] = fix

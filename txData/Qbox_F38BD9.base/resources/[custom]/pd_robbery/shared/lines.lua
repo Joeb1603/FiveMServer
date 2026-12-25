@@ -14,6 +14,14 @@ local LINES = {
         tattoo = { 'Hey. Got something in mind, or just looking?', 'Come in. Fresh needles, steady hands.' },
         barber = { 'Hi. Take a seat when you are ready.', 'Hello. Looking for a change?' },
     },
+    greet1 = {      -- robbed once lately (server/memory.lua)
+        voice = 'SHOP_GREET',
+        'Oh. Hi. Sorry, we had some trouble here.', 'Hello. Please keep your hands where I can see them.', 'Hi. It has been a rough day in here.',
+    },
+    greet2 = {      -- and more than once
+        voice = 'SHOP_GREET',
+        'Buy something or get out. I\'ve had enough today.', 'I\'m watching you. Make it quick.', 'What do you want? No trouble, I warn you.',
+    },
     noCops = {      -- walking in with the police after you
         voice = 'SHOP_NO_COPS',
         'I can hear those sirens. Not in here, please.', 'Whatever you did, take it somewhere else.', 'You brought the police to my shop? Out.',
@@ -43,6 +51,22 @@ local LINES = {
     last = {        -- the second warning about a mask
         voice = 'SHOP_STUBBORN',
         'Last chance. I\'m reaching for the phone.', 'I mean it. I\'ll call the police.', 'I\'m not joking. Do it now, or I\'m calling.',
+    },
+    again = {       -- a face they know from a robbery
+        voice = 'SHOP_NO_ENTRY',
+        'You! I know that face. Get out!', 'You\'re the one who robbed me!', 'You again? Not this time.',
+    },
+    standoff = {    -- a gun on somebody with a mask on
+        voice = 'SHOP_BRAVE',
+        'See this? Turn round and walk out.', 'Not again! Out, or I shoot!', 'That\'s far enough. Get out of my shop!',
+    },
+    gone = {        -- they left: the gun goes away
+        voice = 'GENERIC_INSULT_MED',
+        'And stay out!', 'Don\'t come back.', 'That\'s right. Keep walking.',
+    },
+    stubborn = {    -- told to empty the till, and won't
+        voice = 'SHOP_STUBBORN',
+        'No. I\'ve paid enough of you already.', 'You won\'t shoot. Get out.', 'Forget it. Not one more dollar.',
     },
     called = {      -- he has had enough, and reaches for the alarm
         voice = 'SHOP_THREATENED',

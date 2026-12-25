@@ -25,7 +25,6 @@ THEIRS = {
     # Online holds the police back this many seconds after the crime is reported (a random time in between).
     "copDelayMin": 18, "copDelayMax": 28,
     "wantedKill": 3,            # stars for killing the clerk
-    "successionAttackMax": 4,   # the most the succession counter adds to the clerk's attack roll (out of 10)
     "clerkHealth": 200,
 }
 
@@ -57,6 +56,14 @@ OURS = {
     # up and E robs. Aimed at for holdCrimeMs it counts as a robbery even without E. Sent out into the open, they run
     # after outMs without a gun on them; on their knees after downMs.
     "aimRobs": 0, "holdCrimeMs": 4000, "outMs": 3000, "downMs": 8000,
+    # ---- shops remember (OVERHAUL.md 2.4) ----
+    # Each robbery is a level, 3 at most; one wears off every levelMinutes, a face is known for faceMinutes (Joe,
+    # 2026-12-24). On edge (1): their patience is edgyWarn of what it was, and the attack roll (out of 10) gets edgyAttack;
+    # fed up (2): fedUpAttack, and stubbornChance in 100 that they refuse until a shot lands near them; 3: always armed.
+    "levelMinutes": 48, "faceMinutes": 96, "edgyWarn": 0.7, "edgyAttack": 2, "fedUpAttack": 5, "stubbornChance": 50,
+    # A face they know: knownMs until they go for the alarm. A gun on somebody (level 3 and a mask, or a face they know):
+    # standoffLowerMs to put away a weapon that was out already; the police after standoffCallMs.
+    "knownMs": 1500, "standoffLowerMs": 4000, "standoffCallMs": 10000,
     # ---- putting the store back ----
     # With every player further than resetRange for resetAfterMs (the robbers died or left), the store is put
     # back at once: new clerk, nothing lying about. The till fills up again over cooldownMs.

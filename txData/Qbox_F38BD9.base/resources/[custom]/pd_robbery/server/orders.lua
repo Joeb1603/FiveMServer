@@ -85,7 +85,16 @@ end
 
 --- E: the till.
 function Rob.claims.rob(post, src, ped, witnesses)
-    if post.state == 'held' and covering(post, src, ped) then Rob.demand(post, src, witnesses) end
+    if post.state ~= 'held' or not covering(post, src, ped) then return end
+    local rob = post.rob
+    if rob.stubborn == nil then rob.stubborn = Rob.rollStubborn(post) end
+    if rob.stubborn then        -- not for a gun alone: a shot near them settles it (claims.shot)
+        Rob.real(post)
+        U.wanted(src, post)
+        U.cue(post, 'stubborn')
+        return Clerks.publish(post)
+    end
+    Rob.demand(post, src, witnesses)
 end
 
 --- With the till done: 1 out into the open, 2 down on their knees or up again. The last order counts, whoever gave it.

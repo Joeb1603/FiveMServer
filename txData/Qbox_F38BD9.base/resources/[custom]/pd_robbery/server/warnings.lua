@@ -14,12 +14,17 @@ local FRESH_MS = 2500       -- a report ("masked", "armed") counts for this long
 local QUIET_MS = 5000       -- out of his sight for less than this (behind a shelf), he doesn't start all over
 local KINDS = { 'mask', 'helmet' }      -- what the client's number stands for
 
+--- How long they put up with it: less in a shop that was robbed lately (server/memory.lua).
+local function patience(post, ms)
+    return Rob.level(post.id) > 0 and ms * R.edgyWarn or ms
+end
+
 --- Something of this player's he minds, seen now: 'gun', or the client's word for what covers the face.
 local function noted(post, src)
     post.warned = post.warned or {}
     local w = post.warned[src]
     if not w then
-        w = { left = R.warnMs, at = GetGameTimer() }
+        w = { left = patience(post, R.warnMs), at = GetGameTimer() }
         post.warned[src] = w
     end
     return w
@@ -38,14 +43,26 @@ end
 
 --- The face is covered (1: a mask, 2: a closed helmet) or no longer is (0).
 function Rob.claims.masked(post, src, _, what)
-    if not Rob.mindsMasks(post.def) or (post.state ~= 'idle' and post.state ~= 'wary') then return end
+    local calm = post.state == 'idle' or post.state == 'wary' or post.state == 'standoff'
     if what == 0 then
+        if not calm then return Rob.sawFace(post, src) end      -- bare in a robbery: remembered
         local w = post.warned and post.warned[src]
         if w then w.maskAt, w.bared = nil, true end
-    elseif KINDS[what] then
+        local player = exports.qbx_core:GetPlayer(src)
+        if player and Rob.knows(post.id, player.PlayerData.citizenid) then noted(post, src).faceAt = GetGameTimer() end
+    elseif KINDS[what] and calm and Rob.mindsMasks(post.def) then
         local w = noted(post, src)
-        w.maskAt, w.mask, w.bared = GetGameTimer(), KINDS[what], nil
+        w.maskAt, w.mask, w.bared, w.faceAt = GetGameTimer(), KINDS[what], nil, nil
     end
+end
+
+--- What the clerk sees of this player now: a weapon in their hand, a covered face, a face they know.
+function Rob.sees(post, src, w, now)
+    local player, ped = U.robber(src, post, R.leaveRange)
+    if not player then return false, false, false end
+    return w.gunAt ~= nil and now - w.gunAt <= FRESH_MS and U.armed(ped),
+        w.maskAt ~= nil and now - w.maskAt <= FRESH_MS,
+        w.faceAt ~= nil and now - w.faceAt <= FRESH_MS, player, ped
 end
 
 local function say(post, moment)
@@ -64,6 +81,8 @@ local function call(post, src, w, by)
     })
 end
 
+Rob.callOn = call
+
 --- Seconds until the police he has called set off (0: they have); nil when he hasn't called any lately.
 function Rob.calledDelay(post)
     local called = post.called
@@ -76,7 +95,7 @@ end
 --- Is there somebody else he still minds? (No "what can I get you" to one while the other has a gun out.)
 local function othersLeft(post, src)
     for other, w in pairs(post.warned) do
-        if other ~= src and (w.gun or w.masked) then return true end
+        if other ~= src and (w.gun or w.masked or w.known) then return true end
     end
     return false
 end
@@ -87,37 +106,42 @@ local function letGo(post, src)
 end
 
 local function tickPlayer(post, src, w, now, dt)
-    local player, ped = U.robber(src, post, R.leaveRange)
-    local gun = player ~= nil and w.gunAt ~= nil and now - w.gunAt <= FRESH_MS and U.armed(ped)
-    local masked = player ~= nil and w.maskAt ~= nil and now - w.maskAt <= FRESH_MS
-    local was, wasGun, wasMasked = w.gun or w.masked, w.gun, w.masked
-    w.gun, w.masked = gun, masked
-    if not gun and not masked then
+    local gun, masked, known, player, ped = Rob.sees(post, src, w, now)
+    local was, wasGun, wasMasked, wasKnown = w.gun or w.masked or w.known, w.gun, w.masked, w.known
+    w.gun, w.masked, w.known = gun, masked, known
+    if not gun and not masked and not known then
         if was then
             w.goneAt = now
             letGo(post, src)
             -- He sees it go (rather than the player): fine again.
-            local obeyed = player and not (wasGun and U.armed(ped)) and (not wasMasked or w.bared)
+            local obeyed = player and not (wasGun and U.armed(ped)) and (not wasMasked or w.bared) and not wasKnown
             if obeyed and not w.called and not othersLeft(post, src) then say(post, 'thanks') end
             Clerks.publish(post)
         end
         if now - (w.goneAt or w.at) >= R.warnAgainMs then post.warned[src] = nil end
         return
     end
+    if (masked or known) and not Player(src).state.invBusy and Rob.wantsStandoff(post, w) then
+        return Rob.standoff(post, src, w)
+    end
 
     if not was then     -- (again) in front of him like that
-        w.left = math.max(gun and math.min(w.left, R.warnGunMs) or w.left, R.warnMinMs)
+        w.left = math.max(gun and math.min(w.left, patience(post, R.warnGunMs)) or w.left, R.warnMinMs)
         if not w.goneAt or now - w.goneAt >= QUIET_MS then
             w.last = w.left <= R.warnLastMs     -- too little time left for a second warning
             if not w.called then say(post, gun and (masked and 'getout' or 'scared') or w.mask) end
         end
     elseif gun and not wasGun then
-        w.left, w.last = math.min(w.left, R.warnGunMs), true
+        w.left, w.last = math.min(w.left, patience(post, R.warnGunMs)), true
         if not w.called then say(post, masked and 'getout' or 'scared') end
     elseif wasGun and not gun and not w.called then
         letGo(post, src)
         w.left = math.max(w.left, R.warnLastMs)
         say(post, w.mask)       -- the gun is away, the mask is still on
+    end
+    if known and not wasKnown then      -- "you again": no countdown worth the name (they may still be leaving)
+        w.left, w.last = math.min(w.left, R.knownMs), true
+        if not w.called then say(post, 'again') end
     end
     post.warning = src          -- he keeps his eyes on them
 
@@ -142,7 +166,10 @@ function Rob.tickWarnings(post, now, dt)
     if not post.warned then return end
     local watched = post.warning
     post.warning = nil
-    for src, w in pairs(post.warned) do tickPlayer(post, src, w, now, dt) end
+    for src, w in pairs(post.warned) do
+        tickPlayer(post, src, w, now, dt)
+        if post.state == 'standoff' then return end
+    end
     if post.warning ~= watched then Clerks.publish(post) end
     if not next(post.warned) then post.warned = nil end
 end

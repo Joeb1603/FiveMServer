@@ -75,6 +75,7 @@ local function begin(post, src)
     local rob = {
         startedAt = now, by = src, factor = factor, refill = refill,
         cash = math.floor(math.random(R.cashMin, R.cashMax) * factor * refill),   -- what the till holds
+        level = Rob.level(post.id),     -- how the shop was when it began (server/memory.lua)
         real = true,    -- false while they only have their hands up (server/orders.lua)
         phase = 0.0, shout = 0.0, fill = 0.0,
         aim = {},       -- src -> time of their last "aiming at him" report
@@ -182,16 +183,6 @@ RegisterNetEvent('pd_robbery:server:died', function()
     end
 end)
 
---- How many stores this player robbed in a row before this one (for the clerk's attack roll).
-function Rob.streakBefore(src, post)
-    local player = exports.qbx_core:GetPlayer(src)
-    local streak = player and succession[player.PlayerData.citizenid]
-    if not streak or GetGameTimer() - streak.last > R.successionMs then return 0 end
-    -- This store counts itself only once the police have heard of it (sendStars): in a quiet hold-up not yet.
-    local part = post and post.rob and post.rob.wanted[src]
-    return math.max(0, streak.count - (part and part.streak and 1 or 0))
-end
-
 local function deleteProp(post, name)
     local net = post.props and post.props[name]
     if not net then return end
@@ -246,6 +237,7 @@ end
 --- He runs for the back room (shots in the store before he was told what to do, or he got hurt).
 local function flee(post, src)
     if post.state == 'flee' or post.state == 'dead' or post.state == 'attack' then return end
+    if post.state == 'standoff' then return Rob.provoked(post, src or post.robber) end     -- hurt with a gun in hand
     if not post.rob then begin(post, src) end
     Rob.real(post)
     if post.state == 'emptying' then
@@ -265,7 +257,7 @@ Rob.flee = flee
 function Clerks.onClerkGone(post)
     if post.state == 'emptying' then stopEmptying(post) end
     Rob.real(post)
-    post.state, post.out, post.down = 'flee', nil, nil
+    post.state, post.out, post.down, post.standoff = 'flee', nil, nil, nil
 end
 
 function Clerks.onReopen(post)
@@ -279,6 +271,7 @@ function Clerks.onReopen(post)
     post.drawn, post.warned, post.warning, post.called, post.reach = nil, nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.line, post.arms = nil, nil, nil, nil, nil, nil
     post.scene, post.scene2, post.open, post.tills, post.out, post.down = nil, nil, nil, nil, nil, nil
+    post.standoff = nil
 end
 
 AddEventHandler('pd_robbery:server:clerkDied', function(id, was)
@@ -286,7 +279,7 @@ AddEventHandler('pd_robbery:server:clerkDied', function(id, was)
     if not post then return end
     if not post.rob then begin(post) end
     Rob.real(post)
-    post.out, post.down = nil, nil
+    post.out, post.down, post.standoff = nil, nil, nil
     if was == 'emptying' then
         stopEmptying(post)
     elseif not post.bag and not post.till then
@@ -316,6 +309,10 @@ function claims.armed(post, src, ped)
         lastClaim[src].armed = nil
         return
     end
+    if post.state == 'standoff' then
+        Rob.onArmed(post, src, true)
+        return Rob.standoffArmed(post, src)
+    end
     post.drawn = post.drawn or {}
     post.drawn[src] = GetGameTimer()
     Rob.onArmed(post, src)      -- his countdown for it (server/warnings.lua)
@@ -335,6 +332,7 @@ end
 --- `witnesses` = how many bystanders the client counts in the store.
 function claims.aim(post, src, ped, witnesses)
     if not armed(ped) then return end
+    if post.state == 'standoff' then return Rob.provoked(post, src) end
     if post.state == 'idle' or post.state == 'wary' then
         Rob.hold(post, src, witnesses)
         if R.aimRobs == 1 and post.state == 'held' then Rob.demand(post, src, witnesses) end
@@ -351,13 +349,19 @@ function claims.shot(post, src, ped, what)
     if not armed(ped) then return end
     local near = what == true or (type(what) == 'number' and what & 1 ~= 0)
     local loud = what == true or (type(what) == 'number' and what & 2 ~= 0)
+    if post.state == 'standoff' then Rob.provoked(post, src) end
     if post.state == 'idle' or post.state == 'wary' then
         flee(post, src)                 -- shooting before he was told what to do: he runs
     end
     if post.state == 'held' then        -- hands up already: they stay where they are, and now it is serious
         Rob.real(post)
-        cue(post, 'begging')
-        Clerks.publish(post)
+        if near and post.rob.stubborn then      -- that was what they were waiting for
+            post.rob.stubborn = false
+            Rob.demand(post, src)
+        else
+            cue(post, 'begging')
+            Clerks.publish(post)
+        end
     end
     if post.rob then wanted(src, post) end
     if loud and post.rob then           -- a shot the street can hear: the police are called
@@ -482,6 +486,7 @@ local function tickPost(post, now, dt)
 
     Rob.tickReach(post, now)
     if post.state == 'idle' or post.state == 'wary' then Rob.tickWarnings(post, now, dt) end
+    if post.state == 'standoff' then return Rob.tickStandoff(post, now) end
 
     if post.state == 'wary' then
         -- The weapon put away: he serves again a moment later, not WARY_MS after the last time a client said a
@@ -559,6 +564,7 @@ CreateThread(function()
         local dt = now - last
         last = now
         for _, post in pairs(Clerks.posts) do
+            if post.rob and post.rob.real then Rob.remember(post) end
             if post.state == 'dead' then
                 if post.rob then alarmChecks(post, now) end
             elseif post.state ~= 'idle' or post.ped then

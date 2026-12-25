@@ -112,6 +112,22 @@ tools.restart = function()
     return true, 'Robbery resources restarted (cooldowns reset)'
 end
 
+-- What the shops remember of robberies (pd_robbery/server/memory.lua): the level of the one you are at, and time.
+tools.shopLevel = function(src, level)
+    if type(level) ~= 'number' or level % 1 ~= 0 or level < 0 or level > 3 then return false, 'Bad level' end
+    if GetResourceState('pd_robbery') ~= 'started' then return false, 'pd_robbery is not running' end
+    local id = exports.pd_robbery:postNear(GetEntityCoords(GetPlayerPed(src)), 30.0)
+    if not id then return false, 'Stand in a shop first' end
+    exports.pd_robbery:setShopLevel(id, level)
+    return true, ('This shop is now on level %d%s'):format(level, level == 0 and ', and knows no faces' or '')
+end
+
+tools.shopTime = function()
+    if GetResourceState('pd_robbery') ~= 'started' then return false, 'pd_robbery is not running' end
+    exports.pd_robbery:passShopTime(48)
+    return true, 'For every shop, 48 minutes have passed'
+end
+
 -- Money for testing the shops: cash and bank topped up to $100,000 each (the guns are given client-side).
 tools.loadout = function(src)
     topUpMoney(src, { cash = 100000, bank = 100000 })

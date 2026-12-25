@@ -9,6 +9,7 @@ version '0.1.0'
 dependencies {
     'ox_lib',
     'qbx_core',
+    'oxmysql',
 }
 
 shared_scripts {
@@ -20,12 +21,15 @@ shared_scripts {
 }
 
 server_scripts {
+    '@oxmysql/lib/MySQL.lua',
     'server/clerks.lua',
     'server/robbery.lua',
     'server/alarm.lua',
     'server/warnings.lua',
     'server/extras.lua',
     'server/orders.lua',
+    'server/memory.lua',
+    'server/standoff.lua',
     'server/exports.lua',
 }
 
@@ -36,6 +40,7 @@ client_scripts {
     'client/holdup.lua',
     'client/alarm.lua',
     'client/orders.lua',
+    'client/standoff.lua',
     'client/chairs.lua',
     'client/player.lua',
     'client/walkin.lua',

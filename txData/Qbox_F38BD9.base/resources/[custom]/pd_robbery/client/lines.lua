@@ -59,6 +59,8 @@ local lastOwn = {}      -- moment -> the text this player was last given
 
 --- A line for this player alone (greetings and the like). `silent`: the shop's own script says it out loud.
 function Rob.tell(post, ped, moment, silent)
+    local level = Rob.state(post).level or 0        -- robbed lately: not much of a welcome
+    if moment == 'greet' and level > 0 then moment = level > 1 and 'greet2' or 'greet1' end
     local i = Rob.pickLine(post, moment, lastOwn[moment])
     local text, voice = Rob.line(post, moment, i)
     if not text then return false end
