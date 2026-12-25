@@ -67,10 +67,11 @@ put("first", 2.4)
 # on a heist run, in a property, in a taxi
 for flag in ("pdMission", "pdProperty", "pdTaxiUsing"):
     fresh()
-    # held there: pd_taxi clears its own when nobody is riding
-    r = go(f"HOLD=true CreateThread(function() while HOLD do if not LocalPlayer.state['{flag}'] then LocalPlayer.state:set('{flag}',true,false) end Wait(0) end LocalPlayer.state:set('{flag}',nil,false) end) return true", "2")
+    if flag == "pdTaxiUsing": rcon("stop pd_taxi")      # it clears its flag every frame when nobody is riding
+    go(f"LocalPlayer.state:set('{flag}',true,false) return true", "2")
     r = go(GUN + C % ("armed", "nil") + UNTIL + "return L()")
-    q = go("local t=L() HOLD=false return t", "2")
+    q = go(f"local t=L() LocalPlayer.state:set('{flag}',nil,false) return t", "2")
+    if flag == "pdTaxiUsing": rcon("ensure pd_taxi")
     check(f"player 2 has {flag}", r != "none" and q == "none", (r, q))
 fresh()
 # the player dies while he talks (respawned at the PD at once)
