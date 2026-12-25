@@ -59,6 +59,8 @@ local function load()
                 side = f[42] and n(f[42]) or nil, out = f[43] and n(f[43]) or nil,
                 looks = {}, boxes = {}, hides = {},
             }
+        elseif kind == 'open' then      -- ours: where they can be sent out into the open (tools/robbery/open_spots.py)
+            Rob.posts[n(f[2])].open = vec4(n(f[3]), n(f[4]), n(f[5]), n(f[6]))
         elseif kind == 'look' then
             local parts = {}
             for i = 5, 13, 2 do parts[#parts + 1] = { n(f[i]), n(f[i + 1]) } end

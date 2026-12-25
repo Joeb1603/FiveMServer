@@ -10,7 +10,7 @@ local CLAIM_RANGE = 15.0        -- a player has to be this near the clerk's post
 local WARY_MS = 10000           -- he relaxes this long after the last drawn weapon
 local MAX_SHOUT = 1.15          -- the most "shout" there can be (their rate tops out at rateMax anyway)
 local UNARMED = joaat('WEAPON_UNARMED')
-local LIMITS = { armed = 1000, aim = 300, shot = 250, shout = 400, dry = 500, props = 1000, masked = 300 }   -- ms between reports of a kind
+local LIMITS = { armed = 1000, aim = 300, shot = 250, shout = 400, dry = 500, props = 1000, masked = 300, rob = 300, order = 700 }   -- ms between reports of a kind
 
 local succession = {}   -- citizenid -> { count, last }: stores robbed in quick succession
 local lastClaim = {}    -- src -> { kind -> time of the last report }
@@ -75,6 +75,7 @@ local function begin(post, src)
     local rob = {
         startedAt = now, by = src, factor = factor, refill = refill,
         cash = math.floor(math.random(R.cashMin, R.cashMax) * factor * refill),   -- what the till holds
+        real = true,    -- false while they only have their hands up (server/orders.lua)
         phase = 0.0, shout = 0.0, fill = 0.0,
         aim = {},       -- src -> time of their last "aiming at him" report
         wanted = {},    -- src -> what each player who took part has had from the police: { streak, stars }
@@ -213,23 +214,20 @@ Rob.stopEmptying = stopEmptying
 
 -- ---- state changes ------------------------------------------------------------------------------------------
 
-local function startHoldUp(post, src, witnesses)
+--- "Empty the till": from hands up (server/orders.lua), by E.
+function Rob.demand(post, src, witnesses)
     local now = GetGameTimer()
-    local rob = post.rob or begin(post, src)
+    local rob = post.rob
     rob.by, rob.aim[src] = src, now
-    if Rob.stopReach(post) then rob.reached = true end     -- caught with his hand on its way to the alarm
+    Rob.stopReach(post)
     post.robber = src
     wanted(src, post)
-    if Rob.onHoldUp and Rob.onHoldUp(post, src) then    -- he fights instead of giving in
-        return
-    end
+    Rob.real(post)
     post.rate = R.rateMin
     post.emptyingAt = now
     cue(post, 'begin')
     Clerks.setState(post, 'emptying')
-    if Rob.calledDelay(post) then       -- they know already; quicker if he was worried by a weapon for a while
-        raiseAlarm(post, 'called', post.waryAt ~= nil and now - post.waryAt >= R.suspiciousMs)
-    elseif type(witnesses) == 'number' and witnesses > 0 then
+    if not rob.alarm and type(witnesses) == 'number' and witnesses > 0 then
         raiseAlarm(post, 'witness')     -- somebody else in the store saw it
     end
 end
@@ -247,6 +245,7 @@ end
 local function flee(post, src)
     if post.state == 'flee' or post.state == 'dead' or post.state == 'attack' then return end
     if not post.rob then begin(post, src) end
+    Rob.real(post)
     if post.state == 'emptying' then
         stopEmptying(post)
     elseif not post.bag and not post.till then
@@ -256,13 +255,15 @@ local function flee(post, src)
     post.rob.alarmDue = GetGameTimer() + R.fleeAlarmMs      -- out of reach, he calls the police
     cue(post, 'panic')
     if Rob.onFlee then Rob.onFlee(post) end
+    post.out, post.down = nil, nil
     Clerks.setState(post, 'flee')
 end
 Rob.flee = flee
 
 function Clerks.onClerkGone(post)
     if post.state == 'emptying' then stopEmptying(post) end
-    post.state = 'flee'
+    Rob.real(post)
+    post.state, post.out, post.down = 'flee', nil, nil
 end
 
 function Clerks.onReopen(post)
@@ -275,13 +276,15 @@ function Clerks.onReopen(post)
     post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
     post.drawn, post.warned, post.warning, post.called, post.reach = nil, nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.line, post.arms = nil, nil, nil, nil, nil, nil
-    post.scene, post.scene2, post.open, post.tills = nil, nil, nil, nil
+    post.scene, post.scene2, post.open, post.tills, post.out, post.down = nil, nil, nil, nil, nil, nil
 end
 
 AddEventHandler('pd_robbery:server:clerkDied', function(id, was)
     local post = Clerks.posts[id]
     if not post then return end
     if not post.rob then begin(post) end
+    Rob.real(post)
+    post.out, post.down = nil, nil
     if was == 'emptying' then
         stopEmptying(post)
     elseif not post.bag and not post.till then
@@ -316,25 +319,27 @@ function claims.armed(post, src, ped)
     Rob.onArmed(post, src)      -- his countdown for it (server/warnings.lua)
     if post.state == 'idle' then
         post.robber, post.waryUntil, post.waryAt = src, GetGameTimer() + WARY_MS, GetGameTimer()
-        cue(post, 'scared')
+        cue(post, Rob.maskedToo(post, src) and 'getout' or 'scared')
         Clerks.setState(post, 'wary')
     elseif post.state == 'wary' then
         post.waryUntil = GetGameTimer() + WARY_MS
-    elseif post.rob and post.state ~= 'dead' and post.state ~= 'flee' then
+    elseif post.rob and post.rob.real and post.state ~= 'dead' and post.state ~= 'flee' then
         wanted(src, post)
     end
 end
 
---- Somebody is aiming at him: that is the demand. Keeps coming while they keep aiming.
+--- Somebody is aiming at the clerk: the hands go up (server/orders.lua). Keeps coming while they keep aiming.
+--- With R.aimRobs that is the demand as well, as it was until 2026-12-25 and as in Online.
 --- `witnesses` = how many bystanders the client counts in the store.
 function claims.aim(post, src, ped, witnesses)
     if not armed(ped) then return end
     if post.state == 'idle' or post.state == 'wary' then
-        startHoldUp(post, src, witnesses)
-    elseif post.rob and (post.state == 'emptying' or post.state == 'handsup') then
+        Rob.hold(post, src, witnesses)
+        if R.aimRobs == 1 and post.state == 'held' then Rob.demand(post, src, witnesses) end
+    elseif post.rob and (post.state == 'held' or post.state == 'emptying' or post.state == 'handsup') then
         post.rob.aim[src] = GetGameTimer()
         Rob.stopReach(post)
-        wanted(src, post)
+        if post.rob.real then wanted(src, post) end
     end
 end
 
@@ -346,6 +351,12 @@ function claims.shot(post, src, ped, what)
     local loud = what == true or (type(what) == 'number' and what & 2 ~= 0)
     if post.state == 'idle' or post.state == 'wary' then
         flee(post, src)                 -- shooting before he was told what to do: he runs
+    end
+    if post.state == 'held' then        -- hands up already: they stay where they are, and now it is serious
+        post.rob.aim[src] = post.rob.aim[src] or 0
+        Rob.real(post)
+        cue(post, 'begging')
+        Clerks.publish(post)
     end
     if post.rob then wanted(src, post) end
     if loud and post.rob then           -- a shot the street can hear: the police are called
@@ -458,6 +469,7 @@ local function aimedAt(rob, now)
     return false
 end
 Rob.aimedAt = aimedAt
+Rob.AIM_FRESH_MS = AIM_FRESH_MS
 
 local function tickPost(post, now, dt)
     -- Hurt but alive: he runs. (Only health a client has sent: see Clerks.health.)
@@ -501,6 +513,10 @@ local function tickPost(post, now, dt)
     local rob = post.rob
     if not rob then return end
     alarmChecks(post, now)
+    if post.state == 'held' then
+        Rob.tickHeld(post, now)
+        if post.state ~= 'held' then return end
+    end
     if post.state == 'emptying' then
         -- Ours: outside the stores he first walks to the till (the salon's hairdresser about 5 s to the reception
         -- desk); the clock starts when the client running him starts the scene there (or the plain loop where
@@ -648,7 +664,7 @@ end)
 --- The till at `pos`, if the robber can be emptying it now: returns rob, key.
 local function otherTill(post, src, x, y, z)
     local rob = post.rob
-    if not rob or post.state == 'idle' or post.state == 'wary' then return nil end
+    if not rob or post.state == 'idle' or post.state == 'wary' or post.state == 'held' then return nil end
     x, y, z = tonumber(x), tonumber(y), tonumber(z)
     if not x or not y or not z then return nil end
     local pos = vec3(x, y, z)

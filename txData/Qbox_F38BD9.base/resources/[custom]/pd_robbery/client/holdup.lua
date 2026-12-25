@@ -472,6 +472,11 @@ local function sceneToEnd(post, state)
     return runningScene(state) or starting[post.id] or (reached[post.id] and not stopped[post.id])
 end
 
+--- Is the till scene still running, or being ended, here?
+function Rob.sceneBusy(post, state)
+    return runningScene(state) ~= nil or starting[post.id] ~= nil
+end
+
 --- Ends the till scene here if it is (or may be) running. For the states that cut it short.
 function Rob.endScene(post, state)
     if sceneToEnd(post, state) then stopScene(post, state) end

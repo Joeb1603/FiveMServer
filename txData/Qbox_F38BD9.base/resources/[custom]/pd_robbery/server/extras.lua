@@ -46,6 +46,7 @@ local function attack(post)
     if post.state == 'emptying' then Rob.stopEmptying(post) end
     post.rob.drew = true
     arm(post)
+    post.out, post.down = nil, nil
     U.cue(post, 'brave')
     Clerks.setState(post, 'attack')
     Rob.alarm(post, 'fight')        -- a gunfight in a shop doesn't go unnoticed
@@ -80,17 +81,24 @@ function Rob.onFlee(post)
 end
 
 --- Their rule: a clerk with a gun goes for it as soon as nobody is aiming at him.
+--- Without one: the alarm at the counter; sent away from it (server/orders.lua) they run, but not while on their knees
+--- until R.downMs without a gun on them.
 function Rob.onTick(post, now)
     local rob = post.rob
-    if post.state ~= 'handsup' then return end
+    if post.state ~= 'handsup' and not (post.state == 'held' and rob.real) then return end
+    local last = math.max(rob.doneAt or now, rob.orderedAt or 0)
+    for _, at in pairs(rob.aim) do last = math.max(last, at) end
+    roll(post)
     if rob.armed then
-        if now - (rob.doneAt or now) >= GRACE_MS and not Rob.aimedAt(rob, now) then attack(post) end
+        if now - (rob.doneAt or now) >= GRACE_MS and not Rob.aimedAt(rob, now) and (not post.down or now - last >= R.downMs) then attack(post) end
+        return
+    end
+    if post.out or post.down then
+        if now - last >= (post.down and R.downMs or R.outMs) then Rob.flee(post) end
         return
     end
     -- One without a gun goes for the alarm (ours, server/alarm.lua), unless the police know already.
     if rob.alarm or rob.reached then return end
-    local last = rob.doneAt or now
-    for _, at in pairs(rob.aim) do last = math.max(last, at) end
     if now - last >= R.alarmAimMs then
         Rob.startReach(post, nil, function() Rob.alarm(post, 'button') end)
     end
@@ -98,11 +106,12 @@ end
 
 --- Pulling the trigger on an empty gun in front of him: he fights (their rule), whatever the roll said.
 function Rob.claims.dry(post, src)
-    if post.state ~= 'idle' and post.state ~= 'wary' and post.state ~= 'emptying' and post.state ~= 'handsup' then return end
+    if post.state ~= 'idle' and post.state ~= 'wary' and post.state ~= 'held' and post.state ~= 'emptying' and post.state ~= 'handsup' then return end
     local rob = post.rob or U.begin(post, src)
     roll(post)
     rob.armed = true
     post.robber = src
+    Rob.real(post)
     attack(post)
     U.wanted(src, post)
 end

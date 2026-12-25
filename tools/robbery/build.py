@@ -273,6 +273,10 @@ def main():
         rows.append(["label", kind, label])
     # Every other till of a shop is found in the game by the clients (pd_robbery/client/tills.lua), not listed here.
     fit_till(rows, report)
+    # Ours: where a clerk can be sent out into the open (open_spots.py walked them there); none where nobody gets out.
+    spots = json.loads((HERE / "open.json").read_text(encoding="utf-8"))
+    rows += [["open", n, *map(num, spot)] for n, spot in spots.items() if spot]
+    report += ["", "No way out into the open: " + (", ".join(n for n, spot in spots.items() if not spot) or "none") + "."]
 
     body = "\n".join("\t".join(row) for row in rows)
     version = hashlib.sha1(body.encode("utf-8")).hexdigest()[:10]

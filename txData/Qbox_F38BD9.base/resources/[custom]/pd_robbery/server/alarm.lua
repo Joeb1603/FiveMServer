@@ -3,7 +3,7 @@
 -- the police know. The deadline is kept here, so a clerk who changes hands meanwhile only looks different.
 --
 -- When he goes for it: a masked customer pulls a gun, or somebody ignored his warnings (server/warnings.lua); or in a
--- robbery, once the till is done and nobody has aimed at him for R.alarmAimMs (server/extras.lua: a clerk with a gun
+-- robbery, with their hands up and nobody aiming at them for R.alarmAimMs (server/extras.lua: a clerk with a gun
 -- draws that instead). Once a robbery, stopped or not.
 
 local R = Rob.rules
@@ -34,7 +34,7 @@ function Rob.tickReach(post, now)
     if not reach then return end
     local calm = post.state == 'idle' or post.state == 'wary'
     -- Something else has come of it: he ran, fights, is dead, or the police have heard of it another way.
-    if reach.robbery and (post.state ~= 'handsup' or not post.rob or post.rob.alarm) or not reach.robbery and not calm then
+    if reach.robbery and (post.state ~= 'handsup' and post.state ~= 'held' or post.out or post.down or not post.rob or post.rob.alarm) or not reach.robbery and not calm then
         Rob.stopReach(post)
     elseif now - reach.at >= R.alarmPressMs + LAG_MS then
         Rob.stopReach(post)

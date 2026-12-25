@@ -25,6 +25,7 @@ server_scripts {
     'server/alarm.lua',
     'server/warnings.lua',
     'server/extras.lua',
+    'server/orders.lua',
     'server/exports.lua',
 }
 
@@ -34,6 +35,7 @@ client_scripts {
     'client/tills.lua',
     'client/holdup.lua',
     'client/alarm.lua',
+    'client/orders.lua',
     'client/chairs.lua',
     'client/player.lua',
     'client/walkin.lua',

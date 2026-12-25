@@ -7,6 +7,7 @@ local R = Rob.rules
 local DICT = 'mp_am_hold_up'
 local TILL_DICT = 'oddjobs@shop_robbery@rob_till'
 local ACT_RANGE = 15.0          -- how near the clerk's post the player has to be for any of this
+local Q = 52                    -- INPUT_CONTEXT_SECONDARY
 local E = 51                    -- INPUT_CONTEXT, as theirs (38 is INPUT_PICKUP: LB on a pad, so a pad could take nothing)
 local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY, AF_ADDITIVE, AF_USE_KINEMATIC_PHYSICS = 1, 16, 32, 256, 262144
 
@@ -23,13 +24,14 @@ local HEAD_ANIM = {
     [joaat('GROUP_SMG')] = 'hold_up_head_additive_rifle',
 }
 
-local last = { armed = 0, aim = 0, shot = 0, shout = 0 }
+local last = { armed = 0, aim = 0, shot = 0, shout = 0, rob = 0 }
 local headAnim              -- the aiming pose now playing, or nil
 local shotUntil = 0         -- a shot was fired: watch for it landing near the clerk until then
 local busy = false          -- a request to the server is on its way, or the till scene is running
 local shownHelp = {}        -- help texts shown this session
 local drawnAt               -- since when a weapon is in the hand
 local devAimUntil = 0       -- dev: pretend to be aiming until then
+local devRobUntil = 0       -- dev: and to press E once the hands are up
 local deaths = 0            -- the player's deaths: pd_core respawns them at once, so a dead ped is easily missed
 AddEventHandler('pd_core:client:localPlayerDied', function()
     deaths = deaths + 1
@@ -352,10 +354,35 @@ local function bagArrow(post, state)
         ARROW_R, ARROW_G, ARROW_B, ARROW_ALPHA, true, true, 2, false, nil, nil, false)
 end
 
+--- What a robber who aims at the clerk can tell them (server/orders.lua). E and the second key are also the gun's
+--- torch and taking cover: off while the prompt is up.
+AddTextEntry('PDROB_ROB', 'Press ~INPUT_CONTEXT~ to rob the shop.')
+AddTextEntry('PDROB_OUT_DOWN', 'Press ~INPUT_CONTEXT~ to send them out into the open.~n~Press ~INPUT_CONTEXT_SECONDARY~ to put them on their knees.')
+AddTextEntry('PDROB_DOWN', 'Press ~INPUT_CONTEXT_SECONDARY~ to put them on their knees.')
+AddTextEntry('PDROB_OUT_UP', 'Press ~INPUT_CONTEXT~ to send them out into the open.~n~Press ~INPUT_CONTEXT_SECONDARY~ to let them stand up.')
+AddTextEntry('PDROB_UP', 'Press ~INPUT_CONTEXT_SECONDARY~ to let them stand up.')
+local INPUT_COVER, INPUT_WEAPON_SPECIAL_TWO = 44, 54
+
+local function orders(post, state, clerk)
+    if busy or (state.state ~= 'held' and state.state ~= 'handsup') then return end
+    DisableControlAction(0, INPUT_COVER, true)
+    DisableControlAction(0, INPUT_WEAPON_SPECIAL_TWO, true)
+    if state.state == 'held' then
+        help('PDROB_ROB')
+        if IsControlJustPressed(0, E) then claim(post, 'rob', witnesses(post, clerk)) end
+        return
+    end
+    local canSend = post.open and not state.out
+    help(state.down and (canSend and 'PDROB_OUT_UP' or 'PDROB_UP') or canSend and 'PDROB_OUT_DOWN' or 'PDROB_DOWN')
+    if canSend and IsControlJustPressed(0, E) then claim(post, 'order', 1)
+    elseif IsControlJustPressed(0, Q) then claim(post, 'order', 2) end
+end
+
+--- True when one of them is up.
 local function prompts(post, state, ped, pos)
-    if busy then return end
+    if busy then return true end
     -- Ours: every other till of the shop, by hand, any time during the hold-up (client/tills.lua finds them).
-    if state.state ~= 'idle' and state.state ~= 'wary' then
+    if state.state ~= 'idle' and state.state ~= 'wary' and state.state ~= 'held' then
         local taken = state.tills or {}
         local count = 0
         for _ in pairs(taken) do count = count + 1 end
@@ -365,7 +392,7 @@ local function prompts(post, state, ped, pos)
             if not till.main and (was == 'full' or not was and count < Rob.MAX_TILLS) and atSpot(pos, Rob.behind(till.at, till.heading)) then
                 help('FHU_MANR')
                 if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post, till) end
-                return
+                return true
             end
         end
     end
@@ -376,8 +403,9 @@ local function prompts(post, state, ped, pos)
         if #(pos - at) <= 1.9 then
             help('FHU_MANR')    -- "Press E to take cash."
             if IsControlJustPressed(0, E) then takeBag(post) end
+            return true
         end
-        return
+        return false
     end
     -- The till, when the clerk can't empty it any more.
     if state.till == 'full' and (state.state == 'dead' or state.state == 'flee') then
@@ -385,6 +413,7 @@ local function prompts(post, state, ped, pos)
         if atSpot(pos, spot) then
             help('FHU_MANR')
             if IsControlJustPressed(0, E) and not IsPedInAnyVehicle(ped, false) then grabTill(post, Rob.mainTill(post)) end
+            return true
         elseif Rob.inMainRoom(post, ped) then
             helpOnce('FHU_HELPM')   -- "The store clerk is no longer able to empty the register..."
         end
@@ -446,6 +475,10 @@ CreateThread(function()
                 last.aim = now
                 claim(post, 'aim')
             end
+            if now < devRobUntil and state.state == 'held' and now - last.rob >= 350 then
+                last.rob = now
+                claim(post, 'rob')
+            end
 
             -- Shouting hurries him up.
             if alive and (state.state == 'emptying' or state.state == 'handsup') and now - last.shout >= 450 then
@@ -486,7 +519,7 @@ CreateThread(function()
                 end
             end
             bagArrow(post, state)       -- every frame, whatever prompt is up
-            if not handled then prompts(post, state, ped, pos) end
+            if not handled and not prompts(post, state, ped, pos) and aiming then orders(post, state, clerk) end
 
             -- As theirs: the stars don't fade while the robber is still standing in the store.
             if state.state ~= 'idle' and GetPlayerWantedLevel(cache.playerId) > 0 and Rob.inMainRoom(post, ped) then
@@ -503,10 +536,13 @@ exports('devClaim', function(kind, arg)
     local post = Rob.near()
     if not post then return false end
     claim(post, kind, arg)
+    if kind == 'aim' then devRobUntil = GetGameTimer() + 1500 end      -- the whole demand, E included
     return true
 end)
-exports('devAim', function(ms)
+--- Aims for `ms`, and presses E when the hands go up, unless `onlyAim`.
+exports('devAim', function(ms, onlyAim)
     devAimUntil = GetGameTimer() + (ms or 1000)
+    if not onlyAim then devRobUntil = devAimUntil end
     return true
 end)
 exports('devTake', function()

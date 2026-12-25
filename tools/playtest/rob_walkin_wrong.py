@@ -16,7 +16,7 @@ AIM = W.AIM
 MINE = "note('mine '..tostring(NetworkHasControlOfEntity(NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net)))) "
 reached = lambda t: len([e for e in t.split(" | ") if e.endswith(" reach")])
 
-lines = lambda t: [e.split(" ", 1)[1].rstrip("*") for e in t.split(" | ") if e and '"' not in e and not any(x in e for x in ("stars", "facing", "reach", "clip", "mine")) ]
+lines = lambda t: [e.split(" ", 1)[1].rstrip("*") for e in t.split(" | ") if e and '"' not in e and not any(x in e for x in ("stars", "facing", "reach", "clip", "mine", " held"))]
 stars = lambda t: max([int(e.rsplit(" ", 1)[1]) for e in t.split(" | ") if " stars " in e] or [0])
 reads = lambda t: [e.split('"')[1] for e in t.split(" | ") if '"' in e]
 
