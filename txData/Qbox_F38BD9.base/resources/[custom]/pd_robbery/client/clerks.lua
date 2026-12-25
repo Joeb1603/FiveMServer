@@ -85,7 +85,11 @@ local function speak(ped, post, context, everyone)
     end
     -- No voice of Rockstar's choosing: the ped's own, with a plainer line where it lacks this one.
     if not DoesContextExistForThisPed(ped, context, false) then context = FALLBACK[context] or context end
-    PlayPedAmbientSpeechNative(ped, context, SPEECH)
+    if everyone then
+        PlayPedAmbientSpeechAndCloneNative(ped, context, SPEECH)     -- the plain one is heard on this client only
+    else
+        PlayPedAmbientSpeechNative(ped, context, SPEECH)
+    end
 end
 
 --- A line of his, heard only by this player (greetings and the like).
@@ -131,13 +135,14 @@ function Rob.inMainRoom(post, ped)
     return room == post.rooms.main or (post.rooms.main2 ~= 0 and room == post.rooms.main2)
 end
 
+local OWN_MANNER = { guns = true, tattoo = true, barber = true }
 local lastTurn = 0
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
 function Rob.behaviours.idle(ped, post)
     -- The gun shop clerk, the tattoo artist and the barber have their own manner (pd_guns/client/clerk.lua,
     -- pd_tattoo/client/artist.lua, pd_barber/client/keeper.lua).
-    if post.kind == 'guns' or post.kind == 'tattoo' or post.kind == 'barber' then return end
+    if OWN_MANNER[post.kind] then return end
     local player = cache.ped
     if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()
@@ -176,11 +181,12 @@ CreateThread(function()
                     Rob.unretain(clerk)
                 end
 
-                -- His greeting, once per visit, for this player alone.
+                -- His greeting, once per visit, for this player alone. The staff with a manner of their own greet
+                -- from their own scripts (they were greeting twice, 2026-12-25).
                 local inside = Rob.inMainRoom(near, player)
-                if inside and not greeted[near.id] and state.state == 'idle' and not dead then
+                if inside and not greeted[near.id] and state.state == 'idle' and not dead and not OWN_MANNER[near.kind] then
                     greeted[near.id] = true
-                    Rob.sayLocal(clerk, near, GetPlayerWantedLevel(cache.playerId) > 0 and 'SHOP_NO_COPS' or 'SHOP_GREET')
+                    Rob.tell(near, clerk, GetPlayerWantedLevel(cache.playerId) > 0 and 'noCops' or 'greet')
                 elseif not inside and greeted[near.id] and #(pos - near.clerk.xyz) > 25.0 then
                     greeted[near.id] = nil
                 end
@@ -229,7 +235,7 @@ exports('devState', function()
         control = ped and NetworkHasControlOfEntity(ped) or false, dead = ped and IsEntityDead(ped) or false,
         coords = ped and GetEntityCoords(ped) or nil, heading = ped and GetEntityHeading(ped) or nil,
         health = ped and GetEntityHealth(ped) or nil,
-        rate = state.rate, bag = state.bag, till = state.till, robber = state.robber, cue = state.cue,
+        rate = state.rate, bag = state.bag, till = state.till, robber = state.robber, line = state.line,
         scenePhase = scene ~= -1 and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) or nil,
         bagCoords = bag and GetEntityCoords(bag) or nil, bagVisible = bag and IsEntityVisible(bag) or nil,
         tillProp = Rob.prop and Rob.prop(post, 'till') ~= nil or false,

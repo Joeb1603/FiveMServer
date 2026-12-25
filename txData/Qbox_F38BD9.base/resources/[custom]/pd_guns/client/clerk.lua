@@ -51,6 +51,11 @@ local function say(context)
     PlayPedAmbientSpeechNative(clerk.ped, context, SPEECH)
 end
 
+--- The words for a line of his (pd_robbery/shared/lines.lua), where the clerk is pd_robbery's.
+local function text(moment)
+    if clerk and clerk.shared then exports.pd_robbery:clerkText(clerk.ped, moment) end
+end
+
 --- May this client move him? Always for a clerk of its own; a shared one only while it simulates him.
 local function mine()
     return clerk ~= nil and (not clerk.shared or (clerk.owner and true or false))   -- natives answer 1 for true here
@@ -212,8 +217,10 @@ CreateThread(function()
                     greeted, saidGoodbye = true, false
                     if GetPlayerWantedLevel(PlayerId()) > 0 then
                         say('SHOP_NO_COPS')
+                        text('noCops')
                     else
                         say('SHOP_GREET')
+                        text('greet')
                         react('_greeting')
                     end
                     nextBanter = now + between(BANTER_GAP_MS)
@@ -223,14 +230,16 @@ CreateThread(function()
                 if greeted and not saidGoodbye then
                     saidGoodbye = true
                     say('SHOP_GOODBYE')
+                    text('bye')
                     react('_positive_goodbye')
                     SetTimeout(30000, function() greeted = false end) -- he greets again if you come back later
                 end
             end
 
             if inside and not browsing then
-                -- A gun in your hand or shots fired get a remark; otherwise small talk now and then.
-                if now - lastWeaponWarning > 20000 and IsPedArmed(player, 6) then
+                -- A gun in your hand or shots fired get a remark (pd_robbery's clerk has his own, for everybody in the
+                -- shop to read); otherwise small talk now and then.
+                if not clerk.shared and now - lastWeaponWarning > 20000 and IsPedArmed(player, 6) then
                     lastWeaponWarning = now
                     say(IsPedShooting(player) and 'SHOP_SHOOTING' or 'SHOP_NO_WEAPON')
                 elseif now >= nextBanter and not IsAnySpeechPlaying(ped) then

@@ -133,7 +133,11 @@ local function finish(how)
     setBusy(s.ped, false)
     TriggerServerEvent('pd_barber:server:exit')
     Barber.doneWithText()
-    if how ~= 'abort' then Barber.keeperSay(s.shop, 'SHOP_GOODBYE') end
+    if how ~= 'abort' then
+        Barber.keeperSay(s.shop, 'SHOP_GOODBYE')
+        local ped = Barber.keeperPed()
+        if ped and Barber.keeperShared() then exports.pd_robbery:clerkText(ped, 'bye') end
+    end
     if s.stripped and s.stripped.hat[1] >= 0 and not hatFits(s, s.ped) and how ~= 'stop' then
         Barber.notify('Your hat does not go over this hairstyle, so you left it off.')
     end

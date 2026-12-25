@@ -51,7 +51,10 @@ function Tattoo.artistBrowsing(shop)
             if browsing == shop then say(math.random(2) == 1 and 'SHOP_BANTER' or 'SHOP_BROWSE_TATTOO_MENU') end
         end)
     elseif was then
-        SetTimeout(math.random(0, 100), function() say('SHOP_GOODBYE') end)
+        SetTimeout(math.random(0, 100), function()
+            say('SHOP_GOODBYE')
+            if artist and artist.shared then exports.pd_robbery:clerkText(artist.ped, 'bye') end
+        end)
         SetTimeout(math.random(5000, 10000), function() greeted = false end)  -- theirs re-arms after 5-10 s
         if alive() and mine() then TaskClearLookAt(artist.ped) end
     end
@@ -149,7 +152,9 @@ CreateThread(function()
             local near = #(GetEntityCoords(ped) - GetEntityCoords(player)) < GREET_RANGE
             if not greeted and near and not browsing and IsPedFacingPed(ped, player, GREET_FACING + 0.0) then
                 greeted = true
-                say(GetPlayerWantedLevel(PlayerId()) > 0 and 'SHOP_NO_COPS' or 'SHOP_GREET')
+                local cops = GetPlayerWantedLevel(PlayerId()) > 0
+                say(cops and 'SHOP_NO_COPS' or 'SHOP_GREET')
+                if artist.shared then exports.pd_robbery:clerkText(ped, cops and 'noCops' or 'greet') end
             end
             -- He keeps his eyes on the customer and turns to face them (theirs: within 130 degrees).
             if browsing == artist.shop and mine() then
