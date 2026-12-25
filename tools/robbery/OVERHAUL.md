@@ -1,6 +1,6 @@
 # Shop robberies, the next level: the plan
 
-Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24; M2 (the clerk talks), 2026-12-25.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
+Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24; M2 (the clerk talks) and M3 (how you walk in), both 2026-12-25.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
 
 How sure each thing is:
 
@@ -229,7 +229,7 @@ Each is its own branch and pull request, can be merged by itself, and leaves the
 - *Test:* each moment once per kind of shop, by day and by night (different voices). The second player inside sees the same line; one across the road sees none.
 - *Wrong things:* skip quickly through the stages; two shops' clerks near each other; die while he's talking.
 
-**M3. How you walk in.** Mask, helmet and gun warnings.
+**M3. How you walk in. Built 2026-12-25** (`tools/playtest/rob_walkin.py`, `rob_walkin_wrong.py`; how it works: `CLAUDE.md`, "How you walk in"). Mask, helmet and gun warnings.
 - *Test:* a sweep over every mask and helmet we sell, to check the list. The warning, then each way out of it: take it off, leave, ignore it.
 - *Wrong things:* in and out of the door; mask on while he's watching; ride a bike in; browse a menu masked; two players, one masked; get to 14 s and then obey.
 
@@ -272,7 +272,7 @@ None of this is known yet. Each is checked at the start of the milestone that ne
 |---|---|
 | ~~Which clerk voices have the unchecked lines~~ Checked 2026-12-25: only the stores' clerks, and they have all but "closed". Everywhere else those moments are text over a general line | M2 |
 | Whether the subtitles read well on a TV (they do in a 1920x1080 screenshot) | M2 |
-| Which of our masks and helmets count as closed; whether `IsPedWearingHelmet` sees ones bought in our shops | M3 |
+| ~~Which of our masks and helmets count as closed~~ Checked 2026-12-25: `pd_robbery/shared/faces.lua`, and the game's own tags for helmets | M3 |
 | An animation that looks like pressing a button under the counter | M4 |
 | Which keys are free while aiming, on keyboard and pad | M5 |
 | How the kneeling clips look on the shop staff, and whether they survive a change of control | M5 |
