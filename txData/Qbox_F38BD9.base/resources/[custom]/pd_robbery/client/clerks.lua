@@ -78,6 +78,21 @@ local FALLBACK = {
     SHOP_BRAVE = 'GENERIC_INSULT_HIGH', SHOP_NO_COPS = 'GENERIC_SHOCKED_MED', SHOP_GREET = 'GENERIC_HI',
 }
 
+-- The voices Rockstar's shop scripts give their staff, by model. A model can have several, and the game may pick one
+-- without the shop lines (the country gun shops' clerk greeted nobody, 2026-12-25).
+local VOICES = {
+    s_m_y_ammucity_01 = 'S_M_Y_AMMUCITY_01_WHITE_MINI_01', s_m_m_ammucountry = 'S_M_M_AMMUCOUNTRY_WHITE_MINI_01',
+    u_m_y_tattoo_01 = 'U_M_Y_TATTOO_01_WHITE_MINI_01', s_f_m_fembarber = 'S_F_M_FEMBARBER_BLACK_MINI_01',
+    s_m_m_hairdress_01 = 'S_M_M_HAIRDRESSER_01_BLACK_MINI_01', s_m_y_shop_mask = 'S_M_Y_SHOP_MASK_WHITE_MINI_01',
+}
+
+--- The game picks a ped's voice when he first speaks; until then he seems to have no line at all
+--- (DoesContextExistForThisPed), so his first one was dropped or a plainer one said. Each client gives him his.
+local function giveVoice(ped, post)
+    local voice = VOICES[post.model:lower()]
+    if voice then SetAmbientVoiceName(ped, voice) else SetPedVoiceFull(ped) end
+end
+
 local function speak(ped, post, context)
     local look = post.looks[Rob.state(post).look or 'day'] or post.looks.day
     if look then
@@ -173,9 +188,7 @@ CreateThread(function()
         if near then
             if not clerk or not DoesEntityExist(clerk) then
                 clerk = findClerk(near)
-                -- The game picks a ped's voice when he first speaks; until then he seems to have no line at all
-                -- (DoesContextExistForThisPed), so his first one was dropped or a plainer one said (2026-12-25).
-                if clerk then SetPedVoiceFull(clerk) end
+                if clerk then giveVoice(clerk, near) end
             end
             local state = Rob.state(near)
             local owner = false
