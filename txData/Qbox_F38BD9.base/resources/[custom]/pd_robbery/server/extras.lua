@@ -36,14 +36,16 @@ function Rob.rollStubborn(post)
     return (post.rob.level or 0) >= 2 and math.random(100) <= R.stubbornChance
 end
 
---- What he fights with: one of their twelve rolls, with its accuracy range.
-local function arm(post)
+--- What he fights with: one of their twelve rolls, with its accuracy range. One of the twelve is a bat, which can't be
+--- pointed at anybody: not for a standoff (`gun`).
+local function arm(post, gun)
     if post.arms then return end
     if post.def.kind == 'guns' then     -- their gun shop clerk fights with an assault shotgun
         post.arms = { weapon = 'WEAPON_ASSAULTSHOTGUN', accuracy = math.floor(R.gunsAccuracy) }
         return
     end
-    local pick = Rob.weapons[math.random(#Rob.weapons)]
+    local pick
+    repeat pick = Rob.weapons[math.random(#Rob.weapons)] until not gun or pick.weapon ~= 'WEAPON_BAT'
     post.arms = { weapon = pick.weapon, accuracy = math.random(pick.accuracyMin, pick.accuracyMax) }
 end
 

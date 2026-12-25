@@ -241,7 +241,7 @@ Each is its own branch and pull request, can be merged by itself, and leaves the
 - *Test:* a full robbery on keyboard and on pad in each kind of shop.
 - *Wrong things:* aim and never press; press while not aiming; spam both keys; order him about while he's walking; run out of ammo; switch weapon mid-order; two robbers giving different orders.
 
-**M6. Shops remember.** Levels, faces and the standoff.
+**M6. Shops remember. Built 2026-12-25** (`tools/playtest/rob_memory.py`; how it works: `CLAUDE.md`, "Shops remember" and "The standoff"). Levels, faces and the standoff.
 - *Test:* rob one shop four times and watch it change; the test menu sets a level directly and skips time forward. Restart the server: it still remembers.
 - *Wrong things:* rob masked, come back unmasked, and the reverse; two players in the standoff; draw, then put it away; a different player at an angry shop.
 

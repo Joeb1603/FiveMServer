@@ -38,6 +38,8 @@ PD.testFeatures = {
             'Kill them or scare them off before the bag has anything in it, then go behind the counter: E at the till empties it by hand.',
             'Any other till in the shop (the 24/7s and clothes shops have two or three): go behind it during the hold-up, E empties it by hand and its drawer springs open.',
             'Stop aiming and a clerk with a hidden gun draws it and fights. There is nothing to do about that but keep them covered.',
+            'Shops remember: each robbery makes them warier for everybody (one level, 3 at most, gone after 48 minutes each). Once: warned sooner. Twice: they may refuse until a shot lands near them. Three times: walk in masked and they pull a gun: leave or take the mask off and it goes away, draw yours and they shoot. Tools > "This shop has been robbed" sets it, "48 minutes pass" calms them down.',
+            'Rob a shop with your face showing and they know you there for 96 minutes: come back and they go straight for the alarm or a gun. Rob it masked and they don\'t.',
             'The store is shut for 10 minutes afterwards; Tools > Reset robbery cooldowns reopens everything.',
         },
     },

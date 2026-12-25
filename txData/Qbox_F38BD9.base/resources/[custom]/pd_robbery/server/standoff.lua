@@ -24,7 +24,7 @@ end
 function Rob.standoff(post, src, w)
     local now = GetGameTimer()
     Rob.stopReach(post)
-    Rob.arm(post)
+    Rob.arm(post, true)
     post.warning = nil
     post.robber = src
     post.standoff = { at = now, src = src, lowerBy = now + R.standoffLowerMs }
