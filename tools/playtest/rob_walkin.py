@@ -44,7 +44,7 @@ CASES = {
     "comes back": ("mask(4) at(2.6) Wait(6500) at(40.0) Wait(6500) at(2.6) Wait(7000)", ["mask", "last", "mask", "called"], 1, 1),
     "gun put away": ("at(2.6) Wait(1500) gun(true) Wait(3500) gun(false) Wait(3000)", ["scared", "thanks"], 0, 0),
     "gun ignored": ("at(2.6) Wait(500) gun(true) Wait(8500)", ["scared", "called"], 1, 1),
-    "aimed at as he calls": ("at(2.6) Wait(500) gun(true) Wait(6300) " + AIM + "Wait(2500)", ["scared", "called", "begin"], 0, 1),
+    "aimed at as he calls": ("at(2.6) Wait(1500) gun(true) Wait(5900) " + AIM + "Wait(2500)", ["scared", "called", "begin"], 0, 1),
     "masked, then a gun": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(4500)", ["mask", "scared"], 1, 1),
     "the same, aimed in time": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1300) " + AIM + "Wait(2500)", ["mask", "scared", "begin"], 0, 1),
     "gun away mask on": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1000) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "thanks"], 0, 1),
