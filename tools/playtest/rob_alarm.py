@@ -61,7 +61,7 @@ elif sys.argv[1:] == ["fight"]:
 else:
     start(9, "unarmed"); claim("aim", 1); time.sleep(1); show("witness", 9)
     live.lua("SetEntityHealth(NetworkGetEntityFromNetworkId(GlobalState['pdRob:9'].net),0) return true"); time.sleep(1.5); show("+ killed", 9)
-    start(9, "unarmed"); claim("armed"); time.sleep(4.6); claim("aim", 0); time.sleep(1); show("suspicious", 9)
+    start(9, "unarmed"); time.sleep(8.5); claim("aim", 0); time.sleep(1); show("called", 9)     # a gun out until he called
     start(9, "unarmed"); claim("aim", 0); time.sleep(1); show("quiet", 9); claim("shot", 3); time.sleep(1); show("+ shots", 9)
     start(9, "unarmed"); claim("shot", 1); time.sleep(6.5); show("clerk ran", 9)
     start(9, "unarmed"); claim("aim", 0); time.sleep(1)

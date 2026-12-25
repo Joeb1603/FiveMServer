@@ -50,7 +50,7 @@ CASES = {
         lambda a, b, s: reached(a) == 0 and not s.get("alarm")),
     "aims away and back": (W.ROB + "for i=1,4 do exports.pd_robbery:devAim(300) Wait(1900) end", "Wait(100)",
         lambda a, b, s: reached(a) == 0 and not s.get("alarm")),
-    "shot as he reaches": (W.ROB + W.REACHED + "Wait(500) SetEntityHealth(NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net),0) Wait(3000)", "Wait(100)",
+    "shot as he reaches": (W.ROB + W.REACHED + "Wait(500) local c=NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net) local t=GetGameTimer() while not NetworkHasControlOfEntity(c) and GetGameTimer()-t<800 do NetworkRequestControlOfEntity(c) Wait(0) end SetEntityHealth(c,0) Wait(3000)", "Wait(100)",
         lambda a, b, s: reached(a) == 1 and s["state"] == "dead" and not s.get("alarm")),
     "on a heist run": ("LocalPlayer.state:set('pdMission','x',true) mask(4) at(2.6) Wait(4000) LocalPlayer.state:set('pdMission',nil,true)", "Wait(100)",
         lambda a, b, s: lines(a) == []),
