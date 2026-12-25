@@ -28,6 +28,7 @@ local headAnim              -- the aiming pose now playing, or nil
 local shotUntil = 0         -- a shot was fired: watch for it landing near the clerk until then
 local busy = false          -- a request to the server is on its way, or the till scene is running
 local shownHelp = {}        -- help texts shown this session
+local drawnAt               -- since when a weapon is in the hand
 local devAimUntil = 0       -- dev: pretend to be aiming until then
 local deaths = 0            -- the player's deaths: pd_core respawns them at once, so a dead ped is easily missed
 AddEventHandler('pd_core:client:localPlayerDied', function()
@@ -405,9 +406,11 @@ CreateThread(function()
             local alive = clerk and not IsEntityDead(clerk)
             local weapon = clerk and weaponInHand(ped)      -- shots count with a dead clerk too: the one that killed him
             local aiming = false
+            if not weapon then drawnAt = nil elseif not drawnAt then drawnAt = now end
 
             if weapon and (Rob.inMainRoom(post, ped) or Rob.inStore(post, pos)) then
-                if alive and now - last.armed >= 1500 then
+                -- Just drawn, the server may not see it yet and drops the report: again soon, not 1.5 s later.
+                if alive and now - last.armed >= (now - drawnAt < 1000 and 300 or 1500) then
                     last.armed = now
                     claim(post, 'armed')
                 end

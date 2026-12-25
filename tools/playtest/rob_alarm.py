@@ -3,7 +3,7 @@ seconds the police are held back, and every wanted level sent to the client. The
 a row raise the stars (pd_robbery is restarted first, which forgets them): two runs are compared line by line.
 rob_alarm.py            every reason but these two (about 90 s)
 rob_alarm.py fight      a gun shop clerk who goes for his gun (about 15 s)
-rob_alarm.py linger     robbing quietly and hanging about for a minute (about 110 s)"""
+rob_alarm.py linger     robbing quietly and hanging about for a minute, aiming at him all along (about 110 s)"""
 import math, sys, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,7 +50,7 @@ rcon("restart pd_robbery")
 time.sleep(4)
 if sys.argv[1:] == ["linger"]:
     start(9, "unarmed")
-    live.lua("exports.pd_robbery:devAim(45000) return true")
+    live.lua("exports.pd_robbery:devAim(100000) return true")
     end = time.time() + 105
     while time.time() < end and not (live.lua("return exports.pd_robbery:devPost(9)", target="server") or {}).get("alarm"):
         time.sleep(2)
@@ -61,7 +61,7 @@ elif sys.argv[1:] == ["fight"]:
 else:
     start(9, "unarmed"); claim("aim", 1); time.sleep(1); show("witness", 9)
     live.lua("SetEntityHealth(NetworkGetEntityFromNetworkId(GlobalState['pdRob:9'].net),0) return true"); time.sleep(1.5); show("+ killed", 9)
-    start(9, "unarmed"); claim("armed"); time.sleep(4.6); claim("aim", 0); time.sleep(1); show("suspicious", 9)
+    start(9, "unarmed"); time.sleep(8.5); claim("aim", 0); time.sleep(1); show("called", 9)     # a gun out until he called
     start(9, "unarmed"); claim("aim", 0); time.sleep(1); show("quiet", 9); claim("shot", 3); time.sleep(1); show("+ shots", 9)
     start(9, "unarmed"); claim("shot", 1); time.sleep(6.5); show("clerk ran", 9)
     start(9, "unarmed"); claim("aim", 0); time.sleep(1)

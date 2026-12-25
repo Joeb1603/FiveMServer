@@ -83,8 +83,16 @@ end
 function Rob.onTick(post, now)
     local rob = post.rob
     if post.state ~= 'handsup' then return end
-    if rob.armed and now - (rob.doneAt or now) >= GRACE_MS and not Rob.aimedAt(rob, now) then
-        attack(post)
+    if rob.armed then
+        if now - (rob.doneAt or now) >= GRACE_MS and not Rob.aimedAt(rob, now) then attack(post) end
+        return
+    end
+    -- One without a gun goes for the alarm (ours, server/alarm.lua), unless the police know already.
+    if rob.alarm or rob.reached then return end
+    local last = rob.doneAt or now
+    for _, at in pairs(rob.aim) do last = math.max(last, at) end
+    if now - last >= R.alarmAimMs then
+        Rob.startReach(post, nil, function() Rob.alarm(post, 'button') end)
     end
 end
 

@@ -1,6 +1,6 @@
 # Shop robberies, the next level: the plan
 
-Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24; M2 (the clerk talks) and M3 (how you walk in), both 2026-12-25.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
+Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24; M2 (the clerk talks), M3 (how you walk in) and M4 (the silent alarm), all 2026-12-25.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
 
 How sure each thing is:
 
@@ -78,8 +78,8 @@ So milestone 0 is fixing these.
 | You walk in | He does |
 |---|---|
 | Normally | Greets you |
-| In a mask or closed helmet | Warns you: take it off or leave, or he calls the police. Every time you walk in masked. About 15 s |
-| With a gun in your hand | The same warning: put it away or leave |
+| In a mask or closed helmet | Warns you: take it off or leave, or he calls the police. Every time you walk in masked. Two warnings, 5 s each (Joe, 2026-12-25; it was 15 s) |
+| With a gun in your hand | The same warning, once: put it away or leave. 5 s |
 | Masked, and then pull a gun | His hand is already on the alarm (2.3): aim at him within about a second to stop him |
 | Already aiming at him | He freezes. No time for the alarm |
 
@@ -123,7 +123,7 @@ Do as he says, or leave, and it's forgotten. Ignore him and he calls the police:
 | Level | How he is |
 |---|---|
 | 0 Calm | As today |
-| 1 On edge | Greets you nervously, warns sooner (10 s, not 15), hidden gun more likely |
+| 1 On edge | Greets you nervously, warns sooner (say 7 s, not 10), hidden gun more likely |
 | 2 Fed up | Gun much more likely. May refuse until you fire a shot near him, like story mode's stubborn clerk |
 | 3 Armed | Walk in masked and he pulls a gun and tells you to get out. Lower yours or leave and he lets you. Draw yours, or aim, and he shoots |
 
@@ -206,7 +206,7 @@ exports.pd_core:reportCrime({
 | D2 | Where do his words show? | **Decided (Joe, 2026-12-24): subtitles at the bottom** | GTA's own look, readable on a TV, and never off screen when you stand close. Above the head suits a crowd better; the chat box is too easy to miss |
 | D3 | How long does a shop remember? | **Decided (Joe, 2026-12-24): one level wears off every 48 minutes; your face for 96** | An evening of robbing the same shop gets hard, and the next day is a fresh start |
 | D4 | Does a mask hide you? | **Yes: he can't recognise you later, but he's nervous at once** | Makes a mask a real choice, not only a downside |
-| D5 | You ignore the mask warning. Then what? | **1 star after 15 s** | He said he would call. Leaving or taking it off always ends it |
+| D5 | You ignore the mask warning. Then what? | **1 star after 15 s** (Joe, 2026-12-25: 10 s for a mask, 5 s for a gun) | He said he would call. Leaving or taking it off always ends it |
 | D6 | Long guns on the back (holstering)? | **Not part of this** | It isn't in the game now and touches every weapon. Its own item, later; the clerk's check gets a place for it |
 | D7 | Any ped at gunpoint: in this, or later? | **In, but last** | The riskiest part, and everything before it is finished without it |
 
@@ -233,7 +233,7 @@ Each is its own branch and pull request, can be merged by itself, and leaves the
 - *Test:* a sweep over every mask and helmet we sell, to check the list. The warning, then each way out of it: take it off, leave, ignore it.
 - *Wrong things:* in and out of the door; mask on while he's watching; ride a bike in; browse a menu masked; two players, one masked; get to 14 s and then obey.
 
-**M4. The silent alarm.**
+**M4. The silent alarm. Built 2026-12-25** (`tools/playtest/rob_button.py`, `rob_walkin_wrong.py`; how it works: `CLAUDE.md`, "The silent alarm"). Not as planned: he doesn't try it while filling the bag, only once his hands are up.
 - *Test:* each reason he goes for it, stopped in time and not. The police arrive when they should.
 - *Wrong things:* aim away and back over and over; one robber covering while the other loots; shoot him mid-reach; a slow connection.
 
@@ -273,7 +273,7 @@ None of this is known yet. Each is checked at the start of the milestone that ne
 | ~~Which clerk voices have the unchecked lines~~ Checked 2026-12-25: only the stores' clerks, and they have all but "closed". Everywhere else those moments are text over a general line | M2 |
 | Whether the subtitles read well on a TV (they do in a 1920x1080 screenshot) | M2 |
 | ~~Which of our masks and helmets count as closed~~ Checked 2026-12-25: `pd_robbery/shared/faces.lua`, and the game's own tags for helmets | M3 |
-| An animation that looks like pressing a button under the counter | M4 |
+| ~~An animation that looks like pressing a button under the counter~~ Found 2026-12-25: the store clerk's reach for the cigarettes | M4 |
 | Which keys are free while aiming, on keyboard and pad | M5 |
 | How the kneeling clips look on the shop staff, and whether they survive a change of control | M5 |
 | Whether a clerk aiming a gun keeps his aim when another player's game takes him over | M6 |

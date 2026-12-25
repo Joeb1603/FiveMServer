@@ -22,6 +22,7 @@ shared_scripts {
 server_scripts {
     'server/clerks.lua',
     'server/robbery.lua',
+    'server/alarm.lua',
     'server/warnings.lua',
     'server/extras.lua',
     'server/exports.lua',
@@ -32,6 +33,7 @@ client_scripts {
     'client/lines.lua',
     'client/tills.lua',
     'client/holdup.lua',
+    'client/alarm.lua',
     'client/chairs.lua',
     'client/player.lua',
     'client/walkin.lua',
