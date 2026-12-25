@@ -363,10 +363,15 @@ AddTextEntry('PDROB_OUT_UP', 'Press ~INPUT_CONTEXT~ to send them out into the op
 AddTextEntry('PDROB_UP', 'Press ~INPUT_CONTEXT_SECONDARY~ to let them stand up.')
 local INPUT_COVER, INPUT_WEAPON_SPECIAL_TWO = 44, 54
 
-local function orders(post, state, clerk)
-    if busy or (state.state ~= 'held' and state.state ~= 'handsup') then return end
+--- The prompts' keys are also the ones to take cover and for the gun's torch: not while a prompt is up.
+local function onlyPrompt()
     DisableControlAction(0, INPUT_COVER, true)
     DisableControlAction(0, INPUT_WEAPON_SPECIAL_TWO, true)
+end
+
+local function orders(post, state, clerk)
+    if busy or (state.state ~= 'held' and state.state ~= 'handsup') then return end
+    onlyPrompt()
     if state.state == 'held' then
         help('PDROB_ROB')
         if IsControlJustPressed(0, E) then claim(post, 'rob', witnesses(post, clerk)) end
@@ -519,7 +524,10 @@ CreateThread(function()
                 end
             end
             bagArrow(post, state)       -- every frame, whatever prompt is up
-            if not handled and not prompts(post, state, ped, pos) and aiming then orders(post, state, clerk) end
+            if not handled then
+                if prompts(post, state, ped, pos) then onlyPrompt()
+                elseif aiming then orders(post, state, clerk) end
+            end
 
             -- As theirs: the stars don't fade while the robber is still standing in the store.
             if state.state ~= 'idle' and GetPlayerWantedLevel(cache.playerId) > 0 and Rob.inMainRoom(post, ped) then
