@@ -2,6 +2,7 @@
 rob_lines.py POST [POST...]        greeting, gun out, aimed at, shouting, a shot, the bag full, running, his own gun (about 60 s a shop)
 rob_lines.py --look 2 POST...      the same, while player 2 stands beside player 1 and has to read the same lines
 rob_lines.py --far 2 POST...       player 2 stands 30 m away and must read none
+rob_lines.py --as 2 POST...        player 2 does it alone (two shops at once, one run each)
 Prints one row per moment and `!!` where something is missing. Both clients log themselves, 20 times a second."""
 import json, math, sys, time
 from pathlib import Path
@@ -27,7 +28,7 @@ SetCurrentPedWeapon(p,`WEAPON_UNARMED`,true) SetEntityProofs(p,true,true,true,tr
 
 
 def run(post, other, far):
-    who = ["first"] + ([other] if other else [])
+    who = [ME] + ([other] if other else [])
     bad = 0
     def reopen(*rolls):
         drive.run(["roll", str(post), "clear"]); drive.run(["roll", str(post), *rolls]); drive.run(["reopen", str(post)])
@@ -35,7 +36,7 @@ def run(post, other, far):
     def moment(name, act, want, wait=1.4):
         nonlocal bad
         for w in who: live.lua("LN={} return true", target=w)
-        if act: live.lua(act + " return true")
+        if act: live.lua(act + " return true", target=ME)
         time.sleep(wait)
         got = [live.lua("return table.concat(LN,'|')", target=w) or "" for w in who]
         said = (live.lua(f"local l=GlobalState['pdRob:{post}'].line return l and l.what or '-'") or "-")
@@ -46,8 +47,8 @@ def run(post, other, far):
         print(f"  {'  ' if ok else '!!'} {name:<9} said={said:<7} " + " || ".join(f"{'voice' if 'V' in g.split('|') else '  -  '} {r}" for g, r in zip(got, reads)), flush=True)
     claim = lambda k, a="nil": f"exports.pd_robbery:devClaim('{k}',{a})"
     gun = "local p=PlayerPedId() GiveWeaponToPed(p,`WEAPON_PISTOL`,60,false,true) SetCurrentPedWeapon(p,`WEAPON_PISTOL`,true) Wait(300) "
-    print(f"post {post} {P[post]['key']}", flush=True)
-    place(post, "first", 45.0); reopen("unarmed", "gives")
+    print(f"post {post}", flush=True)
+    place(post, ME, 45.0); reopen("unarmed", "gives")
     if other: place(post, other, 30.0 if far else 3.0, 0.0 if far else 1.2)
     for w in who: live.lua(LOG, target=w)
     moment("greeting", f"local p=PlayerPedId() local c=GetEntityCoords(p) FreezeEntityPosition(p,false) SetEntityCoords(p,{P[post]['clerk'][0] - math.sin(math.radians(P[post]['clerk'][3])) * 2.4},{P[post]['clerk'][1] + math.cos(math.radians(P[post]['clerk'][3])) * 2.4},{P[post]['clerk'][2]}-1.0,false,false,false,false) SetEntityHeading(p,{(P[post]['clerk'][3] + 180) % 360})", None, 3.0)
@@ -59,7 +60,6 @@ def run(post, other, far):
     end = time.time() + 45
     for w in who: live.lua("LN={} return true", target=w)
     while time.time() < end and (live.lua(f"return GlobalState['pdRob:{post}'].state") == "emptying"): time.sleep(0.4)
-    moment("bag full", None, "done", 0.6) if False else None
     got = [live.lua("return table.concat(LN,'|')", target=w) or "" for w in who]
     said = live.lua(f"local l=GlobalState['pdRob:{post}'].line return l and l.what")
     ok = said == "done" and "T " in got[0] and (not other or ("T " in got[1]) != far)
@@ -69,14 +69,15 @@ def run(post, other, far):
     moment("runs", claim("shot", 1), "panic")
     reopen("armed", "fights")
     moment("fights", claim("dry"), "brave")
-    live.lua("SetCurrentPedWeapon(PlayerPedId(),`WEAPON_UNARMED`,true) return true")
+    live.lua("SetCurrentPedWeapon(PlayerPedId(),`WEAPON_UNARMED`,true) return true", target=ME)
     reopen("clear")
     for w in who: live.lua("LNON=(LNON or 0)+1 return true", target=w)
     return bad
 
 
 args = sys.argv[1:]
-other, far = None, False
+other, far, ME = None, False, "first"
+if args[0] == "--as": ME, args = args[1], args[2:]
 if args[0] in ("--look", "--far"): far, other, args = args[0] == "--far", args[1], args[2:]
 bad = sum(run(int(a), other, far) for a in args)
 print("ALL GOOD" if not bad else f"{bad} WRONG")
