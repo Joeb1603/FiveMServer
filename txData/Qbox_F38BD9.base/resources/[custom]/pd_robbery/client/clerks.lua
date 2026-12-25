@@ -73,7 +73,7 @@ end
 -- Lines the stores' clerks have that other shops' staff don't, and what they say instead: every moment of a hold-up
 -- its own, as the game won't say one it has only just said (they were all the same scream, 2026-12-25).
 local FALLBACK = {
-    SHOP_SCARED = 'GENERIC_FRIGHTENED_HIGH', APOLOGY_NO_TROUBLE = 'GENERIC_FRIGHTENED_HIGH', SHOP_HURRYING = 'GENERIC_FRIGHTENED_MED',
+    SHOP_SCARED = 'GENERIC_FRIGHTENED_HIGH', APOLOGY_NO_TROUBLE = 'GENERIC_SHOCKED_MED', SHOP_HURRYING = 'GENERIC_FRIGHTENED_MED',
     SHOP_REACT_TO_SHOUT = 'GENERIC_SHOCKED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_SHOCKED_HIGH',
     SHOP_BRAVE = 'GENERIC_INSULT_HIGH', SHOP_NO_COPS = 'GENERIC_SHOCKED_MED', SHOP_GREET = 'GENERIC_HI',
 }

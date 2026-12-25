@@ -359,8 +359,12 @@ function claims.shout(post, _src, _, level)
     local rob = post.rob
     if post.state == 'emptying' then
         if level > rob.shout then
-            if level - rob.shout > 0.3 then cue(post, 'shout') end
+            local louder = level - rob.shout > 0.3
             rob.shout = level
+            if louder then
+                cue(post, 'shout')
+                Clerks.publish(post)        -- nothing else may go out while he is still on his way to the till
+            end
         end
     end
 end
