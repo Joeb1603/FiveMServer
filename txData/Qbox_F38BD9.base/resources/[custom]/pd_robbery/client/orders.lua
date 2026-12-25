@@ -102,11 +102,13 @@ for _, name in ipairs({ 'idle', 'wary' }) do
     end
 end
 
--- Whatever ends the order (they run, or fight) gets rid of the hands-up walk too.
-for _, name in ipairs({ 'flee', 'attack' }) do
-    local base = behaviours[name]
-    behaviours[name] = function(ped, post, state)
-        lowerWalkingHands(ped)
-        base(ped, post, state)
-    end
+local dropped = {}      -- post id -> the robbery (state.run) in which this client ended the order
+
+--- They run, or fight (client/extras.lua): that ends what they were told to do. Kneeling is a task sequence that never
+--- ends by itself, and so is having stepped aside; the run to the back room waits for one to be over.
+function Rob.dropOrder(ped, post, state)
+    lowerWalkingHands(ped)
+    if dropped[post.id] == state.run then return end
+    dropped[post.id] = state.run
+    if Rob.taskActive(ped, 'SCRIPT_TASK_PERFORM_SEQUENCE') then ClearPedTasks(ped) end
 end

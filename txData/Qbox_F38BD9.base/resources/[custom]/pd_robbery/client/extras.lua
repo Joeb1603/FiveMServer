@@ -80,6 +80,7 @@ end
 
 --- He goes for his gun.
 function behaviours.attack(ped, post, state)
+    Rob.dropOrder(ped, post, state)
     Rob.endScene(post, state)
     if not state.arms or IsPedRagdoll(ped) then return end
     fight(ped, state, armUp(ped, post, state.arms))
@@ -88,6 +89,7 @@ end
 -- Running for the back room with a gun on him: he turns round there and fights (their sequence).
 local baseFlee = behaviours.flee
 function behaviours.flee(ped, post, state)
+    Rob.dropOrder(ped, post, state)
     if not state.arms then return baseFlee(ped, post, state) end
     -- Ours: only the stores have a back room. Anywhere else his "back room spot" is where he stands: he was sent to
     -- it turned about, his back to the robber, before he fought.

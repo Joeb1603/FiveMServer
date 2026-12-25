@@ -15,7 +15,7 @@ AIM = "exports.pd_robbery:devAim(%d,true) "
 POSE = """local OPEN=%s local function pose() local g=GlobalState['pdRob:'..N] local c=g.net and NetworkDoesNetworkIdExist(g.net) and NetworkGetEntityFromNetworkId(g.net) or 0
 local function a(x) return IsEntityPlayingAnim(c,'random@arrests',x,3) end
 local s=a('kneeling_arrest_idle') and 'kneel' or a('kneeling_arrest_get_up') and 'rise' or a('idle_2_hands_up') and 'sinking' or IsEntityPlayingAnim(c,'missminuteman_1ig_2','handsup_base',3) and 'walk'
- or IsPedRunning(c) and 'runs' or GetScriptTaskStatus(c,`SCRIPT_TASK_HANDS_UP`)==1 and 'hands' or 'else'
+ or (g.state=='flee' or g.state=='attack') and 'off' or IsPedRunning(c) and 'runs' or GetScriptTaskStatus(c,`SCRIPT_TASK_HANDS_UP`)==1 and 'hands' or 'else'
 note(('pose %%s %%.1f %%s'):format(s,OPEN and #(GetEntityCoords(c).xy-OPEN.xy) or -1,g.state)) end
 local function order(k) exports.pd_robbery:devClaim('order',k) end """
 DRAW = "at(2.6) Wait(1200) gun(true) Wait(900) "
@@ -39,14 +39,16 @@ CASES = {
         lambda t, s: poses(t) == ["hands held"] and s["state"] == "emptying" and not s["alarm"] and said(t) == ["scared", "held", "begging", "begin"]),
     "out, then looks away": ("unarmed", SENT + "exports.pd_robbery:devAim(1) Wait(4600) pose()",
         lambda t, s: poses(t)[:2] == ["walk handsup", "hands handsup"] and dist(t)[1] < 1.0 and s["state"] == "flee" and reaches(t) == 0),
-    "down, up, down, looks away": ("unarmed", DONE + KEEP % 13000 + "order(2) Wait(4200) pose() order(2) Wait(3600) pose() order(2) Wait(4000) pose() Wait(1500) pose() Wait(9500)",
-        lambda t, s: poses(t) == ["kneel handsup", "hands handsup", "kneel handsup", "kneel handsup"] and s["state"] == "flee"),
+    "down, up, down, looks away": ("unarmed", DONE + KEEP % 13000 + "order(2) Wait(4200) pose() order(2) Wait(3600) pose() order(2) Wait(4000) pose() Wait(1500) pose() Wait(12500) pose()",
+        lambda t, s: poses(t) == ["kneel handsup", "hands handsup", "kneel handsup", "kneel handsup", "off flee"] and s["state"] == "flee"),
     "out and down, then up": ("unarmed", SENT + "order(2) Wait(4200) pose() order(2) Wait(3800) pose()",
         lambda t, s: poses(t)[1:] == ["hands handsup", "kneel handsup", "hands handsup"] and max(dist(t)[1:]) < 1.3),
     "spams both keys": ("unarmed", DONE + KEEP % 15000 + "for i=1,6 do order(2) Wait(150) order(1) Wait(600) end Wait(5500) pose()",
         lambda t, s: s["state"] == "handsup" and poses(t)[0] in ("hands handsup", "kneel handsup")),
     "down while walking out": ("unarmed", DONE + KEEP % 14000 + "order(1) Wait(1500) order(2) Wait(4500) pose() order(2) Wait(8000) pose()",
         lambda t, s: poses(t) == ["kneel handsup", "hands handsup"] and dist(t)[1] < 1.0),
+    "he has a gun, walking out": ("armed", DONE + KEEP % 2600 + "order(1) Wait(700) pose() Wait(4500) pose()",
+        lambda t, s: poses(t) == ["walk handsup", "off attack"]),
     "killed on the knees": ("unarmed", DONE + KEEP % 9000 + "order(2) Wait(4000) local c=NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net) SetEntityHealth(c,0) Wait(2500)",
         lambda t, s: s["state"] == "dead"),
     "he has a gun, on the knees": ("armed", DONE + KEEP % 5500 + "order(2) Wait(5000) pose() Wait(4000) pose() Wait(6500)",
