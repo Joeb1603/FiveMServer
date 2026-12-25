@@ -41,6 +41,9 @@ local function alive()
     return clerk and DoesEntityExist(clerk.ped)
 end
 
+local SAY_TRIES, SAY_CHECK_MS = 8, 150
+local saying = 0
+
 local function say(context)
     if not alive() then return end
     -- Not every clerk voice has every line (no remark about throwables): the general browsing line then.
@@ -48,7 +51,16 @@ local function say(context)
         if not context:find('^SHOP_BROWSE') then return end
         context = 'SHOP_BROWSE'
     end
-    PlayPedAmbientSpeechNative(clerk.ped, context, SPEECH)
+    -- The first line after walking in often doesn't take (his greeting was silent, 2026-12-25): again until it does.
+    saying = saying + 1
+    local mine, ped = saying, clerk.ped
+    CreateThread(function()
+        for _ = 1, SAY_TRIES do
+            PlayPedAmbientSpeechNative(ped, context, SPEECH)
+            Wait(SAY_CHECK_MS)
+            if mine ~= saying or not alive() or clerk.ped ~= ped or IsAnySpeechPlaying(ped) then return end
+        end
+    end)
 end
 
 --- The words for a line of his (pd_robbery/shared/lines.lua), where the clerk is pd_robbery's.
