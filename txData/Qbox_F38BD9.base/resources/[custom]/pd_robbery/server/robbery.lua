@@ -227,9 +227,10 @@ local function startHoldUp(post, src, witnesses)
     cue(post, 'begin')
     Clerks.setState(post, 'emptying')
     -- Somebody who stood about with a weapon out had him worried already: his finger was on the button.
+    local worried = post.waryAt ~= nil and now - post.waryAt >= R.suspiciousMs
     if Rob.calledDelay(post) then
-        raiseAlarm(post, 'called')
-    elseif post.waryAt and now - post.waryAt >= R.suspiciousMs then
+        raiseAlarm(post, 'called', worried)
+    elseif worried then
         raiseAlarm(post, 'suspicious', true)
     elseif type(witnesses) == 'number' and witnesses > 0 then
         raiseAlarm(post, 'witness')     -- somebody else in the store saw it

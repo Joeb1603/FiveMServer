@@ -34,6 +34,8 @@ CASES = {
         lambda a, b, s: "called" not in lines(a) and "begin" in lines(a) and not s.get("alarm")),
     "called, then robbed": ("mask(4) at(2.6) Wait(17500) gun(true) Wait(300) " + AIM + "Wait(1500)", "Wait(100)",
         lambda a, b, s: s["alarm"] == "called" and 0 <= s["delay"] <= 26 and stars(a) == 1),
+    "called over a gun, then robbed": ("at(2.6) gun(true) Wait(17500) " + AIM + "Wait(1500)", "Wait(100)",
+        lambda a, b, s: s["alarm"] == "called" and 0 <= s["delay"] <= 14 and stars(a) == 1),
     "on a heist run": ("LocalPlayer.state:set('pdMission','x',true) mask(4) at(2.6) Wait(4000) LocalPlayer.state:set('pdMission',nil,true)", "Wait(100)",
         lambda a, b, s: lines(a) == []),
     "masked outside": ("mask(4) at(14.0) Wait(4000)", "Wait(100)", lambda a, b, s: lines(a) == []),
