@@ -1,4 +1,4 @@
-version	5abb4593e1
+version	5faeeb77a7
 rule	aimAngle	45
 rule	aimRange	5
 rule	aimRobs	0
@@ -53,6 +53,18 @@ rule	simpleEmptyMs	10000
 rule	spawnRange	80
 rule	standoffCallMs	10000
 rule	standoffLowerMs	4000
+rule	streetAimMs	500
+rule	streetBrave	10
+rule	streetCallMs	8000
+rule	streetCashMax	80
+rule	streetCashMin	10
+rule	streetLowerMs	3000
+rule	streetPays	5
+rule	streetPaysMs	600000
+rule	streetRange	8
+rule	streetRuns	15
+rule	streetTough	70
+rule	streetWanted	1
 rule	stubbornChance	50
 rule	successionMs	720000
 rule	suspiciousMs	4000

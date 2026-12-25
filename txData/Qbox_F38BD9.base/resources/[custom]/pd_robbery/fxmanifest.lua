@@ -30,6 +30,7 @@ server_scripts {
     'server/orders.lua',
     'server/memory.lua',
     'server/standoff.lua',
+    'server/street.lua',
     'server/exports.lua',
 }
 
@@ -39,12 +40,14 @@ client_scripts {
     'client/tills.lua',
     'client/holdup.lua',
     'client/alarm.lua',
+    'client/poses.lua',
     'client/orders.lua',
     'client/standoff.lua',
     'client/chairs.lua',
     'client/player.lua',
     'client/walkin.lua',
     'client/extras.lua',
+    'client/street.lua',
     'client/blips.lua',
 }
 

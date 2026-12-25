@@ -245,7 +245,7 @@ Each is its own branch and pull request, can be merged by itself, and leaves the
 - *Test:* rob one shop four times and watch it change; the test menu sets a level directly and skips time forward. Restart the server: it still remembers.
 - *Wrong things:* rob masked, come back unmasked, and the reverse; two players in the standoff; draw, then put it away; a different player at an angry shop.
 
-**M7. Any ped at gunpoint.**
+**M7. Any ped at gunpoint. Written 2026-12-25, not yet run in the game** (`tools/playtest/rob_street.py`; how it works: `CLAUDE.md`, "Any ped at gunpoint").
 - *Test:* walkers, shop customers, gang members, somebody armed.
 - *Wrong things:* aim at police, players, taxi drivers and heist peds (nothing may happen); two players on one ped; quit the game while holding somebody; walk 100 m away; drive off; rob the same person twice; grab one in the middle of a shoot-out.
 

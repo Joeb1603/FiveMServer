@@ -3,9 +3,6 @@
 
 local WALK = 1.0
 local DICT = 'mp_am_hold_up'
-local ARREST = 'random@arrests'         -- Rockstar's arrest scenes: down on the knees, stay, get up (re_arrests.sc)
-local DOWN, KNEEL, GET_UP = 'idle_2_hands_up', 'kneeling_arrest_idle', 'kneeling_arrest_get_up'
-local DOWN_FROM = 0.33        -- before that the clip raises the hands, which are up already
 local HANDS_DICT, HANDS = 'missminuteman_1ig_2', 'handsup_base'      -- hands up while walking, on the upper body
 local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY = 1, 16, 32
 local NEAR, WALK_MAX_MS = 0.6, 15000
@@ -17,8 +14,6 @@ local function load(dict)
     RequestAnimDict(dict)
     return false
 end
-
-local function playing(ped, clip) return IsEntityPlayingAnim(ped, ARREST, clip, 3) end
 
 local function lowerWalkingHands(ped)
     if IsEntityPlayingAnim(ped, HANDS_DICT, HANDS, 3) then StopAnimTask(ped, HANDS_DICT, HANDS, -4.0) end
@@ -57,22 +52,10 @@ end
 local function obey(ped, post, state)
     if IsPedRagdoll(ped) then return true end
     if state.down then
-        if playing(ped, KNEEL) or playing(ped, DOWN) or not load(ARREST) then return true end
-        lowerWalkingHands(ped)
-        local sequence = OpenSequenceTask()
-        TaskPlayAnim(0, ARREST, DOWN, 4.0, -4.0, -1, 0, DOWN_FROM, false, false, false)
-        TaskPlayAnim(0, ARREST, KNEEL, 8.0, -4.0, -1, AF_LOOPING, 0.0, false, false, false)
-        CloseSequenceTask(sequence)
-        TaskPerformSequence(ped, sequence)
-        ClearSequenceTask(sequence)
-        SetPedKeepTask(ped, true)
+        Rob.kneel(ped, function() lowerWalkingHands(ped) end)
         return true
     end
-    if playing(ped, KNEEL) or playing(ped, DOWN) then
-        TaskPlayAnim(ped, ARREST, GET_UP, 4.0, -4.0, -1, 0, 0.0, false, false, false)
-        return true
-    end
-    if playing(ped, GET_UP) and GetEntityAnimCurrentTime(ped, ARREST, GET_UP) < 0.75 then return true end
+    if Rob.getUp(ped) then return true end
     return state.out ~= nil and walkOut(ped, post, state)
 end
 

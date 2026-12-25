@@ -452,6 +452,7 @@ CreateThread(function()
                 end
 
                 aiming = alive and aimingAt(ped, clerk) and not IsPauseMenuActive()
+                if aiming then Rob.clerkAimedAt = now end       -- not somebody else near them (client/street.lua)
                 if aiming and now - last.aim >= 400 then
                     -- The first time it is the demand, and he has to see the gun (or hear the player) for that.
                     local demanding = state.state == 'idle' or state.state == 'wary'
@@ -526,8 +527,11 @@ CreateThread(function()
                 end
             end
             bagArrow(post, state)       -- every frame, whatever prompt is up
-            if not handled then
-                if prompts(post, state, ped, pos) then onlyPrompt()
+            if handled then Rob.promptAt = now
+            else
+                if prompts(post, state, ped, pos) then
+                    Rob.promptAt = now
+                    onlyPrompt()
                 elseif aiming then orders(post, state, clerk) end
             end
 

@@ -64,6 +64,12 @@ OURS = {
     # A face they know: knownMs until they go for the alarm. A gun on somebody (level 3 and a mask, or a face they know):
     # standoffLowerMs to put away a weapon that was out already; the police after standoffCallMs.
     "knownMs": 1500, "standoffLowerMs": 4000, "standoffCallMs": 10000,
+    # ---- any ped at gunpoint (OVERHAUL.md 2.6) ----
+    # Aimed at for streetAimMs within streetRange, they put their hands up; lowered, they run after streetLowerMs. In 100:
+    # streetBrave fight, streetRuns run at once, streetTough of the gang members and the armed fight. Cash once each, from
+    # streetPays people at most in streetPaysMs. Who got away calls the police after streetCallMs.
+    "streetAimMs": 500, "streetRange": 8, "streetLowerMs": 3000, "streetBrave": 10, "streetRuns": 15, "streetTough": 70,
+    "streetCashMin": 10, "streetCashMax": 80, "streetPays": 5, "streetPaysMs": 600000, "streetCallMs": 8000, "streetWanted": 1,
     # ---- putting the store back ----
     # With every player further than resetRange for resetAfterMs (the robbers died or left), the store is put
     # back at once: new clerk, nothing lying about. The till fills up again over cooldownMs.

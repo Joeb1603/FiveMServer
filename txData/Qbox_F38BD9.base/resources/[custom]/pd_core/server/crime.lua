@@ -8,7 +8,7 @@
 --       coords = vec3(...),          -- where the police should go
 --       stars = { [src] = 2 },       -- how bad, per player involved
 --       delay = 22,                  -- seconds before the police set off (0: they are on their way already)
---       by = 'alarm',                -- who told them: alarm, clerk, witness, shots
+--       by = 'alarm',                -- who told them: alarm, clerk, witness, shots, victim
 --       seen = { [src] = { masked = true } },
 --       id = id,                     -- an earlier report of the same crime, which has got worse
 --   })

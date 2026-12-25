@@ -44,6 +44,17 @@ PD.testFeatures = {
         },
     },
     {
+        id = 'street_holdup', cat = 'Robberies', label = 'Hold up anybody on the street',
+        setup = { pedWeapons = { 'WEAPON_PISTOL' } },
+        tp = vec4(-1290.0, -1125.0, 6.6, 200.0),
+        steps = {
+            'On foot with a gun, aim at somebody within 8 m for half a second: their hands go up. E robs them ($10 to $80, once each), Q (d-pad left) puts them on their knees and lets them up.',
+            'Lower the gun and they run after 3 s, on their knees after 8 s. About one in ten fights, one in seven runs at once; gang members and anybody armed mostly fight.',
+            'The police hear of it (1 star) if somebody else saw it, or 8 s after they got away; not if you let go within 4 s without robbing them. Five pay in ten minutes; after that they have nothing on them.',
+            'Nothing may happen with: the police, other players, taxi drivers, our mechanics and artists, anybody in a car, or while the police are after you or just after you fired.',
+        },
+    },
+    {
         id = 'tattoo_holdup', cat = 'Robberies', label = 'Tattoo parlour: hold up the artist',
         setup = { pedWeapons = { 'WEAPON_PISTOL' } },
         tp = vec4(320.9, 180.3, 103.59, 110.0),
