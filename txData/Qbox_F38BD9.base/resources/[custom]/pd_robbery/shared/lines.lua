@@ -32,7 +32,7 @@ local LINES = {
         'Helmet off, or I\'m calling the police.', 'No helmets in here. Take it off or leave.', 'Lift that visor or get out of my shop.',
     },
     scared = {      -- a weapon is out
-        voice = 'SHOP_SCARED', voices = { guns = 'SHOP_NO_WEAPON' },
+        voice = 'SHOP_SCARED', voices = { guns = 'SHOP_NO_WEAPON', tattoo = 'SHOP_NO_WEAPON', barber = 'SHOP_NO_WEAPON' },
         'Whoa, whoa. Put that away or leave, please.', 'Is that real? Put it away, I don\'t want trouble.', 'Easy now. Put it away and nobody gets hurt.',
         guns = { 'Hey! Nobody waves a gun around in here but me. Put it away.', 'Put that away or get out.', 'Holster it or leave, friend. House rules.' },
     },
