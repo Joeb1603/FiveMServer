@@ -2,6 +2,7 @@
 -- while he can see it (server/warnings.lua runs his warning). The gun in the hand is client/player.lua's 'armed'.
 
 local TELL_MS = 1000
+local CLEAR_MS = 400           -- the server drops a report that comes sooner after the last one
 local MASK, HELMET = 1, 2       -- as server/warnings.lua's KINDS
 local PROP = 1                  -- eShopPedApparel: SHOP_PED_PROP
 local HAS_TAG = 0x341DE7ED1D2A1BFD      -- DOES_SHOP_PED_APPAREL_HAVE_RESTRICTION_TAG
@@ -56,7 +57,7 @@ CreateThread(function()
                     telling, toldAt = true, now
                     TriggerServerEvent('pd_robbery:server:claim', post.id, 'masked', what)
                 end
-            elseif telling then
+            elseif telling and now - toldAt >= CLEAR_MS then
                 telling = false
                 TriggerServerEvent('pd_robbery:server:claim', post.id, 'masked', 0)
             end

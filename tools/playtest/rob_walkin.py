@@ -39,7 +39,7 @@ CASES = {
     "comes back": ("mask(4) at(2.6) Wait(10000) at(40.0) Wait(6000) at(2.6) Wait(7000)", ["mask", "last", "mask", "last", "called"], 1),
     "gun put away": ("at(2.6) Wait(1500) gun(true) Wait(5000) gun(false) Wait(3000)", ["scared", "thanks"], 0),
     "gun ignored": ("at(2.6) Wait(500) gun(true) Wait(17500)", ["scared", "last", "called"], 1),
-    "gun away mask on": ("mask(4) at(2.6) Wait(3000) gun(true) Wait(3500) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "thanks"], 0),
+    "gun away mask on": ("mask(4) at(2.6) Wait(3000) gun(true) Wait(3500) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "last", "thanks"], 0),
     "in a menu": ("mask(4) at(2.6) Wait(2500) LocalPlayer.state:set('invBusy',true,true) Wait(15000) LocalPlayer.state:set('invBusy',false,true) Wait(1500) mask(0) Wait(1000)", ["mask", "thanks"], 0),
     "put on inside": ("at(2.6) Wait(3000) mask(4) Wait(3000) mask(0) Wait(1500)", ["mask", "thanks"], 0),
     "helmet visor up": ("hat(18) at(2.6) Wait(4000) hat(67) Wait(2500)", ["helmet", "thanks"], 0),
