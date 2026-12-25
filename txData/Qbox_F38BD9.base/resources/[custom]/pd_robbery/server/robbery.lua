@@ -10,7 +10,7 @@ local CLAIM_RANGE = 15.0        -- a player has to be this near the clerk's post
 local WARY_MS = 10000           -- he relaxes this long after the last drawn weapon
 local MAX_SHOUT = 1.15          -- the most "shout" there can be (their rate tops out at rateMax anyway)
 local UNARMED = joaat('WEAPON_UNARMED')
-local LIMITS = { armed = 1000, aim = 300, shot = 250, shout = 400, dry = 500, props = 1000 }   -- ms between reports of a kind
+local LIMITS = { armed = 1000, aim = 300, shot = 250, shout = 400, dry = 500, props = 1000, masked = 300 }   -- ms between reports of a kind
 
 local succession = {}   -- citizenid -> { count, last }: stores robbed in quick succession
 local lastClaim = {}    -- src -> { kind -> time of the last report }
@@ -94,7 +94,7 @@ end
 -- pd_core's to do (reportCrime, pd_core/server/crime.lua). When, how bad and for whom is decided here.
 
 -- Who told the police, in reportCrime's words.
-local TOLD_BY = { suspicious = 'alarm', linger = 'alarm', witness = 'witness', shots = 'shots', fight = 'shots', clerk = 'clerk', left = 'clerk' }
+local TOLD_BY = { suspicious = 'alarm', linger = 'alarm', called = 'clerk', witness = 'witness', shots = 'shots', fight = 'shots', clerk = 'clerk', left = 'clerk' }
 
 --- The stars this robbery is worth to somebody on their `streak`-th store in a row, as things stand.
 local function starsFor(post, streak)
@@ -145,6 +145,9 @@ local function raiseAlarm(post, reason, quick)
     if not rob.alarm then
         local delay = math.random(math.floor(R.copDelayMin), math.floor(R.copDelayMax))
         if quick then delay = math.floor(delay * R.copDelayQuick) end
+        -- He called them over a mask or a gun already (server/warnings.lua): those are on their way.
+        local called = Rob.calledDelay(post)
+        if called then delay = math.min(delay, called) end
         rob.alarm = { at = GetGameTimer(), reason = reason, delay = delay }
     end
     for src in pairs(rob.wanted) do sendStars(src, post) end
@@ -170,6 +173,7 @@ end
 --- (The client's word: their stars are their own client's to set anyway, and the others keep theirs.)
 RegisterNetEvent('pd_robbery:server:died', function()
     local src = source
+    Rob.forgetWarning(src)
     for _, post in pairs(Clerks.posts) do
         local part = post.rob and post.rob.wanted[src]
         if part then part.gone = true end
@@ -223,7 +227,10 @@ local function startHoldUp(post, src, witnesses)
     cue(post, 'begin')
     Clerks.setState(post, 'emptying')
     -- Somebody who stood about with a weapon out had him worried already: his finger was on the button.
-    if post.waryAt and now - post.waryAt >= R.suspiciousMs then
+    local worried = post.waryAt ~= nil and now - post.waryAt >= R.suspiciousMs
+    if Rob.calledDelay(post) then
+        raiseAlarm(post, 'called', worried)
+    elseif worried then
         raiseAlarm(post, 'suspicious', true)
     elseif type(witnesses) == 'number' and witnesses > 0 then
         raiseAlarm(post, 'witness')     -- somebody else in the store saw it
@@ -269,7 +276,7 @@ function Clerks.onReopen(post)
         if entity ~= 0 and DoesEntityExist(entity) then DeleteEntity(entity) end
     end
     post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
-    post.drawn = nil
+    post.drawn, post.warned, post.warning, post.called = nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.line, post.arms = nil, nil, nil, nil, nil, nil
     post.scene, post.scene2, post.open, post.tills = nil, nil, nil, nil
 end
@@ -306,6 +313,7 @@ function claims.armed(post, src, ped)
     if not armed(ped) then return end
     post.drawn = post.drawn or {}
     post.drawn[src] = GetGameTimer()
+    Rob.onArmed(post, src)      -- his countdown for it (server/warnings.lua)
     if post.state == 'idle' then
         post.robber, post.waryUntil, post.waryAt = src, GetGameTimer() + WARY_MS, GetGameTimer()
         cue(post, 'scared')
@@ -457,6 +465,8 @@ local function tickPost(post, now, dt)
         if post.health and health < post.health and health >= 100 then flee(post) end
         post.health = health
     end
+
+    if post.state == 'idle' or post.state == 'wary' then Rob.tickWarnings(post, now, dt) end
 
     if post.state == 'wary' then
         -- The weapon put away: he serves again a moment later, not WARY_MS after the last time a client said a

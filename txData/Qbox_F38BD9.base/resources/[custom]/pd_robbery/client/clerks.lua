@@ -74,8 +74,16 @@ end
 -- its own, as the game won't say one it has only just said (they were all the same scream, 2026-12-25).
 local FALLBACK = {
     SHOP_SCARED = 'GENERIC_FRIGHTENED_HIGH', APOLOGY_NO_TROUBLE = 'GENERIC_SHOCKED_MED', SHOP_HURRYING = 'GENERIC_FRIGHTENED_MED',
-    SHOP_REACT_TO_SHOUT = 'GENERIC_SHOCKED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_SHOCKED_HIGH',
+    SHOP_REACT_TO_SHOUT = 'GENERIC_SHOCKED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_INSULT_HIGH',
+    SHOP_NO_ENTRY = 'GENERIC_SHOCKED_MED', SHOP_STUBBORN = 'GENERIC_INSULT_MED',
     SHOP_BRAVE = 'GENERIC_INSULT_HIGH', SHOP_NO_COPS = 'GENERIC_SHOCKED_MED', SHOP_GREET = 'GENERIC_HI',
+}
+
+-- And where that one won't take either: a line can die after a frame, and the game then refuses to say some of them
+-- again (the "shocked" ones; measured 2026-12-25).
+local SECOND = {
+    SHOP_NO_ENTRY = 'GENERIC_INSULT_MED', SHOP_THREATENED = 'GENERIC_INSULT_MED', SHOP_STUBBORN = 'GENERIC_WHATEVER',
+    APOLOGY_NO_TROUBLE = 'GENERIC_FRIGHTENED_MED', SHOP_REACT_TO_SHOUT = 'GENERIC_FRIGHTENED_MED', SHOP_HURRYING = 'GENERIC_FRIGHTENED_HIGH',
 }
 
 -- The voices Rockstar's shop scripts give their staff, by model. A model can have several, and the game may pick one
@@ -93,14 +101,14 @@ local function giveVoice(ped, post)
     if voice then SetAmbientVoiceName(ped, voice) else SetPedVoiceFull(ped) end
 end
 
-local function speak(ped, post, context)
+local function speak(ped, post, context, second)
     local look = post.looks[Rob.state(post).look or 'day'] or post.looks.day
     if look then
         PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, false)
         return
     end
     -- No voice of Rockstar's choosing: the ped's own, with a plainer line where it lacks this one.
-    if not DoesContextExistForThisPed(ped, context, false) then context = FALLBACK[context] or context end
+    if not DoesContextExistForThisPed(ped, context, false) then context = second and SECOND[context] or FALLBACK[context] or context end
     PlayPedAmbientSpeechNative(ped, context, SPEECH)
 end
 
@@ -115,8 +123,8 @@ function Rob.say(ped, post, context)
     saying = saying + 1
     local mine = saying
     CreateThread(function()
-        for _ = 1, SAY_TRIES do
-            speak(ped, post, context)
+        for try = 1, SAY_TRIES do
+            speak(ped, post, context, try > 2)
             Wait(SAY_CHECK_MS)
             if mine ~= saying or not DoesEntityExist(ped) or IsEntityDead(ped) or IsAnySpeechPlaying(ped) then
                 return
@@ -159,14 +167,17 @@ function Rob.inMainRoom(post, ped)
 end
 
 local OWN_MANNER = { guns = true, tattoo = true, barber = true }
-local lastTurn = 0
+local lastTurn, lastFaced = 0, nil
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
-function Rob.behaviours.idle(ped, post)
+function Rob.behaviours.idle(ped, post, state)
     -- The gun shop clerk, the tattoo artist and the barber have their own manner (pd_guns/client/clerk.lua,
     -- pd_tattoo/client/artist.lua, pd_barber/client/keeper.lua).
     if OWN_MANNER[post.kind] then return end
-    local player = cache.ped
+    -- Whoever he is telling to unmask, else the player whose game runs him.
+    local warned = state and state.warning and GetPlayerFromServerId(state.warning) or -1
+    local player = warned ~= -1 and GetPlayerPed(warned) or cache.ped
+    if player ~= lastFaced then lastFaced, lastTurn = player, 0 end
     if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()
     if now - lastTurn >= 5000 and GetScriptTaskStatus(ped, joaat('SCRIPT_TASK_TURN_PED_TO_FACE_ENTITY')) ~= 1 then
@@ -212,7 +223,10 @@ CreateThread(function()
                 local inside = Rob.inMainRoom(near, player)
                 if inside and not greeted[near.id] and state.state == 'idle' and not dead and not OWN_MANNER[near.kind] then
                     greeted[near.id] = true
-                    Rob.tell(near, clerk, GetPlayerWantedLevel(cache.playerId) > 0 and 'noCops' or 'greet')
+                    -- Masked, or with a gun out: he has something else to say (server/warnings.lua).
+                    if not Rob.unwelcome(near) then
+                        Rob.tell(near, clerk, GetPlayerWantedLevel(cache.playerId) > 0 and 'noCops' or 'greet')
+                    end
                 elseif not inside and greeted[near.id] and #(pos - near.clerk.xyz) > 25.0 then
                     greeted[near.id] = nil
                 end

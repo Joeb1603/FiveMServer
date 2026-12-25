@@ -1,4 +1,4 @@
-version	2699084cfc
+version	bbeabe5d20
 rule	aimAngle	45
 rule	aimRange	5
 rule	bagRange	3
@@ -54,6 +54,11 @@ rule	wantedFirst	1
 rule	wantedKill	3
 rule	wantedLoud	1
 rule	wantedThird	2
+rule	warnAgainMs	60000
+rule	warnLastMs	7000
+rule	warnMinMs	5000
+rule	warnMs	15000
+rule	warnStars	1
 model	bag	p_poly_bag_01_s
 model	staff	mp_m_shopkeep_01
 model	till	p_till_01_s

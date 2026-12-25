@@ -178,3 +178,6 @@ end
 function Rob.stateKey(id)
     return ('pdRob:%d'):format(id)
 end
+
+--- Does this shop's clerk mind a covered face? Not where masks are sold and tried on (the clothes shops, the mask stall).
+function Rob.mindsMasks(post) return post.kind ~= 'clothes' end

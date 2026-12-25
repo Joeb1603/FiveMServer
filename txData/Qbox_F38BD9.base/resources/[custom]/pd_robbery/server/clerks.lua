@@ -34,6 +34,7 @@ local function publish(post)
         till = post.till,           -- nil | 'full' (can be emptied by hand) | 'busy' | 'empty'
         tills = post.rob and post.tills,      -- ours: the shop's other tills, key -> 'full' (some left) | 'busy' | 'empty' (none yet: full)
         open = post.open,           -- tills whose drawer is open: key (the clerk's: 'main') -> true
+        warning = post.warning,     -- server id of the player he is telling to unmask or put a gun away (server/warnings.lua)
         line = post.line,           -- the last thing he said: { n = its number, what = the moment, i = which text }
         arms = post.arms,           -- what he fights with: { weapon, accuracy }
         scene = post.scene,         -- network id of the till scene, so any client can follow it

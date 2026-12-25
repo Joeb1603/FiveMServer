@@ -146,9 +146,12 @@ CreateThread(function()
                 greetAt = greetAt or GetGameTimer() + math.random(300, 600)
                 if GetGameTimer() >= greetAt then
                     greeted, greetAt = true, nil
-                    local cops = GetPlayerWantedLevel(PlayerId()) > 0
-                    say(cops and 'SHOP_NO_COPS' or 'SHOP_GREET')
-                    if keeper.shared then exports.pd_robbery:clerkText(ped, cops and 'noCops' or 'greet') end
+                    -- a mask, or a gun out: pd_robbery's warning instead of a greeting
+                    if not (keeper.shared and exports.pd_robbery:unwelcome()) then
+                        local cops = GetPlayerWantedLevel(PlayerId()) > 0
+                        say(cops and 'SHOP_NO_COPS' or 'SHOP_GREET')
+                        if keeper.shared then exports.pd_robbery:clerkText(ped, cops and 'noCops' or 'greet') end
+                    end
                 end
             end
         end

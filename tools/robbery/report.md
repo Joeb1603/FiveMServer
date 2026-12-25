@@ -186,3 +186,8 @@ Their roll, one row per value (0-11):
 | wantedKill | 3 | theirs |
 | wantedLoud | 1 | ours |
 | wantedThird | 2 | ours |
+| warnAgainMs | 60000 | ours |
+| warnLastMs | 7000 | ours |
+| warnMinMs | 5000 | ours |
+| warnMs | 15000 | ours |
+| warnStars | 1 | ours |

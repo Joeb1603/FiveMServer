@@ -30,6 +30,7 @@ PD.testFeatures = {
         steps = {
             'Aim at the clerk: he fills a bag from the till. Shouting into your mic or a shot near him hurries him up.',
             'He talks in subtitles, with his voice: when you walk in, when a gun comes out, when you aim, shout or shoot, when the bag is full, when he runs or fights. Everybody in the shop reads the same words.',
+            'Walk in with a mask or a closed helmet on, or a gun out: he tells you to take it off, put it away or leave, and calls the police after 15 s (1 star). Do it, or leave, and nothing happens. The clothes shops and the mask stall don\'t mind masks.',
             'When his hands go up, E by the bag takes the cash.',
             'The police only hear of it once you leave, fire a loud shot, hang about for a minute, or somebody sees or gets away: then 1 star (more for a shot, a killing, a gun shop or several stores in a row), and they set off 18-28 s later. "Show wanted stars" on the main page shows it.',
             'Kill him or scare him off before the bag has anything in it, then go behind the counter: E at the till empties it by hand.',

@@ -43,6 +43,10 @@ OURS = {
     # who was already suspicious: somebody stood in his store with a weapon out for suspiciousMs before aiming.
     # For him the police also come quicker (their delay times copDelayQuick). A clerk who ran calls after fleeAlarmMs.
     "suspiciousMs": 4000, "copDelayQuick": 0.5, "fleeAlarmMs": 5000,
+    # ---- walking in masked, in a closed helmet or with a gun out (OVERHAUL.md 2.2) ----
+    # He warns, says it again when warnLastMs are left, and calls the police after warnMs: warnStars, with the usual
+    # delay. Somebody who comes back within warnAgainMs has what was left of their time, but at least warnMinMs.
+    "warnMs": 15000, "warnLastMs": 7000, "warnMinMs": 5000, "warnAgainMs": 60000, "warnStars": 1,
     # ---- putting the store back ----
     # With every player further than resetRange for resetAfterMs (the robbers died or left), the store is put
     # back at once: new clerk, nothing lying about. The till fills up again over cooldownMs.
