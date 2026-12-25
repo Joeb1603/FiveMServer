@@ -165,6 +165,10 @@ local function robberyRuns()
     return GetResourceState('pd_robbery') == 'started'
 end
 
+local lastShared        -- pd_robbery's clerk as this file last took him on
+
+local function inRoom(shop) return (GetRoomKeyFromEntity(cache.ped) & 0xFFFFFFFF) == shop.room end
+
 --- With pd_robbery running, the clerk is its ped: take him on while he is serving, let go of him otherwise.
 local function followShared()
     if not nearShop or not robberyRuns() then
@@ -181,7 +185,10 @@ local function followShared()
     if not clerk or clerk.ped ~= ped then
         RequestAnimDict(DICT)
         clerk = { ped = ped, shop = nearShop, shared = true }
-        inside, greeted, saidGoodbye = false, false, true
+        -- The same clerk, serving again after a gun was out, with the player in his shop all along: they have been
+        -- greeted (he said "come on in" after every warning, 2026-12-25).
+        if not (ped == lastShared and inside and inRoom(nearShop)) then inside, greeted, saidGoodbye = false, false, true end
+        lastShared = ped
         busyUntil, nextIdleVariation = 0, GetGameTimer() + math.random(8000, 16000)
     end
     clerk.owner = owner
@@ -212,7 +219,7 @@ CreateThread(function()
             local ped, player = clerk.ped, cache.ped
             local now = GetGameTimer()
             local wasInside = inside
-            inside = (GetRoomKeyFromEntity(player) & 0xFFFFFFFF) == clerk.shop.room
+            inside = inRoom(clerk.shop)
 
             -- Animations: reactions play once, then the idle loop with a variation now and then.
             if now >= busyUntil and not IsEntityPlayingAnim(ped, DICT, '_idle', 3) then
