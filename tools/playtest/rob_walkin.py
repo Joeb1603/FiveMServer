@@ -34,6 +34,11 @@ local w=GetPlayerWantedLevel(PlayerId()) if w~=s then s=w note('stars '..w) end 
 t0=GetGameTimer() """
 END = " on=false mask(0) hat() gun(false) SetPlayerWantedLevel(PlayerId(),0,false) SetPlayerWantedLevelNow(PlayerId(),false) return table.concat(LOG,' | ')"
 
+# Shouts and aims until the till is done, then the case's own part.
+ROB = ("at(2.6) Wait(1200) gun(true) Wait(700) exports.pd_robbery:devClaim('aim',0) local t=GetGameTimer() local g repeat exports.pd_robbery:devAim(700) exports.pd_robbery:devClaim('shout',1.1) Wait(420) "
+       "g=GlobalState['pdRob:'..N] until g.state~='emptying' and g.state~='wary' and g.state~='idle' or GetGameTimer()-t>17000 note(g.state) ")
+REACHED = "local t=GetGameTimer() while not GlobalState['pdRob:'..N].reach and GetGameTimer()-t<6000 do Wait(0) end "
+CLIP = "local c=NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net) local A,B='mp_am_hold_up','purchase_cigarette_shopkeeper' note('clip '..(IsEntityPlayingAnim(c,A,B,3) and string.format('%.2f',GetEntityAnimCurrentTime(c,A,B)) or 'none')) "
 AIM = "exports.pd_robbery:devClaim('aim',0) "
 # name -> what the player does, the lines expected in order, the stars at the end, how often he reaches for the alarm
 CASES = {

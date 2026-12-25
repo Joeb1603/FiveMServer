@@ -9,11 +9,7 @@ sys.argv = [sys.argv[0]] + [a for a in argv if a != "--look"]
 import rob_walkin as W
 from rcon import rcon
 
-# Shouts and aims until the till is done, then the case's own part.
-ROB = ("at(2.6) Wait(1200) gun(true) Wait(700) exports.pd_robbery:devClaim('aim',0) local t=GetGameTimer() local g repeat exports.pd_robbery:devAim(700) exports.pd_robbery:devClaim('shout',1.1) Wait(420) "
-       "g=GlobalState['pdRob:'..N] until g.state~='emptying' and g.state~='wary' and g.state~='idle' or GetGameTimer()-t>17000 note(g.state) ")
-REACHED = "local t=GetGameTimer() while not GlobalState['pdRob:'..N].reach and GetGameTimer()-t<6000 do Wait(0) end "
-CLIP = "local c=NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net) local A,B='mp_am_hold_up','purchase_cigarette_shopkeeper' note('clip '..(IsEntityPlayingAnim(c,A,B,3) and string.format('%.2f',GetEntityAnimCurrentTime(c,A,B)) or 'none')) "
+ROB, REACHED, CLIP = W.ROB, W.REACHED, W.CLIP
 # name -> his roll, the rest of the script, how often he reaches, the reason the police have in the end
 CASES = {
     "nobody covers him": ("unarmed", REACHED + "Wait(900) " + CLIP + "Wait(2600)", 1, "button"),
