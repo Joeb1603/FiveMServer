@@ -52,6 +52,11 @@ OURS = {
     # How long his hand takes to the button, in which aiming at him stops him; and in a robbery, once the till is done,
     # how long nobody has aimed at him before he tries it.
     "alarmPressMs": 1500, "alarmAimMs": 2000,
+    # ---- hands up, E to rob, and orders (OVERHAUL.md 2.5) ----
+    # aimRobs 1: aiming is the demand by itself, as in Online and as it was until 2026-12-25; 0: aiming gets their hands
+    # up and E robs. Aimed at for holdCrimeMs it counts as a robbery even without E. Sent out into the open, they run
+    # after outMs without a gun on them; on their knees after downMs.
+    "aimRobs": 0, "holdCrimeMs": 4000, "outMs": 3000, "downMs": 8000,
     # ---- putting the store back ----
     # With every player further than resetRange for resetAfterMs (the robbers died or left), the store is put
     # back at once: new clerk, nothing lying about. The till fills up again over cooldownMs.

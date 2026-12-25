@@ -157,7 +157,7 @@ def main():
         lua("SetCurrentPedWeapon(PlayerPedId(), `WEAPON_PISTOL`, true) Wait(800) return true")
     mark("at the counter: LT (aim)")
     kill, fired = "--kill" in sys.argv, False
-    aim = pad("wait:1" if kill else "lt:40000", background=True)   # --kill: the gun out, not aimed
+    aim = pad(*(["wait:1"] if kill else ["lt:down", "wait:1500", "right", "wait:38000", "lt:up"]), background=True)   # E once their hands are up; --kill: the gun out, not aimed
     deadline = time.time() + 45
     seen = None
     top = 0.0

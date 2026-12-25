@@ -1,7 +1,8 @@
 -- How somebody walks in (tools/robbery/OVERHAUL.md, 2.2): with a mask or a closed helmet on, or a gun in their hand,
 -- the clerk tells them to take it off, put it away or leave. Do it and it is forgotten. A mask gets two warnings, and
 -- R.warnMs in all; a gun one, and R.warnGunMs (Joe, 2026-12-25: 5 s each). Then he says he is calling the police and
--- reaches for the alarm (server/alarm.lua), as he does at once, saying nothing, for a gun in a masked hand. Each player has their own countdown. It runs only while he can see them (their
+-- reaches for the alarm (server/alarm.lua). For a gun in a masked hand there is no warning: "get out", and the hand goes
+-- to the alarm at once. Each player has their own countdown. It runs only while he can see them (their
 -- client tells, client/walkin.lua) and waits while they are in a shop's menu. It is his business only while nothing
 -- worse is going on (post idle or wary): a hold-up ends it.
 --
@@ -25,8 +26,14 @@ local function noted(post, src)
 end
 
 --- A weapon is out (server/robbery.lua, claims.armed).
-function Rob.onArmed(post, src)
-    if post.state == 'idle' or post.state == 'wary' then noted(post, src).gunAt = GetGameTimer() end
+function Rob.onArmed(post, src, anyState)
+    if anyState or post.state == 'idle' or post.state == 'wary' then noted(post, src).gunAt = GetGameTimer() end
+end
+
+--- Is this player's face covered as well? Then there is no "put it away": out, and the alarm (Joe, 2026-12-25).
+function Rob.maskedToo(post, src)
+    local w = post.warned and post.warned[src]
+    return w ~= nil and w.maskAt ~= nil and GetGameTimer() - w.maskAt <= FRESH_MS
 end
 
 --- The face is covered (1: a mask, 2: a closed helmet) or no longer is (0).
@@ -102,11 +109,11 @@ local function tickPlayer(post, src, w, now, dt)
         w.left = math.max(gun and math.min(w.left, R.warnGunMs) or w.left, R.warnMinMs)
         if not w.goneAt or now - w.goneAt >= QUIET_MS then
             w.last = w.left <= R.warnLastMs     -- too little time left for a second warning
-            if not w.called then say(post, gun and 'scared' or w.mask) end
+            if not w.called then say(post, gun and (masked and 'getout' or 'scared') or w.mask) end
         end
     elseif gun and not wasGun then
         w.left, w.last = math.min(w.left, R.warnGunMs), true
-        if not w.called then say(post, 'scared') end
+        if not w.called then say(post, masked and 'getout' or 'scared') end
     elseif wasGun and not gun and not w.called then
         letGo(post, src)
         w.left = math.max(w.left, R.warnLastMs)

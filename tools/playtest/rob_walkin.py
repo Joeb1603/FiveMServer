@@ -36,7 +36,7 @@ END = " on=false mask(0) hat() gun(false) SetPlayerWantedLevel(PlayerId(),0,fals
 
 # Shouts and aims until the till is done, then the case's own part.
 ROB = ("at(2.6) Wait(1200) gun(true) Wait(700) exports.pd_robbery:devClaim('aim',0) local t=GetGameTimer() local g repeat exports.pd_robbery:devAim(700) exports.pd_robbery:devClaim('shout',1.1) Wait(420) "
-       "g=GlobalState['pdRob:'..N] until g.state~='emptying' and g.state~='wary' and g.state~='idle' or GetGameTimer()-t>17000 note(g.state) ")
+       "g=GlobalState['pdRob:'..N] until g.state~='held' and g.state~='emptying' and g.state~='wary' and g.state~='idle' or GetGameTimer()-t>17000 note(g.state) ")
 REACHED = "local t=GetGameTimer() while not GlobalState['pdRob:'..N].reach and GetGameTimer()-t<6000 do Wait(0) end "
 CLIP = "local c=NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net) local A,B='mp_am_hold_up','purchase_cigarette_shopkeeper' note('clip '..(IsEntityPlayingAnim(c,A,B,3) and string.format('%.2f',GetEntityAnimCurrentTime(c,A,B)) or 'none')..string.format(' hands %.2f %.2f',GetPedBoneCoords(c,57005,0.0,0.0,0.0).z-GetEntityCoords(c).z,GetPedBoneCoords(c,18905,0.0,0.0,0.0).z-GetEntityCoords(c).z)) "
 AIM = "exports.pd_robbery:devClaim('aim',0) "
@@ -50,14 +50,14 @@ CASES = {
     "gun put away": ("at(2.6) Wait(1500) gun(true) Wait(3500) gun(false) Wait(3000)", ["scared", "thanks"], 0, 0),
     "gun ignored": ("at(2.6) Wait(500) gun(true) Wait(8500)", ["scared", "called"], 1, 1),
     "aimed at as he calls": ("at(2.6) Wait(1500) gun(true) Wait(5900) " + AIM + "Wait(2500)", ["scared", "called", "begin"], 0, 1),
-    "masked, then a gun": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(4500)", ["mask", "scared"], 1, 1),
-    "the same, aimed in time": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1300) " + AIM + "Wait(2500)", ["mask", "scared", "begin"], 0, 1),
-    "gun away mask on": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1000) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "scared", "mask", "thanks"], 0, 1),
+    "masked, then a gun": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(4500)", ["mask", "getout"], 1, 1),
+    "the same, aimed in time": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1300) " + AIM + "Wait(2500)", ["mask", "getout", "begin"], 0, 1),
+    "gun away mask on": ("mask(4) at(2.6) Wait(2500) gun(true) Wait(1000) gun(false) Wait(3000) mask(0) Wait(1500)", ["mask", "getout", "mask", "thanks"], 0, 1),
     "in a menu": ("mask(4) at(2.6) Wait(2500) LocalPlayer.state:set('invBusy',true,true) Wait(10000) LocalPlayer.state:set('invBusy',false,true) Wait(1500) mask(0) Wait(1000)", ["mask", "thanks"], 0, 0),
     "put on inside": ("at(2.6) Wait(3000) mask(4) Wait(3000) mask(0) Wait(1500)", ["mask", "thanks"], 0, 0),
     "helmet visor up": ("hat(18) at(2.6) Wait(4000) hat(67) Wait(2500)", ["helmet", "thanks"], 0, 0),
     "open things": ("mask(11) at(2.6) Wait(2500) mask(109) Wait(2000) mask(0) hat(17) Wait(2000) hat(67) Wait(2000)", [], 0, 0),
-    "called then robbed": ("mask(4) at(2.6) Wait(13000) gun(true) Wait(300) " + AIM + "Wait(1500)", ["mask", "last", "called", "scared", "begin"], 1, 1),
+    "called then robbed": ("mask(4) at(2.6) Wait(13000) gun(true) Wait(300) " + AIM + "Wait(1500)", ["mask", "last", "called", "getout", "begin"], 1, 1),
 }
 NO_MASKS = ("clothes",)     # where a covered face is nobody's business
 
@@ -74,7 +74,7 @@ def run(n, name):
     rcon(f"pd_robbery_roll {n} clear"); rcon(f"pd_robbery_roll {n} unarmed gives"); rcon(f"pd_robbery_reopen {n}")
     x, y, z, h = P[n]["clerk"]
     got = live.lua(HELP % (n, x, y, z, h, 2500) + act + END, target=ME)
-    said = [e.split(" ", 1)[1] for e in got.split(" | ") if e and '"' not in e and "stars" not in e and "reach" not in e]
+    said = [e.split(" ", 1)[1] for e in got.split(" | ") if e and '"' not in e and "stars" not in e and "reach" not in e and not e.endswith((" held", " held*"))]
     read = got.count('"') // 2
     last = [int(e.rsplit(" ", 1)[1]) for e in got.split(" | ") if " stars " in e]
     greeted = [e for e in got.split(" | ") if '"' in e][: max(0, read - len(said))]

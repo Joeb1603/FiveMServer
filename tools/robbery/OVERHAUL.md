@@ -1,6 +1,6 @@
 # Shop robberies, the next level: the plan
 
-Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24; M2 (the clerk talks), M3 (how you walk in) and M4 (the silent alarm), all 2026-12-25.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
+Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24; M2 (the clerk talks), M3 (how you walk in) M4 (the silent alarm) and M5 (E to rob, and orders), all 2026-12-25.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
 
 How sure each thing is:
 
@@ -80,7 +80,7 @@ So milestone 0 is fixing these.
 | Normally | Greets you |
 | In a mask or closed helmet | Warns you: take it off or leave, or he calls the police. Every time you walk in masked. Two warnings, 5 s each (Joe, 2026-12-25; it was 15 s) |
 | With a gun in your hand | The same warning, once: put it away or leave. 5 s |
-| Masked, and then pull a gun | His hand is already on the alarm (2.3): aim at him within about a second to stop him |
+| Masked, and then pull a gun | No warning: "get out" (Joe, 2026-12-25), and his hand is already on the alarm (2.3): aim at him within about a second to stop him |
 | Already aiming at him | He freezes. No time for the alarm |
 
 Do as he says, or leave, and it's forgotten. Ignore him and he calls the police: 1 star, with the usual 18-28 s before they set off.
@@ -237,7 +237,7 @@ Each is its own branch and pull request, can be merged by itself, and leaves the
 - *Test:* each reason he goes for it, stopped in time and not. The police arrive when they should.
 - *Wrong things:* aim away and back over and over; one robber covering while the other loots; shoot him mid-reach; a slow connection.
 
-**M5. E to rob, and orders.** Hands up, till, out into the open, on the ground.
+**M5. E to rob, and orders. Built 2026-12-25** (`tools/playtest/rob_orders.py`, `rob_keys.py`; how it works: `CLAUDE.md`, "Hands up, E to rob, and orders"). Hands up, till, out into the open, on the ground.
 - *Test:* a full robbery on keyboard and on pad in each kind of shop.
 - *Wrong things:* aim and never press; press while not aiming; spam both keys; order him about while he's walking; run out of ammo; switch weapon mid-order; two robbers giving different orders.
 
@@ -274,8 +274,8 @@ None of this is known yet. Each is checked at the start of the milestone that ne
 | Whether the subtitles read well on a TV (they do in a 1920x1080 screenshot) | M2 |
 | ~~Which of our masks and helmets count as closed~~ Checked 2026-12-25: `pd_robbery/shared/faces.lua`, and the game's own tags for helmets | M3 |
 | ~~An animation that looks like pressing a button under the counter~~ Found 2026-12-25: the store clerk's reach for the cigarettes | M4 |
-| Which keys are free while aiming, on keyboard and pad | M5 |
-| How the kneeling clips look on the shop staff, and whether they survive a change of control | M5 |
+| ~~Which keys are free while aiming, on keyboard and pad~~ E and Q (d-pad right and left), with cover and the gun's torch off while a prompt is up | M5 |
+| ~~How the kneeling clips look on the shop staff, and whether they survive a change of control~~ Checked 2026-12-25: well, and they do | M5 |
 | Whether a clerk aiming a gun keeps his aim when another player's game takes him over | M6 |
 | Whether control of a street ped comes quickly enough, and whether the server can tell a ped the game made from one of ours | M7 |
 | Whether FiveM drops the last argument of any native used here (`tools/fivem/dropped.py`, needs a running game) | all |

@@ -36,6 +36,10 @@ local LINES = {
         'Whoa, whoa. Put that away or leave, please.', 'Is that real? Put it away, I don\'t want trouble.', 'Easy now. Put it away and nobody gets hurt.',
         guns = { 'Hey! Nobody waves a gun around in here but me. Put it away.', 'Put that away or get out.', 'Holster it or leave, friend. House rules.' },
     },
+    getout = {      -- a weapon in a masked hand: no warning, and a hand goes to the alarm
+        voice = 'SHOP_NO_ENTRY',
+        'Get out! Get out of my shop!', 'A mask and a gun? Out! Now!', 'No. Out. Get out of here!',
+    },
     last = {        -- the second warning about a mask
         voice = 'SHOP_STUBBORN',
         'Last chance. I\'m reaching for the phone.', 'I mean it. I\'ll call the police.', 'I\'m not joking. Do it now, or I\'m calling.',
@@ -48,8 +52,28 @@ local LINES = {
         voice = 'GENERIC_THANKS',
         'Thank you. Now, what can I get you?', 'That\'s better. Have a look around.', 'Thanks. No hard feelings.',
     },
-    begin = {       -- aimed at: he starts on the till
+    held = {        -- aimed at: hands up
         voice = 'APOLOGY_NO_TROUBLE',
+        'Okay, okay! My hands are up!', 'Don\'t shoot! What do you want?', 'Whoa! Easy! I\'m not moving!',
+    },
+    begging = {     -- a shot, with their hands up
+        voice = 'GUN_BEG',
+        'Please! I\'m not moving!', 'Don\'t! I\'ll do what you want!', 'Stop! Just tell me what you want!',
+    },
+    out = {         -- sent out into the open
+        voice = 'SHOP_HURRYING',
+        'All right, I\'m coming out. Easy.', 'Okay, I\'m walking. Don\'t shoot.', 'I\'m coming. Look, no tricks.',
+    },
+    down = {        -- on their knees
+        voice = 'GUN_BEG',
+        'I\'m getting down! Don\'t shoot!', 'Okay! I\'m on my knees!', 'Down, okay. Please don\'t hurt me.',
+    },
+    up = {          -- and on their feet again
+        voice = 'APOLOGY_NO_TROUBLE',
+        'Okay, I\'m getting up. Slowly.', 'All right, I\'m up. Easy.',
+    },
+    begin = {       -- told to: the till
+        voice = 'SHOP_HURRYING',
         'Okay, okay! I\'m opening it!', 'Don\'t shoot! I\'m getting the money!', 'All right! Take it easy, it\'s yours!',
     },
     hurry = {       -- a shot near him while he fills the bag
