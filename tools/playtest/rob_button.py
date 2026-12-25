@@ -29,8 +29,8 @@ def run(n, name):
     n_reach = len([e for e in log if e.endswith(" reach")])
     ok = n_reach == reaches and s.get("alarm") == (reason or "none")
     clip = [e.split("clip ")[1] for e in log if " clip " in e]
-    if name == "nobody covers him": ok = ok and clip and clip[0] != "none"
-    if name == "aimed at in time": ok = ok and clip == ["none"]
+    if name == "nobody covers him": ok = ok and clip and not clip[0].startswith("none") and float(clip[0].split()[2]) < 0.3     # his right hand is down
+    if name == "aimed at in time": ok = ok and clip and clip[0].startswith("none") and float(clip[0].split()[2]) > 0.3
     print(f"{'  ' if ok else '!!'} {n:>2} {name:<18} {s}  " + " | ".join(e for e in log if '"' not in e), flush=True)
     return ok
 
