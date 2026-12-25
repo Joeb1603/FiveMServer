@@ -129,12 +129,12 @@ local function tickPlayer(post, src, w, now, dt)
         w.left = math.max(gun and math.min(w.left, patience(post, R.warnGunMs)) or w.left, R.warnMinMs)
         if not w.goneAt or now - w.goneAt >= QUIET_MS then
             w.last = w.left <= R.warnLastMs     -- too little time left for a second warning
-            if not w.called then say(post, gun and (masked and 'getout' or 'scared') or w.mask) end
+            if not w.called and (gun or masked) then say(post, gun and (masked and 'getout' or 'scared') or w.mask) end
         end
     elseif gun and not wasGun then
         w.left, w.last = math.min(w.left, patience(post, R.warnGunMs)), true
         if not w.called then say(post, masked and 'getout' or 'scared') end
-    elseif wasGun and not gun and not w.called then
+    elseif wasGun and not gun and masked and not w.called then
         letGo(post, src)
         w.left = math.max(w.left, R.warnLastMs)
         say(post, w.mask)       -- the gun is away, the mask is still on
