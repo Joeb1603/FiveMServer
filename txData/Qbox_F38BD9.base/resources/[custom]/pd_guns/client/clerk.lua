@@ -41,6 +41,9 @@ local function alive()
     return clerk and DoesEntityExist(clerk.ped)
 end
 
+local SAY_TRIES, SAY_CHECK_MS = 8, 150
+local saying = 0
+
 local function say(context)
     if not alive() then return end
     -- Not every clerk voice has every line (no remark about throwables): the general browsing line then.
@@ -48,7 +51,21 @@ local function say(context)
         if not context:find('^SHOP_BROWSE') then return end
         context = 'SHOP_BROWSE'
     end
-    PlayPedAmbientSpeechNative(clerk.ped, context, SPEECH)
+    -- The first line after walking in often doesn't take (his greeting was silent, 2026-12-25): again until it does.
+    saying = saying + 1
+    local mine, ped = saying, clerk.ped
+    CreateThread(function()
+        for _ = 1, SAY_TRIES do
+            PlayPedAmbientSpeechNative(ped, context, SPEECH)
+            Wait(SAY_CHECK_MS)
+            if mine ~= saying or not alive() or clerk.ped ~= ped or IsAnySpeechPlaying(ped) then return end
+        end
+    end)
+end
+
+--- The words for a line of his (pd_robbery/shared/lines.lua), where the clerk is pd_robbery's.
+local function text(moment)
+    if clerk and clerk.shared then exports.pd_robbery:clerkText(clerk.ped, moment) end
 end
 
 --- May this client move him? Always for a clerk of its own; a shared one only while it simulates him.
@@ -148,6 +165,10 @@ local function robberyRuns()
     return GetResourceState('pd_robbery') == 'started'
 end
 
+local lastShared        -- pd_robbery's clerk as this file last took him on
+
+local function inRoom(shop) return (GetRoomKeyFromEntity(cache.ped) & 0xFFFFFFFF) == shop.room end
+
 --- With pd_robbery running, the clerk is its ped: take him on while he is serving, let go of him otherwise.
 local function followShared()
     if not nearShop or not robberyRuns() then
@@ -164,7 +185,10 @@ local function followShared()
     if not clerk or clerk.ped ~= ped then
         RequestAnimDict(DICT)
         clerk = { ped = ped, shop = nearShop, shared = true }
-        inside, greeted, saidGoodbye = false, false, true
+        -- The same clerk, serving again after a gun was out, with the player in his shop all along: they have been
+        -- greeted (he said "come on in" after every warning, 2026-12-25).
+        if not (ped == lastShared and inside and inRoom(nearShop)) then inside, greeted, saidGoodbye = false, false, true end
+        lastShared = ped
         busyUntil, nextIdleVariation = 0, GetGameTimer() + math.random(8000, 16000)
     end
     clerk.owner = owner
@@ -195,7 +219,7 @@ CreateThread(function()
             local ped, player = clerk.ped, cache.ped
             local now = GetGameTimer()
             local wasInside = inside
-            inside = (GetRoomKeyFromEntity(player) & 0xFFFFFFFF) == clerk.shop.room
+            inside = inRoom(clerk.shop)
 
             -- Animations: reactions play once, then the idle loop with a variation now and then.
             if now >= busyUntil and not IsEntityPlayingAnim(ped, DICT, '_idle', 3) then
@@ -212,8 +236,10 @@ CreateThread(function()
                     greeted, saidGoodbye = true, false
                     if GetPlayerWantedLevel(PlayerId()) > 0 then
                         say('SHOP_NO_COPS')
+                        text('noCops')
                     else
                         say('SHOP_GREET')
+                        text('greet')
                         react('_greeting')
                     end
                     nextBanter = now + between(BANTER_GAP_MS)
@@ -223,14 +249,16 @@ CreateThread(function()
                 if greeted and not saidGoodbye then
                     saidGoodbye = true
                     say('SHOP_GOODBYE')
+                    text('bye')
                     react('_positive_goodbye')
                     SetTimeout(30000, function() greeted = false end) -- he greets again if you come back later
                 end
             end
 
             if inside and not browsing then
-                -- A gun in your hand or shots fired get a remark; otherwise small talk now and then.
-                if now - lastWeaponWarning > 20000 and IsPedArmed(player, 6) then
+                -- A gun in your hand or shots fired get a remark (pd_robbery's clerk has his own, for everybody in the
+                -- shop to read); otherwise small talk now and then.
+                if not clerk.shared and now - lastWeaponWarning > 20000 and IsPedArmed(player, 6) then
                     lastWeaponWarning = now
                     say(IsPedShooting(player) and 'SHOP_SHOOTING' or 'SHOP_NO_WEAPON')
                 elseif now >= nextBanter and not IsAnySpeechPlaying(ped) then

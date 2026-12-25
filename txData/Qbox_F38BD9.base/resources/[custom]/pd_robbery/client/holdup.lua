@@ -19,14 +19,7 @@ local AF_LOOPING, AF_UPPERBODY, AF_SECONDARY = 1, 16, 32
 local AF_EXIT_AFTER_INTERRUPTED, AF_USE_KINEMATIC_PHYSICS = 8192, 262144
 local TASK_WAITING, TASK_PERFORMING = 0, 1
 
--- What he says when the server raises a cue (all three clerk voices have these lines).
-local LINES = {
-    scared = 'SHOP_SCARED', begin = 'APOLOGY_NO_TROUBLE', hurry = 'SHOP_HURRYING', shout = 'SHOP_REACT_TO_SHOUT',
-    done = 'GUN_BEG', panic = 'GENERIC_FRIGHTENED_HIGH', brave = 'SHOP_BRAVE',
-    threat = 'SHOP_THREATENED', dunno = 'GUN_BEG',
-}
-
-local said = {}       -- post id -> { cue -> how many times this client has heard it raised }
+local heard = {}      -- the post this client is at and the number of the last line it knows of: { post, n }
 local lastState = {}  -- post id -> the state this client last saw
 local lastRun = {}    -- post id -> the robbery (state.run) this client last saw
 
@@ -748,6 +741,7 @@ local bankLoaded = false
 
 --- Called when the player is no longer near any post: the sound bank can go.
 function Rob.leftPosts()
+    heard.post = nil
     if bankLoaded then ReleaseNamedScriptAudioBank(CASH_BANK) end
     bankLoaded = false
 end
@@ -764,9 +758,9 @@ local function removeProp(post, name)
 end
 
 --- Runs on every client near the post, a few times a second: hides the map's own till while the scene's
---- drawer stands in for it, has the clerk say his lines (on the client simulating him, heard by all) and
+--- drawer stands in for it, has the clerk say his lines (client/lines.lua) and
 --- clears up when the store is back to normal.
-Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
+Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state)
     local id = post.id
 
     -- The till's own sounds (the drawer, the cash) are in a sound bank the game only loads on request, as
@@ -779,18 +773,17 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
     -- A bag that has been taken goes, also when the server never learned which object it was.
     if state.bag == 'taken' then removeProp(post, 'bag') end
 
-    -- His lines. A client that walks in half way doesn't repeat what was said before it came.
-    local heard = said[id]
-    local cues = state.cue or {}
-    if not heard then
-        heard = {}
-        for name, count in pairs(cues) do heard[name] = count end
-        said[id] = heard
-    end
-    for name, count in pairs(cues) do
-        if count > (heard[name] or 0) then
-            heard[name] = count
-            if owner and clerk and not IsEntityDead(clerk) and LINES[name] then Rob.say(clerk, post, LINES[name]) end
+    -- His lines (shared/lines.lua): said and read on every client near. A client that walks in
+    -- half way doesn't repeat what was said before it came.
+    local line = state.line
+    if heard.post ~= id then
+        heard.post, heard.n = id, line and line.n or 0
+    elseif line and line.n > heard.n then
+        heard.n = line.n
+        local text, voice = Rob.line(post, line.what, line.i)
+        if text and clerk and not IsEntityDead(clerk) then
+            Rob.say(clerk, post, voice)
+            Rob.subtitle(post, clerk, text)
         end
     end
 
@@ -817,7 +810,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         end
         if gone then Rob.hideStoodIn(post, state) end   -- the map's tills are back as the scene's go, not a look later
         if lastState[id] ~= 'idle' then
-            said[id], starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = {}, nil, nil, nil, nil, nil
+            starting[id], walkStarted[id], plainSent[id], walkMode[id], asideAt[id] = nil, nil, nil, nil, nil
             thrown[id], turned[id], reached[id], stopped[id], stall[id] = nil, nil, nil, nil, nil
             RemoveDecalsInRange(post.scene.x, post.scene.y, post.scene.z, 10.0)
         end

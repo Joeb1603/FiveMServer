@@ -70,17 +70,33 @@ local function setUp(ped, post, lookName)
     if Rob.onSetUp then Rob.onSetUp(ped) end    -- a clerk who was fighting is made hostile again (client/extras.lua)
 end
 
--- Lines the stores' clerks have that other shops' staff may not, and what they say instead.
+-- Lines the stores' clerks have that other shops' staff don't, and what they say instead: every moment of a hold-up
+-- its own, as the game won't say one it has only just said (they were all the same scream, 2026-12-25).
 local FALLBACK = {
-    SHOP_SCARED = 'GENERIC_FRIGHTENED_HIGH', APOLOGY_NO_TROUBLE = 'GENERIC_FRIGHTENED_HIGH', SHOP_HURRYING = 'GENERIC_FRIGHTENED_HIGH',
-    SHOP_REACT_TO_SHOUT = 'GENERIC_FRIGHTENED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_SHOCKED_HIGH',
+    SHOP_SCARED = 'GENERIC_FRIGHTENED_HIGH', APOLOGY_NO_TROUBLE = 'GENERIC_SHOCKED_MED', SHOP_HURRYING = 'GENERIC_FRIGHTENED_MED',
+    SHOP_REACT_TO_SHOUT = 'GENERIC_SHOCKED_HIGH', GUN_BEG = 'GENERIC_FRIGHTENED_HIGH', SHOP_THREATENED = 'GENERIC_SHOCKED_HIGH',
     SHOP_BRAVE = 'GENERIC_INSULT_HIGH', SHOP_NO_COPS = 'GENERIC_SHOCKED_MED', SHOP_GREET = 'GENERIC_HI',
 }
 
-local function speak(ped, post, context, everyone)
+-- The voices Rockstar's shop scripts give their staff, by model. A model can have several, and the game may pick one
+-- without the shop lines (the country gun shops' clerk greeted nobody, 2026-12-25).
+local VOICES = {
+    s_m_y_ammucity_01 = 'S_M_Y_AMMUCITY_01_WHITE_MINI_01', s_m_m_ammucountry = 'S_M_M_AMMUCOUNTRY_WHITE_MINI_01',
+    u_m_y_tattoo_01 = 'U_M_Y_TATTOO_01_WHITE_MINI_01', s_f_m_fembarber = 'S_F_M_FEMBARBER_BLACK_MINI_01',
+    s_m_m_hairdress_01 = 'S_M_M_HAIRDRESSER_01_BLACK_MINI_01', s_m_y_shop_mask = 'S_M_Y_SHOP_MASK_WHITE_MINI_01',
+}
+
+--- The game picks a ped's voice when he first speaks; until then he seems to have no line at all
+--- (DoesContextExistForThisPed), so his first one was dropped or a plainer one said. Each client gives him his.
+local function giveVoice(ped, post)
+    local voice = VOICES[post.model:lower()]
+    if voice then SetAmbientVoiceName(ped, voice) else SetPedVoiceFull(ped) end
+end
+
+local function speak(ped, post, context)
     local look = post.looks[Rob.state(post).look or 'day'] or post.looks.day
     if look then
-        PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, everyone)
+        PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, false)
         return
     end
     -- No voice of Rockstar's choosing: the ped's own, with a plainer line where it lacks this one.
@@ -88,14 +104,25 @@ local function speak(ped, post, context, everyone)
     PlayPedAmbientSpeechNative(ped, context, SPEECH)
 end
 
---- A line of his, heard only by this player (greetings and the like).
-function Rob.sayLocal(ped, post, context)
-    speak(ped, post, context, false)
-end
+local SAY_TRIES, SAY_CHECK_MS = 5, 150
+local saying = 0
 
---- A line of his that everybody near hears. Only the client simulating him can send it.
+--- A line of his, heard by this player: for one everybody hears, every client says it (the game's own passing on,
+--- PLAY_PED_AMBIENT_SPEECH_AND_CLONE, often didn't reach a robber whose partner's client had the clerk). A line that
+--- cuts off one he is still saying often dies after a frame, so it is said again until it takes (measured
+--- 2026-12-25: 1 to 3 tries).
 function Rob.say(ped, post, context)
-    speak(ped, post, context, true)
+    saying = saying + 1
+    local mine = saying
+    CreateThread(function()
+        for _ = 1, SAY_TRIES do
+            speak(ped, post, context)
+            Wait(SAY_CHECK_MS)
+            if mine ~= saying or not DoesEntityExist(ped) or IsEntityDead(ped) or IsAnySpeechPlaying(ped) then
+                return
+            end
+        end
+    end)
 end
 
 --- Keeps an entity of the post (the clerk, the bag, a scene till) in the shop's interior, as their hold-up does
@@ -131,13 +158,14 @@ function Rob.inMainRoom(post, ped)
     return room == post.rooms.main or (post.rooms.main2 ~= 0 and room == post.rooms.main2)
 end
 
+local OWN_MANNER = { guns = true, tattoo = true, barber = true }
 local lastTurn = 0
 
 --- Standing at the counter: he looks at whoever is in the shop and turns to face them now and then.
 function Rob.behaviours.idle(ped, post)
     -- The gun shop clerk, the tattoo artist and the barber have their own manner (pd_guns/client/clerk.lua,
     -- pd_tattoo/client/artist.lua, pd_barber/client/keeper.lua).
-    if post.kind == 'guns' or post.kind == 'tattoo' or post.kind == 'barber' then return end
+    if OWN_MANNER[post.kind] then return end
     local player = cache.ped
     if not Rob.inMainRoom(post, player) then return end
     local now = GetGameTimer()
@@ -158,7 +186,10 @@ CreateThread(function()
             near, clerk = post, nil
         end
         if near then
-            if not clerk or not DoesEntityExist(clerk) then clerk = findClerk(near) end
+            if not clerk or not DoesEntityExist(clerk) then
+                clerk = findClerk(near)
+                if clerk then giveVoice(clerk, near) end
+            end
             local state = Rob.state(near)
             local owner = false
             if clerk then
@@ -176,11 +207,12 @@ CreateThread(function()
                     Rob.unretain(clerk)
                 end
 
-                -- His greeting, once per visit, for this player alone.
+                -- His greeting, once per visit, for this player alone. The staff with a manner of their own greet
+                -- from their own scripts (they were greeting twice, 2026-12-25).
                 local inside = Rob.inMainRoom(near, player)
-                if inside and not greeted[near.id] and state.state == 'idle' and not dead then
+                if inside and not greeted[near.id] and state.state == 'idle' and not dead and not OWN_MANNER[near.kind] then
                     greeted[near.id] = true
-                    Rob.sayLocal(clerk, near, GetPlayerWantedLevel(cache.playerId) > 0 and 'SHOP_NO_COPS' or 'SHOP_GREET')
+                    Rob.tell(near, clerk, GetPlayerWantedLevel(cache.playerId) > 0 and 'noCops' or 'greet')
                 elseif not inside and greeted[near.id] and #(pos - near.clerk.xyz) > 25.0 then
                     greeted[near.id] = nil
                 end
@@ -229,7 +261,7 @@ exports('devState', function()
         control = ped and NetworkHasControlOfEntity(ped) or false, dead = ped and IsEntityDead(ped) or false,
         coords = ped and GetEntityCoords(ped) or nil, heading = ped and GetEntityHeading(ped) or nil,
         health = ped and GetEntityHealth(ped) or nil,
-        rate = state.rate, bag = state.bag, till = state.till, robber = state.robber, cue = state.cue,
+        rate = state.rate, bag = state.bag, till = state.till, robber = state.robber, line = state.line,
         scenePhase = scene ~= -1 and IsSynchronizedSceneRunning(scene) and GetSynchronizedScenePhase(scene) or nil,
         bagCoords = bag and GetEntityCoords(bag) or nil, bagVisible = bag and IsEntityVisible(bag) or nil,
         tillProp = Rob.prop and Rob.prop(post, 'till') ~= nil or false,

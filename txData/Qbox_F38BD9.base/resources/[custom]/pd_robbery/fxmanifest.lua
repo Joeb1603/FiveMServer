@@ -15,6 +15,7 @@ shared_scripts {
     '@ox_lib/init.lua',
     '@pd_core/shared/regions.lua',
     'shared/data.lua',
+    'shared/lines.lua',
 }
 
 server_scripts {
@@ -26,6 +27,7 @@ server_scripts {
 
 client_scripts {
     'client/clerks.lua',
+    'client/lines.lua',
     'client/tills.lua',
     'client/holdup.lua',
     'client/chairs.lua',

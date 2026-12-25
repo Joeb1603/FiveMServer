@@ -1,6 +1,6 @@
 # Shop robberies, the next level: the plan
 
-Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
+Written 2026-12-24 for `ROADMAP.md` section 4c (Joe's ideas of 2026-12-21). **Joe agreed the plan on 2026-12-24. Built so far: M0 (today's robberies made solid) and M1 (`pd_core`'s `reportCrime`), both 2026-12-24; M2 (the clerk talks), 2026-12-25.** Order agreed: this first, then the police rework (`ROADMAP.md` section 2).
 
 How sure each thing is:
 
@@ -225,7 +225,7 @@ Each is its own branch and pull request, can be merged by itself, and leaves the
 **M1. One place to report a crime. Built 2026-12-24** (`tools/playtest/rob_alarm.py`). Nothing should look different.
 - *Test:* each reason the police hear of a robbery, before and after: same stars, same delay. Two robbers, one of whom dies.
 
-**M2. The clerk talks.** Text and voice for everything he already does.
+**M2. The clerk talks. Built 2026-12-25** (`tools/playtest/rob_lines.py`, `rob_lines_wrong.py`; how it works: `CLAUDE.md`, "The clerk's lines"). Text and voice for everything he already does.
 - *Test:* each moment once per kind of shop, by day and by night (different voices). The second player inside sees the same line; one across the road sees none.
 - *Wrong things:* skip quickly through the stages; two shops' clerks near each other; die while he's talking.
 
@@ -270,8 +270,8 @@ None of this is known yet. Each is checked at the start of the milestone that ne
 
 | What | For |
 |---|---|
-| Which clerk voices have the unchecked lines (recognise, stubborn, no entry, closed, gave you everything) | M2 |
-| Whether the subtitles read well on a TV-sized window | M2 |
+| ~~Which clerk voices have the unchecked lines~~ Checked 2026-12-25: only the stores' clerks, and they have all but "closed". Everywhere else those moments are text over a general line | M2 |
+| Whether the subtitles read well on a TV (they do in a 1920x1080 screenshot) | M2 |
 | Which of our masks and helmets count as closed; whether `IsPedWearingHelmet` sees ones bought in our shops | M3 |
 | An animation that looks like pressing a button under the counter | M4 |
 | Which keys are free while aiming, on keyboard and pad | M5 |

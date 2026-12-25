@@ -45,10 +45,17 @@ local function armed(ped)
     return GetSelectedPedWeapon(ped) ~= UNARMED
 end
 
---- A counter going up tells the client simulating the clerk to say a line (client/holdup.lua).
+--- He says something: which text is picked here, so everybody in the shop reads the same one (shared/lines.lua).
+--- Goes out with the next publish. The same moment again straight away (a burst of shots) doesn't start a new line.
+local SAME_LINE_MS = 3000
 local function cue(post, name)
-    post.cue = post.cue or {}
-    post.cue[name] = (post.cue[name] or 0) + 1
+    local now, last = GetGameTimer(), post.line
+    if last and last.what == name and now - post.lineAt < SAME_LINE_MS then return end
+    post.lastText = post.lastText or {}
+    local i = Rob.pickLine(post.def, name, post.lastText[name])
+    post.lastText[name], post.lineAt = i, now
+    post.lineCount = (post.lineCount or 0) + 1      -- never starts again: a client knows a new line by its number
+    post.line = { n = post.lineCount, what = name, i = i }
 end
 
 --- How full the bag is at a point of the till scene (their rule: nothing before fillFrom, all of it from fillFull).
@@ -263,7 +270,7 @@ function Clerks.onReopen(post)
     end
     post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
     post.drawn = nil
-    post.robber, post.rate, post.bag, post.till, post.cue, post.arms = nil, nil, nil, nil, nil, nil
+    post.robber, post.rate, post.bag, post.till, post.line, post.arms = nil, nil, nil, nil, nil, nil
     post.scene, post.scene2, post.open, post.tills = nil, nil, nil, nil
 end
 
@@ -352,8 +359,12 @@ function claims.shout(post, _src, _, level)
     local rob = post.rob
     if post.state == 'emptying' then
         if level > rob.shout then
-            if level - rob.shout > 0.3 then cue(post, 'shout') end
+            local louder = level - rob.shout > 0.3
             rob.shout = level
+            if louder then
+                cue(post, 'shout')
+                Clerks.publish(post)        -- nothing else may go out while he is still on his way to the till
+            end
         end
     end
 end
