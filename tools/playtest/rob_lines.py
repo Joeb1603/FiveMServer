@@ -12,11 +12,12 @@ import drive, live
 from rcon import rcon
 
 P = drive.posts()
-LOG = """LN={} LNON=(LNON or 0)+1 local me=LNON CreateThread(function() local text,talk
+LOG = """LN={} LNON=(LNON or 0)+1 local me=LNON CreateThread(function() local text,talk,at
 while LNON==me do local l=exports.pd_robbery:devLine() local t=l and l.on and l.text or nil
 if t~=text then text=t if t then LN[#LN+1]='T '..t end end
 local s=exports.pd_robbery:devState() local g=s and s.post and GlobalState['pdRob:'..s.post] local c=g and g.net and NetworkDoesNetworkIdExist(g.net) and NetworkGetEntityFromNetworkId(g.net) or 0
-local k=c~=0 and IsAnySpeechPlaying(c) and true or false if k~=talk then talk=k if k then LN[#LN+1]='V' end end Wait(50) end end) return true"""
+if LN~=talk then talk=LN at=GetGameTimer() end
+if not LN.v and GetGameTimer()-at>400 and c~=0 and IsAnySpeechPlaying(c) then LN.v=true LN[#LN+1]='V' end Wait(50) end end) return true"""
 
 
 def place(post, who, back, side=0.0):
@@ -32,7 +33,7 @@ def run(post, other, far):
     bad = 0
     def reopen(*rolls):
         drive.run(["roll", str(post), "clear"]); drive.run(["roll", str(post), *rolls]); drive.run(["reopen", str(post)])
-        time.sleep(1.5)
+        time.sleep(3.0)
     def moment(name, act, want, wait=1.4):
         nonlocal bad
         for w in who: live.lua("LN={} return true", target=w)
