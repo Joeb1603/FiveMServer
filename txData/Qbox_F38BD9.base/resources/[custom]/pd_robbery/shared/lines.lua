@@ -36,13 +36,13 @@ local LINES = {
         'Whoa, whoa. Put that away or leave, please.', 'Is that real? Put it away, I don\'t want trouble.', 'Easy now. Put it away and nobody gets hurt.',
         guns = { 'Hey! Nobody waves a gun around in here but me. Put it away.', 'Put that away or get out.', 'Holster it or leave, friend. House rules.' },
     },
-    last = {        -- half the time he gives them is gone
+    last = {        -- the second warning about a mask
         voice = 'SHOP_STUBBORN',
         'Last chance. I\'m reaching for the phone.', 'I mean it. I\'ll call the police.', 'I\'m not joking. Do it now, or I\'m calling.',
     },
-    called = {      -- and all of it
+    called = {      -- he has had enough, and reaches for the alarm
         voice = 'SHOP_THREATENED',
-        'That\'s it. I\'m calling the police.', 'Fine. The police can deal with you.', 'I warned you. They\'re on their way.',
+        'That\'s it. I\'m calling the police.', 'Fine. The police can deal with you.', 'I warned you. I\'m calling them now.',
     },
     thanks = {      -- the mask is off, the gun away
         voice = 'GENERIC_THANKS',

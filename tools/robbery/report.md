@@ -133,6 +133,8 @@ Their roll, one row per value (0-11):
 |---|---|---|
 | aimAngle | 45 | theirs |
 | aimRange | 5 | theirs |
+| alarmAimMs | 2000 | ours |
+| alarmPressMs | 1500 | ours |
 | bagRange | 3 | ours |
 | bagShown | 0.44 | theirs |
 | cashCap | 2500 | theirs |
@@ -187,7 +189,8 @@ Their roll, one row per value (0-11):
 | wantedLoud | 1 | ours |
 | wantedThird | 2 | ours |
 | warnAgainMs | 60000 | ours |
-| warnLastMs | 7000 | ours |
-| warnMinMs | 5000 | ours |
-| warnMs | 15000 | ours |
+| warnGunMs | 5000 | ours |
+| warnLastMs | 5000 | ours |
+| warnMinMs | 3000 | ours |
+| warnMs | 10000 | ours |
 | warnStars | 1 | ours |

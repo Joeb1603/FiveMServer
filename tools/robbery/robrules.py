@@ -39,14 +39,19 @@ OURS = {
     # When the police hear of it. A quiet hold-up in an empty store is only reported once the robbers have left
     # (leaveRange metres from the counter) or have hung about for lingerMs after the register was done.
     "leaveRange": 15.0, "lingerMs": 60000,
-    # Reported at once: an unsilenced shot, a bystander in the store, a clerk who fights or has run, and a clerk
-    # who was already suspicious: somebody stood in his store with a weapon out for suspiciousMs before aiming.
-    # For him the police also come quicker (their delay times copDelayQuick). A clerk who ran calls after fleeAlarmMs.
+    # Reported at once: an unsilenced shot, a bystander in the store, a clerk who fights or has run, and one who has
+    # pressed the alarm (below). If he called them over a weapon that had been out for suspiciousMs, they come quicker
+    # (their delay times copDelayQuick). A clerk who ran calls after fleeAlarmMs.
     "suspiciousMs": 4000, "copDelayQuick": 0.5, "fleeAlarmMs": 5000,
     # ---- walking in masked, in a closed helmet or with a gun out (OVERHAUL.md 2.2) ----
-    # He warns, says it again when warnLastMs are left, and calls the police after warnMs: warnStars, with the usual
-    # delay. Somebody who comes back within warnAgainMs has what was left of their time, but at least warnMinMs.
-    "warnMs": 15000, "warnLastMs": 7000, "warnMinMs": 5000, "warnAgainMs": 60000, "warnStars": 1,
+    # A mask: he warns, says it again when warnLastMs are left, and goes for the alarm after warnMs. A gun: one warning
+    # and warnGunMs (Joe, 2026-12-25). Then warnStars, with the usual delay. Somebody who comes back within warnAgainMs
+    # has what was left of their time, but at least warnMinMs.
+    "warnMs": 10000, "warnLastMs": 5000, "warnGunMs": 5000, "warnMinMs": 3000, "warnAgainMs": 60000, "warnStars": 1,
+    # ---- the silent alarm (OVERHAUL.md 2.3) ----
+    # How long his hand takes to the button, in which aiming at him stops him; and in a robbery, once the till is done,
+    # how long nobody has aimed at him before he tries it.
+    "alarmPressMs": 1500, "alarmAimMs": 2000,
     # ---- putting the store back ----
     # With every player further than resetRange for resetAfterMs (the robbers died or left), the store is put
     # back at once: new clerk, nothing lying about. The till fills up again over cooldownMs.

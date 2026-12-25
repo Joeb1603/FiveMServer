@@ -1,6 +1,7 @@
 -- How somebody walks in (tools/robbery/OVERHAUL.md, 2.2): with a mask or a closed helmet on, or a gun in their hand,
--- the clerk tells them to take it off, put it away or leave. Do it and it is forgotten; stay as you are for
--- R.warnMs and he calls the police. Each player has their own countdown. It runs only while he can see them (their
+-- the clerk tells them to take it off, put it away or leave. Do it and it is forgotten. A mask gets two warnings, and
+-- R.warnMs in all; a gun one, and R.warnGunMs (Joe, 2026-12-25: 5 s each). Then he says he is calling the police and
+-- reaches for the alarm (server/alarm.lua), as he does at once, saying nothing, for a gun in a masked hand. Each player has their own countdown. It runs only while he can see them (their
 -- client tells, client/walkin.lua) and waits while they are in a shop's menu. It is his business only while nothing
 -- worse is going on (post idle or wary): a hold-up ends it.
 --
@@ -45,13 +46,13 @@ local function say(post, moment)
     Clerks.publish(post)
 end
 
-local function call(post, src, w, now)
+--- The alarm is pressed: the police have heard of this player.
+local function call(post, src, w, by)
     local delay = math.random(math.floor(R.copDelayMin), math.floor(R.copDelayMax))
     w.called = true
-    post.called = { at = now, delay = delay }
-    say(post, 'called')
+    post.called = { at = GetGameTimer(), delay = delay }
     exports.pd_core:reportCrime({
-        kind = w.gun and 'armed' or 'masked', by = 'clerk', coords = post.def.clerk.xyz,
+        kind = w.gun and 'armed' or 'masked', by = by, coords = post.def.clerk.xyz,
         stars = { [src] = R.warnStars }, delay = delay, seen = { [src] = { masked = w.masked } },
     })
 end
@@ -73,6 +74,11 @@ local function othersLeft(post, src)
     return false
 end
 
+--- He was reaching for the alarm because of this player, and has no reason to any more.
+local function letGo(post, src)
+    if post.reach and post.reach.src == src then Rob.stopReach(post) end
+end
+
 local function tickPlayer(post, src, w, now, dt)
     local player, ped = U.robber(src, post, R.leaveRange)
     local gun = player ~= nil and w.gunAt ~= nil and now - w.gunAt <= FRESH_MS and U.armed(ped)
@@ -82,6 +88,7 @@ local function tickPlayer(post, src, w, now, dt)
     if not gun and not masked then
         if was then
             w.goneAt = now
+            letGo(post, src)
             -- He sees it go (rather than the player): fine again.
             local obeyed = player and not (wasGun and U.armed(ped)) and (not wasMasked or w.bared)
             if obeyed and not w.called and not othersLeft(post, src) then say(post, 'thanks') end
@@ -92,23 +99,32 @@ local function tickPlayer(post, src, w, now, dt)
     end
 
     if not was then     -- (again) in front of him like that
-        w.left = math.max(w.left, R.warnMinMs)
+        w.left = math.max(gun and math.min(w.left, R.warnGunMs) or w.left, R.warnMinMs)
         if not w.goneAt or now - w.goneAt >= QUIET_MS then
-            w.last, w.lastAt = nil, math.min(R.warnLastMs, w.left / 2)    -- the warning first, also with little time left
+            w.last = w.left <= R.warnLastMs     -- too little time left for a second warning
             if not w.called then say(post, gun and 'scared' or w.mask) end
         end
     elseif gun and not wasGun then
+        w.left, w.last = math.min(w.left, R.warnGunMs), true
         if not w.called then say(post, 'scared') end
     elseif wasGun and not gun and not w.called then
+        letGo(post, src)
+        w.left = math.max(w.left, R.warnLastMs)
         say(post, w.mask)       -- the gun is away, the mask is still on
     end
     post.warning = src          -- he keeps his eyes on them
 
-    if w.called or Player(src).state.invBusy then return end
+    if w.called or post.reach then return end
+    if gun and masked then      -- no more talking: a hand goes under the counter
+        Rob.startReach(post, src, function() call(post, src, w, 'alarm') end)
+        return
+    end
+    if Player(src).state.invBusy then return end
     w.left = w.left - dt
     if w.left <= 0 then
-        call(post, src, w, now)
-    elseif w.left <= w.lastAt and not w.last then
+        U.cue(post, 'called')
+        Rob.startReach(post, src, function() call(post, src, w, 'clerk') end)
+    elseif w.left <= R.warnLastMs and not w.last then
         w.last = true
         say(post, 'last')
     end
@@ -128,6 +144,7 @@ end
 function Rob.forgetWarning(src)
     for _, post in pairs(Clerks.posts) do
         if post.warned then post.warned[src] = nil end
+        letGo(post, src)
         if post.warning == src then
             post.warning = nil
             Clerks.publish(post)

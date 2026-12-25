@@ -212,11 +212,14 @@ CreateThread(function()
                     local lookName = bag and bag.look or 'day'
                     if not dead and dressed[clerk] ~= lookName then setUp(clerk, near, lookName) end
                     local behave = Rob.behaviours[state.state]
+                    if not dead and Rob.reaching(clerk, state) then behave = nil end     -- the alarm (client/alarm.lua)
                     if behave and (not dead or state.state == 'dead') then behave(clerk, near, state) end
                 else
                     dressed[clerk] = nil        -- set him up again if control comes (back) to us
                     Rob.unretain(clerk)
                 end
+
+                if state.reach then Rob.holdReach(clerk) end
 
                 -- His greeting, once per visit, for this player alone. The staff with a manner of their own greet
                 -- from their own scripts (they were greeting twice, 2026-12-25).

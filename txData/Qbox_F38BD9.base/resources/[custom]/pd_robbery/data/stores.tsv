@@ -1,6 +1,8 @@
-version	bbeabe5d20
+version	b5307a67d1
 rule	aimAngle	45
 rule	aimRange	5
+rule	alarmAimMs	2000
+rule	alarmPressMs	1500
 rule	bagRange	3
 rule	bagShown	0.44
 rule	cashCap	2500
@@ -55,9 +57,10 @@ rule	wantedKill	3
 rule	wantedLoud	1
 rule	wantedThird	2
 rule	warnAgainMs	60000
-rule	warnLastMs	7000
-rule	warnMinMs	5000
-rule	warnMs	15000
+rule	warnGunMs	5000
+rule	warnLastMs	5000
+rule	warnMinMs	3000
+rule	warnMs	10000
 rule	warnStars	1
 model	bag	p_poly_bag_01_s
 model	staff	mp_m_shopkeep_01

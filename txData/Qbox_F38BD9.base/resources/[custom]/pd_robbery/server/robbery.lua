@@ -94,7 +94,7 @@ end
 -- pd_core's to do (reportCrime, pd_core/server/crime.lua). When, how bad and for whom is decided here.
 
 -- Who told the police, in reportCrime's words.
-local TOLD_BY = { suspicious = 'alarm', linger = 'alarm', called = 'clerk', witness = 'witness', shots = 'shots', fight = 'shots', clerk = 'clerk', left = 'clerk' }
+local TOLD_BY = { button = 'alarm', linger = 'alarm', called = 'clerk', witness = 'witness', shots = 'shots', fight = 'shots', clerk = 'clerk', left = 'clerk' }
 
 --- The stars this robbery is worth to somebody on their `streak`-th store in a row, as things stand.
 local function starsFor(post, streak)
@@ -217,6 +217,7 @@ local function startHoldUp(post, src, witnesses)
     local now = GetGameTimer()
     local rob = post.rob or begin(post, src)
     rob.by, rob.aim[src] = src, now
+    if Rob.stopReach(post) then rob.reached = true end     -- caught with his hand on its way to the alarm
     post.robber = src
     wanted(src, post)
     if Rob.onHoldUp and Rob.onHoldUp(post, src) then    -- he fights instead of giving in
@@ -226,12 +227,8 @@ local function startHoldUp(post, src, witnesses)
     post.emptyingAt = now
     cue(post, 'begin')
     Clerks.setState(post, 'emptying')
-    -- Somebody who stood about with a weapon out had him worried already: his finger was on the button.
-    local worried = post.waryAt ~= nil and now - post.waryAt >= R.suspiciousMs
-    if Rob.calledDelay(post) then
-        raiseAlarm(post, 'called', worried)
-    elseif worried then
-        raiseAlarm(post, 'suspicious', true)
+    if Rob.calledDelay(post) then       -- they know already; quicker if he was worried by a weapon for a while
+        raiseAlarm(post, 'called', post.waryAt ~= nil and now - post.waryAt >= R.suspiciousMs)
     elseif type(witnesses) == 'number' and witnesses > 0 then
         raiseAlarm(post, 'witness')     -- somebody else in the store saw it
     end
@@ -276,7 +273,7 @@ function Clerks.onReopen(post)
         if entity ~= 0 and DoesEntityExist(entity) then DeleteEntity(entity) end
     end
     post.rob, post.props, post.health, post.waryUntil, post.waryAt = nil, nil, nil, nil, nil
-    post.drawn, post.warned, post.warning, post.called = nil, nil, nil, nil
+    post.drawn, post.warned, post.warning, post.called, post.reach = nil, nil, nil, nil, nil
     post.robber, post.rate, post.bag, post.till, post.line, post.arms = nil, nil, nil, nil, nil, nil
     post.scene, post.scene2, post.open, post.tills = nil, nil, nil, nil
 end
@@ -333,6 +330,7 @@ function claims.aim(post, src, ped, witnesses)
         startHoldUp(post, src, witnesses)
     elseif post.rob and (post.state == 'emptying' or post.state == 'handsup') then
         post.rob.aim[src] = GetGameTimer()
+        Rob.stopReach(post)
         wanted(src, post)
     end
 end
@@ -466,6 +464,7 @@ local function tickPost(post, now, dt)
         post.health = health
     end
 
+    Rob.tickReach(post, now)
     if post.state == 'idle' or post.state == 'wary' then Rob.tickWarnings(post, now, dt) end
 
     if post.state == 'wary' then
