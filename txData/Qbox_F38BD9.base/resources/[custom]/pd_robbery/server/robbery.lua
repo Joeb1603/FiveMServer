@@ -307,7 +307,10 @@ local claims = {}
 
 --- A weapon is out in the store: he gets wary. During a robbery it makes its holder part of it.
 function claims.armed(post, src, ped)
-    if not armed(ped) then return end
+    if not armed(ped) then              -- not seen here yet: the next report may come at once
+        lastClaim[src].armed = nil
+        return
+    end
     post.drawn = post.drawn or {}
     post.drawn[src] = GetGameTimer()
     Rob.onArmed(post, src)      -- his countdown for it (server/warnings.lua)
