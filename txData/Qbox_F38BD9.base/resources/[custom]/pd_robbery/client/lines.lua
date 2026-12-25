@@ -63,7 +63,7 @@ function Rob.tell(post, ped, moment, silent)
     local text, voice = Rob.line(post, moment, i)
     if not text then return false end
     lastOwn[moment] = i
-    if not silent then Rob.sayLocal(ped, post, voice) end
+    if not silent then Rob.say(ped, post, voice) end
     return Rob.subtitle(post, ped, text)
 end
 

@@ -758,9 +758,9 @@ local function removeProp(post, name)
 end
 
 --- Runs on every client near the post, a few times a second: hides the map's own till while the scene's
---- drawer stands in for it, has the clerk say his lines (on the client simulating him, heard by all) and
+--- drawer stands in for it, has the clerk say his lines (client/lines.lua) and
 --- clears up when the store is back to normal.
-Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
+Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state)
     local id = post.id
 
     -- The till's own sounds (the drawer, the cash) are in a sound bank the game only loads on request, as
@@ -773,7 +773,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
     -- A bag that has been taken goes, also when the server never learned which object it was.
     if state.bag == 'taken' then removeProp(post, 'bag') end
 
-    -- His lines (shared/lines.lua): said by the client simulating him, read by everybody near. A client that walks in
+    -- His lines (shared/lines.lua): said and read on every client near. A client that walks in
     -- half way doesn't repeat what was said before it came.
     local line = state.line
     if heard.post ~= id then
@@ -782,7 +782,7 @@ Rob.watchers[#Rob.watchers + 1] = function(post, clerk, state, owner)
         heard.n = line.n
         local text, voice = Rob.line(post, line.what, line.i)
         if text and clerk and not IsEntityDead(clerk) then
-            if owner then Rob.say(clerk, post, voice) end
+            Rob.say(clerk, post, voice)
             Rob.subtitle(post, clerk, text)
         end
     end

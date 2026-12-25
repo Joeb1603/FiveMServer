@@ -78,40 +78,34 @@ local FALLBACK = {
     SHOP_BRAVE = 'GENERIC_INSULT_HIGH', SHOP_NO_COPS = 'GENERIC_SHOCKED_MED', SHOP_GREET = 'GENERIC_HI',
 }
 
-local function speak(ped, post, context, everyone)
+local function speak(ped, post, context)
     local look = post.looks[Rob.state(post).look or 'day'] or post.looks.day
     if look then
-        PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, everyone)
+        PlayPedAmbientSpeechWithVoiceNative(ped, context, look.voice, SPEECH, false)
         return
     end
     -- No voice of Rockstar's choosing: the ped's own, with a plainer line where it lacks this one.
     if not DoesContextExistForThisPed(ped, context, false) then context = FALLBACK[context] or context end
-    if everyone then
-        PlayPedAmbientSpeechAndCloneNative(ped, context, SPEECH)     -- the plain one is heard on this client only
-    else
-        PlayPedAmbientSpeechNative(ped, context, SPEECH)
-    end
-end
-
---- A line of his, heard only by this player (greetings and the like).
-function Rob.sayLocal(ped, post, context)
-    speak(ped, post, context, false)
+    PlayPedAmbientSpeechNative(ped, context, SPEECH)
 end
 
 local SAY_TRIES, SAY_CHECK_MS = 5, 150
 local saying = 0
 
---- A line of his that everybody near hears. Only the client simulating him can send it. A line that cuts off one he
---- is still saying often dies after a frame, so it is said again until it takes (measured 2026-12-25: 1 to 3 tries).
+--- A line of his, heard by this player: for one everybody hears, every client says it (the game's own passing on,
+--- PLAY_PED_AMBIENT_SPEECH_AND_CLONE, often didn't reach a robber whose partner's client had the clerk). A line that
+--- cuts off one he is still saying often dies after a frame, so it is said again until it takes (measured
+--- 2026-12-25: 1 to 3 tries).
 function Rob.say(ped, post, context)
     saying = saying + 1
     local mine = saying
     CreateThread(function()
         for _ = 1, SAY_TRIES do
-            speak(ped, post, context, true)
+            speak(ped, post, context)
             Wait(SAY_CHECK_MS)
-            if mine ~= saying or not DoesEntityExist(ped) or IsEntityDead(ped) or IsAnySpeechPlaying(ped)
-                or not NetworkHasControlOfEntity(ped) then return end
+            if mine ~= saying or not DoesEntityExist(ped) or IsEntityDead(ped) or IsAnySpeechPlaying(ped) then
+                return
+            end
         end
     end)
 end
