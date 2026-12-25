@@ -1,5 +1,5 @@
 """The awkward cases of walking in masked or armed (rob_walkin.py has the ordinary ones). Needs players 1 and 2, both at the
-same shop. rob_walkin_wrong.py [POST] [NAME,NAME]      about 20 s a case. Post 9 by default."""
+same shop. rob_walkin_wrong.py [POST] ["NAME;NAME"]      about 20 s a case. Post 9 by default."""
 import json, sys
 from concurrent.futures import ThreadPoolExecutor
 argv, sys.argv = sys.argv, sys.argv[:1]
@@ -7,7 +7,7 @@ import rob_walkin as W
 from rcon import rcon
 
 N = int(argv[1]) if len(argv) > 1 else 9
-ONLY = argv[2].split(",") if len(argv) > 2 else None
+ONLY = argv[2].split(";") if len(argv) > 2 else None
 x, y, z, h = W.P[N]["clerk"]
 SERVER = f"local a=exports.pd_robbery:devPost({N}) local n,c=0,nil for i,k in pairs(exports.pd_core:devCrimes()) do if tonumber(i)>n then n=tonumber(i) c=k end end return json.encode({{alarm=a.alarm,delay=a.copDelay,state=a.state,warned=exports.pd_robbery:devWarned({N}),crime=c}})"
 DIE = "SetEntityProofs(p,false,false,false,false,false,false,false,false) SetEntityHealth(p,0) Wait(3000) p=PlayerPedId() SetEntityProofs(p,true,true,true,true,true,true,true,true) at(2.6) "
