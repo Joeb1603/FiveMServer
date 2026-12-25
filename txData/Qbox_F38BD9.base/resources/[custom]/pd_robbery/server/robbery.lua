@@ -78,6 +78,7 @@ local function begin(post, src)
         real = true,    -- false while they only have their hands up (server/orders.lua)
         phase = 0.0, shout = 0.0, fill = 0.0,
         aim = {},       -- src -> time of their last "aiming at him" report
+        aimSince = {},  -- src -> since when they have been aiming (server/orders.lua, Rob.aims)
         wanted = {},    -- src -> what each player who took part has had from the police: { streak, stars }
         grabs = 0,      -- handfuls taken from the till by hand
         -- ours: the shop's other tills, by hand, any time during the hold-up: key -> { state, by, grabs, last }
@@ -218,7 +219,8 @@ Rob.stopEmptying = stopEmptying
 function Rob.demand(post, src, witnesses)
     local now = GetGameTimer()
     local rob = post.rob
-    rob.by, rob.aim[src] = src, now
+    rob.by = src
+    Rob.aims(rob, src)
     Rob.stopReach(post)
     post.robber = src
     wanted(src, post)
@@ -337,7 +339,7 @@ function claims.aim(post, src, ped, witnesses)
         Rob.hold(post, src, witnesses)
         if R.aimRobs == 1 and post.state == 'held' then Rob.demand(post, src, witnesses) end
     elseif post.rob and (post.state == 'held' or post.state == 'emptying' or post.state == 'handsup') then
-        post.rob.aim[src] = GetGameTimer()
+        Rob.aims(post.rob, src)
         Rob.stopReach(post)
         if post.rob.real then wanted(src, post) end
     end
@@ -353,7 +355,6 @@ function claims.shot(post, src, ped, what)
         flee(post, src)                 -- shooting before he was told what to do: he runs
     end
     if post.state == 'held' then        -- hands up already: they stay where they are, and now it is serious
-        post.rob.aim[src] = post.rob.aim[src] or 0
         Rob.real(post)
         cue(post, 'begging')
         Clerks.publish(post)

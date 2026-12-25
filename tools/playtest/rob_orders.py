@@ -60,6 +60,8 @@ PAIRS = {
         lambda a, b, s: poses(b) == ["hands held"] and s["state"] == "emptying"),
     "an accident, a friend with a gun": ("unarmed", DRAW + AIM % 1500 + "Wait(4500) gun(false) Wait(1000) at(40.0) Wait(2500)", "at(2.6,1.4) Wait(1200) gun(true) Wait(3000) gun(false) Wait(4500) at(40.0) Wait(2000)",
         lambda a, b, s: stars(a) == 0 and stars(b) == 0 and not s["rob"]),
+    "one lets go, the other goes on": ("unarmed", DRAW + AIM % 1000 + "Wait(1100) gun(false) Wait(500) at(40.0) Wait(6500)", "at(2.6,1.4) Wait(1200) gun(true) Wait(1300) exports.pd_robbery:devAim(9000,true) Wait(7500)",
+        lambda a, b, s: stars(a) == 0 and stars(b) == 0 and s["state"] == "held" and s["rob"] and not s["alarm"]),
     "different orders": ("unarmed", DONE + KEEP % 12000 + "order(1) Wait(1400) Wait(8000) pose()", "at(2.6,1.4) Wait(1500) gun(true) repeat Wait(100) until GlobalState['pdRob:'..N].out exports.pd_robbery:devAim(9000,true) Wait(1500) order(2) Wait(4500) pose()",
         lambda a, b, s: poses(b) == ["kneel handsup"] and poses(a) == ["kneel handsup"]),
     "changes hands on the knees": ("unarmed", DONE + KEEP % 6000 + "order(2) Wait(4200) pose() note('mine '..tostring(NetworkHasControlOfEntity(NetworkGetEntityFromNetworkId(GlobalState['pdRob:'..N].net)))) at(150.0) Wait(6000)",

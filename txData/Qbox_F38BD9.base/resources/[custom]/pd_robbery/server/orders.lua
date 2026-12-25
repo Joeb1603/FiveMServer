@@ -12,12 +12,19 @@
 local R = Rob.rules
 local U = Rob.util
 
+--- This player aims at the clerk now. `aimSince`: since when without a break.
+function Rob.aims(rob, src)
+    local now = GetGameTimer()
+    if now - (rob.aim[src] or 0) > Rob.AIM_FRESH_MS then rob.aimSince[src] = now end
+    rob.aim[src] = now
+end
+
 --- Aimed at: the hands go up. Nothing has been demanded yet.
 function Rob.hold(post, src, witnesses)
     local now = GetGameTimer()
     local rob = post.rob or U.begin(post, src)
-    rob.real, rob.heldAt, rob.doneAt = false, now, now
-    rob.by, rob.aim[src] = src, now
+    rob.real, rob.doneAt, rob.by = false, now, src
+    Rob.aims(rob, src)
     if Rob.stopReach(post) then rob.reached = true end     -- caught with a hand on its way to the alarm
     post.robber = src
     if Rob.onHoldUp and Rob.onHoldUp(post, src) then return Rob.real(post) end     -- a gun of their own instead
@@ -29,14 +36,17 @@ function Rob.hold(post, src, witnesses)
     end
 end
 
---- From here on it counts: whoever aimed is part of it, and police called earlier (over a mask, or a gun) come for it.
+--- From here on it counts: whoever is aiming is part of it (not one who lowered the gun in time), and police called earlier (over a mask, or a gun) come for it.
 function Rob.real(post)
     local rob = post.rob
     if not rob or rob.real then return end
     rob.real = true
-    for src in pairs(rob.aim) do U.wanted(src, post) end
+    local now = GetGameTimer()
+    for src, at in pairs(rob.aim) do
+        if now - at <= Rob.AIM_FRESH_MS then U.wanted(src, post) end
+    end
     if Rob.calledDelay(post) then       -- quicker if they had been worried by a weapon for a while
-        Rob.alarm(post, 'called', post.waryAt ~= nil and GetGameTimer() - post.waryAt >= R.suspiciousMs)
+        Rob.alarm(post, 'called', post.waryAt ~= nil and now - post.waryAt >= R.suspiciousMs)
     end
 end
 
@@ -62,7 +72,9 @@ function Rob.tickHeld(post, now)
     local rob = post.rob
     if rob.real then return end
     if not Rob.aimedAt(rob, now) then return letGo(post, now) end
-    if now - rob.heldAt >= R.holdCrimeMs then Rob.real(post) end
+    for src, at in pairs(rob.aim) do
+        if now - at <= Rob.AIM_FRESH_MS and now - rob.aimSince[src] >= R.holdCrimeMs then return Rob.real(post) end
+    end
 end
 
 --- Is this player aiming at the clerk now, going by their last report?
