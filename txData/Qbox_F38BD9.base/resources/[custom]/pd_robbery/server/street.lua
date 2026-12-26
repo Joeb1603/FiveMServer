@@ -12,6 +12,12 @@ local AFTER_MS = 4000                   -- how long the state stays on somebody 
 local AMBIENT = { [4] = true, [5] = true }      -- population types: from a scenario, or walking about
 local NEVER = { [joaat('COP') & 0xFFFFFFFF] = true, [joaat('ARMY') & 0xFFFFFFFF] = true }     -- relationship groups
 
+-- Things in the hand that don't make somebody armed (as client/player.lua's): a phone or a coffee is an OBJECT.
+local HARMLESS = {}
+for _, name in ipairs({ 'WEAPON_UNARMED', 'WEAPON_FLASHLIGHT', 'WEAPON_SNOWBALL', 'WEAPON_FLARE', 'WEAPON_BALL', 'OBJECT' }) do
+    HARMLESS[joaat(name) & 0xFFFFFFFF] = true
+end
+
 local holds = {}        -- ped -> { net, by, s, since, aimAt, real, seen, down, crime, ended }
 local paid = {}         -- ped -> true: has nothing left (as long as this ped exists)
 local takings = {}      -- src -> the times they were paid
@@ -52,7 +58,7 @@ end
 local function temper(ped, tough)
     if forced then return forced end
     local weapon = GetSelectedPedWeapon(ped)
-    if tough or (weapon ~= 0 and weapon ~= joaat('WEAPON_UNARMED')) then
+    if tough or (weapon ~= 0 and not HARMLESS[weapon & 0xFFFFFFFF]) then
         return math.random(100) <= R.streetTough and 'fight' or 'held'
     end
     local roll = math.random(100)
@@ -161,7 +167,8 @@ local function tick(ped, hold, now)
         return
     end
     hold.at = GetEntityCoords(ped)
-    if not hold.real and now - hold.since >= R.holdCrimeMs then hold.real = true end
+    -- How long they were aimed at, not how long ago it began: a lowered gun takes longer than that to end it.
+    if not hold.real and hold.aimAt - hold.since >= R.holdCrimeMs then hold.real = true end
     if hold.real and hold.seen > 0 then report(ped, hold, 'witness') end
     if not robberAt(hold.by, hold.at, R.leaveRange) then return turn(ped, hold, 'run') end
     if now - hold.aimAt >= AIM_FRESH_MS + (hold.down and R.downMs or R.streetLowerMs) then turn(ped, hold, 'run') end

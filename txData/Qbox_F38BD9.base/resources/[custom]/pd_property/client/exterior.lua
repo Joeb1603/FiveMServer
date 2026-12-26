@@ -202,6 +202,9 @@ local onBuzzerNow = false
 AddTextEntry('PD_PROP_ENTER_APT', 'Press ~INPUT_CONTEXT~ to enter your apartment.')
 AddTextEntry('PD_PROP_ENTER_GAR', 'Press ~INPUT_CONTEXT~ to enter your garage.')
 
+--- Holding somebody up on the street (pd_robbery/client/street.lua): E is theirs while its prompt is up.
+function Prop.gunpointPrompt() return LocalPlayer.state.pdStreetPrompt == true end
+
 local function pressToEnter(ent)
     Prop.helpFrame(ent.itype == Prop.ENTRANCE_TYPE_GARAGE and 'PD_PROP_ENTER_GAR' or 'PD_PROP_ENTER_APT')
     return IsControlJustPressed(0, 51)          -- INPUT_CONTEXT
@@ -226,7 +229,7 @@ local function loopEntrances(building)
             if onBuzzer then onBuzzerNow = true end
             -- Ours: a buzzer you were put on by leaving (some exit spots are inside it: property 15's garage)
             -- waits until you have stepped off it, or it took you straight back in.
-            if onBuzzer and not Prop.me.buzzerHeld then
+            if onBuzzer and not Prop.me.buzzerHeld and not Prop.gunpointPrompt() then
                 if Prop.wanted() then
                     wantedHelp(ent)
                 elseif #mine > 0 and #others == 0 then
@@ -265,7 +268,7 @@ local function loopEntrances(building)
                 end
             end
         end
-        if dist <= WALK_IN_RANGE and #mine > 0 and walkingIn(ent) and not inBuzzer(building, ent) then
+        if dist <= WALK_IN_RANGE and #mine > 0 and walkingIn(ent) and not inBuzzer(building, ent) and not Prop.gunpointPrompt() then
             nearAny = true
             if Prop.wanted() then
                 wantedHelp(ent)

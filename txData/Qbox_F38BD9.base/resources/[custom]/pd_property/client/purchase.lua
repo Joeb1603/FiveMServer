@@ -326,7 +326,8 @@ CreateThread(function()
             end
         end
         local active = false
-        if Prop.me.stage == 'outside' and (Prop.me.buzzerCooldown or 0) < now and not IsPedInAnyVehicle(PlayerPedId(), true) then
+        if Prop.me.stage == 'outside' and (Prop.me.buzzerCooldown or 0) < now and not IsPedInAnyVehicle(PlayerPedId(), true)
+            and not Prop.gunpointPrompt() then
             for _, building in ipairs(near) do
                 local sale = Prop.t('GET_FOR_SALE_DETAILS', building)
                 local l = sale and sale.locate

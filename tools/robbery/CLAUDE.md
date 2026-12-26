@@ -100,7 +100,9 @@ The next version is planned in `tools/robbery/OVERHAUL.md` (all built; milestone
   - **Any ped at gunpoint** (`server/street.lua`, `client/street.lua`, 2026-12-25; `OVERHAUL.md` 2.6). **Written while testing was paused: nothing of it has run in the game.** A gun aimed for 0.5 s at somebody within 8 m: hands up; E robs them ($10-80, once per ped, five in ten minutes, then "nothing on them"), the second key kneels them. The server keeps who holds whom (`holds`), rolls how they take it (10% fight, 15% run, 70% of gang members and the armed fight) and publishes it in the ped's state bag `pdStreet`; whichever client simulates the ped acts it out, and the robber's asks for control.
     - Only people the game made: population type 4 or 5 on both sides, so everything a script made (7) is out; not the police or army, not in a vehicle, not in another routing bucket. The ped is never made a mission entity, so there is nothing to give back but `SetBlockingOfNonTemporaryEvents`.
     - Not grabbed: with the police after the player, within 3 s of a shot of theirs, on a heist run, in a property or taxi, while aiming at a clerk (`Rob.clerkAimedAt`).
-    - The police (1 star, `reportCrime` kind `mugging`): once it counts (E, or held for 4 s) and somebody sees it, or 8 s after they got away. A robber who died or left answers for nothing.
+    - The police (1 star, `reportCrime` kind `mugging`): once it counts (E, or aimed at for 4 s) and somebody sees it, or 8 s after they got away. A robber who died or left answers for nothing.
+    - The keys (E, Q) are also the clerk's orders and pd_property's doors, signs, invites and impound desk. The bag and the tills come first, then a held person right in the crosshair (`Rob.streetAt`), then the clerk (`Rob.ordersAt`); pd_property waits while the player's local state `pdStreetPrompt` is on.
+    - A phone or a coffee in a passer-by's hand is the weapon `OBJECT`: not armed.
     - The kneeling clips are shared with the clerk: `client/poses.lua`.
     - Console: `pd_robbery_street held|fight|run|clear`. Test: `tools/playtest/rob_street.py`.
   - A changed `fxmanifest.lua` needs `refresh` before `restart`.

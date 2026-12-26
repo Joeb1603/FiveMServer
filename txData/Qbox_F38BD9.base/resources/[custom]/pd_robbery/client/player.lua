@@ -372,6 +372,10 @@ end
 
 local function orders(post, state, clerk)
     if busy or (state.state ~= 'held' and state.state ~= 'handsup') then return end
+    -- A customer they hold up is right in the crosshair: the keys are for that one (client/street.lua).
+    local now = GetGameTimer()
+    if Rob.streetAt and now - Rob.streetAt < 100 then return end
+    Rob.ordersAt = now
     onlyPrompt()
     if state.state == 'held' then
         if state.stubborn then return help('PDROB_STUBBORN') end

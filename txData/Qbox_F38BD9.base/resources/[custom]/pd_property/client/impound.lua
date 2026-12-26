@@ -141,7 +141,7 @@ CreateThread(function()
                 if inFine and not imp.paid and not paying then
                     local money = (exports.qbx_core:GetPlayerData() or {}).money or {}
                     if (money.bank or 0) + (money.cash or 0) > imp.fee then
-                        if not phoneOnScreen() and not IsCutscenePlaying() then
+                        if not phoneOnScreen() and not IsCutscenePlaying() and not Prop.gunpointPrompt() then
                             BeginTextCommandDisplayHelp('MP_IMPOUND_FINEB')
                             AddTextComponentInteger(imp.fee)
                             EndTextCommandDisplayHelp(0, false, false, 50)

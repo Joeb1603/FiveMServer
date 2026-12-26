@@ -23,7 +23,7 @@ CreateThread(function()
         local sleep = 500
         if open and open.expires < GetGameTimer() then open = nil end
         if open and Prop.me.stage == 'outside' and not IsPauseMenuActive() and not IsEntityDead(PlayerPedId())
-            and not IsPedInAnyVehicle(PlayerPedId(), false) and not LocalPlayer.state.invBusy then
+            and not IsPedInAnyVehicle(PlayerPedId(), false) and not LocalPlayer.state.invBusy and not Prop.gunpointPrompt() then
             sleep = 0
             if (open.after or 0) > GetGameTimer() then goto continue end      -- just refused: the reason is on screen
             BeginTextCommandDisplayHelp('PD_INV_ACCEPT')

@@ -110,6 +110,19 @@ end
 
 local nothingUntil = 0
 
+--- Tells pd_property while a prompt is up here: its doors and signs read the same key.
+local promptUp = false
+local function setPrompt(on)
+    if on == promptUp then return end
+    promptUp = on
+    LocalPlayer.state:set('pdStreetPrompt', on, false)
+end
+
+--- Is one of the shop's prompts up, for the same keys (client/player.lua)?
+local function shopPrompt(now)
+    return Rob.promptAt and now - Rob.promptAt < 100 or Rob.ordersAt and now - Rob.ordersAt < 100
+end
+
 CreateThread(function()
     local at, since, lastTake, lastAim, lastAsk = nil, 0, 0, 0, 0
     while true do
@@ -117,11 +130,13 @@ CreateThread(function()
         if IsPedShooting(me) then lastShot = now end
         if not able(me) then
             at = nil
+            setPrompt(false)
             Wait(200)
         else
             local net, state, ped = mine()
             local target = aimedPed()
             -- The clerk comes first: their shop's aim is a loose one (client/player.lua).
+            local prompt = false
             local clerks = Rob.clerkAimedAt and now - Rob.clerkAimedAt < 500
             if net then
                 at = nil
@@ -131,12 +146,14 @@ CreateThread(function()
                 end
                 local covering = target == ped or yes(IsPlayerFreeAiming(cache.playerId)) and IsPedFacingPed(me, ped, 20.0)
                 if covering then
+                    if target == ped then Rob.streetAt = now end     -- in the crosshair: before the clerk's orders
                     local seen = witnesses(ped, now)
                     if now - lastAim >= 400 then
                         lastAim = now
                         tell(net, 'aim', seen)
                     end
-                    if not (Rob.promptAt and now - Rob.promptAt < 100) then      -- the bag's and the till's E come first
+                    if not shopPrompt(now) then      -- the bag's and the till's E come first
+                        prompt = true
                         DisableControlAction(0, COVER, true)
                         DisableControlAction(0, TORCH, true)
                         if now < nothingUntil then help('PDSTREET_NOTHING')
@@ -156,6 +173,7 @@ CreateThread(function()
             else
                 at = nil
             end
+            setPrompt(prompt)
             Wait(0)
         end
     end
@@ -262,6 +280,7 @@ end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
+    setPrompt(false)
     for net in pairs(held) do
         local ped = NetworkDoesNetworkIdExist(net) and NetworkGetEntityFromNetworkId(net) or 0
         if ped ~= 0 and NetworkHasControlOfEntity(ped) then letGo(ped) end
